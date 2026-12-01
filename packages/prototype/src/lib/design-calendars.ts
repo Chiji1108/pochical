@@ -1,3 +1,5 @@
+import { createContext, useContext } from "react";
+
 import { dateKey } from "./design-days";
 import type { OwnDays } from "./design-days";
 import { presetList } from "./design-patterns";
@@ -13,6 +15,30 @@ import type { UserStore } from "./design-user-store";
 // the calendar screen draws and enters it as it does the person's.
 
 export type CalendarKind = "plans" | "person";
+
+// What a calendar's blank day means (#1314): not entered yet, as a
+// full-time roster's, so entering asks about it; a day off, as a part-time
+// one's, counted as one and never asked; or nothing, as plans', where a
+// day with none is the usual.
+export type Blanks = "unentered" | "off" | "none";
+
+export const BlanksContext = createContext<{
+  blanks: Blanks;
+  // 空いた日はいつも休み, offered where a blank day is asked about.
+  onAlwaysOff?: () => void;
+}>({ blanks: "unentered" });
+
+export const useBlanks = () => useContext(BlanksContext);
+
+export const blanksOfKind = (kind: CalendarKind): Blanks =>
+  kind === "plans" ? "none" : "unentered";
+
+export const blankWordOf = (blanks: Blanks) => {
+  if (blanks === "off") {
+    return "休み";
+  }
+  return blanks === "none" ? "" : undefined;
+};
 
 export type AddedCalendar = {
   id: string;

@@ -1,11 +1,13 @@
 import { useRef, useState } from "react";
 
 import {
+  BlanksContext,
+  blanksOfKind,
   newCalendar,
   OWN_CALENDAR,
   sampleCalendars,
 } from "../lib/design-calendars";
-import type { AddedCalendar } from "../lib/design-calendars";
+import type { AddedCalendar, Blanks } from "../lib/design-calendars";
 import { AppFeaturesContext, everyFeature } from "../lib/design-features";
 import type { AppFeatures } from "../lib/design-features";
 import {
@@ -141,6 +143,20 @@ export function DesignApp({
   const [adding, setAdding] = useState(false);
   const sideBySide = picked.length > 1;
   const added = calendars.find((calendar) => calendar.id === picked[0]);
+  // What each calendar's blank days mean, set apart from what its kind
+  // starts with by 空いた日はいつも休み.
+  const [blanksSet, setBlanksSet] = useState<Record<string, Blanks>>({});
+  const blanksOf = (id: string): Blanks => {
+    const kind = calendars.find((calendar) => calendar.id === id)?.kind;
+    return blanksSet[id] ?? (kind ? blanksOfKind(kind) : "unentered");
+  };
+  const blanksFor = (id: string) => ({
+    blanks: blanksOf(id),
+    onAlwaysOff: () => {
+      setBlanksSet((now) => ({ ...now, [id]: "off" }));
+      toast("空いた日を休みとして数えます");
+    },
+  });
   const switcher = features.has("group") ? (
     <CalendarChips
       calendars={calendars}
@@ -222,23 +238,27 @@ export function DesignApp({
                     />
                   </SettingsLists>
                 )}
-                {added ? (
-                  <UserStoreContext key={added.id} value={added.store}>
-                    <AddedCalendarScreen {...calendarProps} />
-                  </UserStoreContext>
-                ) : (
-                  <DesignCalendar
-                    {...calendarProps}
-                    entering={entering}
-                    initialCalendarAdd={initialCalendarAdd}
-                    initialDetail={initialDetail}
-                    key={OWN_CALENDAR}
-                    schedule={schedule}
-                  />
-                )}
+                <BlanksContext value={blanksFor(picked[0])}>
+                  {added ? (
+                    <UserStoreContext key={added.id} value={added.store}>
+                      <AddedCalendarScreen {...calendarProps} />
+                    </UserStoreContext>
+                  ) : (
+                    <DesignCalendar
+                      {...calendarProps}
+                      entering={entering}
+                      initialCalendarAdd={initialCalendarAdd}
+                      initialDetail={initialDetail}
+                      key={OWN_CALENDAR}
+                      schedule={schedule}
+                    />
+                  )}
+                </BlanksContext>
                 {sideBySide && tab === "calendar" && (
                   <SideBySide
+                    blanksOf={blanksOf}
                     calendars={calendars}
+                    onMonth={setMonth}
                     chips={switcher}
                     month={month}
                     patterns={ownPatterns}

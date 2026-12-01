@@ -3,9 +3,13 @@ import { Plus } from "lucide-react";
 import { useEffect, useReducer, useState } from "react";
 import type { ReactNode } from "react";
 
-import { OWN_CALENDAR } from "../lib/design-calendars";
-import type { AddedCalendar, CalendarKind } from "../lib/design-calendars";
-import { dateKey, formatYearMonth } from "../lib/design-days";
+import { blankWordOf, OWN_CALENDAR } from "../lib/design-calendars";
+import type {
+  AddedCalendar,
+  Blanks,
+  CalendarKind,
+} from "../lib/design-calendars";
+import { dateKey, formatYearMonth, monthAfter } from "../lib/design-days";
 import type { Schedule } from "../lib/design-days";
 import { memberPatternOf, meFrom } from "../lib/design-group-data";
 import type { Group, Member, Profile } from "../lib/design-group-data";
@@ -80,6 +84,12 @@ const styles = {
   }),
   form: css({ display: "flex", flexDirection: "column", gap: "16px" }),
   heading: css({ margin: 0, padding: "8px 8px 12px" }),
+  swipe: css({
+    display: "flex",
+    flex: 1,
+    flexDirection: "column",
+    minHeight: 0,
+  }),
   note: css({ color: "text.secondary", fontSize: "13px" }),
 };
 
@@ -160,9 +170,10 @@ function useFollow(calendars: AddedCalendar[]) {
   }, [calendars]);
 }
 
-function memberOf(calendar: AddedCalendar): Member {
+function memberOf(calendar: AddedCalendar, blanks: Blanks): Member {
   const { patterns, schedule } = calendar.store.getState();
   return {
+    blankWord: blankWordOf(blanks),
     id: calendar.id,
     name: calendar.name,
     patterns: patterns.map(memberPatternOf),
@@ -173,6 +184,8 @@ function memberOf(calendar: AddedCalendar): Member {
 // More than one calendar picked: a row a day and a column a calendar, as
 // the group's 一覧 draws its members, the person's own shifts first.
 export function SideBySide({
+  blanksOf,
+  onMonth,
   calendars,
   picked,
   month,
@@ -181,6 +194,9 @@ export function SideBySide({
   profile,
   chips,
 }: {
+  blanksOf: (id: string) => Blanks;
+  // A swipe across the days turns the month, as on the month's page.
+  onMonth: (month: Date) => void;
   calendars: AddedCalendar[];
   picked: readonly string[];
   month: Date;
@@ -190,12 +206,17 @@ export function SideBySide({
   chips: ReactNode;
 }) {
   useFollow(calendars);
-  const mine = { ...meFrom(schedule, patterns, profile.photo), name: OWN_NAME };
+  const mine = {
+    ...meFrom(schedule, patterns, profile.photo),
+    blankWord: blankWordOf(blanksOf(OWN_CALENDAR)),
+    name: OWN_NAME,
+  };
+  const [swipeFrom, setSwipeFrom] = useState<number>();
   const rows = [
     ...(picked.includes(OWN_CALENDAR) ? [mine] : []),
     ...calendars
       .filter((calendar) => picked.includes(calendar.id))
-      .map(memberOf),
+      .map((calendar) => memberOf(calendar, blanksOf(calendar.id))),
   ];
   const table: Group = {
     id: "side-by-side",
@@ -215,23 +236,37 @@ export function SideBySide({
         <span className={inlineMonthTitle}>{formatYearMonth(month)}</span>
       </h3>
       {chips}
-      <ScreenScroll>
-        <DayRowsTable
-          body={days.map((date) => (
-            <DayRow
-              date={date}
-              key={dateKey(date)}
-              members={rows}
-              onPick={() => undefined}
-              picked={false}
-              scrolls={density === "scroll"}
-              withNames={density === "names"}
-            />
-          ))}
-          group={table}
-          onMember={() => undefined}
-        />
-      </ScreenScroll>
+      <div
+        className={styles.swipe}
+        onPointerDown={(event) => {
+          setSwipeFrom(event.clientX);
+        }}
+        onPointerUp={(event) => {
+          const moved = swipeFrom === undefined ? 0 : event.clientX - swipeFrom;
+          setSwipeFrom(undefined);
+          if (Math.abs(moved) > 60) {
+            onMonth(monthAfter(month, moved < 0 ? 1 : -1));
+          }
+        }}
+      >
+        <ScreenScroll>
+          <DayRowsTable
+            body={days.map((date) => (
+              <DayRow
+                date={date}
+                key={dateKey(date)}
+                members={rows}
+                onPick={() => undefined}
+                picked={false}
+                scrolls={density === "scroll"}
+                withNames={density === "names"}
+              />
+            ))}
+            group={table}
+            onMember={() => undefined}
+          />
+        </ScreenScroll>
+      </div>
     </Screen>
   );
 }
