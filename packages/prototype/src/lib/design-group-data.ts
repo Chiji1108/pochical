@@ -38,6 +38,10 @@ export type Member = {
   // 早出 and 残業, shared with the group like the shift itself, with the
   // day's actual hours.
   changeOn?: (date: Date) => TimeChange | undefined;
+  // What a day with nothing entered says in 一覧, where the calendar's
+  // blank days mean something (#1314): 休み, or nothing at all; 未入力
+  // without.
+  blankWord?: string;
 };
 
 export type TimeChange = { early: boolean; late: boolean; time: string };

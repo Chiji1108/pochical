@@ -420,7 +420,7 @@ export function DayRow({
             {/* The whole row picks the day, as the whole column does in
                 週ごと. */}
             <button
-              aria-label={`${formatDay(date)} ${member.name}：${item?.name ?? "未入力"}${changeOn(member, date) ? `、${movesText(changeOn(member, date))}` : ""}。押すとその日のみんなの予定`}
+              aria-label={`${formatDay(date)} ${member.name}：${item?.name ?? (member.blankWord || "未入力")}${changeOn(member, date) ? `、${movesText(changeOn(member, date))}` : ""}。押すとその日のみんなの予定`}
               aria-pressed={picked}
               className={cx(dayRows.cellButton, told.slide)}
               onClick={() => {
@@ -442,7 +442,7 @@ export function DayRow({
                 </span>
               ) : (
                 <span className={dayRows.empty}>
-                  {withNames ? "未入力" : "・"}
+                  {member.blankWord ?? (withNames ? "未入力" : "・")}
                 </span>
               )}
             </button>
