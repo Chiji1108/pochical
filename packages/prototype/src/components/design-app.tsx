@@ -1,5 +1,11 @@
 import { useRef, useState } from "react";
 
+import {
+  newCalendar,
+  OWN_CALENDAR,
+  sampleCalendars,
+} from "../lib/design-calendars";
+import type { AddedCalendar } from "../lib/design-calendars";
 import { AppFeaturesContext, everyFeature } from "../lib/design-features";
 import type { AppFeatures } from "../lib/design-features";
 import {
@@ -10,11 +16,20 @@ import {
   presetPatterns,
 } from "../lib/design-patterns";
 import type { PatternBook } from "../lib/design-patterns";
-import { useShownDays, useUser } from "../lib/design-user-store";
+import {
+  UserStoreContext,
+  useShownDays,
+  useUser,
+} from "../lib/design-user-store";
 import type { DesignVariants } from "../lib/design-variants";
 import { useWorkChanges } from "../lib/design-work-changes";
 import { DesignCalendar } from "./design-calendar";
 import type { Entering } from "./design-calendar";
+import {
+  AddCalendarSheet,
+  CalendarSwitch,
+  SideBySide,
+} from "./design-calendars";
 import { DesignGroup } from "./design-group";
 import type { GroupStart } from "./design-group";
 import { JoinScreen } from "./design-group-join";
@@ -26,6 +41,22 @@ import type { Tab } from "./design-tab-bar";
 import { useThemeStyle } from "./design-theme";
 import { PhoneToasts, ToastContext, usePhoneToaster } from "./design-toast";
 import { SettingsLists } from "./design-ui";
+
+// An added calendar on the calendar tab: its own days and patterns, read
+// from the store around it, entered as the person's own are.
+function AddedCalendarScreen(
+  props: Omit<Parameters<typeof DesignCalendar>[0], "schedule">
+) {
+  const schedule = useShownDays(props.month);
+  const patterns = useUser((state) => state.patterns);
+  return (
+    <PatternsContext value={{ ...presetPatterns, ...bookOf(patterns) }}>
+      <OwnPatternsContext value={patternsInUse(patterns)}>
+        <DesignCalendar {...props} schedule={schedule} />
+      </OwnPatternsContext>
+    </PatternsContext>
+  );
+}
 
 // One person's phone. Their data comes from the nearest UserStoreContext,
 // so two phones under one store show the same person.
@@ -99,6 +130,40 @@ export function DesignApp({
   // The person's own patterns, over the ready-made ones that templates
   // and samples name.
   const book: PatternBook = { ...presetPatterns, ...bookOf(ownPatterns) };
+  // Trying several calendars (#1314), where the app offers more than the
+  // calendar: the one shown, the person's own unless they picked another.
+  const [calendars, setCalendars] = useState(() =>
+    sampleCalendars(new Date(2026, initialMonth, 1))
+  );
+  const [calendarId, setCalendarId] = useState(OWN_CALENDAR);
+  const [sideBySide, setSideBySide] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const added = calendars.find((calendar) => calendar.id === calendarId);
+  const switcher = features.has("group") ? (
+    <CalendarSwitch
+      calendars={calendars}
+      current={calendarId}
+      onAdd={() => {
+        setAdding(true);
+      }}
+      onPick={setCalendarId}
+      onSideBySide={() => {
+        setSideBySide(true);
+      }}
+      profile={profile}
+    />
+  ) : undefined;
+  const calendarProps = {
+    calendarAccess: variants.calendarAccess,
+    covered: joining || sideBySide,
+    initialDay,
+    initialEditing,
+    month,
+    onMonth: setMonth,
+    onTab: setTab,
+    shown: tab === "calendar",
+    switcher,
+  };
   return (
     <AppFeaturesContext value={features}>
       <PatternsContext value={book}>
@@ -151,19 +216,46 @@ export function DesignApp({
                     />
                   </SettingsLists>
                 )}
-                <DesignCalendar
-                  calendarAccess={variants.calendarAccess}
-                  covered={joining}
-                  entering={entering}
-                  initialCalendarAdd={initialCalendarAdd}
-                  initialDay={initialDay}
-                  initialDetail={initialDetail}
-                  initialEditing={initialEditing}
-                  month={month}
-                  onMonth={setMonth}
-                  onTab={setTab}
-                  schedule={schedule}
-                  shown={tab === "calendar"}
+                {added ? (
+                  <UserStoreContext key={added.id} value={added.store}>
+                    <AddedCalendarScreen {...calendarProps} />
+                  </UserStoreContext>
+                ) : (
+                  <DesignCalendar
+                    {...calendarProps}
+                    entering={entering}
+                    initialCalendarAdd={initialCalendarAdd}
+                    initialDetail={initialDetail}
+                    key={OWN_CALENDAR}
+                    schedule={schedule}
+                  />
+                )}
+                {sideBySide && tab === "calendar" && (
+                  <SideBySide
+                    calendars={calendars}
+                    month={month}
+                    onClose={() => {
+                      setSideBySide(false);
+                    }}
+                    patterns={ownPatterns}
+                    profile={profile}
+                    schedule={schedule}
+                  />
+                )}
+                <AddCalendarSheet
+                  onAdd={(name, kind) => {
+                    const calendar: AddedCalendar = newCalendar(
+                      `added-${calendars.length}`,
+                      name,
+                      kind
+                    );
+                    setCalendars([...calendars, calendar]);
+                    setCalendarId(calendar.id);
+                    setAdding(false);
+                    toast(`「${name}」を追加しました`);
+                  }}
+                  onOpenChange={setAdding}
+                  open={adding}
                 />
                 <PhoneToasts toaster={toaster} />
               </Phone>

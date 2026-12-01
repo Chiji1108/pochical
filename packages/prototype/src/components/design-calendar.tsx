@@ -2,6 +2,7 @@ import { css, cva } from "@pochical/styled-system/css";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { motion, useMotionValue } from "motion/react";
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 
 import {
   addDays,
@@ -84,7 +85,11 @@ export function DesignCalendar({
   covered,
   onTab,
   calendarAccess = "granted",
+  switcher,
 }: {
+  // Which calendar is shown, over the month's heading, where there are
+  // several (#1314).
+  switcher?: ReactNode;
   // How 端末カレンダーに追加 goes, as the demo picks.
   calendarAccess?: CalendarAccess;
   // Entering told from outside; without it, the person's own.
@@ -356,6 +361,7 @@ export function DesignCalendar({
         hidden={!tabShown || imagePreview || covered}
       >
         {surprise.layer}
+        {switcher}
         <div className={heading.bar}>
           <MonthHeading
             beside={besideMonths}
