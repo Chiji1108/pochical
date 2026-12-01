@@ -1,5 +1,5 @@
 import { css, cva } from "@pochical/styled-system/css";
-import { Check, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useEffect, useReducer, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -11,11 +11,10 @@ import { memberPatternOf, meFrom } from "../lib/design-group-data";
 import type { Group, Member, Profile } from "../lib/design-group-data";
 import type { Pattern } from "../lib/design-patterns";
 import { PhotoAvatar } from "./design-group-parts";
-import { MemberTable } from "./design-group-shifts-weeks";
+import { DayRow, DayRowsTable, densityOf } from "./design-group-shifts-days";
 import { inlineMonthTitle } from "./design-month-name";
 import { Sheet, SheetHeading } from "./design-sheet";
 import { OptionCard, Screen, ScreenScroll, optionList } from "./design-ui";
-import { useWeek } from "./design-week";
 
 // Trying several calendars (#1314): which one the calendar tab shows, the
 // person's own calendars side by side, and adding one.
@@ -33,27 +32,15 @@ const styles = {
     placeItems: "center",
     width: "36px",
   }),
-  check: css({
-    bg: "accent.fill",
-    borderRadius: "full",
-    bottom: "-2px",
-    color: "accent.onFill",
-    display: "grid",
-    height: "14px",
-    placeItems: "center",
-    position: "absolute",
-    right: "-4px",
-    width: "14px",
-  }),
-  // A calendar picked: filled, with a check over its face, as TimeTree's
-  // and Google Calendar's chips show the calendars in sight.
+  // Picked, framed in the accent; not, a quiet gray, as TimeTree's chips
+  // set the calendars in sight apart from the rest.
   chip: cva({
     base: {
       alignItems: "center",
-      bg: "transparent",
-      border: "1px solid token(colors.separator)",
+      bg: "background.secondary",
+      border: "1.5px solid transparent",
       borderRadius: "full",
-      color: "text.primary",
+      color: "text.secondary",
       display: "flex",
       flexShrink: 0,
       fontSize: "14px",
@@ -66,12 +53,12 @@ const styles = {
         true: {
           bg: "accent.container",
           borderColor: "accent.default",
+          color: "text.primary",
           fontWeight: 600,
         },
       },
     },
   }),
-  // In sight while entering too, so a day is never put in the wrong one.
   chips: css({
     "&::-webkit-scrollbar": { display: "none" },
     border: 0,
@@ -83,7 +70,6 @@ const styles = {
     overflowX: "auto",
     padding: "0 8px 12px",
   }),
-  face: css({ position: "relative" }),
   field: css({
     bg: "background.secondary",
     border: 0,
@@ -134,23 +120,16 @@ export function CalendarChips({
             }}
             type="button"
           >
-            <span className={styles.face}>
-              {id === OWN_CALENDAR ? (
-                <PhotoAvatar
-                  me
-                  name={profile.name}
-                  photo={profile.photo}
-                  size={28}
-                />
-              ) : (
-                <PhotoAvatar name={name} size={28} />
-              )}
-              {on && (
-                <span aria-hidden="true" className={styles.check}>
-                  <Check size={10} strokeWidth={3} />
-                </span>
-              )}
-            </span>
+            {id === OWN_CALENDAR ? (
+              <PhotoAvatar
+                me
+                name={profile.name}
+                photo={profile.photo}
+                size={28}
+              />
+            ) : (
+              <PhotoAvatar name={name} size={28} />
+            )}
             {name}
           </button>
         );
@@ -191,8 +170,8 @@ function memberOf(calendar: AddedCalendar): Member {
   };
 }
 
-// More than one calendar picked: the month's days with a row for each, as
-// the group's table draws its members, the person's own shifts first.
+// More than one calendar picked: a row a day and a column a calendar, as
+// the group's 一覧 draws its members, the person's own shifts first.
 export function SideBySide({
   calendars,
   picked,
@@ -211,7 +190,6 @@ export function SideBySide({
   chips: ReactNode;
 }) {
   useFollow(calendars);
-  const { monthDates } = useWeek();
   const mine = { ...meFrom(schedule, patterns, profile.photo), name: OWN_NAME };
   const rows = [
     ...(picked.includes(OWN_CALENDAR) ? [mine] : []),
@@ -225,6 +203,12 @@ export function SideBySide({
     members: rows,
     name: "並べて見る",
   };
+  const density = densityOf(rows.length);
+  const last = new Date(month.getFullYear(), month.getMonth() + 1, 0);
+  const days = Array.from(
+    { length: last.getDate() },
+    (_, index) => new Date(month.getFullYear(), month.getMonth(), index + 1)
+  );
   return (
     <Screen>
       <h3 className={styles.heading}>
@@ -232,7 +216,21 @@ export function SideBySide({
       </h3>
       {chips}
       <ScreenScroll>
-        <MemberTable dates={monthDates(month)} group={table} month={month} />
+        <DayRowsTable
+          body={days.map((date) => (
+            <DayRow
+              date={date}
+              key={dateKey(date)}
+              members={rows}
+              onPick={() => undefined}
+              picked={false}
+              scrolls={density === "scroll"}
+              withNames={density === "names"}
+            />
+          ))}
+          group={table}
+          onMember={() => undefined}
+        />
       </ScreenScroll>
     </Screen>
   );
