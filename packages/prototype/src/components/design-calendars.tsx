@@ -1,6 +1,7 @@
-import { css } from "@pochical/styled-system/css";
-import { CalendarPlus, Rows3 } from "lucide-react";
+import { css, cva } from "@pochical/styled-system/css";
+import { Check, Plus } from "lucide-react";
 import { useEffect, useReducer, useState } from "react";
+import type { ReactNode } from "react";
 
 import { OWN_CALENDAR } from "../lib/design-calendars";
 import type { AddedCalendar, CalendarKind } from "../lib/design-calendars";
@@ -11,13 +12,6 @@ import type { Group, Member, Profile } from "../lib/design-group-data";
 import type { Pattern } from "../lib/design-patterns";
 import { PhotoAvatar } from "./design-group-parts";
 import { MemberTable } from "./design-group-shifts-weeks";
-import { PageHeader } from "./design-header";
-import {
-  MenuItem,
-  MenuPicker,
-  MenuSeparator,
-  PullDownMenu,
-} from "./design-menu";
 import { Sheet, SheetHeading } from "./design-sheet";
 import { OptionCard, Screen, ScreenScroll, optionList } from "./design-ui";
 import { useWeek } from "./design-week";
@@ -26,6 +20,69 @@ import { useWeek } from "./design-week";
 // person's own calendars side by side, and adding one.
 
 const styles = {
+  add: css({
+    alignItems: "center",
+    bg: "transparent",
+    border: "1px dashed token(colors.separator)",
+    borderRadius: "full",
+    color: "text.secondary",
+    display: "grid",
+    flexShrink: 0,
+    height: "36px",
+    placeItems: "center",
+    width: "36px",
+  }),
+  check: css({
+    bg: "accent.default",
+    borderRadius: "full",
+    bottom: "-2px",
+    color: "white",
+    display: "grid",
+    height: "14px",
+    placeItems: "center",
+    position: "absolute",
+    right: "-4px",
+    width: "14px",
+  }),
+  // A calendar picked: filled, with a check over its face, as TimeTree's
+  // and Google Calendar's chips show the calendars in sight.
+  chip: cva({
+    base: {
+      alignItems: "center",
+      bg: "transparent",
+      border: "1px solid token(colors.separator)",
+      borderRadius: "full",
+      color: "text.primary",
+      display: "flex",
+      flexShrink: 0,
+      fontSize: "14px",
+      gap: "8px",
+      height: "36px",
+      padding: "0 12px 0 4px",
+    },
+    variants: {
+      picked: {
+        true: {
+          bg: "accent.subtle",
+          borderColor: "accent.default",
+          fontWeight: 600,
+        },
+      },
+    },
+  }),
+  // In sight while entering too, so a day is never put in the wrong one.
+  chips: css({
+    "&::-webkit-scrollbar": { display: "none" },
+    border: 0,
+    display: "flex",
+    flexShrink: 0,
+    gap: "8px",
+    margin: 0,
+    minWidth: 0,
+    overflowX: "auto",
+    padding: "0 8px 12px",
+  }),
+  face: css({ position: "relative" }),
   field: css({
     bg: "background.secondary",
     border: 0,
@@ -35,88 +92,84 @@ const styles = {
     width: "100%",
   }),
   form: css({ display: "flex", flexDirection: "column", gap: "16px" }),
-  label: css({ alignItems: "center", display: "flex", gap: "8px" }),
+  heading: css({
+    alignItems: "baseline",
+    display: "flex",
+    gap: "4px",
+    padding: "0 8px 12px",
+  }),
+  month: css({ fontSize: "34px", fontWeight: 400, lineHeight: 1 }),
   note: css({ color: "text.secondary", fontSize: "13px" }),
-  // Another calendar than the person's own: said in the accent, so the
-  // screen reads as not theirs at a glance.
-  other: css({ color: "accent.default", fontWeight: 600 }),
-  // Over the month's heading, where the calendar shown is named: in sight
-  // while entering too, so a day is never put in the wrong one.
-  switch: css({ display: "flex", padding: "0 8px 4px" }),
+  year: css({ color: "text.secondary", fontSize: "13px" }),
 };
 
-const OWN_NAME = "自分のシフト";
+export const OWN_NAME = "自分のシフト";
 
 function nameOf(calendars: AddedCalendar[], id: string) {
   return calendars.find((calendar) => calendar.id === id)?.name ?? OWN_NAME;
 }
 
-export function CalendarSwitch({
+// The calendars as chips under the month's heading, each on or off: one
+// on shows its month, more than one lays them out side by side.
+export function CalendarChips({
   calendars,
-  current,
+  picked,
   profile,
-  onPick,
-  onSideBySide,
+  onToggle,
   onAdd,
 }: {
   calendars: AddedCalendar[];
-  current: string;
+  picked: readonly string[];
   profile: Profile;
-  onPick: (id: string) => void;
-  onSideBySide: () => void;
+  onToggle: (id: string) => void;
   onAdd: () => void;
 }) {
-  const own = current === OWN_CALENDAR;
-  const name = nameOf(calendars, current);
-  const avatar = (id: string, size = 22) =>
-    id === OWN_CALENDAR ? (
-      <PhotoAvatar me name={profile.name} photo={profile.photo} size={size} />
-    ) : (
-      <PhotoAvatar name={nameOf(calendars, id)} size={size} />
-    );
+  const ids = [OWN_CALENDAR, ...calendars.map((calendar) => calendar.id)];
   return (
-    <div className={styles.switch}>
-      <PullDownMenu
-        label={
-          <span className={styles.label}>
-            {avatar(current)}
-            <span className={own ? undefined : styles.other}>{name}</span>
-          </span>
-        }
+    <fieldset aria-label="表示するカレンダー" className={styles.chips}>
+      {ids.map((id) => {
+        const on = picked.includes(id);
+        const name = nameOf(calendars, id);
+        return (
+          <button
+            aria-pressed={on}
+            className={styles.chip({ picked: on })}
+            key={id}
+            onClick={() => {
+              onToggle(id);
+            }}
+            type="button"
+          >
+            <span className={styles.face}>
+              {id === OWN_CALENDAR ? (
+                <PhotoAvatar
+                  me
+                  name={profile.name}
+                  photo={profile.photo}
+                  size={28}
+                />
+              ) : (
+                <PhotoAvatar name={name} size={28} />
+              )}
+              {on && (
+                <span aria-hidden="true" className={styles.check}>
+                  <Check size={10} strokeWidth={3} />
+                </span>
+              )}
+            </span>
+            {name}
+          </button>
+        );
+      })}
+      <button
+        aria-label="カレンダーを追加"
+        className={styles.add}
+        onClick={onAdd}
+        type="button"
       >
-        <MenuPicker
-          onValueChange={onPick}
-          options={[
-            {
-              icon: avatar(OWN_CALENDAR, 20),
-              label: OWN_NAME,
-              value: OWN_CALENDAR,
-            },
-            ...calendars.map((calendar) => ({
-              icon: avatar(calendar.id, 20),
-              label: calendar.name,
-              value: calendar.id,
-            })),
-          ]}
-          value={current}
-        />
-        <MenuSeparator />
-        <MenuItem
-          icon={<Rows3 size={18} />}
-          onSelect={onSideBySide}
-          value="side"
-        >
-          並べて見る
-        </MenuItem>
-        <MenuItem
-          icon={<CalendarPlus size={18} />}
-          onSelect={onAdd}
-          value="add"
-        >
-          カレンダーを追加
-        </MenuItem>
-      </PullDownMenu>
-    </div>
+        <Plus size={18} />
+      </button>
+    </fieldset>
   );
 }
 
@@ -144,35 +197,48 @@ function memberOf(calendar: AddedCalendar): Member {
   };
 }
 
-// 並べて見る: the person's calendars as the group's table draws its
-// members, a row each under the dates, their own shifts first.
+// More than one calendar picked: the month's days with a row for each, as
+// the group's table draws its members, the person's own shifts first.
 export function SideBySide({
   calendars,
+  picked,
   month,
   schedule,
   patterns,
   profile,
-  onClose,
+  chips,
 }: {
   calendars: AddedCalendar[];
+  picked: readonly string[];
   month: Date;
   schedule: Schedule;
   patterns: Pattern[];
   profile: Profile;
-  onClose: () => void;
+  chips: ReactNode;
 }) {
   useFollow(calendars);
   const { monthDates } = useWeek();
   const mine = { ...meFrom(schedule, patterns, profile.photo), name: OWN_NAME };
+  const rows = [
+    ...(picked.includes(OWN_CALENDAR) ? [mine] : []),
+    ...calendars
+      .filter((calendar) => picked.includes(calendar.id))
+      .map(memberOf),
+  ];
   const table: Group = {
     id: "side-by-side",
     mark: { emoji: "📅", kind: "emoji" },
-    members: [mine, ...calendars.map(memberOf)],
+    members: rows,
     name: "並べて見る",
   };
   return (
     <Screen>
-      <PageHeader back="カレンダー" onBack={onClose} title="並べて見る" />
+      <div className={styles.heading}>
+        <span className={styles.year}>{month.getFullYear()}</span>
+        <span className={styles.month}>{month.getMonth() + 1}</span>
+        <span>月</span>
+      </div>
+      {chips}
       <ScreenScroll>
         <MemberTable dates={monthDates(month)} group={table} month={month} />
       </ScreenScroll>

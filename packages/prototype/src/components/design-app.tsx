@@ -27,7 +27,7 @@ import { DesignCalendar } from "./design-calendar";
 import type { Entering } from "./design-calendar";
 import {
   AddCalendarSheet,
-  CalendarSwitch,
+  CalendarChips,
   SideBySide,
 } from "./design-calendars";
 import { DesignGroup } from "./design-group";
@@ -135,21 +135,27 @@ export function DesignApp({
   const [calendars, setCalendars] = useState(() =>
     sampleCalendars(new Date(2026, initialMonth, 1))
   );
-  const [calendarId, setCalendarId] = useState(OWN_CALENDAR);
-  const [sideBySide, setSideBySide] = useState(false);
+  // The calendars picked among the chips: one shows its month, more lay
+  // them out side by side. Never none: the last one stays on.
+  const [picked, setPicked] = useState<string[]>([OWN_CALENDAR]);
   const [adding, setAdding] = useState(false);
-  const added = calendars.find((calendar) => calendar.id === calendarId);
+  const sideBySide = picked.length > 1;
+  const added = calendars.find((calendar) => calendar.id === picked[0]);
   const switcher = features.has("group") ? (
-    <CalendarSwitch
+    <CalendarChips
       calendars={calendars}
-      current={calendarId}
       onAdd={() => {
         setAdding(true);
       }}
-      onPick={setCalendarId}
-      onSideBySide={() => {
-        setSideBySide(true);
+      onToggle={(id) => {
+        setPicked((now) => {
+          if (!now.includes(id)) {
+            return [...now, id];
+          }
+          return now.length === 1 ? now : now.filter((one) => one !== id);
+        });
       }}
+      picked={picked}
       profile={profile}
     />
   ) : undefined;
@@ -233,11 +239,10 @@ export function DesignApp({
                 {sideBySide && tab === "calendar" && (
                   <SideBySide
                     calendars={calendars}
+                    chips={switcher}
                     month={month}
-                    onClose={() => {
-                      setSideBySide(false);
-                    }}
                     patterns={ownPatterns}
+                    picked={picked}
                     profile={profile}
                     schedule={schedule}
                   />
@@ -250,7 +255,7 @@ export function DesignApp({
                       kind
                     );
                     setCalendars([...calendars, calendar]);
-                    setCalendarId(calendar.id);
+                    setPicked([calendar.id]);
                     setAdding(false);
                     toast(`「${name}」を追加しました`);
                   }}
