@@ -34,10 +34,10 @@ const styles = {
     width: "36px",
   }),
   check: css({
-    bg: "accent.default",
+    bg: "accent.fill",
     borderRadius: "full",
     bottom: "-2px",
-    color: "white",
+    color: "accent.onFill",
     display: "grid",
     height: "14px",
     placeItems: "center",
@@ -64,7 +64,7 @@ const styles = {
     variants: {
       picked: {
         true: {
-          bg: "accent.subtle",
+          bg: "accent.container",
           borderColor: "accent.default",
           fontWeight: 600,
         },
