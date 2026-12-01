@@ -5,13 +5,14 @@ import type { ReactNode } from "react";
 
 import { OWN_CALENDAR } from "../lib/design-calendars";
 import type { AddedCalendar, CalendarKind } from "../lib/design-calendars";
-import { dateKey } from "../lib/design-days";
+import { dateKey, formatYearMonth } from "../lib/design-days";
 import type { Schedule } from "../lib/design-days";
 import { memberPatternOf, meFrom } from "../lib/design-group-data";
 import type { Group, Member, Profile } from "../lib/design-group-data";
 import type { Pattern } from "../lib/design-patterns";
 import { PhotoAvatar } from "./design-group-parts";
 import { MemberTable } from "./design-group-shifts-weeks";
+import { inlineMonthTitle } from "./design-month-name";
 import { Sheet, SheetHeading } from "./design-sheet";
 import { OptionCard, Screen, ScreenScroll, optionList } from "./design-ui";
 import { useWeek } from "./design-week";
@@ -92,15 +93,8 @@ const styles = {
     width: "100%",
   }),
   form: css({ display: "flex", flexDirection: "column", gap: "16px" }),
-  heading: css({
-    alignItems: "baseline",
-    display: "flex",
-    gap: "4px",
-    padding: "0 8px 12px",
-  }),
-  month: css({ fontSize: "34px", fontWeight: 400, lineHeight: 1 }),
+  heading: css({ margin: 0, padding: "8px 8px 12px" }),
   note: css({ color: "text.secondary", fontSize: "13px" }),
-  year: css({ color: "text.secondary", fontSize: "13px" }),
 };
 
 export const OWN_NAME = "自分のシフト";
@@ -233,11 +227,9 @@ export function SideBySide({
   };
   return (
     <Screen>
-      <div className={styles.heading}>
-        <span className={styles.year}>{month.getFullYear()}</span>
-        <span className={styles.month}>{month.getMonth() + 1}</span>
-        <span>月</span>
-      </div>
+      <h3 className={styles.heading}>
+        <span className={inlineMonthTitle}>{formatYearMonth(month)}</span>
+      </h3>
       {chips}
       <ScreenScroll>
         <MemberTable dates={monthDates(month)} group={table} month={month} />

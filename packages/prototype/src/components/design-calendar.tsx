@@ -364,6 +364,7 @@ export function DesignCalendar({
         <div className={heading.bar}>
           <MonthHeading
             beside={besideMonths}
+            inline={switcher !== undefined}
             mode={headingMode}
             month={month}
             onPick={goToMonth}

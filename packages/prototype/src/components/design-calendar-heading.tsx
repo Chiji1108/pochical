@@ -177,7 +177,10 @@ export function MonthHeading({
   progress,
   swiped,
   beside,
+  inline = false,
 }: {
+  // On one line, as a navigation bar's title (#1314).
+  inline?: boolean;
   month: Date;
   // A シフトの期間's page, named by its days rather than its month.
   period?: Period;
@@ -194,6 +197,7 @@ export function MonthHeading({
   const name = (
     <MonthName
       beside={beside}
+      inline={inline}
       month={month}
       period={period}
       progress={progress}
