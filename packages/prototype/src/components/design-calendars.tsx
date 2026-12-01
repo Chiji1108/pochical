@@ -31,7 +31,7 @@ const styles = {
     border: 0,
     borderRadius: "lg",
     fontSize: "17px",
-    padding: "12px 14px",
+    padding: "12px 16px",
     width: "100%",
   }),
   form: css({ display: "flex", flexDirection: "column", gap: "16px" }),
