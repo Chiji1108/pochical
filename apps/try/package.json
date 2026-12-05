@@ -29,7 +29,7 @@
     "@types/react-dom": "^19.2.0",
     "@vite-pwa/assets-generator": "^2.0.0",
     "playwright-core": "catalog:",
-    "sharp": "0.35.5",
+    "sharp": "0.35.6",
     "tsx": "catalog:",
     "typescript": "~7.0.2",
     "vite": "^8.0.0",
