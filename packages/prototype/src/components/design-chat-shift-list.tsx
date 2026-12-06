@@ -10,7 +10,7 @@ import { Avatar } from "./design-group-parts";
 import { people } from "./design-group-shifts-parts";
 import { PageHeader } from "./design-header";
 import { List, listRow } from "./design-list";
-import { Screen } from "./design-ui";
+import { Screen, Section } from "./design-ui";
 
 // The group chat's shifts changed alone (#1316), as its 写真 lists its
 // photos: from the chat's ⋯, the members' lines of shifts changed, a row
@@ -33,6 +33,7 @@ const list = {
     justifyContent: "center",
     textStyle: "body",
   }),
+  days: css({ display: "flex", flexDirection: "column", gap: "24px" }),
   header: css({ paddingBottom: "16px" }),
   // A day changed a line, as its notification says them.
   lines: css({
@@ -51,6 +52,22 @@ const list = {
   }),
   when: css({ alignSelf: "flex-start", flexShrink: 0 }),
 };
+
+// The lines under the day they were written, as the chat itself parts
+// its days, the latest day first.
+function daysOf(messages: Message[]) {
+  const days: { day: string; messages: Message[] }[] = [];
+  for (const message of messages) {
+    const day = message.when ?? "";
+    const last = days.at(-1);
+    if (last?.day === day) {
+      last.messages.push(message);
+    } else {
+      days.push({ day, messages: [message] });
+    }
+  }
+  return days;
+}
 
 export function ChatShiftList({
   messages,
@@ -121,44 +138,56 @@ export function ChatShiftList({
         </div>
       ) : (
         <div className={list.scroll}>
-          <List aria-label="シフトの変更">
-            {lines.map((message) => {
-              const member = members.find((item) => item.id === message.from);
-              if (
-                message.content.kind !== "shifts" ||
-                message.id === undefined
-              ) {
-                return null;
-              }
-              const { id } = message;
-              const { what, lines: days } = shiftChangeLines(
-                message.content.changes
-              );
-              return (
-                <button
-                  aria-label={`${member?.name ?? ""}のシフトの変更、${message.when ?? ""} ${message.time}。押すとチャットのその位置`}
-                  className={cx(listRow.twoLine, listRow.pressable, list.row)}
-                  data-list-row=""
-                  key={id}
-                  onClick={() => {
-                    onJump(id);
-                  }}
-                  type="button"
-                >
-                  {member && <Avatar member={member} size={28} />}
-                  <span className={chatRow.text}>
-                    <span className={chatRow.name}>{member?.name}</span>
-                    <small className={list.lines}>
-                      {days.length > 0 ? days.join("\n") : what}
-                    </small>
-                  </span>
-                  <small className={cx(chatRow.time, list.when)}>
-                    {message.when} {message.time}
-                  </small>
-                </button>
-              );
-            })}
-          </List>
+          <div className={list.days}>
+            {daysOf(lines).map(({ day, messages: ofDay }) => (
+              <Section key={day} title={day}>
+                <List>
+                  {ofDay.map((message) => {
+                    const member = members.find(
+                      (item) => item.id === message.from
+                    );
+                    if (
+                      message.content.kind !== "shifts" ||
+                      message.id === undefined
+                    ) {
+                      return null;
+                    }
+                    const { id } = message;
+                    const { what, lines: days } = shiftChangeLines(
+                      message.content.changes
+                    );
+                    return (
+                      <button
+                        aria-label={`${member?.name ?? ""}のシフトの変更、${day} ${message.time}。押すとチャットのその位置`}
+                        className={cx(
+                          listRow.twoLine,
+                          listRow.pressable,
+                          list.row
+                        )}
+                        data-list-row=""
+                        key={id}
+                        onClick={() => {
+                          onJump(id);
+                        }}
+                        type="button"
+                      >
+                        {member && <Avatar member={member} size={28} />}
+                        <span className={chatRow.text}>
+                          <span className={chatRow.name}>{member?.name}</span>
+                          <small className={list.lines}>
+                            {days.length > 0 ? days.join("\n") : what}
+                          </small>
+                        </span>
+                        <small className={cx(chatRow.time, list.when)}>
+                          {message.time}
+                        </small>
+                      </button>
+                    );
+                  })}
+                </List>
+              </Section>
+            ))}
+          </div>
         </div>
       )}
     </Screen>

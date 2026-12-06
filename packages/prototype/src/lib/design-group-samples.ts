@@ -420,6 +420,19 @@ export const sampleChats: Record<string, Chat> = {
         time: "19:10",
         when: "昨日",
       },
+      // ゆうき taking a day of October off this morning.
+      {
+        content: {
+          changes: [
+            { after: "休み", before: "出勤", date: new Date(2026, 9, 3) },
+          ],
+          kind: "shifts",
+        },
+        from: "yuki",
+        id: "f1s",
+        time: "9:15",
+        when: "今日",
+      },
       // An invitation whose link was remade since, so it no longer works.
       {
         content: {
