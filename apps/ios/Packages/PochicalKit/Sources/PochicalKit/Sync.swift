@@ -221,6 +221,13 @@ extension Pochical_V1_ClientFrame {
       edit.opID = opID
       edit.value = value
       preferenceEdits.edits.append(edit)
+    case .entryFinished(let finished):
+      // One a frame, after the edits before it in frames of their own.
+      guard kind == nil else { return false }
+      var edit = Pochical_V1_EntryFinishedEdit()
+      edit.opID = opID
+      edit.finished = finished
+      entryFinished = edit
     case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
@@ -237,6 +244,7 @@ extension Pochical_V1_ClientFrame {
     case .repeatOrdersEdits(let edits): edits.edits.count
     case .coworkerEdits(let edits): edits.edits.count
     case .preferenceEdits(let edits): edits.edits.count
+    case .entryFinished: 1
     case .hello, .ping, .chatEdits, .chatPageRequest, .chatPhotosRequest, .typing, nil: 0
     }
   }
@@ -256,7 +264,7 @@ extension Pochical_V1_Change {
     case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
-      .chatLine, .readMark, nil:
+      .chatLine, .readMark, .entryFinished, nil:
       nil
     }
   }
@@ -274,7 +282,7 @@ extension Pochical_V1_Change {
     case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
-      .chatLine, .readMark, nil:
+      .chatLine, .readMark, .entryFinished, nil:
       break
     }
   }

@@ -7,10 +7,11 @@ extension OwnValues {
   /// Enters `shift` on `day` as ポチポチ入力 does (spec/shift-patterns.md,
   /// The next day), or clears the day for nil, keeping only what differs
   /// from the repeating orders as the person's own. `now` is the device's
-  /// time in milliseconds.
+  /// time in milliseconds. True when a day changed.
+  @discardableResult
   public static func enter(
     _ shift: PatternID?, on day: Day, now: Int64, in db: Database
-  ) throws {
+  ) throws -> Bool {
     let next = day.adding(days: 1)
     let calendar = try OwnCalendar(db, days: day...next)
     let shown = calendar.shown(from: day, through: next)
@@ -19,36 +20,45 @@ extension OwnValues {
     for changed in [day, next] where entered[changed] != shown[changed] {
       edits[changed] = entered[changed]
     }
-    try setShown(edits, calendar: calendar, now: now, in: db)
+    return try setShown(edits, calendar: calendar, now: now, in: db)
   }
 
   /// Puts `shift` on each of `days`, as filling the blanks 完了 asks about
-  /// does (spec/shift-patterns.md, Blanks when entering ends).
+  /// does (spec/shift-patterns.md, Blanks when entering ends). True when a
+  /// day changed.
+  @discardableResult
   public static func fill(_ days: [Day], with shift: PatternID, now: Int64, in db: Database)
-    throws
+    throws -> Bool
   {
     guard let first = days.min(), let last = days.max() else {
-      return
+      return false
     }
     let calendar = try OwnCalendar(db, days: first...last)
     let edits = Dictionary(
       days.map { ($0, Optional(DayEntry(shift: shift))) }, uniquingKeysWith: { _, new in new })
-    try setShown(edits, calendar: calendar, now: now, in: db)
+    return try setShown(edits, calendar: calendar, now: now, in: db)
   }
 
   /// Sets a day to show `entry`, or nothing, as its detail changes it.
-  public static func set(_ day: Day, to entry: DayEntry?, now: Int64, in db: Database) throws {
+  /// True when it changed.
+  @discardableResult
+  public static func set(_ day: Day, to entry: DayEntry?, now: Int64, in db: Database) throws
+    -> Bool
+  {
     let calendar = try OwnCalendar(db, days: day...day)
-    try setShown([day: entry], calendar: calendar, now: now, in: db)
+    return try setShown([day: entry], calendar: calendar, now: now, in: db)
   }
 
   /// Sets a day's memo, whether it has a shift or not; "" clears it
   /// (spec/shift-patterns.md, A day's memo). One the server would refuse
-  /// is not kept (`Unfit`).
-  public static func setNote(_ day: Day, to note: String, now: Int64, in db: Database) throws {
+  /// is not kept (`Unfit`). True when it changed.
+  @discardableResult
+  public static func setNote(_ day: Day, to note: String, now: Int64, in db: Database) throws
+    -> Bool
+  {
     let stored = try DayRow.find(day.key).fetchOne(db)?.note
     let kept = note.isEmpty ? nil : note
-    guard kept != stored else { return }
+    guard kept != stored else { return false }
     guard fitsDayField(.note, kept) else { throw Unfit() }
     var dayValue = Pochical_V1_DayValue()
     dayValue.date = day.key
@@ -60,6 +70,7 @@ extension OwnValues {
     var change = Pochical_V1_Change()
     change.day = dayValue
     try edit(change, opID: UUID().uuidString.lowercased(), in: db)
+    return true
   }
 
   /// Adds a person to 一緒に働く人, at the end of the list, and gives back
@@ -88,12 +99,12 @@ extension OwnValues {
 
   /// Makes the days in `edits` show what they say, as edits of the fields
   /// whose own values change. A field the server would refuse keeps
-  /// every day as it was (`Unfit`).
+  /// every day as it was (`Unfit`). True when a day changed.
   private static func setShown(
     _ edits: [Day: DayEntry?], calendar: OwnCalendar, now: Int64, in db: Database
-  ) throws {
+  ) throws -> Bool {
     guard let first = edits.keys.min(), let last = edits.keys.max() else {
-      return
+      return false
     }
     let own = calendar.own
     let planned = calendar.planned(from: first, through: last)
@@ -114,6 +125,7 @@ extension OwnValues {
       change.day = dayValue
       try edit(change, opID: UUID().uuidString.lowercased(), in: db)
     }
+    return !changes.isEmpty
   }
 
   /// The clock of a local edit (spec/sync-protocol.md, HLC), from the

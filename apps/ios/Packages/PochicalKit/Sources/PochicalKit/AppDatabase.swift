@@ -112,6 +112,7 @@ var migrator: DatabaseMigrator {
   migrator.registerPreferences()
   migrator.registerChatDrafts()
   migrator.registerStickers()
+  migrator.registerShiftsWhenMuted()
   // A new step goes here.
   return migrator
 }

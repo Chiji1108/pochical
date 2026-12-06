@@ -54,7 +54,7 @@ public struct ChatLineRow: Hashable, Sendable, Identifiable {
   public func writer(for me: String) -> LineWriter {
     switch content {
     case .notice, .hidden: .app
-    case .words, .photos, .sticker, .days, .poll, .unsent, .unknown:
+    case .words, .photos, .sticker, .days, .poll, .shifts, .unsent, .unknown:
       authorID == me ? .me : .others
     }
   }
@@ -943,15 +943,22 @@ public func unreadCount(_ lines: [(seq: Int64, writer: LineWriter)], read: Int64
   lines.count { $0.seq > read && $0.writer == .others }
 }
 
-/// How many of a chat's unread lines count, as what notifies, from their
-/// words: `notifyingCount` with those mentioning `me` as its mentions
-/// (spec/vectors/unread.json).
+/// How many of a chat's unread lines count, as what notifies:
+/// `notifyingCount` with those whose words mention `me` as its mentions,
+/// and the members' shifts changed as its shifts (spec/vectors/unread.json).
 public func notifyingUnread(
-  _ unread: [String], muted: Bool, mentionsWhenMuted: Bool, me: String
+  _ unread: [LineContent], muted: Bool, notifications: ChatNotificationState, me: String
 ) -> Int {
   notifyingCount(
-    count: unread.count, mentions: unread.count { mentions(in: $0).contains(me) }, muted: muted,
-    mentionsWhenMuted: mentionsWhenMuted)
+    count: unread.count, mentions: unread.count { $0.mentions(me) },
+    shifts: unread.count { $0.kind == .shifts }, muted: muted, notifications: notifications)
+}
+
+extension LineContent {
+  /// Its words mention `me`.
+  func mentions(_ me: String) -> Bool {
+    words.map { PochicalKit.mentions(in: $0.text).contains(me) } ?? false
+  }
 }
 
 /// A chat as a list shows it: its latest line, and how many lines count
@@ -1024,7 +1031,7 @@ extension Chats {
     let counted = past == nil ? try countRow(of: threadID, in: groupID, db: db) : nil
     let unread = past?.count ?? counted?.count ?? 0
     let mentioned =
-      if let past { past.contains { mentions(in: $0).contains(me) } } else {
+      if let past { past.contains { $0.mentions(me) } } else {
         (counted?.mentions ?? 0) > 0
       }
     return ChatSummary(
@@ -1067,13 +1074,14 @@ extension Chats {
     let muted = notifications.isMuted(threadID, in: groupID)
     guard ownRead > 0 else {
       let row = try countRow(of: threadID, in: groupID, db: db)
+      // The group's count says how many mention the reader, not how many
+      // are shifts changed (`UnreadCount`, #1316).
       return notifyingCount(
-        count: row?.count ?? 0, mentions: row?.mentions ?? 0, muted: muted,
-        mentionsWhenMuted: notifications.mentionsWhenMuted)
+        count: row?.count ?? 0, mentions: row?.mentions ?? 0, shifts: 0, muted: muted,
+        notifications: notifications)
     }
     let lines = try unreadLines(of: threadID, in: groupID, me: me, ownRead: ownRead, db: db)
-    return notifyingUnread(
-      lines, muted: muted, mentionsWhenMuted: notifications.mentionsWhenMuted, me: me)
+    return notifyingUnread(lines, muted: muted, notifications: notifications, me: me)
   }
 
   /// The chat's unread count as the group last sent it.
@@ -1083,11 +1091,10 @@ extension Chats {
     try UnreadCountRow.where { $0.groupID.eq(groupID) && $0.threadID.eq(threadID) }.fetchOne(db)
   }
 
-  /// The words of others' lines the device holds past the reader's read,
-  /// none for a line without words.
+  /// Others' lines the device holds past the reader's read.
   private static func unreadLines(
     of threadID: String, in groupID: String, me: String, ownRead: Int64, db: Database
-  ) throws -> [String] {
+  ) throws -> [LineContent] {
     let mark =
       try ReadMarkRow.where {
         $0.groupID.eq(groupID) && $0.threadID.eq(threadID) && $0.userID.eq(me)
@@ -1097,7 +1104,7 @@ extension Chats {
     return try ChatLineRow.where {
       $0.groupID.eq(groupID) && $0.threadID.eq(threadID) && $0.seq > read
     }
-    .fetchAll(db).filter { $0.writer(for: me) == .others }.map { $0.content.words?.text ?? "" }
+    .fetchAll(db).filter { $0.writer(for: me) == .others }.map(\.content)
   }
 
   /// The member's newest read waiting to be sent in each of the group's
@@ -1224,7 +1231,7 @@ extension LineContent.Kind {
   /// not delivered to them.
   public var isMessage: Bool {
     switch self {
-    case .words, .photos, .sticker, .days, .poll, .unknown: true
+    case .words, .photos, .sticker, .days, .poll, .shifts, .unknown: true
     case .notice, .unsent, .hidden: false
     }
   }

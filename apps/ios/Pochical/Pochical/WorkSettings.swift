@@ -589,7 +589,13 @@ private struct RepeatEditor: View {
       // period's page does.
       holidayShift: shift,
       holidayCountry: fixing?.holidayCountry ?? HolidayCountry.current)
-    if write({ try OwnValues.put(order, now: nowMs(), in: $0) }) { dismiss() }
+    // Its days changed, as entering ends (spec/chat.md, Shifts changed).
+    if write({
+      try OwnValues.put(order, now: nowMs(), in: $0)
+      try OwnValues.finishEntering(today: .today, in: $0)
+    }) {
+      dismiss()
+    }
   }
 }
 

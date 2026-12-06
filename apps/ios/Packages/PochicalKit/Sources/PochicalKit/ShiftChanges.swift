@@ -1,0 +1,227 @@
+import Foundation
+import PochicalDesign
+import PochicalProto
+import SQLiteData
+
+// A member's shifts changed, said in 全体チャット as a line of theirs once
+// they finish entering (spec/chat.md, Shifts changed): what the line holds,
+// how it is worded wherever it is said, and the device's finish that the
+// group writes it on.
+
+/// One day of a line of shifts changed: its pattern before and after, as
+/// the writer's patterns were when it was written; none for a day not
+/// entered.
+public struct ShiftChangeDay: Hashable, Sendable, Codable {
+  public var day: Day
+  public var before: LinePattern?
+  public var after: LinePattern?
+
+  public init(day: Day, before: LinePattern? = nil, after: LinePattern? = nil) {
+    self.day = day
+    self.before = before
+    self.after = after
+  }
+
+  /// The day as the wire carries it; none for a date it cannot read.
+  init?(_ wire: Pochical_V1_ShiftChangeDay) {
+    guard let day = Day(wire.date) else { return nil }
+    self.init(
+      day: day, before: wire.hasBefore ? LinePattern(wire.before) : nil,
+      after: wire.hasAfter ? LinePattern(wire.after) : nil)
+  }
+}
+
+/// A pattern as a line keeps it, its name and marks as they were when the
+/// line was written, so a pattern renamed or deleted since leaves the line
+/// as it was said.
+public struct LinePattern: Hashable, Sendable, Codable {
+  public var name: String
+  public var emoji: String
+  public var symbol: String
+  public var icon: String
+  public var color: Int
+  public var countsAsOff: Bool
+
+  public init(
+    name: String, emoji: String = "", symbol: String = "", icon: String = "", color: Int = 0,
+    countsAsOff: Bool = false
+  ) {
+    self.name = name
+    self.emoji = emoji
+    self.symbol = symbol
+    self.icon = icon
+    self.color = color
+    self.countsAsOff = countsAsOff
+  }
+
+  init(_ wire: Pochical_V1_Pattern) {
+    self.init(
+      name: wire.name, emoji: wire.emoji, symbol: wire.symbol, icon: wire.icon,
+      color: Int(wire.color), countsAsOff: wire.countsAsOff)
+  }
+
+  /// The pattern its mark is drawn from, of no one's list.
+  public var pattern: Pattern {
+    Pattern(
+      id: "", name: name, emoji: emoji, symbol: symbol, icon: icon, color: color,
+      countsAsOff: countsAsOff)
+  }
+}
+
+/// What a line of shifts changed says in words: what was done, without
+/// who, and a line for each day it names (spec/chat.md, Shifts changed).
+/// The same for its card, the list of シフトの変更 and its notification.
+public struct ShiftChangeWords: Hashable, Sendable {
+  /// シフトを変更しました, or {months}のシフトを入力しました when no day
+  /// had a shift before.
+  public var what: String
+  /// 9月26日(土) 出勤→休み, a day changed each, up to `shiftChangeLines`,
+  /// then ほか{n}日 for the rest; none when no day had a shift before.
+  public var lines: [String]
+
+  /// The days in date order, the changed ones named.
+  public init(_ days: [ShiftChangeDay]) {
+    let parts = ShiftChangeParts(days)
+    if parts.named.isEmpty {
+      self.init(what: Self.entered(months: parts.months), lines: [])
+    } else {
+      self.init(
+        changed: parts.named.map { ($0.day, $0.before?.name, $0.after?.name) }, rest: parts.rest)
+    }
+  }
+
+  private init(what: String, lines: [String]) {
+    self.what = what
+    self.lines = lines
+  }
+
+  /// Days changed, each with its shift's name before and after, and how
+  /// many more days the line has.
+  private init(changed: [(day: Day, before: String?, after: String?)], rest: Int) {
+    self.init(
+      what: Self.changed,
+      lines: changed.map { "\($0.day.fullText) \($0.before ?? notEntered)→\($0.after ?? notEntered)" }
+        + (rest > 0 ? ["ほか\(rest)日"] : []))
+  }
+
+  /// What it says as a notification's body, after its writer's name: what
+  /// was done, and its lines under it.
+  public func body(by writer: String?) -> String {
+    ([writer.map { "\($0)が\(what)" } ?? what] + lines).joined(separator: "\n")
+  }
+
+  static let changed = "シフトを変更しました"
+
+  static func entered(months: String) -> String {
+    "\(months)のシフトを入力しました"
+  }
+
+  /// The words of a notification's arguments after its writer's name, as
+  /// the server sends them (spec/sync-protocol.md, Push): "months" and the
+  /// months filled when no day had a shift; else "days", then each day it
+  /// names as its date, "YYYY-MM-DD", and the names of its shift before
+  /// and after ("" for none), and last how many more days the line has.
+  /// None for arguments of another layout.
+  ///
+  /// The layout is the server's (`apps/server`, CHAT_GROUP_SHIFTS) and the
+  /// two must say the same.
+  public init?(pushed args: some Collection<String>) {
+    let args = Array(args)
+    switch args.first {
+    case "months" where args.count == 2:
+      self.init(what: Self.entered(months: args[1]), lines: [])
+    case "days" where args.count >= 2 && (args.count - 2) % 3 == 0:
+      guard let rest = Int(args[args.count - 1]) else { return nil }
+      let named = stride(from: 1, to: args.count - 1, by: 3).compactMap { at in
+        Day(args[at]).map { day in
+          (day: day, before: Optional(args[at + 1]).filter { !$0.isEmpty },
+            after: Optional(args[at + 2]).filter { !$0.isEmpty })
+        }
+      }
+      self.init(changed: named, rest: rest)
+    default:
+      return nil
+    }
+  }
+}
+
+/// What a day emptied, or one not entered before, is named.
+private let notEntered = "未入力"
+
+/// A line of shifts changed taken apart as its card shows it: the days
+/// that had a shift before, the first `shiftChangeLines` of them each a
+/// row, and how many more days it has, filled ones among them.
+public struct ShiftChangeParts: Hashable, Sendable {
+  /// The days named a row each.
+  public var named: [ShiftChangeDay]
+  /// The rest: ほか{n}日 under the rows, or {n}日分 with none.
+  public var rest: Int
+  /// The months its days are in, 9月・10月, for a line only filling days.
+  public var months: String
+
+  public init(_ days: [ShiftChangeDay]) {
+    let sorted = days.sorted { $0.day < $1.day }
+    named = Array(sorted.filter { $0.before != nil }.prefix(shiftChangeLines))
+    rest = sorted.count - named.count
+    var months: [String] = []
+    for day in sorted where !months.contains(day.day.monthText) {
+      months.append(day.day.monthText)
+    }
+    self.months = months.joined(separator: "・")
+  }
+}
+
+/// The latest of a member's lines of shifts changed that names `day`: when
+/// it was written and the day as it changed then, for a day's sheet in the
+/// shift table (spec/chat.md, Shifts changed). `lines` are 全体チャット's,
+/// any order.
+public func latestChange(
+  of userID: String, on day: Day, in lines: [ChatLineRow]
+) -> (sentAtMs: Int64, change: ShiftChangeDay)? {
+  var latest: (sentAtMs: Int64, change: ShiftChangeDay, seq: Int64)?
+  for line in lines where line.authorID == userID && line.seq > (latest?.seq ?? .min) {
+    guard case .shifts(let days) = line.content, let change = days.first(where: { $0.day == day })
+    else { continue }
+    latest = (line.sentAtMs, change, line.seq)
+  }
+  return latest.map { ($0.sentAtMs, $0.change) }
+}
+
+/// A group's lines of shifts changed in 全体チャット that the device holds,
+/// the latest first: シフトの変更's list, and what a day's sheet says of
+/// when a member's day changed.
+public struct ShiftChangeLinesRequest: FetchKeyRequest, Hashable {
+  public let groupID: String
+
+  public init(groupID: String) {
+    self.groupID = groupID
+  }
+
+  public func fetch(_ db: Database) throws -> [ChatLineRow] {
+    try ChatLineRow.where {
+      $0.groupID.eq(groupID) && $0.threadID.eq(groupThread)
+        && $0.kind.eq(LineContent.Kind.shifts)
+    }
+    .order { $0.seq.desc() }
+    .fetchAll(db)
+  }
+}
+
+extension OwnValues {
+  /// The owner finished entering their days (spec/chat.md, Shifts
+  /// changed): put in the outbox after the day edits before it, so it
+  /// reaches their groups after them, `today` their device's own date,
+  /// before which no day is said. The user's own devices hear of it back
+  /// and do nothing with it (`valueKey` is none).
+  public static func finishEntering(today: Day, in db: Database) throws {
+    let opID = UUID().uuidString.lowercased()
+    var change = Pochical_V1_Change()
+    change.entryFinished.today = today.key
+    let data = try change.serializedData()
+    // Each its own, so none waits on another.
+    try OutboxEdit.insert {
+      OutboxEdit.Draft(opID: opID, key: "entryFinished/\(opID)", change: data, clearFrom: nil)
+    }
+    .execute(db)
+  }
+}

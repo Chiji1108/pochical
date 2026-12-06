@@ -98,11 +98,20 @@ struct GroupShiftsPage: View {
   /// That day's sheet has come up, so the list coming back (from 1人ずつ)
   /// does not put it up again.
   @State private var openedDay = false
+  /// The days a line of shifts changed names, dotted until the page is
+  /// left; it opens on 1人ずつ, their writer and the first's month.
+  private let changed: ChangedDays?
+  /// The group's lines of shifts changed, for when a member's day last
+  /// changed in its sheet.
+  @Fetch private var changes: [ChatLineRow] = []
 
-  init(group: GroupRow, day: Day?) {
+  init(group: GroupRow, day: Day?, changed: ChangedDays? = nil) {
     self.group = group
     openingDay = day
+    self.changed = changed
+    _pickedLayout = State(initialValue: changed == nil ? nil : .person)
     _todayInSight = State(initialValue: day.map { $0 == Day.today } ?? true)
+    _changes = Fetch(wrappedValue: [], ShiftChangeLinesRequest(groupID: group.id))
   }
 
   var body: some View {
@@ -153,7 +162,9 @@ struct GroupShiftsPage: View {
         }
         if layout == .person {
           ScrollView {
-            GroupPersonView(members: members, groupID: group.id, meID: meID, picked: $picked) {
+            GroupPersonView(
+              members: members, groupID: group.id, meID: meID, changed: changed, picked: $picked
+            ) {
               togetherSheet = $0
             }
               .padding(.vertical, 8)
@@ -239,7 +250,9 @@ struct GroupShiftsPage: View {
       }
     ) { day in
       // Each day its own, from the top of its rows.
-      DaySheet(day: day, members: members, groupID: group.id, height: $daySheetHeight) {
+      DaySheet(
+        day: day, members: members, groupID: group.id, changes: changes, height: $daySheetHeight
+      ) {
         picked = nil
         navigator?.open(.group(.chat(group, thread: groupThread, with: nil, sharing: day)))
       }
@@ -324,7 +337,9 @@ struct GroupShiftsPage: View {
                 GroupDayRow(
                   day: day, members: tableMembers, picked: day == picked,
                   onPick: pickDay,
-                  sideways: pinning, drawing: drawing
+                  sideways: pinning,
+                  changed: changed.flatMap { $0.days.contains(day) ? $0.userID : nil },
+                  drawing: drawing
                 )
                 .equatable()
                 .padding(.horizontal, 16)
@@ -546,6 +561,9 @@ private struct DaySheet: View {
   let day: Day
   let members: [GroupMember]
   let groupID: String
+  /// The group's lines of shifts changed, for when each member's day last
+  /// changed.
+  let changes: [ChatLineRow]
   /// As tall as its bar and rows are, at the text size they are in.
   @Binding var height: CGFloat
   /// Opens 全体チャット with the day set over its composer, to send.
@@ -557,13 +575,22 @@ private struct DaySheet: View {
       List(members) { member in
         let entry = member.calendar.shown(from: day, through: day)[day]
         let pattern = entry.flatMap { member.calendar.patternsByID[$0.shift] }
-        // On one line, as /design's: the mark, the pattern and its hours.
+        // On one line, as /design's: the mark, the pattern and its hours;
+        // under the name, when it last changed.
         HStack(spacing: 8) {
           MemberAvatar(
             name: member.name, photoID: member.photoID, shelf: .group(groupID), size: 28,
             userID: member.userID)
             .accessibilityHidden(true)
-          Text(member.name).lineLimit(1)
+          VStack(alignment: .leading, spacing: 0) {
+            Text(member.name)
+            if let changed = dayChangeText(of: member.userID, on: day, in: changes) {
+              Text(changed)
+                .font(.caption)
+                .foregroundStyle(colors.textTertiary)
+            }
+          }
+          .lineLimit(1)
           Spacer(minLength: 8)
           if let pattern {
             ShiftMark(pattern: pattern, size: 18)
