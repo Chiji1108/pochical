@@ -1,3 +1,4 @@
+import historySymbol from "@iconify-icons/material-symbols/history-rounded";
 import { css, cx } from "@pochical/styled-system/css";
 import { ChevronRight } from "lucide-react";
 
@@ -8,12 +9,13 @@ import type { ShiftChangeBatch } from "../lib/design-shift-notice";
 import { chatRow } from "./design-chat-style";
 import { Avatar } from "./design-group-parts";
 import { BackButton, PageHeader } from "./design-header";
-import { List, listRow } from "./design-list";
+import { List, ListRow, listRow } from "./design-list";
 import { Note, Section, srOnly } from "./design-ui";
 
 // A group's shifts as they changed (#1316): what each member entered in
-// one go, as its notification said it, newest first. The hub shows the
-// latest few under the week; 変更履歴 shows them all. One not seen yet is
+// one go, as its notification said it, newest first. The hub shows those
+// not seen yet under the week, folding to one row to 変更履歴 once all
+// are; 変更履歴 shows them all. One not seen yet is
 // bold with a dot, as a chat with unread lines, so a change is found
 // however its notification went: missed, swiped away or turned off.
 
@@ -110,42 +112,54 @@ export function RecentChanges({
   if (group.members.length <= 1) {
     return null;
   }
-  const unseen = changes.filter((batch) => !seen.includes(batch.id)).length;
+  const unseen = changes.filter((batch) => !seen.includes(batch.id));
+  // All seen: one row to 変更履歴, saying when the last change was, so
+  // the chats stay where they were.
+  if (unseen.length === 0) {
+    const [latest] = changes;
+    return (
+      <section>
+        <List>
+          <ListRow
+            label="変更履歴"
+            onClick={onAll}
+            symbol={historySymbol}
+            value={latest ? changedAtText(latest.at) : "まだありません"}
+          />
+        </List>
+      </section>
+    );
+  }
+  // Changes not seen yet: those, a row each, until seen.
   return (
     <Section
-      note={unseen > 0 ? `未確認${unseen}件` : undefined}
+      note={`未確認${unseen.length}件`}
       title="最近の変更"
       trailing={
-        changes.length > 0 ? (
-          <button className={styles.link} onClick={onAll} type="button">
-            すべて見る
-            <ChevronRight aria-hidden="true" size={15} />
-          </button>
-        ) : undefined
+        <button className={styles.link} onClick={onAll} type="button">
+          すべて見る
+          <ChevronRight aria-hidden="true" size={15} />
+        </button>
       }
     >
-      {changes.length > 0 ? (
-        <List>
-          {changes.slice(0, RECENT).map((batch) => {
-            const member = memberOf(group, batch);
-            return (
-              member && (
-                <ChangeRow
-                  batch={batch}
-                  key={batch.id}
-                  member={member}
-                  onOpen={() => {
-                    onOpen(batch);
-                  }}
-                  seen={seen.includes(batch.id)}
-                />
-              )
-            );
-          })}
-        </List>
-      ) : (
-        <Note>メンバーがシフトを入力・変更すると、ここに出ます。</Note>
-      )}
+      <List>
+        {unseen.slice(0, RECENT).map((batch) => {
+          const member = memberOf(group, batch);
+          return (
+            member && (
+              <ChangeRow
+                batch={batch}
+                key={batch.id}
+                member={member}
+                onOpen={() => {
+                  onOpen(batch);
+                }}
+                seen={false}
+              />
+            )
+          );
+        })}
+      </List>
     </Section>
   );
 }
