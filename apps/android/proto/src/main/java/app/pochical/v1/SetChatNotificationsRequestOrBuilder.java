@@ -15,4 +15,25 @@ public interface SetChatNotificationsRequestOrBuilder extends
    * @return The mentionsWhenMuted.
    */
   boolean getMentionsWhenMuted();
+
+  /**
+   * <pre>
+   * シフトの変更はいつも通知; unset leaves it as it is, as an app that does
+   * not know it sends.
+   * </pre>
+   *
+   * <code>optional bool shifts_when_muted = 2 [json_name = "shiftsWhenMuted"];</code>
+   * @return Whether the shiftsWhenMuted field is set.
+   */
+  boolean hasShiftsWhenMuted();
+  /**
+   * <pre>
+   * シフトの変更はいつも通知; unset leaves it as it is, as an app that does
+   * not know it sends.
+   * </pre>
+   *
+   * <code>optional bool shifts_when_muted = 2 [json_name = "shiftsWhenMuted"];</code>
+   * @return The shiftsWhenMuted.
+   */
+  boolean getShiftsWhenMuted();
 }

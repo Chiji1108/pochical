@@ -20,4 +20,27 @@ public interface ChatNotificationsOrBuilder extends
    * @return The mentionsWhenMuted.
    */
   boolean getMentionsWhenMuted();
+
+  /**
+   * <pre>
+   * シフトの変更はいつも通知: a member's shifts changed notify, and count,
+   * in a chat turned off (spec/chat.md, Shifts changed). Unset is on, as
+   * before the user sets it.
+   * </pre>
+   *
+   * <code>optional bool shifts_when_muted = 2 [json_name = "shiftsWhenMuted"];</code>
+   * @return Whether the shiftsWhenMuted field is set.
+   */
+  boolean hasShiftsWhenMuted();
+  /**
+   * <pre>
+   * シフトの変更はいつも通知: a member's shifts changed notify, and count,
+   * in a chat turned off (spec/chat.md, Shifts changed). Unset is on, as
+   * before the user sets it.
+   * </pre>
+   *
+   * <code>optional bool shifts_when_muted = 2 [json_name = "shiftsWhenMuted"];</code>
+   * @return The shiftsWhenMuted.
+   */
+  boolean getShiftsWhenMuted();
 }

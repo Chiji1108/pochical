@@ -33,6 +33,7 @@ public  final class ChatContent extends
     UNSENT(6),
     HIDDEN(7),
     STICKER(8),
+    SHIFTS(9),
     KIND_NOT_SET(0);
     private final int value;
     private KindCase(int value) {
@@ -56,6 +57,7 @@ public  final class ChatContent extends
         case 6: return UNSENT;
         case 7: return HIDDEN;
         case 8: return STICKER;
+        case 9: return SHIFTS;
         case 0: return KIND_NOT_SET;
         default: return null;
       }
@@ -657,6 +659,86 @@ public  final class ChatContent extends
    */
   private void clearSticker() {
     if (kindCase_ == 8) {
+      kindCase_ = 0;
+      kind_ = null;
+    }
+  }
+
+  public static final int SHIFTS_FIELD_NUMBER = 9;
+  /**
+   * <pre>
+   * A member's days as they changed in one go, which the Group DO writes
+   * as theirs once they finish entering (spec/chat.md, Shifts changed);
+   * 全体チャット only. No member sends one.
+   * </pre>
+   *
+   * <code>.pochical.v1.ChatShiftChange shifts = 9 [json_name = "shifts"];</code>
+   */
+  @java.lang.Override
+  public boolean hasShifts() {
+    return kindCase_ == 9;
+  }
+  /**
+   * <pre>
+   * A member's days as they changed in one go, which the Group DO writes
+   * as theirs once they finish entering (spec/chat.md, Shifts changed);
+   * 全体チャット only. No member sends one.
+   * </pre>
+   *
+   * <code>.pochical.v1.ChatShiftChange shifts = 9 [json_name = "shifts"];</code>
+   */
+  @java.lang.Override
+  public app.pochical.v1.ChatShiftChange getShifts() {
+    if (kindCase_ == 9) {
+       return (app.pochical.v1.ChatShiftChange) kind_;
+    }
+    return app.pochical.v1.ChatShiftChange.getDefaultInstance();
+  }
+  /**
+   * <pre>
+   * A member's days as they changed in one go, which the Group DO writes
+   * as theirs once they finish entering (spec/chat.md, Shifts changed);
+   * 全体チャット only. No member sends one.
+   * </pre>
+   *
+   * <code>.pochical.v1.ChatShiftChange shifts = 9 [json_name = "shifts"];</code>
+   */
+  private void setShifts(app.pochical.v1.ChatShiftChange value) {
+    java.util.Objects.requireNonNull(value);
+    kind_ = value;
+    kindCase_ = 9;
+  }
+  /**
+   * <pre>
+   * A member's days as they changed in one go, which the Group DO writes
+   * as theirs once they finish entering (spec/chat.md, Shifts changed);
+   * 全体チャット only. No member sends one.
+   * </pre>
+   *
+   * <code>.pochical.v1.ChatShiftChange shifts = 9 [json_name = "shifts"];</code>
+   */
+  private void mergeShifts(app.pochical.v1.ChatShiftChange value) {
+    java.util.Objects.requireNonNull(value);
+    if (kindCase_ == 9 &&
+        kind_ != app.pochical.v1.ChatShiftChange.getDefaultInstance()) {
+      kind_ = app.pochical.v1.ChatShiftChange.newBuilder((app.pochical.v1.ChatShiftChange) kind_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      kind_ = value;
+    }
+    kindCase_ = 9;
+  }
+  /**
+   * <pre>
+   * A member's days as they changed in one go, which the Group DO writes
+   * as theirs once they finish entering (spec/chat.md, Shifts changed);
+   * 全体チャット only. No member sends one.
+   * </pre>
+   *
+   * <code>.pochical.v1.ChatShiftChange shifts = 9 [json_name = "shifts"];</code>
+   */
+  private void clearShifts() {
+    if (kindCase_ == 9) {
       kindCase_ = 0;
       kind_ = null;
     }
@@ -1382,6 +1464,90 @@ public  final class ChatContent extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A member's days as they changed in one go, which the Group DO writes
+     * as theirs once they finish entering (spec/chat.md, Shifts changed);
+     * 全体チャット only. No member sends one.
+     * </pre>
+     *
+     * <code>.pochical.v1.ChatShiftChange shifts = 9 [json_name = "shifts"];</code>
+     */
+    @java.lang.Override
+    public boolean hasShifts() {
+      return instance.hasShifts();
+    }
+    /**
+     * <pre>
+     * A member's days as they changed in one go, which the Group DO writes
+     * as theirs once they finish entering (spec/chat.md, Shifts changed);
+     * 全体チャット only. No member sends one.
+     * </pre>
+     *
+     * <code>.pochical.v1.ChatShiftChange shifts = 9 [json_name = "shifts"];</code>
+     */
+    @java.lang.Override
+    public app.pochical.v1.ChatShiftChange getShifts() {
+      return instance.getShifts();
+    }
+    /**
+     * <pre>
+     * A member's days as they changed in one go, which the Group DO writes
+     * as theirs once they finish entering (spec/chat.md, Shifts changed);
+     * 全体チャット only. No member sends one.
+     * </pre>
+     *
+     * <code>.pochical.v1.ChatShiftChange shifts = 9 [json_name = "shifts"];</code>
+     */
+    public Builder setShifts(app.pochical.v1.ChatShiftChange value) {
+      copyOnWrite();
+      instance.setShifts(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A member's days as they changed in one go, which the Group DO writes
+     * as theirs once they finish entering (spec/chat.md, Shifts changed);
+     * 全体チャット only. No member sends one.
+     * </pre>
+     *
+     * <code>.pochical.v1.ChatShiftChange shifts = 9 [json_name = "shifts"];</code>
+     */
+    public Builder setShifts(
+        app.pochical.v1.ChatShiftChange.Builder builderForValue) {
+      copyOnWrite();
+      instance.setShifts(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * A member's days as they changed in one go, which the Group DO writes
+     * as theirs once they finish entering (spec/chat.md, Shifts changed);
+     * 全体チャット only. No member sends one.
+     * </pre>
+     *
+     * <code>.pochical.v1.ChatShiftChange shifts = 9 [json_name = "shifts"];</code>
+     */
+    public Builder mergeShifts(app.pochical.v1.ChatShiftChange value) {
+      copyOnWrite();
+      instance.mergeShifts(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A member's days as they changed in one go, which the Group DO writes
+     * as theirs once they finish entering (spec/chat.md, Shifts changed);
+     * 全体チャット only. No member sends one.
+     * </pre>
+     *
+     * <code>.pochical.v1.ChatShiftChange shifts = 9 [json_name = "shifts"];</code>
+     */
+    public Builder clearShifts() {
+      copyOnWrite();
+      instance.clearShifts();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:pochical.v1.ChatContent)
   }
   @java.lang.Override
@@ -1408,10 +1574,11 @@ public  final class ChatContent extends
             app.pochical.v1.ChatTakenBack.class,
             app.pochical.v1.ChatHidden.class,
             app.pochical.v1.ChatSticker.class,
+            app.pochical.v1.ChatShiftChange.class,
           };
           java.lang.String info =
-              "\u0000\b\u0001\u0000\u0001\b\b\u0000\u0000\u0000\u0001<\u0000\u0002<\u0000\u0003" +
-              "<\u0000\u0004<\u0000\u0005<\u0000\u0006<\u0000\u0007<\u0000\b<\u0000";
+              "\u0000\t\u0001\u0000\u0001\t\t\u0000\u0000\u0000\u0001<\u0000\u0002<\u0000\u0003" +
+              "<\u0000\u0004<\u0000\u0005<\u0000\u0006<\u0000\u0007<\u0000\b<\u0000\t<\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

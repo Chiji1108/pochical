@@ -45,6 +45,45 @@ public object SetChatNotificationsRequestKt {
     public fun clearMentionsWhenMuted() {
       _builder.clearMentionsWhenMuted()
     }
+
+    /**
+     * ```
+     * シフトの変更はいつも通知; unset leaves it as it is, as an app that does
+     * not know it sends.
+     * ```
+     *
+     * `optional bool shifts_when_muted = 2 [json_name = "shiftsWhenMuted"];`
+     */
+    public var shiftsWhenMuted: kotlin.Boolean
+      @kotlin.jvm.JvmName("getShiftsWhenMuted")
+        get() = _builder.shiftsWhenMuted
+      @kotlin.jvm.JvmName("setShiftsWhenMuted")
+        set(value) {
+        _builder.shiftsWhenMuted = value
+      }
+    /**
+     * ```
+     * シフトの変更はいつも通知; unset leaves it as it is, as an app that does
+     * not know it sends.
+     * ```
+     *
+     * `optional bool shifts_when_muted = 2 [json_name = "shiftsWhenMuted"];`
+     */
+    public fun clearShiftsWhenMuted() {
+      _builder.clearShiftsWhenMuted()
+    }
+    /**
+     * ```
+     * シフトの変更はいつも通知; unset leaves it as it is, as an app that does
+     * not know it sends.
+     * ```
+     *
+     * `optional bool shifts_when_muted = 2 [json_name = "shiftsWhenMuted"];`
+     * @return Whether the shiftsWhenMuted field is set.
+     */
+    public fun hasShiftsWhenMuted(): kotlin.Boolean {
+      return _builder.hasShiftsWhenMuted()
+    }
   }
 }
 public inline fun app.pochical.v1.SetChatNotificationsRequest.copy(block: `app.pochical.v1`.SetChatNotificationsRequestKt.Dsl.() -> kotlin.Unit): app.pochical.v1.SetChatNotificationsRequest =

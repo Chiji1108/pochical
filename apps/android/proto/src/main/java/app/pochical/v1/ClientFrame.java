@@ -35,6 +35,7 @@ public  final class ClientFrame extends
     TYPING(9),
     PREFERENCE_EDITS(10),
     CHAT_PHOTOS_REQUEST(11),
+    ENTRY_FINISHED(12),
     KIND_NOT_SET(0);
     private final int value;
     private KindCase(int value) {
@@ -61,6 +62,7 @@ public  final class ClientFrame extends
         case 9: return TYPING;
         case 10: return PREFERENCE_EDITS;
         case 11: return CHAT_PHOTOS_REQUEST;
+        case 12: return ENTRY_FINISHED;
         case 0: return KIND_NOT_SET;
         default: return null;
       }
@@ -822,6 +824,86 @@ public  final class ClientFrame extends
    */
   private void clearChatPhotosRequest() {
     if (kindCase_ == 11) {
+      kindCase_ = 0;
+      kind_ = null;
+    }
+  }
+
+  public static final int ENTRY_FINISHED_FIELD_NUMBER = 12;
+  /**
+   * <pre>
+   * The owner finished entering their days, after the day edits before
+   * it in the same outbox (spec/chat.md, Shifts changed); User DO socket
+   * only.
+   * </pre>
+   *
+   * <code>.pochical.v1.EntryFinishedEdit entry_finished = 12 [json_name = "entryFinished"];</code>
+   */
+  @java.lang.Override
+  public boolean hasEntryFinished() {
+    return kindCase_ == 12;
+  }
+  /**
+   * <pre>
+   * The owner finished entering their days, after the day edits before
+   * it in the same outbox (spec/chat.md, Shifts changed); User DO socket
+   * only.
+   * </pre>
+   *
+   * <code>.pochical.v1.EntryFinishedEdit entry_finished = 12 [json_name = "entryFinished"];</code>
+   */
+  @java.lang.Override
+  public app.pochical.v1.EntryFinishedEdit getEntryFinished() {
+    if (kindCase_ == 12) {
+       return (app.pochical.v1.EntryFinishedEdit) kind_;
+    }
+    return app.pochical.v1.EntryFinishedEdit.getDefaultInstance();
+  }
+  /**
+   * <pre>
+   * The owner finished entering their days, after the day edits before
+   * it in the same outbox (spec/chat.md, Shifts changed); User DO socket
+   * only.
+   * </pre>
+   *
+   * <code>.pochical.v1.EntryFinishedEdit entry_finished = 12 [json_name = "entryFinished"];</code>
+   */
+  private void setEntryFinished(app.pochical.v1.EntryFinishedEdit value) {
+    java.util.Objects.requireNonNull(value);
+    kind_ = value;
+    kindCase_ = 12;
+  }
+  /**
+   * <pre>
+   * The owner finished entering their days, after the day edits before
+   * it in the same outbox (spec/chat.md, Shifts changed); User DO socket
+   * only.
+   * </pre>
+   *
+   * <code>.pochical.v1.EntryFinishedEdit entry_finished = 12 [json_name = "entryFinished"];</code>
+   */
+  private void mergeEntryFinished(app.pochical.v1.EntryFinishedEdit value) {
+    java.util.Objects.requireNonNull(value);
+    if (kindCase_ == 12 &&
+        kind_ != app.pochical.v1.EntryFinishedEdit.getDefaultInstance()) {
+      kind_ = app.pochical.v1.EntryFinishedEdit.newBuilder((app.pochical.v1.EntryFinishedEdit) kind_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      kind_ = value;
+    }
+    kindCase_ = 12;
+  }
+  /**
+   * <pre>
+   * The owner finished entering their days, after the day edits before
+   * it in the same outbox (spec/chat.md, Shifts changed); User DO socket
+   * only.
+   * </pre>
+   *
+   * <code>.pochical.v1.EntryFinishedEdit entry_finished = 12 [json_name = "entryFinished"];</code>
+   */
+  private void clearEntryFinished() {
+    if (kindCase_ == 12) {
       kindCase_ = 0;
       kind_ = null;
     }
@@ -1702,6 +1784,90 @@ public  final class ClientFrame extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The owner finished entering their days, after the day edits before
+     * it in the same outbox (spec/chat.md, Shifts changed); User DO socket
+     * only.
+     * </pre>
+     *
+     * <code>.pochical.v1.EntryFinishedEdit entry_finished = 12 [json_name = "entryFinished"];</code>
+     */
+    @java.lang.Override
+    public boolean hasEntryFinished() {
+      return instance.hasEntryFinished();
+    }
+    /**
+     * <pre>
+     * The owner finished entering their days, after the day edits before
+     * it in the same outbox (spec/chat.md, Shifts changed); User DO socket
+     * only.
+     * </pre>
+     *
+     * <code>.pochical.v1.EntryFinishedEdit entry_finished = 12 [json_name = "entryFinished"];</code>
+     */
+    @java.lang.Override
+    public app.pochical.v1.EntryFinishedEdit getEntryFinished() {
+      return instance.getEntryFinished();
+    }
+    /**
+     * <pre>
+     * The owner finished entering their days, after the day edits before
+     * it in the same outbox (spec/chat.md, Shifts changed); User DO socket
+     * only.
+     * </pre>
+     *
+     * <code>.pochical.v1.EntryFinishedEdit entry_finished = 12 [json_name = "entryFinished"];</code>
+     */
+    public Builder setEntryFinished(app.pochical.v1.EntryFinishedEdit value) {
+      copyOnWrite();
+      instance.setEntryFinished(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The owner finished entering their days, after the day edits before
+     * it in the same outbox (spec/chat.md, Shifts changed); User DO socket
+     * only.
+     * </pre>
+     *
+     * <code>.pochical.v1.EntryFinishedEdit entry_finished = 12 [json_name = "entryFinished"];</code>
+     */
+    public Builder setEntryFinished(
+        app.pochical.v1.EntryFinishedEdit.Builder builderForValue) {
+      copyOnWrite();
+      instance.setEntryFinished(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The owner finished entering their days, after the day edits before
+     * it in the same outbox (spec/chat.md, Shifts changed); User DO socket
+     * only.
+     * </pre>
+     *
+     * <code>.pochical.v1.EntryFinishedEdit entry_finished = 12 [json_name = "entryFinished"];</code>
+     */
+    public Builder mergeEntryFinished(app.pochical.v1.EntryFinishedEdit value) {
+      copyOnWrite();
+      instance.mergeEntryFinished(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The owner finished entering their days, after the day edits before
+     * it in the same outbox (spec/chat.md, Shifts changed); User DO socket
+     * only.
+     * </pre>
+     *
+     * <code>.pochical.v1.EntryFinishedEdit entry_finished = 12 [json_name = "entryFinished"];</code>
+     */
+    public Builder clearEntryFinished() {
+      copyOnWrite();
+      instance.clearEntryFinished();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:pochical.v1.ClientFrame)
   }
   @java.lang.Override
@@ -1731,11 +1897,12 @@ public  final class ClientFrame extends
             app.pochical.v1.Typing.class,
             app.pochical.v1.PreferenceEdits.class,
             app.pochical.v1.ChatPhotosRequest.class,
+            app.pochical.v1.EntryFinishedEdit.class,
           };
           java.lang.String info =
-              "\u0000\u000b\u0001\u0000\u0001\u000b\u000b\u0000\u0000\u0000\u0001<\u0000\u0002<" +
-              "\u0000\u0003<\u0000\u0004<\u0000\u0005<\u0000\u0006<\u0000\u0007<\u0000\b<\u0000" +
-              "\t<\u0000\n<\u0000\u000b<\u0000";
+              "\u0000\f\u0001\u0000\u0001\f\f\u0000\u0000\u0000\u0001<\u0000\u0002<\u0000\u0003" +
+              "<\u0000\u0004<\u0000\u0005<\u0000\u0006<\u0000\u0007<\u0000\b<\u0000\t<\u0000\n<" +
+              "\u0000\u000b<\u0000\f<\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
