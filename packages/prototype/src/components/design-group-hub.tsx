@@ -196,6 +196,18 @@ const rail = {
     position: "absolute",
     right: "3px",
   }),
+  // Shift changes not seen yet (#1316): a dot over the mark's corner,
+  // apart from the chats' count, as they are to read, not to answer.
+  changed: css({
+    bg: "accent.default",
+    borderRadius: "circle",
+    boxShadow: "0 0 0 2px token(colors.fill.quaternary)",
+    height: "10px",
+    position: "absolute",
+    right: "5px",
+    top: "2px",
+    width: "10px",
+  }),
   divider: css({
     bg: "border.default",
     borderRadius: "full",
@@ -250,11 +262,13 @@ const rail = {
 };
 
 // Groups down the side, like chat apps with many rooms. The count is
-// unread messages across the group's chats.
+// unread messages across the group's chats; the dot, its members' shift
+// changes not seen yet.
 export function GroupRail({
   groups,
   selected,
   unreadOf,
+  changedIn,
   onSelect,
   onNew,
   onScan,
@@ -262,6 +276,7 @@ export function GroupRail({
   groups: Omit<Group, "members">[];
   selected: string;
   unreadOf: (id: string) => number;
+  changedIn: (id: string) => boolean;
   onSelect: (id: string) => void;
   onNew: () => void;
   onScan: () => void;
@@ -270,10 +285,11 @@ export function GroupRail({
     <nav aria-label="グループ" className={rail.root} data-screen-rail="">
       {groups.map((group) => {
         const unread = unreadOf(group.id);
+        const changed = changedIn(group.id);
         return (
           <button
             aria-current={group.id === selected ? "page" : undefined}
-            aria-label={`${group.name}${unread > 0 ? `、未読${unread}件` : ""}`}
+            aria-label={`${group.name}${unread > 0 ? `、未読${unread}件` : ""}${changed ? "、未確認のシフトの変更あり" : ""}`}
             className={rail.item}
             key={group.id}
             onClick={() => {
@@ -289,6 +305,7 @@ export function GroupRail({
                 {unread}
               </span>
             )}
+            {changed && <span aria-hidden="true" className={rail.changed} />}
           </button>
         );
       })}

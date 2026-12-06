@@ -552,6 +552,9 @@ export function DesignGroup({
             onScan={onScan}
             onSelect={setGroupId}
             selected={group.id}
+            changedIn={(id) =>
+              changesOf(id).some((batch) => !seen.includes(batch.id))
+            }
             unreadOf={unreadOf}
           />
           <ScreenScroll beside>
