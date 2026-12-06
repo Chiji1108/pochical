@@ -27,7 +27,8 @@ import androidx.sqlite.execSQL
   version = AppDatabase.VERSION,
   autoMigrations =
     [
-      // シフトの変更はいつも通知 beside メンションはいつも通知, on in a row kept before it.
+      // シフトの変更はいつも通知 beside メンションはいつも通知, on in a row kept before it, and how many
+      // unread lines are shifts changed, none counted in a row kept before it.
       AutoMigration(from = 11, to = 12),
     ],
   entities =

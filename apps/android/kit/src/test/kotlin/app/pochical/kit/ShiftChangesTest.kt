@@ -64,13 +64,15 @@ class ShiftChangesTest {
 
   @Test
   fun aNotificationsArgumentsSayWhatTheLineDoes() {
-    assertEquals(ShiftChangeSaid.Filled("9月・10月", 0), shiftChangeSaidOfPush(listOf("months", "9月・10月")))
-    val said = shiftChangeSaidOfPush(listOf("days", "2026-09-26", "出勤", "休み", "2026-09-28", "休み", "", "2")) as ShiftChangeSaid.Changed
-    assertEquals(listOf(day("2026-09-26", "出勤", "休み"), day("2026-09-28", "休み", null)), said.named)
-    assertEquals(2, said.rest)
+    // As the server lays them out after the writer's name (apps/server/src/shift-changes.ts).
+    assertEquals(ShiftChangeSaid.Filled("9月・10月", 0), shiftChangeSaidOfPush(listOf("2026-09", "2026-10")))
+    val said = shiftChangeSaidOfPush(listOf("2099-01-20", "日勤", "夜勤", "2099-02-03", "日勤", "", "1")) as ShiftChangeSaid.Changed
+    assertEquals(listOf(day("2099-01-20", "日勤", "夜勤"), day("2099-02-03", "日勤", null)), said.named)
+    assertEquals(1, said.rest)
     // Laid out otherwise, shown as they came.
-    assertNull(shiftChangeSaidOfPush(listOf("days", "2026-09-26", "出勤")))
-    assertNull(shiftChangeSaidOfPush(listOf("days", "9/26", "出勤", "休み", "0")))
+    assertNull(shiftChangeSaidOfPush(listOf("2026-09-26", "出勤", "0")))
+    assertNull(shiftChangeSaidOfPush(listOf("9/26/2026x", "出勤", "休み", "0")))
+    assertNull(shiftChangeSaidOfPush(listOf("2026-13")))
     assertNull(shiftChangeSaidOfPush(emptyList()))
   }
 
@@ -116,12 +118,12 @@ class ShiftChangesDatabaseTest {
   }
 
   @Test
-  fun aChatTurnedOffCountsTheShiftsChangedItHolds() = runTest {
+  fun aChatTurnedOffCountsItsShiftsChangedWhileTheirSwitchIsOn() = runTest {
     val chats = Chats(database, testLinePhotos(), now = { 0 })
     database.write {
       take(
         listOf(
-          change { unreadCount = unreadCount { groupId = "g1"; threadId = GROUP_THREAD; count = 3; mentions = 1 } },
+          change { unreadCount = unreadCount { groupId = "g1"; threadId = GROUP_THREAD; count = 3; mentions = 1; shifts = 1 } },
           change { chatMute = chatMute { groupId = "g1"; threadId = GROUP_THREAD; muted = true } },
         )
       )

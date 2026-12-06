@@ -44,30 +44,33 @@ const val SHIFTS_KEY = "CHAT_GROUP_SHIFTS"
 
 /**
  * What a notification of shifts changed says, from its body's arguments after the writer's name,
- * as the server lays them out (`CHAT_GROUP_SHIFTS`; spec/sync-protocol.md, Push): "months" and the
- * months filled, or "days" and each day named as its date ("YYYY-MM-DD"), its shift's name before
- * and after ("" for none), then how many more. Null for arguments laid out otherwise, which the
- * notification shows as they came.
+ * as the server lays them out (`CHAT_GROUP_SHIFTS`; spec/sync-protocol.md, Push; the server's
+ * src/shift-changes.ts): with no day that had a shift, the months filled ("YYYY-MM", in order);
+ * else each day named as its date ("YYYY-MM-DD"), its shift's name before and after ("" for a day
+ * emptied), then how many more. A month's argument is told from a date's by its length. Null for
+ * arguments laid out otherwise, which the notification shows as they came.
  */
-fun shiftChangeSaidOfPush(args: List<String>): ShiftChangeSaid? =
-  when (args.firstOrNull()) {
-    "months" -> args.getOrNull(1)?.let { ShiftChangeSaid.Filled(it, 0) }
-    "days" -> {
-      val named = args.drop(1).dropLast(1)
-      val rest = args.drop(1).lastOrNull()?.toIntOrNull()
-      if (rest == null || named.size % 3 != 0) null
-      else
-        named.chunked(3).map { (date, before, after) ->
-          if (dayOf(date) == null) return null
-          shiftChangeDay {
-            this.date = date
-            if (before.isNotEmpty()) this.before = pattern { name = before }
-            if (after.isNotEmpty()) this.after = pattern { name = after }
-          }
-        }.let { ShiftChangeSaid.Changed(it, rest) }
-    }
-    else -> null
+fun shiftChangeSaidOfPush(args: List<String>): ShiftChangeSaid? {
+  val first = args.firstOrNull() ?: return null
+  if (first.length == "YYYY-MM".length) {
+    val months = args.map { runCatching { YearMonth.parse(it) }.getOrNull() ?: return null }
+    return ShiftChangeSaid.Filled(monthsText(months.map { it.atDay(1) }), 0)
   }
+  val rest = args.last().toIntOrNull() ?: return null
+  val named = args.dropLast(1)
+  if (named.isEmpty() || named.size % 3 != 0) return null
+  return ShiftChangeSaid.Changed(
+    named.chunked(3).map { (date, before, after) ->
+      if (dayOf(date) == null) return null
+      shiftChangeDay {
+        this.date = date
+        this.before = pattern { name = before }
+        if (after.isNotEmpty()) this.after = pattern { name = after }
+      }
+    },
+    rest,
+  )
+}
 
 /** When a member's shift on [date] last changed, by their latest line of shifts changed naming it (spec/chat.md, Shifts changed: A day's sheet). */
 data class DayChanged(

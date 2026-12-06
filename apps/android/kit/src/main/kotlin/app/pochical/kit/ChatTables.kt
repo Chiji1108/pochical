@@ -82,6 +82,8 @@ data class UnreadCountRow(
   val count: Int,
   /** How many of them mention the user. */
   val mentions: Int,
+  /** How many of them are members' shifts changed (spec/chat.md, Shifts changed). */
+  @ColumnInfo(defaultValue = "0") val shifts: Int = 0,
 )
 
 /** Someone the user has blocked, in every group they share (spec/chat.md, Reporting and blocking). */

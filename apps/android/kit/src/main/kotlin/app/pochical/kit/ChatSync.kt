@@ -69,7 +69,7 @@ internal suspend fun SyncDao.takeUserChat(change: Change): Boolean {
   when (change.kindCase) {
     KindCase.UNREAD_COUNT -> {
       val unread = change.unreadCount
-      upsert(UnreadCountRow(unread.groupId, unread.threadId, unread.count, unread.mentions))
+      upsert(UnreadCountRow(unread.groupId, unread.threadId, unread.count, unread.mentions, unread.shifts))
     }
     KindCase.BLOCK -> if (change.block.on) upsert(BlockRow(change.block.userId)) else deleteBlock(change.block.userId)
     KindCase.CHAT_MUTE -> {
