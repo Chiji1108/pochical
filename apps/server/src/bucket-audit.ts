@@ -375,9 +375,9 @@ const directory = async (bucket: R2Bucket, prefix: string) => {
 };
 
 /** `work` done for each of `items`, FAN_OUT at a time. */
-const eachAtMost = async (
-  items: string[],
-  work: (item: string) => Promise<void>
+export const eachAtMost = async <T>(
+  items: T[],
+  work: (item: T) => Promise<void>
 ): Promise<void> => {
   // One queue the workers take from, each the next item as it is free.
   const queue = items.values();
