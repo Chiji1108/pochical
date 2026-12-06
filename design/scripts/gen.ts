@@ -26,6 +26,8 @@ import {
   GROUP_MAX_MEMBERS,
   POLL_MIN_DAYS,
   SHARED_DAYS_MAX,
+  SHIFT_CHANGE_LINES,
+  SHIFT_CHANGE_SETTLE_MINUTES,
   syncLimits,
   textFields,
   textLimits,
@@ -190,6 +192,8 @@ function json() {
       patternsPerPage: PATTERNS_PER_PAGE,
       pollMinDays: POLL_MIN_DAYS,
       sharedDaysMax: SHARED_DAYS_MAX,
+      shiftChangeLines: SHIFT_CHANGE_LINES,
+      shiftChangeSettleMinutes: SHIFT_CHANGE_SETTLE_MINUTES,
       sync: syncLimits,
       text: textLimits,
       textFields,
@@ -598,6 +602,10 @@ const GROUP_END_MIN_DOC =
 const GROUP_END_NOTICE_DOC =
   "How many hours before a group's end its chat says it ends soon and its members are notified.";
 const COWORKERS_DOC = "The most people one person keeps in 一緒に働く人.";
+const SHIFT_CHANGE_SETTLE_DOC =
+  "How many minutes after a member's last change their shifts changed are said in 全体チャット when they never finish entering.";
+const SHIFT_CHANGE_LINES_DOC =
+  "The changed days one line of shifts changed, and its notification, name a line each; past them, ほか{n}日.";
 const PATTERNS_PAGE_DOC =
   "The shift buttons on one page of ポチポチ入力, in two rows of five.";
 
@@ -696,6 +704,14 @@ const outputs = {
     ],
     [`/** ${COWORKERS_DOC} */`, `const val COWORKERS_MAX = ${COWORKERS_MAX}`],
     [
+      `/** ${SHIFT_CHANGE_SETTLE_DOC} */`,
+      `const val SHIFT_CHANGE_SETTLE_MINUTES = ${SHIFT_CHANGE_SETTLE_MINUTES}`,
+    ],
+    [
+      `/** ${SHIFT_CHANGE_LINES_DOC} */`,
+      `const val SHIFT_CHANGE_LINES = ${SHIFT_CHANGE_LINES}`,
+    ],
+    [
       `/** ${PATTERNS_PAGE_DOC} */`,
       `const val PATTERNS_PER_PAGE = ${PATTERNS_PER_PAGE}`,
     ]
@@ -721,6 +737,14 @@ const outputs = {
       `public let groupEndNoticeHours = ${GROUP_END_NOTICE_HOURS}`,
     ],
     [`/// ${COWORKERS_DOC}`, `public let coworkersMax = ${COWORKERS_MAX}`],
+    [
+      `/// ${SHIFT_CHANGE_SETTLE_DOC}`,
+      `public let shiftChangeSettleMinutes = ${SHIFT_CHANGE_SETTLE_MINUTES}`,
+    ],
+    [
+      `/// ${SHIFT_CHANGE_LINES_DOC}`,
+      `public let shiftChangeLines = ${SHIFT_CHANGE_LINES}`,
+    ],
     [
       `/// ${PATTERNS_PAGE_DOC}`,
       `public let patternsPerPage = ${PATTERNS_PER_PAGE}`,

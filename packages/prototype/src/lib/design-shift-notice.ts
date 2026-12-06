@@ -1,3 +1,5 @@
+import { SHIFT_CHANGE_LINES } from "@pochical/design/limits";
+
 import { formatDay, formatMonth } from "./design-days";
 
 // What a member's shifts changing tells the rest of a group (#1316): one
@@ -17,9 +19,6 @@ export type ShiftChange = {
 };
 
 const NOT_ENTERED = "未入力";
-
-// The changed days a notification names a line each; past them, ほかN日.
-export const SHIFT_NOTICE_LINES = 4;
 
 function monthsOf(changes: ShiftChange[]) {
   const months: string[] = [];
@@ -42,7 +41,7 @@ export function shiftChangeLines(changes: ShiftChange[]) {
   if (changed.length === 0) {
     return { lines: [], what: `${monthsOf(days)}のシフトを入力しました` };
   }
-  const named = changed.slice(0, SHIFT_NOTICE_LINES);
+  const named = changed.slice(0, SHIFT_CHANGE_LINES);
   const others = days.length - named.length;
   return {
     lines: [

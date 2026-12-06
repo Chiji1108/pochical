@@ -68,6 +68,18 @@ export const GROUP_END_MIN_HOURS = 20;
 // the occasion to be remembered, and never in the middle of the night.
 export const GROUP_END_NOTICE_HOURS = 36;
 
+// A member's shifts changed are said in 全体チャット as they finish
+// entering (spec/chat.md, Shifts changed): this long after their last
+// change when no finish came, as when the app is left with ポチポチ入力
+// open, so a change is never left unsaid. Long enough not to cut a pause
+// in entering in two.
+export const SHIFT_CHANGE_SETTLE_MINUTES = 30;
+
+// The changed days one line of shifts changed, and its notification, name
+// a line each; past them, ほか{n}日. As many as a notification shows
+// opened.
+export const SHIFT_CHANGE_LINES = 4;
+
 // The most people one person keeps in 一緒に働く人. Room for a whole
 // ward or shop, so it only caps what one account stores and syncs.
 export const COWORKERS_MAX = 100;

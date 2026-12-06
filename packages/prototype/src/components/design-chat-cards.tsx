@@ -1,4 +1,5 @@
 import { chatRules } from "@pochical/design/chat";
+import { SHIFT_CHANGE_LINES } from "@pochical/design/limits";
 import { css, cva, cx } from "@pochical/styled-system/css";
 import { Link2Off, RotateCw, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -14,10 +15,7 @@ import type {
   Reaction,
 } from "../lib/design-group-data";
 import type { Photo } from "../lib/design-sample-photos";
-import {
-  SHIFT_NOTICE_LINES,
-  shiftChangeLines,
-} from "../lib/design-shift-notice";
+import { shiftChangeLines } from "../lib/design-shift-notice";
 import type { ShiftChange } from "../lib/design-shift-notice";
 import { MessageActions, useLongPress } from "./design-chat-actions";
 import type { LineActions } from "./design-chat-actions";
@@ -1093,7 +1091,7 @@ export function ShiftChangeCard({
   const changed = changes
     .filter((change) => change.before !== undefined)
     .toSorted((one, other) => one.date.getTime() - other.date.getTime());
-  const shown = changed.slice(0, SHIFT_NOTICE_LINES);
+  const shown = changed.slice(0, SHIFT_CHANGE_LINES);
   const rest = changes.length - shown.length;
   return (
     <span className={dayCard.card()} data-part="shift-card">

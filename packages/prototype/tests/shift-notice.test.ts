@@ -1,9 +1,7 @@
+import { SHIFT_CHANGE_LINES } from "@pochical/design/limits";
 import { expect, test } from "vitest";
 
-import {
-  SHIFT_NOTICE_LINES,
-  shiftNoticeText,
-} from "../src/lib/design-shift-notice";
+import { shiftNoticeText } from "../src/lib/design-shift-notice";
 
 const day = (month: number, date: number) => new Date(2026, month - 1, date);
 
@@ -38,7 +36,7 @@ test("a day emptied says 未入力, and days filled beside changes are counted",
 
 test("past the lines it names, the rest are counted", () => {
   const changes = Array.from(
-    { length: SHIFT_NOTICE_LINES + 2 },
+    { length: SHIFT_CHANGE_LINES + 2 },
     (_, index) => ({
       after: "休み",
       before: "出勤",
@@ -46,6 +44,6 @@ test("past the lines it names, the rest are counted", () => {
     })
   );
   const lines = shiftNoticeText("家族", "ゆうき", changes).body.split("\n");
-  expect(lines).toHaveLength(SHIFT_NOTICE_LINES + 2);
+  expect(lines).toHaveLength(SHIFT_CHANGE_LINES + 2);
   expect(lines.at(-1)).toBe("ほか2日");
 });
