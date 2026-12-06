@@ -1,4 +1,3 @@
-import historySymbol from "@iconify-icons/material-symbols/history-rounded";
 import { css, cx } from "@pochical/styled-system/css";
 import { ChevronRight } from "lucide-react";
 
@@ -9,13 +8,13 @@ import type { ShiftChangeBatch } from "../lib/design-shift-notice";
 import { chatRow } from "./design-chat-style";
 import { Avatar } from "./design-group-parts";
 import { BackButton, PageHeader } from "./design-header";
-import { List, ListRow, listRow } from "./design-list";
+import { List, listRow } from "./design-list";
 import { Note, Section, srOnly } from "./design-ui";
 
 // A group's shifts as they changed (#1316): what each member entered in
 // one go, as its notification said it, newest first. The hub shows those
-// not seen yet under the week, folding to one row to 変更履歴 once all
-// are; 変更履歴 shows them all. One not seen yet is
+// not seen yet under the week; once all are, the week's card ends in a
+// row to 変更履歴, which shows them all. One not seen yet is
 // bold with a dot, as a chat with unread lines, so a change is found
 // however its notification went: missed, swiped away or turned off.
 
@@ -113,22 +112,9 @@ export function RecentChanges({
     return null;
   }
   const unseen = changes.filter((batch) => !seen.includes(batch.id));
-  // All seen: one row to 変更履歴, saying when the last change was, so
-  // the chats stay where they were.
+  // All seen: nothing here; the week's card has a row to 変更履歴.
   if (unseen.length === 0) {
-    const [latest] = changes;
-    return (
-      <section>
-        <List>
-          <ListRow
-            label="変更履歴"
-            onClick={onAll}
-            symbol={historySymbol}
-            value={latest ? changedAtText(latest.at) : "まだありません"}
-          />
-        </List>
-      </section>
-    );
+    return null;
   }
   // Changes not seen yet: those, a row each, until seen.
   return (

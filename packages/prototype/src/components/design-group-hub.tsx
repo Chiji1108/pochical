@@ -346,10 +346,16 @@ export function GroupHub({
   onInvite,
   onSettings,
   recent,
+  latestChange,
+  onHistory,
 }: {
   group: Group;
-  // 最近の変更, under the week (#1316).
+  // 最近の変更, under the week, while some are not seen (#1316).
   recent?: ReactNode;
+  // 変更履歴, the week's card's last row, saying when the latest change
+  // was; none for a group of one.
+  latestChange?: string;
+  onHistory?: () => void;
   // Those taken out of the group: a one-to-one chat with one stays, to
   // be read.
   formerMembers: Member[];
@@ -444,6 +450,19 @@ export function GroupHub({
               <span>次のみんな休み</span>
               <span className={hub.weekCardNextNone}>なし</span>
             </div>
+          )}
+          {onHistory && (
+            <button
+              className={hub.weekCardNext}
+              onClick={onHistory}
+              type="button"
+            >
+              <span>変更履歴</span>
+              <span className={hub.weekCardNextNone}>
+                {latestChange ?? "まだありません"}
+              </span>
+              <ChevronRight aria-hidden="true" size={15} />
+            </button>
           )}
         </div>
       </Section>

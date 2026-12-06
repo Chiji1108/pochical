@@ -15,6 +15,7 @@ import type { Chat, Group, Member, Profile } from "../lib/design-group-data";
 import { sampleOthers } from "../lib/design-group-samples";
 import type { Pattern } from "../lib/design-patterns";
 import {
+  changedAtText,
   changedDaysOf,
   changesOf,
   sampleSeenChanges,
@@ -581,6 +582,17 @@ export function DesignGroup({
               onShiftsDay={(date) => {
                 openShifts({ day: date });
               }}
+              latestChange={changes[0] && changedAtText(changes[0].at)}
+              // While some are not seen, 最近の変更's すべて見る leads
+              // there instead.
+              onHistory={
+                group.members.length > 1 &&
+                changes.every((batch) => seen.includes(batch.id))
+                  ? () => {
+                      setPage({ name: "changes" });
+                    }
+                  : undefined
+              }
               recent={
                 <RecentChanges
                   changes={changes}
