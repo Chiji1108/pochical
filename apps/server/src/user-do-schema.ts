@@ -215,6 +215,9 @@ export const unreadCounts = sqliteTable(
     groupId: text("group_id").notNull(),
     // How many of them mention the user: what counts in a chat turned off.
     mentions: integer().notNull().default(0),
+    // How many of them are a member's shifts changed: what counts in a
+    // chat turned off too, while shifts notify there.
+    shifts: integer().notNull().default(0),
     threadId: text("thread_id").notNull(),
   },
   (table) => [
@@ -291,7 +294,8 @@ export const chatMutes = sqliteTable(
 );
 
 // The user's chat notification settings for the account, one row once
-// they set them; before, mentions notify in chats turned off.
+// they set them; before, mentions and shifts changed notify in chats
+// turned off.
 export const chatSettings = sqliteTable(
   "chat_settings",
   {
@@ -300,10 +304,30 @@ export const chatSettings = sqliteTable(
     mentionsWhenMuted: integer("mentions_when_muted", {
       mode: "boolean",
     }).notNull(),
+    // シフトの変更はいつも通知; none until set, which is on.
+    shiftsWhenMuted: integer("shifts_when_muted", { mode: "boolean" }),
   },
   (table) => [
     check("chat_settings_one_row", sql`${table.id} = 1`),
     uniqueIndex("chat_settings_cursor").on(table.cursor),
+  ]
+);
+
+// The user's latest finish of entering their days (spec/chat.md, Shifts
+// changed), one row at the cursor it came at: a value of the user's log
+// pushed to their groups after the days before it, which say what changed
+// on it. Only the latest is kept, as a push carries each value once.
+export const entryFinished = sqliteTable(
+  "entry_finished",
+  {
+    cursor: integer().notNull(),
+    id: integer().primaryKey(),
+    // The user's today as their device had it, "YYYY-MM-DD".
+    today: text().notNull(),
+  },
+  (table) => [
+    check("entry_finished_one_row", sql`${table.id} = 1`),
+    uniqueIndex("entry_finished_cursor").on(table.cursor),
   ]
 );
 
