@@ -1,5 +1,6 @@
 import { useContext, useState } from "react";
 
+import { dateKey } from "../lib/design-days";
 import type { Schedule } from "../lib/design-days";
 import {
   chatKey,
@@ -14,6 +15,7 @@ import {
 import type { Chat, Group, Member, Profile } from "../lib/design-group-data";
 import { sampleOthers } from "../lib/design-group-samples";
 import type { Pattern } from "../lib/design-patterns";
+import { sampleShiftNotice } from "../lib/design-shift-notice";
 import { useUser } from "../lib/design-user-store";
 import { endDay, endNotice, today } from "../lib/group-end";
 import type { InviteLook } from "./design-chat-cards";
@@ -39,7 +41,7 @@ import {
 import type { GroupEdit } from "./design-group-settings";
 import { ShiftsPage } from "./design-group-shifts";
 import { marksUpTo } from "./design-group-shifts-days";
-import type { Layout } from "./design-group-shifts-parts";
+import type { ChangedDays, Layout } from "./design-group-shifts-parts";
 import { ReportSheet } from "./design-report";
 import { TabBar } from "./design-tab-bar";
 import type { Tab } from "./design-tab-bar";
@@ -55,7 +57,14 @@ import { Screen, ScreenScroll, SettingsLists } from "./design-ui";
 type Page =
   | { name: "hub" }
   // `from` is the chat that opened it, to go back there.
-  | { name: "shifts"; month?: Date; day?: Date; from?: string }
+  // `changed`, a member's days a notification said changed.
+  | {
+      name: "shifts";
+      month?: Date;
+      day?: Date;
+      from?: string;
+      changed?: ChangedDays;
+    }
   // `from` is the chat whose member picture opened it, to go back there;
   // `attach` is days brought from the shift table to share, set above
   // the composer until sent.
@@ -79,7 +88,9 @@ type Page =
   // it goes `back` there.
   | { name: "join"; back?: Page };
 
-export type GroupStart = "hub" | "shifts" | "chat" | "message";
+// `shiftChange` opens as a notification of the sample's shifts changing
+// does (lib/design-shift-notice.ts).
+export type GroupStart = "hub" | "shifts" | "chat" | "message" | "shiftChange";
 
 export function DesignGroup({
   schedule,
@@ -122,13 +133,28 @@ export function DesignGroup({
   const setChats = useUser((state) => state.setChats);
   const mentionsWhenMuted = useUser((state) => state.mentionsWhenMuted);
   // The table layout each group was last seen in.
-  const [layouts, setLayouts] = useState<Record<string, Layout>>({});
+  const [layouts, setLayouts] = useState<Record<string, Layout>>(() =>
+    initialPage === "shiftChange"
+      ? { [sampleShiftNotice.groupId]: "person" }
+      : {}
+  );
   const [page, setPage] = useState<Page>(() => {
     if (initialPage === "chat") {
       return { chatId: groupChat, name: "chat", sharedFirst: true };
     }
     if (initialPage === "message") {
       return { chatId: groupChat, name: "chat" };
+    }
+    if (initialPage === "shiftChange") {
+      const [first] = sampleShiftNotice.changes;
+      return {
+        changed: {
+          days: sampleShiftNotice.changes.map((change) => dateKey(change.date)),
+          memberId: sampleShiftNotice.memberId,
+        },
+        month: new Date(first.date.getFullYear(), first.date.getMonth(), 1),
+        name: "shifts",
+      };
     }
     return { name: initialPage };
   });
@@ -523,6 +549,7 @@ export function DesignGroup({
           {page.name === "shifts" && (
             <ShiftsPage
               backLabel={page.from ? chatTitle(group, page.from) : group.name}
+              changed={page.changed}
               group={group}
               layout={layouts[group.id] ?? defaultLayout(group.members.length)}
               day={page.day}
@@ -589,6 +616,13 @@ export function DesignGroup({
                 }}
                 onMuted={(muted) => {
                   setMuted(groupChat, muted);
+                }}
+                onShiftsMuted={(mutedShifts) => {
+                  setGroups(
+                    groups.map((item) =>
+                      item.id === group.id ? { ...item, mutedShifts } : item
+                    )
+                  );
                 }}
                 onInvite={() => {
                   setPage({ name: "invite" });

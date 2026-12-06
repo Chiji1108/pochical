@@ -27,6 +27,10 @@ import {
   defaultReminders,
   notificationText,
 } from "@pochical/prototype/lib/design-reminders";
+import {
+  sampleShiftNotice,
+  shiftNoticeText,
+} from "@pochical/prototype/lib/design-shift-notice";
 import { designToday } from "@pochical/prototype/lib/design-today";
 import { parseDesignVariants } from "@pochical/prototype/lib/design-variants";
 
@@ -227,6 +231,11 @@ export function SettingsPages() {
         page="chatNotifications"
         tab="settings"
       />
+      <CalendarFrame
+        label="シフトの変更の通知"
+        page="shiftNotifications"
+        tab="settings"
+      />
       <CalendarFrame label="アカウント" page="account" tab="settings" />
     </FrameRow>
   );
@@ -279,6 +288,32 @@ export function ChatTap() {
         groupPage="message"
         label="全体チャット"
         note="いちばん新しいメッセージで開く。個人チャットならそのチャット"
+        tab="group"
+      />
+    </FrameRow>
+  );
+}
+
+// A few minutes after ゆうき stops entering, as the server gathers it.
+const shiftChangeAt = new Date(2026, 8, 24, 22, 5);
+const shiftChange = shiftNoticeText(
+  "家族",
+  sampleOthers(sampleShiftNotice.groupId).find(
+    (member) => member.id === sampleShiftNotice.memberId
+  )?.name ?? "",
+  sampleShiftNotice.changes
+);
+
+export function ShiftChangeTap() {
+  return (
+    <FrameRow>
+      <Frame label="シフトの変更" note="入力が終わって数分後に、まとめて1通">
+        <LockScreen when={shiftChangeAt} {...shiftChange} />
+      </Frame>
+      <CalendarFrame
+        groupPage="shiftChange"
+        label="1人ずつ"
+        note="変えた人のその月で開く。変わった日に点"
         tab="group"
       />
     </FrameRow>

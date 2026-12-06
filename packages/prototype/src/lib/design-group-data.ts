@@ -57,6 +57,9 @@ export type Group = {
   // as LINE mutes a room. Yours alone, kept with your account so the
   // server leaves out the push.
   mutedChats?: string[];
+  // Members' shifts entered or changed send no notification (#1316):
+  // yours alone, as a chat's switch is.
+  mutedShifts?: boolean;
   // When the group ends for everyone, in ms since the epoch
   // (lib/group-end.ts); none for a group with no end.
   endsAt?: number;
@@ -245,15 +248,28 @@ export function isMuted(group: Pick<Group, "mutedChats">, chatId: string) {
 // 設定 › 通知 › チャット's value: オン while every group's chat notifies, オフ
 // while none does or notifications are not allowed, else how many do
 // (spec/vectors/unread.json, notificationsSummary).
+function heardSummary(heard: number, groups: number, allowed: boolean) {
+  if (!allowed || heard === 0) {
+    return "オフ";
+  }
+  return heard === groups ? "オン" : `${heard}グループ`;
+}
+
 export function chatNotificationsSummary(
   groups: Pick<Group, "mutedChats">[],
   allowed: boolean
 ) {
   const heard = groups.filter((group) => !isMuted(group, groupChat));
-  if (!allowed || heard.length === 0) {
-    return "オフ";
-  }
-  return heard.length === groups.length ? "オン" : `${heard.length}グループ`;
+  return heardSummary(heard.length, groups.length, allowed);
+}
+
+// 通知's シフトの変更, as チャット's says the groups heard.
+export function shiftNotificationsSummary(
+  groups: Pick<Group, "mutedShifts">[],
+  allowed: boolean
+) {
+  const heard = groups.filter((group) => group.mutedShifts !== true);
+  return heardSummary(heard.length, groups.length, allowed);
 }
 
 // The group with one of its chats turned off or back on.

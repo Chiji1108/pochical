@@ -1,3 +1,4 @@
+import editCalendarSymbol from "@iconify-icons/material-symbols/edit-calendar-outline-rounded";
 import notificationsSymbol from "@iconify-icons/material-symbols/notifications-outline-rounded";
 import paletteSymbol from "@iconify-icons/material-symbols/palette-outline-rounded";
 import personAddSymbol from "@iconify-icons/material-symbols/person-add-outline-rounded";
@@ -99,6 +100,7 @@ export function GroupSettingsPage({
   onEdit,
   onEnd,
   onMuted,
+  onShiftsMuted,
   onInvite,
   onBack,
   onMember,
@@ -109,6 +111,7 @@ export function GroupSettingsPage({
   freeColor: number;
   profile: Profile;
   onMuted: (muted: boolean) => void;
+  onShiftsMuted: (muted: boolean) => void;
   onMember?: (member: Member) => void;
   onLeave: () => void;
   onChange: (mine: GroupProfile | undefined) => void;
@@ -212,21 +215,34 @@ export function GroupSettingsPage({
       </Section>
       {/* The group chat's, as LINE keeps a room's 通知 in its settings;
           the same switch is in 設定's チャット with every group's. A
-          one-to-one chat has its own, in its menu. */}
+          one-to-one chat has its own, in its menu. Beside it, the members'
+          shifts (#1316), which the server gathers into one notification a
+          few minutes after someone stops entering. Each says under its
+          switch what it leaves out or gathers, so a note under both does
+          not seem to speak of the last. */}
       <Section title="通知">
         <List>
           <SwitchRow
             checked={!isMuted(group, groupChat)}
+            detail={
+              mentionsWhenMuted ? "オフでも、メンションは届きます" : undefined
+            }
             label="全体チャットの通知"
             onChange={(on) => {
               onMuted(!on);
             }}
             symbol={notificationsSymbol}
           />
+          <SwitchRow
+            checked={group.mutedShifts !== true}
+            detail="入力のあと数分でまとめてお知らせ"
+            label="シフトの変更の通知"
+            onChange={(on) => {
+              onShiftsMuted(!on);
+            }}
+            symbol={editCalendarSymbol}
+          />
         </List>
-        {mentionsWhenMuted && (
-          <Note>オフにしても、自分へのメンションは通知されます。</Note>
-        )}
       </Section>
       <Section title="メンバー">
         <List>

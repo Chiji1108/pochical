@@ -1,4 +1,4 @@
-import { cx } from "@pochical/styled-system/css";
+import { css, cx } from "@pochical/styled-system/css";
 import type { MotionValue } from "motion/react";
 import { useEffect, useRef } from "react";
 import type { CSSProperties } from "react";
@@ -96,11 +96,14 @@ export function PersonPager({
   member,
   month,
   picked,
+  changed,
   onMonth,
   onPickDay,
   progress,
 }: {
   group: Group;
+  // The days a notification said changed, by date key, marked.
+  changed?: string[];
   member: Member;
   month: Date;
   picked?: Date;
@@ -125,6 +128,7 @@ export function PersonPager({
             const shown = monthAfter(month, offset);
             return (
               <PersonGrid
+                changed={changed}
                 dates={weekTools.monthDates(shown)}
                 group={group}
                 member={member}
@@ -136,7 +140,7 @@ export function PersonPager({
           }}
         />
       </div>
-      <PersonNote member={member} />
+      <PersonNote changed={changed !== undefined} member={member} />
     </>
   );
 }
@@ -147,9 +151,11 @@ function PersonGrid({
   dates,
   month,
   picked,
+  changed,
   onPickDay,
 }: {
   group: Group;
+  changed?: string[];
   member: Member;
   dates: Date[];
   month: Date;
@@ -162,6 +168,10 @@ function PersonGrid({
       <MemberLook member={member}>
         {dates.map((date) => (
           <PersonDay
+            changed={
+              sameMonth(date, month) &&
+              changed?.includes(dateKey(date)) === true
+            }
             date={date}
             key={dateKey(date)}
             me={me}
@@ -178,11 +188,16 @@ function PersonGrid({
 
 // Only what the look cannot tell: that a pressed date opens the day goes
 // without saying, as on your own calendar.
-function PersonNote({ member }: { member: Member }) {
+function PersonNote({ member, changed }: { member: Member; changed: boolean }) {
   if (member.me) {
     return null;
   }
-  return <Note>薄い枠の日は、自分も休みの日です。</Note>;
+  return (
+    <Note>
+      {changed && "点のついた日は、変わった日です。"}
+      薄い枠の日は、自分も休みの日です。
+    </Note>
+  );
 }
 
 // One day of 1人ずつ, drawn like a day of your own calendar: the shift name
@@ -194,9 +209,13 @@ function PersonDay({
   me,
   outside,
   picked,
+  changed,
   onPick,
 }: {
   date: Date;
+  // Named by the notification that opened the page: a dot by the date,
+  // as a new item's in a list, clear of the corners 早出 and 残業 take.
+  changed: boolean;
   member: Member;
   me?: Member;
   outside: boolean;
@@ -233,7 +252,12 @@ function PersonDay({
           isColoredHoliday(date) && !today && dayParts.holiday
         )}
       >
-        <span className={today ? todayMark : undefined}>{date.getDate()}</span>
+        <span
+          className={cx(today && todayMark, changed && changedDot)}
+          data-changed={changed || undefined}
+        >
+          {date.getDate()}
+        </span>
       </span>
       {item && (
         <>
@@ -259,7 +283,7 @@ function PersonDay({
   }
   return (
     <button
-      aria-label={`${formatDay(date)}：${item?.name ?? "未入力"}${withMe ? "、自分も休み" : ""}。押すとその日のみんなの予定`}
+      aria-label={`${formatDay(date)}：${item?.name ?? "未入力"}${changed ? "、変わった日" : ""}${withMe ? "、自分も休み" : ""}。押すとその日のみんなの予定`}
       aria-pressed={picked}
       className={className}
       data-active={picked || undefined}
@@ -274,3 +298,19 @@ function PersonDay({
     </button>
   );
 }
+
+// The dot by a changed day's date, in the accent, as an unread one is.
+const changedDot = css({
+  _after: {
+    bg: "accent.default",
+    borderRadius: "circle",
+    content: '""',
+    height: "6px",
+    left: "100%",
+    marginLeft: "2px",
+    position: "absolute",
+    top: "0",
+    width: "6px",
+  },
+  position: "relative",
+});

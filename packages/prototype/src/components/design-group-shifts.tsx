@@ -24,7 +24,7 @@ import { Tag } from "./design-choices";
 import { Avatar, MemberMark } from "./design-group-parts";
 import { MonthRow, ScrollingShifts } from "./design-group-shifts-list";
 import { shiftsPage } from "./design-group-shifts-parts";
-import type { Layout } from "./design-group-shifts-parts";
+import type { ChangedDays, Layout } from "./design-group-shifts-parts";
 import { PeoplePicker, PersonPager } from "./design-group-shifts-person";
 import { PagedTogether } from "./design-group-shifts-together";
 import { BackButton, PageHeader } from "./design-header";
@@ -54,11 +54,15 @@ export function ShiftsPage({
   day,
   month: initialMonth,
   layout,
+  changed,
   onLayout: setLayout,
   onBack,
   onShareDay,
 }: {
   group: Group;
+  // A member's days a notification said changed (#1316): 1人ずつ opens
+  // on them, the days marked.
+  changed?: ChangedDays;
   backLabel: string;
   // A day to open picked, from 次のみんな休み.
   day?: Date;
@@ -72,7 +76,9 @@ export function ShiftsPage({
   const [month, setMonth] = useState(initialMonth ?? designMonth);
   // Whom 1人ずつ shows; chosen above the month, like a filter.
   const [personId, setPersonId] = useState(
-    group.members.find((member) => !member.me)?.id ?? group.members[0].id
+    changed?.memberId ??
+      group.members.find((member) => !member.me)?.id ??
+      group.members[0].id
   );
   // Whose marks the legend sheet shows; kept while it closes.
   const [legendOf, setLegendOf] = useState(personId);
@@ -104,6 +110,7 @@ export function ShiftsPage({
     <div className={shiftsPage.root({ withSheet: picked !== undefined })}>
       {!scrolling && header}
       <PagedShifts
+        changed={changed}
         dates={dates}
         group={group}
         header={header}
@@ -182,8 +189,10 @@ function PagedShifts({
   onMember,
   personId,
   onPerson,
+  changed,
 }: {
   group: Group;
+  changed?: ChangedDays;
   // The page's header, pinned with the month over a list of months.
   header: ReactNode;
   layout: Layout;
@@ -248,6 +257,7 @@ function PagedShifts({
         unit="月"
       />
       <PersonPager
+        changed={changed?.memberId === person.id ? changed.days : undefined}
         group={group}
         member={person}
         month={month}

@@ -1,4 +1,5 @@
 import alarmSymbol from "@iconify-icons/material-symbols/alarm-outline-rounded";
+import editCalendarSymbol from "@iconify-icons/material-symbols/edit-calendar-outline-rounded";
 import notificationsSymbol from "@iconify-icons/material-symbols/notifications-outline-rounded";
 import { css, cx } from "@pochical/styled-system/css";
 import { Bell, BellOff, Check } from "lucide-react";
@@ -12,6 +13,7 @@ import {
   chatNotificationsSummary,
   groupChat,
   isMuted,
+  shiftNotificationsSummary,
   withMuted,
 } from "../lib/design-group-data";
 import type { Member } from "../lib/design-group-data";
@@ -33,6 +35,7 @@ import {
 } from "../lib/design-reminders";
 import type { Firing, Reminder, ReminderKind } from "../lib/design-reminders";
 import { useSettings } from "../lib/design-settings-store";
+import { sampleShiftNotice, shiftNoticeText } from "../lib/design-shift-notice";
 import { useUser } from "../lib/design-user-store";
 import { AppIcon, useAppIconInUse, useAppIcons } from "./design-app-icon";
 import { Segment, SegmentedControl } from "./design-choices";
@@ -249,7 +252,7 @@ function PermissionCard({ onAsk }: { onAsk: () => void }) {
         <p className={card.lead}>
           {refused
             ? "スマホの設定で、ポチカルの通知をオンにしてください。"
-            : "オンにすると、リマインドとチャットのメッセージが届きます。"}
+            : "オンにすると、リマインドやチャット、シフトの変更が届きます。"}
         </p>
         <Button onClick={refused ? openSettings : onAsk} size="small">
           {refused ? "設定を開く" : "通知をオンにする"}
@@ -259,14 +262,16 @@ function PermissionCard({ onAsk }: { onAsk: () => void }) {
   );
 }
 
-// The two rows of 設定's 通知, each saying what arrives: nothing at all
+// The rows of 設定's 通知, each saying what arrives: nothing at all
 // until the system allows it.
 export function NotificationSection({
   onReminders,
   onChats,
+  onShifts,
 }: {
   onReminders: () => void;
   onChats: () => void;
+  onShifts: () => void;
 }) {
   const allowed = useDevice((state) => state.notifications) === "allowed";
   const reminders = useSettings((state) => state.device.reminders);
@@ -279,6 +284,7 @@ export function NotificationSection({
     remindersValue = reminderName(on[0]);
   }
   const chatsValue = chatNotificationsSummary(groups, allowed);
+  const shiftsValue = shiftNotificationsSummary(groups, allowed);
   return (
     <Section title="通知">
       <List>
@@ -293,6 +299,12 @@ export function NotificationSection({
           onClick={onChats}
           symbol={notificationsSymbol}
           value={chatsValue}
+        />
+        <ListRow
+          label="シフトの変更"
+          onClick={onShifts}
+          symbol={editCalendarSymbol}
+          value={shiftsValue}
         />
       </List>
     </Section>
@@ -713,7 +725,8 @@ const banner = {
     gap: "12px",
     padding: "12px 16px",
   }),
-  text: css({ textStyle: "subheadline" }),
+  // A notification's lines as it sends them, one a day changed.
+  text: css({ textStyle: "subheadline", whiteSpace: "pre-line" }),
   title: css({ fontWeight: 600, textStyle: "subheadline" }),
 };
 
@@ -947,6 +960,78 @@ export function ChatNotificationsPage({ onBack }: { onBack: () => void }) {
           title={`${unblocking.name}のブロックを解除しますか？`}
         />
       )}
+      {prompt}
+    </>
+  );
+}
+
+// The members' shifts entered or changed, each group on or off (#1316),
+// the same switch as in the group's own settings. The server gathers what
+// someone enters in one go into one notification, sent a few minutes after
+// they stop, so the page says so and shows one.
+export function ShiftNotificationsPage({ onBack }: { onBack: () => void }) {
+  const groups = useUser((state) => state.groups);
+  const setGroups = useUser((state) => state.setGroups);
+  const { ask, prompt } = usePermissionPrompt();
+  const sample = groups.find((group) => group.id === sampleShiftNotice.groupId);
+  const member = sampleOthers(sampleShiftNotice.groupId).find(
+    (item) => item.id === sampleShiftNotice.memberId
+  );
+  return (
+    <>
+      <PageHeader back="設定" onBack={onBack} title="シフトの変更" />
+      <div className={page}>
+        <PermissionCard
+          onAsk={() => {
+            ask();
+          }}
+        />
+        <Section title="グループ">
+          <List>
+            {groups.map((group) => (
+              <SwitchRow
+                checked={group.mutedShifts !== true}
+                key={group.id}
+                label={<span className={listRow.labelText}>{group.name}</span>}
+                leading={
+                  <span aria-hidden="true" className={groupMark}>
+                    <GroupIcon mark={group.mark} size={16} />
+                  </span>
+                }
+                onChange={(on) => {
+                  setGroups(
+                    groups.map((item) =>
+                      item.id === group.id
+                        ? { ...item, mutedShifts: !on }
+                        : item
+                    )
+                  );
+                  if (on) {
+                    ask();
+                  }
+                }}
+              />
+            ))}
+          </List>
+          <Note>
+            メンバーがシフトを入力・変更すると、数分後にまとめてお知らせします。
+          </Note>
+        </Section>
+        {sample && member && (
+          <section>
+            <h4 className={sampleTitle}>通知の例</h4>
+            <div className={sampleGround}>
+              <NotificationBanner
+                {...shiftNoticeText(
+                  sample.name,
+                  member.name,
+                  sampleShiftNotice.changes
+                )}
+              />
+            </div>
+          </section>
+        )}
+      </div>
       {prompt}
     </>
   );
