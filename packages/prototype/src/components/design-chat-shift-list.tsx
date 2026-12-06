@@ -1,17 +1,20 @@
-import { css } from "@pochical/styled-system/css";
+import { css, cx } from "@pochical/styled-system/css";
 import { CalendarClock } from "lucide-react";
 import { useState } from "react";
 
 import type { Member, Message } from "../lib/design-group-data";
-import { ShiftChangeCard } from "./design-chat-cards";
+import { shiftChangeLines } from "../lib/design-shift-notice";
+import { chatRow } from "./design-chat-style";
 import { ChoiceChip, ChoiceGrid } from "./design-choices";
 import { Avatar } from "./design-group-parts";
 import { people } from "./design-group-shifts-parts";
 import { PageHeader } from "./design-header";
+import { List, listRow } from "./design-list";
 import { Screen } from "./design-ui";
 
 // The group chat's shifts changed alone (#1316), as its 写真 lists its
-// photos: from the chat's ⋯, the members' lines of shifts changed, the
+// photos: from the chat's ⋯, the members' lines of shifts changed, a row
+// each as the chats are listed, the days it changed under its writer, the
 // latest first, picked down to one member by the chips over them, as
 // 1人ずつ picks whom it shows. Each opens the chat on itself, with what
 // was said under it. Nothing is kept apart from the chat: this is the
@@ -31,39 +34,22 @@ const list = {
     textStyle: "body",
   }),
   header: css({ paddingBottom: "16px" }),
-  item: css({
-    alignItems: "flex-start",
-    bg: "transparent",
-    border: 0,
-    color: "inherit",
-    display: "flex",
-    flexDirection: "column",
-    gap: "8px",
-    padding: "12px 0",
-    textAlign: "left",
-    width: "100%",
+  // A day changed a line, as its notification says them.
+  lines: css({
+    color: "text.secondary",
+    textStyle: "caption",
+    whiteSpace: "pre-line",
   }),
-  items: css({
-    display: "flex",
-    flexDirection: "column",
-    listStyle: "none",
-    margin: 0,
-    padding: 0,
-  }),
+  row: css({ alignItems: "flex-start", paddingBlock: "12px" }),
   scroll: css({
     flex: 1,
     marginBottom: "calc(-1 * var(--safe-bottom))",
     minHeight: 0,
     overflowY: "auto",
     paddingBottom: "var(--safe-bottom)",
+    paddingTop: "12px",
   }),
-  when: css({ color: "text.tertiary", textStyle: "caption" }),
-  who: css({
-    alignItems: "center",
-    display: "flex",
-    gap: "8px",
-    textStyle: "subheadline",
-  }),
+  when: css({ alignSelf: "flex-start", flexShrink: 0 }),
 };
 
 export function ChatShiftList({
@@ -135,7 +121,7 @@ export function ChatShiftList({
         </div>
       ) : (
         <div className={list.scroll}>
-          <ul aria-label="シフトの変更" className={list.items}>
+          <List aria-label="シフトの変更">
             {lines.map((message) => {
               const member = members.find((item) => item.id === message.from);
               if (
@@ -145,32 +131,34 @@ export function ChatShiftList({
                 return null;
               }
               const { id } = message;
+              const { what, lines: days } = shiftChangeLines(
+                message.content.changes
+              );
               return (
-                <li key={id}>
-                  <button
-                    aria-label={`${member?.name ?? ""}のシフトの変更、${message.when ?? ""} ${message.time}。押すとチャットのその位置`}
-                    className={list.item}
-                    onClick={() => {
-                      onJump(id);
-                    }}
-                    type="button"
-                  >
-                    <span className={list.who}>
-                      {member && <Avatar member={member} />}
-                      {member?.name}
-                      <span className={list.when}>
-                        {message.when} {message.time}
-                      </span>
-                    </span>
-                    <ShiftChangeCard
-                      changes={message.content.changes}
-                      member={member}
-                    />
-                  </button>
-                </li>
+                <button
+                  aria-label={`${member?.name ?? ""}のシフトの変更、${message.when ?? ""} ${message.time}。押すとチャットのその位置`}
+                  className={cx(listRow.twoLine, listRow.pressable, list.row)}
+                  data-list-row=""
+                  key={id}
+                  onClick={() => {
+                    onJump(id);
+                  }}
+                  type="button"
+                >
+                  {member && <Avatar member={member} size={28} />}
+                  <span className={chatRow.text}>
+                    <span className={chatRow.name}>{member?.name}</span>
+                    <small className={list.lines}>
+                      {days.length > 0 ? days.join("\n") : what}
+                    </small>
+                  </span>
+                  <small className={cx(chatRow.time, list.when)}>
+                    {message.when} {message.time}
+                  </small>
+                </button>
               );
             })}
-          </ul>
+          </List>
         </div>
       )}
     </Screen>
