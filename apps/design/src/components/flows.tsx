@@ -294,7 +294,7 @@ export function ChatTap() {
   );
 }
 
-// A few minutes after ゆうき stops entering, as the server gathers it.
+// As ゆうき presses 完了 in ポチポチ入力, everything entered gathered.
 const shiftChangeAt = new Date(2026, 8, 24, 22, 5);
 const shiftChange = shiftNoticeText(
   "家族",
@@ -307,7 +307,10 @@ const shiftChange = shiftNoticeText(
 export function ShiftChangeTap() {
   return (
     <FrameRow>
-      <Frame label="シフトの変更" note="入力が終わって数分後に、まとめて1通">
+      <Frame
+        label="シフトの変更"
+        note="入力を終えて完了を押したら、まとめて1通"
+      >
         <LockScreen when={shiftChangeAt} {...shiftChange} />
       </Frame>
       <CalendarFrame

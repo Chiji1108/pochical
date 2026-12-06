@@ -966,9 +966,9 @@ export function ChatNotificationsPage({ onBack }: { onBack: () => void }) {
 }
 
 // The members' shifts entered or changed, each group on or off (#1316),
-// the same switch as in the group's own settings. The server gathers what
-// someone enters in one go into one notification, sent a few minutes after
-// they stop, so the page says so and shows one.
+// the same switch as in the group's own settings. What someone enters in
+// one go goes out as one notification once they finish, as 完了 closes
+// ポチポチ入力, so the page says so and shows one.
 export function ShiftNotificationsPage({ onBack }: { onBack: () => void }) {
   const groups = useUser((state) => state.groups);
   const setGroups = useUser((state) => state.setGroups);
@@ -1014,7 +1014,7 @@ export function ShiftNotificationsPage({ onBack }: { onBack: () => void }) {
             ))}
           </List>
           <Note>
-            メンバーがシフトを入力・変更すると、数分後にまとめてお知らせします。
+            メンバーがシフトの入力を終えると、まとめてお知らせします。
           </Note>
         </Section>
         {sample && member && (

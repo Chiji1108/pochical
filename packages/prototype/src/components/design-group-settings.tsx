@@ -216,8 +216,8 @@ export function GroupSettingsPage({
       {/* The group chat's, as LINE keeps a room's 通知 in its settings;
           the same switch is in 設定's チャット with every group's. A
           one-to-one chat has its own, in its menu. Beside it, the members'
-          shifts (#1316), which the server gathers into one notification a
-          few minutes after someone stops entering. Each says under its
+          shifts (#1316), gathered into one notification as someone
+          finishes entering. Each says under its
           switch what it leaves out or gathers, so a note under both does
           not seem to speak of the last. */}
       <Section title="通知">
@@ -235,7 +235,7 @@ export function GroupSettingsPage({
           />
           <SwitchRow
             checked={group.mutedShifts !== true}
-            detail="入力のあと数分でまとめてお知らせ"
+            detail="入力を終えたらまとめてお知らせ"
             label="シフトの変更の通知"
             onChange={(on) => {
               onShiftsMuted(!on);

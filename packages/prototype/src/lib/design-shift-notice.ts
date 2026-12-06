@@ -67,9 +67,11 @@ export function shiftNoticeText(
 }
 
 // What a member entered in one go, as one notification says it and the
-// group's 変更履歴 keeps it (#1316): the server writes it a few minutes
-// after they stop, the difference between the days before and after, so a
-// day changed and changed back says nothing. Kept for everyone in the
+// group's 変更履歴 keeps it (#1316): the server writes it as they finish,
+// when 完了 closes ポチポチ入力, a day's sheet closes or another way of
+// changing days saves (half an hour after the last change if the app is
+// left before that), the difference between the days before and after, so
+// a day changed and changed back says nothing. Kept for everyone in the
 // group, as the shifts are, and gone with the member's shifts when they
 // leave; each member's devices keep how far they have seen, as a chat's
 // unread lines.
