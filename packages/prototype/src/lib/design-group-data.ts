@@ -38,6 +38,9 @@ export type Member = {
   // 早出 and 残業, shared with the group like the shift itself, with the
   // day's actual hours.
   changeOn?: (date: Date) => TimeChange | undefined;
+  // Their days changed that you have not seen yet (#1316), by date key: a
+  // dot by each in 一覧 and 1人ずつ, kept as the page opened.
+  changed?: string[];
 };
 
 export type TimeChange = { early: boolean; late: boolean; time: string };

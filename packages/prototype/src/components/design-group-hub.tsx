@@ -12,6 +12,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { useContext, useState } from "react";
+import type { ReactNode } from "react";
 
 import {
   addDays,
@@ -322,8 +323,11 @@ export function GroupHub({
   onChat,
   onInvite,
   onSettings,
+  recent,
 }: {
   group: Group;
+  // 最近の変更, under the week (#1316).
+  recent?: ReactNode;
   // Those taken out of the group: a one-to-one chat with one stays, to
   // be read.
   formerMembers: Member[];
@@ -421,6 +425,7 @@ export function GroupHub({
           )}
         </div>
       </Section>
+      {recent}
       <Section title="チャット">
         <List>
           <ChatRow

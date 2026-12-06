@@ -144,7 +144,3 @@ export type Layout = "days" | "weeks" | "person";
 export function monthKey(month: Date) {
   return `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}`;
 }
-
-// A member's days a notification of their shifts changing named (#1316),
-// by date key.
-export type ChangedDays = { memberId: string; days: string[] };

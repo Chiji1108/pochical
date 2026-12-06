@@ -96,14 +96,11 @@ export function PersonPager({
   member,
   month,
   picked,
-  changed,
   onMonth,
   onPickDay,
   progress,
 }: {
   group: Group;
-  // The days a notification said changed, by date key, marked.
-  changed?: string[];
   member: Member;
   month: Date;
   picked?: Date;
@@ -128,7 +125,6 @@ export function PersonPager({
             const shown = monthAfter(month, offset);
             return (
               <PersonGrid
-                changed={changed}
                 dates={weekTools.monthDates(shown)}
                 group={group}
                 member={member}
@@ -140,7 +136,7 @@ export function PersonPager({
           }}
         />
       </div>
-      <PersonNote changed={changed !== undefined} member={member} />
+      <PersonNote member={member} />
     </>
   );
 }
@@ -151,11 +147,9 @@ function PersonGrid({
   dates,
   month,
   picked,
-  changed,
   onPickDay,
 }: {
   group: Group;
-  changed?: string[];
   member: Member;
   dates: Date[];
   month: Date;
@@ -170,7 +164,7 @@ function PersonGrid({
           <PersonDay
             changed={
               sameMonth(date, month) &&
-              changed?.includes(dateKey(date)) === true
+              member.changed?.includes(dateKey(date)) === true
             }
             date={date}
             key={dateKey(date)}
@@ -188,7 +182,8 @@ function PersonGrid({
 
 // Only what the look cannot tell: that a pressed date opens the day goes
 // without saying, as on your own calendar.
-function PersonNote({ member, changed }: { member: Member; changed: boolean }) {
+function PersonNote({ member }: { member: Member }) {
+  const changed = (member.changed?.length ?? 0) > 0;
   if (member.me) {
     return null;
   }
@@ -213,8 +208,8 @@ function PersonDay({
   onPick,
 }: {
   date: Date;
-  // Named by the notification that opened the page: a dot by the date,
-  // as a new item's in a list, clear of the corners 早出 and 残業 take.
+  // Changed and not seen before the page opened: a dot by the date, as a
+  // new item's in a list, clear of the corners 早出 and 残業 take.
   changed: boolean;
   member: Member;
   me?: Member;

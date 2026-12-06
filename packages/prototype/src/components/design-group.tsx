@@ -1,6 +1,5 @@
 import { useContext, useState } from "react";
 
-import { dateKey } from "../lib/design-days";
 import type { Schedule } from "../lib/design-days";
 import {
   chatKey,
@@ -15,11 +14,18 @@ import {
 import type { Chat, Group, Member, Profile } from "../lib/design-group-data";
 import { sampleOthers } from "../lib/design-group-samples";
 import type { Pattern } from "../lib/design-patterns";
-import { sampleShiftNotice } from "../lib/design-shift-notice";
+import {
+  changedDaysOf,
+  changesOf,
+  sampleSeenChanges,
+  sampleShiftNotice,
+} from "../lib/design-shift-notice";
+import type { ShiftChangeBatch } from "../lib/design-shift-notice";
 import { useUser } from "../lib/design-user-store";
 import { endDay, endNotice, today } from "../lib/group-end";
 import type { InviteLook } from "./design-chat-cards";
 import type { PhotoFetch, PhotoSend } from "./design-chat-screen";
+import { ChangesPage, RecentChanges } from "./design-group-changes";
 import { GroupChatPage } from "./design-group-chat";
 import { GroupHub, GroupRail, MemberSheet, NoGroups } from "./design-group-hub";
 import {
@@ -41,7 +47,7 @@ import {
 import type { GroupEdit } from "./design-group-settings";
 import { ShiftsPage } from "./design-group-shifts";
 import { marksUpTo } from "./design-group-shifts-days";
-import type { ChangedDays, Layout } from "./design-group-shifts-parts";
+import type { Layout } from "./design-group-shifts-parts";
 import { ReportSheet } from "./design-report";
 import { TabBar } from "./design-tab-bar";
 import type { Tab } from "./design-tab-bar";
@@ -57,14 +63,18 @@ import { Screen, ScreenScroll, SettingsLists } from "./design-ui";
 type Page =
   | { name: "hub" }
   // `from` is the chat that opened it, to go back there.
-  // `changed`, a member's days a notification said changed.
+  // `person`, whom 1人ずつ opens on; `changed`, each member's days
+  // changed and not seen before it opened, dotted (#1316).
   | {
       name: "shifts";
       month?: Date;
       day?: Date;
       from?: string;
-      changed?: ChangedDays;
+      person?: string;
+      changed?: Record<string, string[]>;
     }
+  // Every change of the members' shifts, newest first.
+  | { name: "changes" }
   // `from` is the chat whose member picture opened it, to go back there;
   // `attach` is days brought from the shift table to share, set above
   // the composer until sent.
@@ -138,6 +148,13 @@ export function DesignGroup({
       ? { [sampleShiftNotice.groupId]: "person" }
       : {}
   );
+  // The changes of the members' shifts already seen, as a chat's lines
+  // read; the sample's notification opens its own as seen.
+  const [seen, setSeen] = useState<string[]>(() =>
+    initialPage === "shiftChange"
+      ? [...sampleSeenChanges, sampleShiftNotice.id]
+      : sampleSeenChanges
+  );
   const [page, setPage] = useState<Page>(() => {
     if (initialPage === "chat") {
       return { chatId: groupChat, name: "chat", sharedFirst: true };
@@ -148,12 +165,10 @@ export function DesignGroup({
     if (initialPage === "shiftChange") {
       const [first] = sampleShiftNotice.changes;
       return {
-        changed: {
-          days: sampleShiftNotice.changes.map((change) => dateKey(change.date)),
-          memberId: sampleShiftNotice.memberId,
-        },
+        changed: changedDaysOf([sampleShiftNotice]),
         month: new Date(first.date.getFullYear(), first.date.getMonth(), 1),
         name: "shifts",
+        person: sampleShiftNotice.memberId,
       };
     }
     return { name: initialPage };
@@ -320,6 +335,28 @@ export function DesignGroup({
   const gone = formerMembers.find(
     (member) => page.name === "chat" && member.id === page.chatId
   );
+  // The members' shift changes, and the table opened on them: every one
+  // not seen yet is dotted there, and seen once it is; a change picked
+  // opens 1人ずつ on its member and month, dotted even if seen before.
+  const changes = changesOf(group.id);
+  const openShifts = (extra: { batch?: ShiftChangeBatch; day?: Date } = {}) => {
+    const { batch, day } = extra;
+    const shown = changes.filter(
+      (item) => !seen.includes(item.id) || item.id === batch?.id
+    );
+    setSeen([...seen, ...shown.map((item) => item.id)]);
+    const from = day ?? batch?.changes[0]?.date;
+    if (batch) {
+      setLayouts({ ...layouts, [group.id]: "person" });
+    }
+    setPage({
+      changed: changedDaysOf(shown),
+      day,
+      month: from && new Date(from.getFullYear(), from.getMonth(), 1),
+      name: "shifts",
+      person: batch?.memberId,
+    });
+  };
   // Turns one of this group's chats' notifications off or back on.
   const setMuted = (chatId: string, muted: boolean) => {
     setGroups(
@@ -532,15 +569,24 @@ export function DesignGroup({
                 setPage({ name: "settings" });
               }}
               onShifts={() => {
-                setPage({ name: "shifts" });
+                openShifts();
               }}
               onShiftsDay={(date) => {
-                setPage({
-                  day: date,
-                  month: new Date(date.getFullYear(), date.getMonth(), 1),
-                  name: "shifts",
-                });
+                openShifts({ day: date });
               }}
+              recent={
+                <RecentChanges
+                  changes={changes}
+                  group={group}
+                  onAll={() => {
+                    setPage({ name: "changes" });
+                  }}
+                  onOpen={(batch) => {
+                    openShifts({ batch });
+                  }}
+                  seen={seen}
+                />
+              }
             />
           </ScreenScroll>
         </div>
@@ -549,8 +595,15 @@ export function DesignGroup({
           {page.name === "shifts" && (
             <ShiftsPage
               backLabel={page.from ? chatTitle(group, page.from) : group.name}
-              changed={page.changed}
-              group={group}
+              changes={changes}
+              group={{
+                ...group,
+                members: group.members.map((member) => ({
+                  ...member,
+                  changed: page.changed?.[member.id],
+                })),
+              }}
+              person={page.person}
               layout={layouts[group.id] ?? defaultLayout(group.members.length)}
               day={page.day}
               month={page.month}
@@ -565,6 +618,19 @@ export function DesignGroup({
                 setLayouts({ ...layouts, [group.id]: layout });
               }}
               onShareDay={shareDay}
+            />
+          )}
+          {page.name === "changes" && (
+            <ChangesPage
+              changes={changes}
+              group={group}
+              onBack={() => {
+                setPage({ name: "hub" });
+              }}
+              onOpen={(batch) => {
+                openShifts({ batch });
+              }}
+              seen={seen}
             />
           )}
           {page.name === "settings" && (

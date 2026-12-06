@@ -19,12 +19,14 @@ import {
   togetherIn,
 } from "../lib/design-group-data";
 import type { Group, Member, TimeChange } from "../lib/design-group-data";
+import type { ShiftChangeBatch } from "../lib/design-shift-notice";
 import { designMonth, designToday } from "../lib/design-today";
 import { Tag } from "./design-choices";
+import { dayChangeText } from "./design-group-changes";
 import { Avatar, MemberMark } from "./design-group-parts";
 import { MonthRow, ScrollingShifts } from "./design-group-shifts-list";
 import { shiftsPage } from "./design-group-shifts-parts";
-import type { ChangedDays, Layout } from "./design-group-shifts-parts";
+import type { Layout } from "./design-group-shifts-parts";
 import { PeoplePicker, PersonPager } from "./design-group-shifts-person";
 import { PagedTogether } from "./design-group-shifts-together";
 import { BackButton, PageHeader } from "./design-header";
@@ -42,6 +44,8 @@ import { useWeek } from "./design-week";
 // Everyone's shifts in a group: by day, by week or one person at a time,
 // the days everyone is off, and a picked day's sheet.
 
+const noChanges: ShiftChangeBatch[] = [];
+
 const layoutOptions: { value: Layout; label: string }[] = [
   { label: "一覧", value: "days" },
   { label: "週ごと", value: "weeks" },
@@ -54,15 +58,18 @@ export function ShiftsPage({
   day,
   month: initialMonth,
   layout,
-  changed,
+  person: initialPerson,
+  changes = noChanges,
   onLayout: setLayout,
   onBack,
   onShareDay,
 }: {
   group: Group;
-  // A member's days a notification said changed (#1316): 1人ずつ opens
-  // on them, the days marked.
-  changed?: ChangedDays;
+  // Whom 1人ずつ opens on: the member whose changes opened the page
+  // (#1316).
+  person?: string;
+  // The members' shift changes, for when a picked day last changed.
+  changes?: ShiftChangeBatch[];
   backLabel: string;
   // A day to open picked, from 次のみんな休み.
   day?: Date;
@@ -76,7 +83,7 @@ export function ShiftsPage({
   const [month, setMonth] = useState(initialMonth ?? designMonth);
   // Whom 1人ずつ shows; chosen above the month, like a filter.
   const [personId, setPersonId] = useState(
-    changed?.memberId ??
+    initialPerson ??
       group.members.find((member) => !member.me)?.id ??
       group.members[0].id
   );
@@ -110,7 +117,6 @@ export function ShiftsPage({
     <div className={shiftsPage.root({ withSheet: picked !== undefined })}>
       {!scrolling && header}
       <PagedShifts
-        changed={changed}
         dates={dates}
         group={group}
         header={header}
@@ -127,6 +133,7 @@ export function ShiftsPage({
         picked={picked}
       />
       <PickedDaySheet
+        changes={changes}
         date={picked}
         members={group.members}
         onClose={() => {
@@ -189,10 +196,8 @@ function PagedShifts({
   onMember,
   personId,
   onPerson,
-  changed,
 }: {
   group: Group;
-  changed?: ChangedDays;
   // The page's header, pinned with the month over a list of months.
   header: ReactNode;
   layout: Layout;
@@ -257,7 +262,6 @@ function PagedShifts({
         unit="月"
       />
       <PersonPager
-        changed={changed?.memberId === person.id ? changed.days : undefined}
         group={group}
         member={person}
         month={month}
@@ -314,10 +318,12 @@ function inSight(element: HTMLElement) {
 function PickedDaySheet({
   date: picked,
   members,
+  changes,
   onClose,
   onShare,
 }: {
   date?: Date;
+  changes: ShiftChangeBatch[];
   members: Member[];
   onClose: () => void;
   // Sends the day, everyone's shifts on it, to the group chat.
@@ -380,6 +386,7 @@ function PickedDaySheet({
             const item = patternOn(member, date);
             return (
               <ListRow
+                detail={dayChangeText(changes, member, date)}
                 key={member.id}
                 label={member.name}
                 truncate
