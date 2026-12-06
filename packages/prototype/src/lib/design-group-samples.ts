@@ -14,6 +14,7 @@ import type {
 import { presetList } from "./design-patterns";
 import type { Photo } from "./design-sample-photos";
 import { sampleRosterPhoto } from "./design-sample-photos";
+import { sampleShiftNotice } from "./design-shift-notice";
 import { designToday } from "./design-today";
 import { drawings } from "./drawings";
 import { STORE_SCENE } from "./store-scene";
@@ -547,8 +548,16 @@ export const sampleChats: Record<string, Chat> = {
         time: "10:24",
         when: "今日",
       },
+      // Her shifts changed tonight, as she pressed 完了 (#1316).
+      {
+        content: { changes: sampleShiftNotice.changes, kind: "shifts" },
+        from: "yuki",
+        id: "f11",
+        time: "22:00",
+        when: "今日",
+      },
     ],
-    unread: 4,
+    unread: 5,
   },
   "family:yuki": {
     messages: [

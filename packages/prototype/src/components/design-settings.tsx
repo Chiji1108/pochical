@@ -22,7 +22,6 @@ import { ListRow } from "./design-list";
 import {
   ChatNotificationsPage,
   NotificationSection,
-  ShiftNotificationsPage,
   RemindersPage,
 } from "./design-notifications";
 import {
@@ -87,7 +86,6 @@ type Page =
   | "profile"
   | "reminders"
   | "chatNotifications"
-  | "shiftNotifications"
   | "support"
   | "licenses"
   | "license";
@@ -387,13 +385,6 @@ export function DesignSettings({
               }}
             />
           )}
-          {page === "shiftNotifications" && (
-            <ShiftNotificationsPage
-              onBack={() => {
-                setPage("top");
-              }}
-            />
-          )}
         </ScreenScroll>
       </SettingsLists>
       {/* Each page is pushed over the tabs, as the group's are. */}
@@ -469,9 +460,6 @@ function SettingsTop({
         }}
         onReminders={() => {
           onOpen("reminders");
-        }}
-        onShifts={() => {
-          onOpen("shiftNotifications");
         }}
       />
       <ListSection title="表示">

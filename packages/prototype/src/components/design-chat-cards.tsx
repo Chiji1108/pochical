@@ -14,6 +14,11 @@ import type {
   Reaction,
 } from "../lib/design-group-data";
 import type { Photo } from "../lib/design-sample-photos";
+import {
+  SHIFT_NOTICE_LINES,
+  shiftChangeLines,
+} from "../lib/design-shift-notice";
+import type { ShiftChange } from "../lib/design-shift-notice";
 import { MessageActions, useLongPress } from "./design-chat-actions";
 import type { LineActions } from "./design-chat-actions";
 import { BubbleOutline } from "./design-chat-bubble";
@@ -1052,3 +1057,68 @@ const reactionFaceSize = 18;
 
 // Past this many, a reaction shows two faces and "+N".
 const maxReactionFaces = 3;
+
+const shiftCard = {
+  after: css({
+    alignItems: "center",
+    color: "text.primary",
+    display: "inline-flex",
+    gap: "4px",
+  }),
+  before: css({ color: "text.tertiary" }),
+  row: css({
+    alignItems: "center",
+    display: "grid",
+    fontSize: "13px",
+    gap: "8px",
+    gridTemplateColumns: "64px auto",
+  }),
+};
+
+// A member's shifts as they changed in one go (#1316), their line in the
+// group chat: what they did, then a line a day changed, its shift before
+// and, with its mark, after. Past the notification's lines, the rest are
+// counted, left to シフト表で見る under it.
+export function ShiftChangeCard({
+  changes,
+  member,
+}: {
+  changes: ShiftChange[];
+  member?: Member;
+}) {
+  const weekTools = useWeek();
+  const { what } = shiftChangeLines(changes);
+  const changed = changes
+    .filter((change) => change.before !== undefined)
+    .toSorted((one, other) => one.date.getTime() - other.date.getTime());
+  const shown = changed.slice(0, SHIFT_NOTICE_LINES);
+  const rest = changes.length - shown.length;
+  return (
+    <span className={dayCard.card()} data-part="shift-card">
+      <span className={dayCard.head}>{what}</span>
+      {shown.map((change) => (
+        <span className={shiftCard.row} key={dateKey(change.date)}>
+          <span
+            className={cx(
+              dayCard.date,
+              toneColor[weekTools.dateTone(change.date)]
+            )}
+          >
+            {change.date.getMonth() + 1}/{change.date.getDate()}
+            <small className={smallWeekday}>
+              {weekTools.weekdayName(change.date.getDay())}
+            </small>
+          </span>
+          <span className={shiftCard.after}>
+            <span className={shiftCard.before}>{change.before} →</span>
+            {member && <Mark date={change.date} member={member} size={15} />}
+            {change.after ?? "未入力"}
+          </span>
+        </span>
+      ))}
+      {rest > 0 && shown.length > 0 && (
+        <small className={dayCard.rest}>ほか{rest}日</small>
+      )}
+    </span>
+  );
+}

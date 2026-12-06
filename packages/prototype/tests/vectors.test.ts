@@ -1003,7 +1003,14 @@ describe("spec/vectors/unread.json", () => {
         }
         return { id, mutedChats };
       });
-      expect(groupsUnread(chats, summaries, mentionsWhenMuted)).toBe(expected);
+      // The vectors' lines are words; shifts changed come with #1316's
+      // spec.
+      expect(
+        groupsUnread(chats, summaries, {
+          mentions: mentionsWhenMuted,
+          shifts: true,
+        })
+      ).toBe(expected);
     });
   }
 

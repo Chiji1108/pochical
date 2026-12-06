@@ -18,11 +18,9 @@ import {
   sameMonth,
   togetherIn,
 } from "../lib/design-group-data";
-import type { Group, Member, TimeChange } from "../lib/design-group-data";
-import type { ShiftChangeBatch } from "../lib/design-shift-notice";
+import type { Chat, Group, Member, TimeChange } from "../lib/design-group-data";
 import { designMonth, designToday } from "../lib/design-today";
 import { Tag } from "./design-choices";
-import { dayChangeText } from "./design-group-changes";
 import { Avatar, MemberMark } from "./design-group-parts";
 import { MonthRow, ScrollingShifts } from "./design-group-shifts-list";
 import { shiftsPage } from "./design-group-shifts-parts";
@@ -44,8 +42,6 @@ import { useWeek } from "./design-week";
 // Everyone's shifts in a group: by day, by week or one person at a time,
 // the days everyone is off, and a picked day's sheet.
 
-const noChanges: ShiftChangeBatch[] = [];
-
 const layoutOptions: { value: Layout; label: string }[] = [
   { label: "一覧", value: "days" },
   { label: "週ごと", value: "weeks" },
@@ -59,7 +55,7 @@ export function ShiftsPage({
   month: initialMonth,
   layout,
   person: initialPerson,
-  changes = noChanges,
+  chat,
   onLayout: setLayout,
   onBack,
   onShareDay,
@@ -68,8 +64,9 @@ export function ShiftsPage({
   // Whom 1人ずつ opens on: the member whose changes opened the page
   // (#1316).
   person?: string;
-  // The members' shift changes, for when a picked day last changed.
-  changes?: ShiftChangeBatch[];
+  // The group chat, whose lines of shifts changed say when a picked day
+  // last changed.
+  chat?: Chat;
   backLabel: string;
   // A day to open picked, from 次のみんな休み.
   day?: Date;
@@ -133,7 +130,7 @@ export function ShiftsPage({
         picked={picked}
       />
       <PickedDaySheet
-        changes={changes}
+        chat={chat}
         date={picked}
         members={group.members}
         onClose={() => {
@@ -318,12 +315,12 @@ function inSight(element: HTMLElement) {
 function PickedDaySheet({
   date: picked,
   members,
-  changes,
+  chat,
   onClose,
   onShare,
 }: {
   date?: Date;
-  changes: ShiftChangeBatch[];
+  chat?: Chat;
   members: Member[];
   onClose: () => void;
   // Sends the day, everyone's shifts on it, to the group chat.
@@ -386,7 +383,7 @@ function PickedDaySheet({
             const item = patternOn(member, date);
             return (
               <ListRow
-                detail={dayChangeText(changes, member, date)}
+                detail={chat && dayChangeText(chat, member, date)}
                 key={member.id}
                 label={member.name}
                 truncate
@@ -503,4 +500,25 @@ function DaySheetTime({
     );
   }
   return time ? <small className={shiftsPage.sheetTime}>{time}</small> : null;
+}
+
+// When a member's shift on a day last changed, and from what, as their
+// latest line of shifts changed in the group chat says it (#1316).
+function dayChangeText(chat: Chat, member: Member, date: Date) {
+  const key = dateKey(date);
+  for (const message of chat.messages.toReversed()) {
+    if (message.from !== member.id || message.content.kind !== "shifts") {
+      continue;
+    }
+    const change = message.content.changes.find(
+      (item) => dateKey(item.date) === key
+    );
+    if (change) {
+      const when = [message.when, message.time].filter(Boolean).join(" ");
+      return change.before === undefined
+        ? `${when}に入力`
+        : `${when}に変更（${change.before}から）`;
+    }
+  }
+  return undefined;
 }

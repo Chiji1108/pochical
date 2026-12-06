@@ -19,6 +19,7 @@ import {
   textParts,
 } from "../lib/chat-text";
 import type { Member, Message } from "../lib/design-group-data";
+import type { ShiftChange } from "../lib/design-shift-notice";
 import {
   linkElementAt,
   mentionAt,
@@ -28,6 +29,7 @@ import {
 import type { LineActions, LinkMenuAt } from "./design-chat-actions";
 import {
   DayCard,
+  ShiftChangeCard,
   InviteCard,
   LinkCard,
   PhotoLine,
@@ -72,6 +74,9 @@ export type ChatScope = {
   onJump: (id: string) => void;
   onLinkMenu: (at: LinkMenuAt) => void;
   onOpenDay: (date: Date) => void;
+  // A line of shifts changed (#1316): its writer's month in 1人ずつ, the
+  // days it names dotted.
+  onOpenShifts?: (memberId: string, changes: ShiftChange[]) => void;
   // The chat's photos in the order of its lines, swiped through opened
   // large (photosOf).
   photos: ChatPhoto[];
@@ -201,6 +206,7 @@ export function MessageLine({
     onJump,
     onLinkMenu,
     onOpenDay,
+    onOpenShifts,
     photos,
     fetchFails,
   } = useChatScope();
@@ -338,6 +344,22 @@ export function MessageLine({
                     type="button"
                   >
                     <DayCard days={content.days} members={people} />
+                  </button>
+                </MessageActions>
+              );
+            }
+            case "shifts": {
+              return (
+                <MessageActions {...actions}>
+                  <button
+                    aria-label={`${member?.name ?? ""}のシフトの変更。長押しでリアクションと返信`}
+                    className={chatStyle.tap({ mine })}
+                    type="button"
+                  >
+                    <ShiftChangeCard
+                      changes={content.changes}
+                      member={member}
+                    />
                   </button>
                 </MessageActions>
               );
@@ -511,6 +533,19 @@ export function MessageLine({
       </SwipeToReply>
       {notSent && (
         <small className={chatStyle.failedNote}>送れませんでした</small>
+      )}
+      {content.kind === "shifts" && message.from !== undefined && (
+        <button
+          className={chatStyle.dayOpen({ mine })}
+          onClick={() => {
+            if (message.from !== undefined) {
+              onOpenShifts?.(message.from, content.changes);
+            }
+          }}
+          type="button"
+        >
+          シフト表で見る
+        </button>
       )}
       {content.kind === "days" && (
         <button

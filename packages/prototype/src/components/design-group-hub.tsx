@@ -12,7 +12,6 @@ import {
   UserPlus,
 } from "lucide-react";
 import { useContext, useState } from "react";
-import type { ReactNode } from "react";
 
 import {
   addDays,
@@ -196,20 +195,6 @@ const rail = {
     position: "absolute",
     right: "3px",
   }),
-  // Shift changes not seen yet (#1316), where the count would be when
-  // no chat has one: the accent's dot, as the hub's row and the table's
-  // days are dotted, so the dot leads to them. The count, in its red,
-  // is for lines to answer; a change is only to read.
-  changed: css({
-    bg: "accent.default",
-    borderRadius: "circle",
-    bottom: "4px",
-    boxShadow: "0 0 0 2px token(colors.fill.quaternary)",
-    height: "12px",
-    position: "absolute",
-    right: "6px",
-    width: "12px",
-  }),
   divider: css({
     bg: "border.default",
     borderRadius: "full",
@@ -264,14 +249,11 @@ const rail = {
 };
 
 // Groups down the side, like chat apps with many rooms. The count is
-// unread messages across the group's chats; with none, a dot says its
-// members' shifts changed and are not seen yet, one mark in one place as
-// Slack's channels have.
+// unread messages across the group's chats.
 export function GroupRail({
   groups,
   selected,
   unreadOf,
-  changedIn,
   onSelect,
   onNew,
   onScan,
@@ -279,7 +261,6 @@ export function GroupRail({
   groups: Omit<Group, "members">[];
   selected: string;
   unreadOf: (id: string) => number;
-  changedIn: (id: string) => boolean;
   onSelect: (id: string) => void;
   onNew: () => void;
   onScan: () => void;
@@ -288,11 +269,10 @@ export function GroupRail({
     <nav aria-label="グループ" className={rail.root} data-screen-rail="">
       {groups.map((group) => {
         const unread = unreadOf(group.id);
-        const changed = changedIn(group.id);
         return (
           <button
             aria-current={group.id === selected ? "page" : undefined}
-            aria-label={`${group.name}${unread > 0 ? `、未読${unread}件` : ""}${changed ? "、未確認のシフトの変更あり" : ""}`}
+            aria-label={`${group.name}${unread > 0 ? `、未読${unread}件` : ""}`}
             className={rail.item}
             key={group.id}
             onClick={() => {
@@ -307,9 +287,6 @@ export function GroupRail({
               <span aria-hidden="true" className={cx(badge, rail.badge)}>
                 {unread}
               </span>
-            )}
-            {unread === 0 && changed && (
-              <span aria-hidden="true" className={rail.changed} />
             )}
           </button>
         );
@@ -345,17 +322,8 @@ export function GroupHub({
   onChat,
   onInvite,
   onSettings,
-  recent,
-  latestChange,
-  onHistory,
 }: {
   group: Group;
-  // 最近の変更, under the week, while some are not seen (#1316).
-  recent?: ReactNode;
-  // 変更履歴, the week's card's last row, saying when the latest change
-  // was; none for a group of one.
-  latestChange?: string;
-  onHistory?: () => void;
   // Those taken out of the group: a one-to-one chat with one stays, to
   // be read.
   formerMembers: Member[];
@@ -451,22 +419,8 @@ export function GroupHub({
               <span className={hub.weekCardNextNone}>なし</span>
             </div>
           )}
-          {onHistory && (
-            <button
-              className={hub.weekCardNext}
-              onClick={onHistory}
-              type="button"
-            >
-              <span>変更履歴</span>
-              <span className={hub.weekCardNextNone}>
-                {latestChange ?? "まだありません"}
-              </span>
-              <ChevronRight aria-hidden="true" size={15} />
-            </button>
-          )}
         </div>
       </Section>
-      {recent}
       <Section title="チャット">
         <List>
           <ChatRow

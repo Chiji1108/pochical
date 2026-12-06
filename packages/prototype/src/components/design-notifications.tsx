@@ -1,5 +1,4 @@
 import alarmSymbol from "@iconify-icons/material-symbols/alarm-outline-rounded";
-import editCalendarSymbol from "@iconify-icons/material-symbols/edit-calendar-outline-rounded";
 import notificationsSymbol from "@iconify-icons/material-symbols/notifications-outline-rounded";
 import { css, cx } from "@pochical/styled-system/css";
 import { Bell, BellOff, Check } from "lucide-react";
@@ -13,7 +12,6 @@ import {
   chatNotificationsSummary,
   groupChat,
   isMuted,
-  shiftNotificationsSummary,
   withMuted,
 } from "../lib/design-group-data";
 import type { Member } from "../lib/design-group-data";
@@ -35,7 +33,6 @@ import {
 } from "../lib/design-reminders";
 import type { Firing, Reminder, ReminderKind } from "../lib/design-reminders";
 import { useSettings } from "../lib/design-settings-store";
-import { sampleShiftNotice, shiftNoticeText } from "../lib/design-shift-notice";
 import { useUser } from "../lib/design-user-store";
 import { AppIcon, useAppIconInUse, useAppIcons } from "./design-app-icon";
 import { Segment, SegmentedControl } from "./design-choices";
@@ -252,7 +249,7 @@ function PermissionCard({ onAsk }: { onAsk: () => void }) {
         <p className={card.lead}>
           {refused
             ? "スマホの設定で、ポチカルの通知をオンにしてください。"
-            : "オンにすると、リマインドやチャット、シフトの変更が届きます。"}
+            : "オンにすると、リマインドとチャットのメッセージが届きます。"}
         </p>
         <Button onClick={refused ? openSettings : onAsk} size="small">
           {refused ? "設定を開く" : "通知をオンにする"}
@@ -262,16 +259,14 @@ function PermissionCard({ onAsk }: { onAsk: () => void }) {
   );
 }
 
-// The rows of 設定's 通知, each saying what arrives: nothing at all
+// The two rows of 設定's 通知, each saying what arrives: nothing at all
 // until the system allows it.
 export function NotificationSection({
   onReminders,
   onChats,
-  onShifts,
 }: {
   onReminders: () => void;
   onChats: () => void;
-  onShifts: () => void;
 }) {
   const allowed = useDevice((state) => state.notifications) === "allowed";
   const reminders = useSettings((state) => state.device.reminders);
@@ -284,7 +279,6 @@ export function NotificationSection({
     remindersValue = reminderName(on[0]);
   }
   const chatsValue = chatNotificationsSummary(groups, allowed);
-  const shiftsValue = shiftNotificationsSummary(groups, allowed);
   return (
     <Section title="通知">
       <List>
@@ -299,12 +293,6 @@ export function NotificationSection({
           onClick={onChats}
           symbol={notificationsSymbol}
           value={chatsValue}
-        />
-        <ListRow
-          label="シフトの変更"
-          onClick={onShifts}
-          symbol={editCalendarSymbol}
-          value={shiftsValue}
         />
       </List>
     </Section>
@@ -809,14 +797,34 @@ const sampleTitle = css({
   textStyle: "subheadline",
 });
 
+// What a chat turned off still notifies, said under its switch: a line
+// that mentions you, and a member's shifts changed (#1316), each while its
+// いつも通知 is on.
+export function useMutedNote() {
+  const mentions = useUser((state) => state.mentionsWhenMuted);
+  const shifts = useUser((state) => state.shiftsWhenMuted);
+  const heard = [
+    ...(mentions ? ["自分へのメンション"] : []),
+    ...(shifts ? ["シフトの変更"] : []),
+  ];
+  return heard.length > 0
+    ? `オフにしても、${heard.join("と")}は通知されます。`
+    : undefined;
+}
+
 // The chats of each group, on or off. The same switch is in the group's own
 // settings; off, its group chat and one-to-one chats alike stay quiet, but
-// for a line that mentions you, as in LINE and Slack: it is meant for you.
-// メンションはいつも通知, turned off, silences those too.
+// for a line that mentions you, as in LINE and Slack: it is meant for you,
+// and a member's shifts changed, their line in the group chat (#1316),
+// which a workplace's group turned off for its talk still needs to hear.
+// Each いつも通知, turned off, silences those too.
 export function ChatNotificationsPage({ onBack }: { onBack: () => void }) {
   const groups = useUser((state) => state.groups);
   const setGroups = useUser((state) => state.setGroups);
   const mentionsWhenMuted = useUser((state) => state.mentionsWhenMuted);
+  const shiftsWhenMuted = useUser((state) => state.shiftsWhenMuted);
+  const setShiftsWhenMuted = useUser((state) => state.setShiftsWhenMuted);
+  const mutedNote = useMutedNote();
   const blocked = useUser((state) => state.blocked);
   const setBlocked = useUser((state) => state.setBlocked);
   const [unblocking, setUnblocking] = useState<Member>();
@@ -878,9 +886,7 @@ export function ChatNotificationsPage({ onBack }: { onBack: () => void }) {
               />
             ))}
           </List>
-          {mentionsWhenMuted && (
-            <Note>オフにしても、自分へのメンションは通知されます。</Note>
-          )}
+          {mutedNote && <Note>{mutedNote}</Note>}
         </Section>
         {/* Only those turned off: each is turned off in its own chat's
             menu, and found again here. */}
@@ -910,16 +916,23 @@ export function ChatNotificationsPage({ onBack }: { onBack: () => void }) {
             個人チャットの通知は、それぞれのチャットの右上のメニューでオフにできます。
           </Note>
         </Section>
-        {/* One switch for every chat: wanting a group quiet even when it
-            calls you is rare, and kept simple until someone asks for it
-            group by group. */}
-        <Section title="メンション">
+        {/* One switch each for every chat: wanting a group quiet even when
+            it calls you, or its shifts unheard while its talk is heard,
+            is rare, and kept simple until someone asks for it group by
+            group. */}
+        <Section title="通知をオフにしたチャットでも">
           <List>
             <SwitchRow
               checked={mentionsWhenMuted}
-              detail="通知をオフにしたチャットでも"
+              detail="自分へのメンション"
               label="メンションはいつも通知"
               onChange={setMentionsWhenMuted}
+            />
+            <SwitchRow
+              checked={shiftsWhenMuted}
+              detail="メンバーがシフトの入力を終えたとき"
+              label="シフトの変更はいつも通知"
+              onChange={setShiftsWhenMuted}
             />
           </List>
         </Section>
@@ -960,78 +973,6 @@ export function ChatNotificationsPage({ onBack }: { onBack: () => void }) {
           title={`${unblocking.name}のブロックを解除しますか？`}
         />
       )}
-      {prompt}
-    </>
-  );
-}
-
-// The members' shifts entered or changed, each group on or off (#1316),
-// the same switch as in the group's own settings. What someone enters in
-// one go goes out as one notification once they finish, as 完了 closes
-// ポチポチ入力, so the page says so and shows one.
-export function ShiftNotificationsPage({ onBack }: { onBack: () => void }) {
-  const groups = useUser((state) => state.groups);
-  const setGroups = useUser((state) => state.setGroups);
-  const { ask, prompt } = usePermissionPrompt();
-  const sample = groups.find((group) => group.id === sampleShiftNotice.groupId);
-  const member = sampleOthers(sampleShiftNotice.groupId).find(
-    (item) => item.id === sampleShiftNotice.memberId
-  );
-  return (
-    <>
-      <PageHeader back="設定" onBack={onBack} title="シフトの変更" />
-      <div className={page}>
-        <PermissionCard
-          onAsk={() => {
-            ask();
-          }}
-        />
-        <Section title="グループ">
-          <List>
-            {groups.map((group) => (
-              <SwitchRow
-                checked={group.mutedShifts !== true}
-                key={group.id}
-                label={<span className={listRow.labelText}>{group.name}</span>}
-                leading={
-                  <span aria-hidden="true" className={groupMark}>
-                    <GroupIcon mark={group.mark} size={16} />
-                  </span>
-                }
-                onChange={(on) => {
-                  setGroups(
-                    groups.map((item) =>
-                      item.id === group.id
-                        ? { ...item, mutedShifts: !on }
-                        : item
-                    )
-                  );
-                  if (on) {
-                    ask();
-                  }
-                }}
-              />
-            ))}
-          </List>
-          <Note>
-            メンバーがシフトの入力を終えると、まとめてお知らせします。
-          </Note>
-        </Section>
-        {sample && member && (
-          <section>
-            <h4 className={sampleTitle}>通知の例</h4>
-            <div className={sampleGround}>
-              <NotificationBanner
-                {...shiftNoticeText(
-                  sample.name,
-                  member.name,
-                  sampleShiftNotice.changes
-                )}
-              />
-            </div>
-          </section>
-        )}
-      </div>
       {prompt}
     </>
   );

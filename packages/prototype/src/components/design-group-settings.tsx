@@ -1,4 +1,3 @@
-import editCalendarSymbol from "@iconify-icons/material-symbols/edit-calendar-outline-rounded";
 import notificationsSymbol from "@iconify-icons/material-symbols/notifications-outline-rounded";
 import paletteSymbol from "@iconify-icons/material-symbols/palette-outline-rounded";
 import personAddSymbol from "@iconify-icons/material-symbols/person-add-outline-rounded";
@@ -24,7 +23,6 @@ import type {
   Member,
   Profile,
 } from "../lib/design-group-data";
-import { useUser } from "../lib/design-user-store";
 import { drawings } from "../lib/drawings";
 import {
   aMonthOn,
@@ -65,6 +63,7 @@ import { HeaderAction, PageHeader } from "./design-header";
 import { IconPickerSheet } from "./design-icon-picker";
 import { List, ListRow, SwitchRow } from "./design-list";
 import { OtherChoicesButton, withPicked } from "./design-look-editor";
+import { useMutedNote } from "./design-notifications";
 import { ConfirmDialog } from "./design-sheet";
 import {
   DestructiveButton,
@@ -100,7 +99,6 @@ export function GroupSettingsPage({
   onEdit,
   onEnd,
   onMuted,
-  onShiftsMuted,
   onInvite,
   onBack,
   onMember,
@@ -111,7 +109,6 @@ export function GroupSettingsPage({
   freeColor: number;
   profile: Profile;
   onMuted: (muted: boolean) => void;
-  onShiftsMuted: (muted: boolean) => void;
   onMember?: (member: Member) => void;
   onLeave: () => void;
   onChange: (mine: GroupProfile | undefined) => void;
@@ -124,7 +121,7 @@ export function GroupSettingsPage({
   const [view, setView] = useState<"settings" | "edit" | "end" | "profile">(
     "settings"
   );
-  const mentionsWhenMuted = useUser((state) => state.mentionsWhenMuted);
+  const mutedNote = useMutedNote();
   const [leaving, setLeaving] = useState(false);
   const segmented = useContext(SegmentedContext);
   const shown = profileIn(group, profile);
@@ -215,34 +212,19 @@ export function GroupSettingsPage({
       </Section>
       {/* The group chat's, as LINE keeps a room's 通知 in its settings;
           the same switch is in 設定's チャット with every group's. A
-          one-to-one chat has its own, in its menu. Beside it, the members'
-          shifts (#1316), gathered into one notification as someone
-          finishes entering. Each says under its
-          switch what it leaves out or gathers, so a note under both does
-          not seem to speak of the last. */}
+          one-to-one chat has its own, in its menu. */}
       <Section title="通知">
         <List>
           <SwitchRow
             checked={!isMuted(group, groupChat)}
-            detail={
-              mentionsWhenMuted ? "オフでも、メンションは届きます" : undefined
-            }
             label="全体チャットの通知"
             onChange={(on) => {
               onMuted(!on);
             }}
             symbol={notificationsSymbol}
           />
-          <SwitchRow
-            checked={group.mutedShifts !== true}
-            detail="入力を終えたらまとめてお知らせ"
-            label="シフトの変更の通知"
-            onChange={(on) => {
-              onShiftsMuted(!on);
-            }}
-            symbol={editCalendarSymbol}
-          />
         </List>
+        {mutedNote && <Note>{mutedNote}</Note>}
       </Section>
       <Section title="メンバー">
         <List>

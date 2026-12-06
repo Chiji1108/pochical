@@ -36,6 +36,7 @@ import type {
   Member,
   Message,
 } from "../lib/design-group-data";
+import type { ShiftChange } from "../lib/design-shift-notice";
 import { useUser } from "../lib/design-user-store";
 import { LinkMenu, openLink } from "./design-chat-actions";
 import type { LinkMenuAt } from "./design-chat-actions";
@@ -135,6 +136,7 @@ export type ChatScreenProps = {
   // Who a shared day shows: everyone, or the two people in a direct chat.
   people?: Member[];
   onOpenDay?: (date: Date) => void;
+  onOpenShifts?: (memberId: string, changes: ShiftChange[]) => void;
   // Opens a member's profile from their picture.
   onMember?: (member: Member) => void;
   // The other member of a one-to-one chat, once they have left the
@@ -214,6 +216,7 @@ export function ChatScreen({
   onShifts,
   people = members,
   onOpenDay = noDay,
+  onOpenShifts,
   onMember,
   gone,
   attach,
@@ -425,6 +428,7 @@ export function ChatScreen({
     onLinkMenu: setLinkMenu,
     onMember,
     onOpenDay,
+    onOpenShifts,
     openUrl,
     people,
     // Not a blocked member's folded away, nor one of yours still going up.
