@@ -395,7 +395,10 @@ describe("spec/vectors/unread.json", () => {
         groups
           .flatMap((group) => group.chats)
           .map(async (one) =>
-            notifyingCount(await countedIn(one), one.muted, mentionsWhenMuted)
+            notifyingCount(await countedIn(one), one.muted, {
+              mentions: mentionsWhenMuted,
+              shifts: true,
+            })
           )
       );
       expect(counts.reduce((sum, count) => sum + count, 0)).toBe(expected);

@@ -28,7 +28,7 @@ import app.pochical.v1.RepeatOrdersEdits
  * later kind until the app draws it (#1276). 7: the sticker drawn. `mise run sync:check` fails when
  * `Change`'s messages in proto/ change while this stays.
  */
-const val SYNC_SCHEMA = 8
+const val SYNC_SCHEMA = 9
 
 // What the user's socket brings into the device's database (spec/sync-protocol.md, Sockets; Change
 // log and cursor), each in one transaction with the cursor it moves.
