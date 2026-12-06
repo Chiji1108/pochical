@@ -1,7 +1,14 @@
 import icon from "@pochical/prototype/assets/icon-192.png?url";
 import { css } from "@pochical/styled-system/css";
 import { env } from "cloudflare:workers";
-import { Archive, Flag, MessagesSquare, ScrollText, Users } from "lucide-react";
+import {
+  Archive,
+  ChartColumn,
+  Flag,
+  MessagesSquare,
+  ScrollText,
+  Users,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import {
@@ -72,6 +79,7 @@ const PLACES: { group: string; places: Place[] }[] = [
   {
     group: "運用",
     places: [
+      { Icon: ChartColumn, label: "数字", to: "/numbers" },
       { Icon: ScrollText, label: "記録", to: "/actions" },
       { Icon: Archive, label: "棚卸し", to: "/bucket" },
     ],

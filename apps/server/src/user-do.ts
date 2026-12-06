@@ -21,6 +21,7 @@ import { drizzle } from "drizzle-orm/durable-sqlite";
 import type { DrizzleSqliteDODatabase } from "drizzle-orm/durable-sqlite";
 import { migrate } from "drizzle-orm/durable-sqlite/migrator";
 
+import type { OwnNumbers } from "./admin-numbers";
 import { Alarm } from "./alarm";
 import { deleteOrphans } from "./bucket-audit";
 import type { Orphan, OwnerCleanup } from "./bucket-audit";
@@ -118,6 +119,7 @@ import {
   chatMuteChange,
   chatSettingsChange,
   notifyingCount,
+  ordersOfRow,
   profileChange,
   unreadCountChange,
 } from "./user-do-values";
@@ -760,6 +762,42 @@ export class UserDO extends DurableObject<Env> {
         name: row.name,
       }));
     return { groups, name: this.profileOf().name };
+  }
+
+  /**
+   * What the admin site's 数字 counts of the user (spec/admin.md, 数字):
+   * the groups they are in now, the months a day of theirs has a shift
+   * entered in, and the days their repeating orders give shifts on.
+   */
+  adminNumbers(): OwnNumbers {
+    const groupIds = this.db
+      .select({ groupId: memberships.groupId })
+      .from(memberships)
+      .where(isNull(memberships.leftAt))
+      .all()
+      .map((row) => row.groupId);
+    const months = this.db
+      .selectDistinct({ month: sql<string>`substr(${dayFields.date}, 1, 7)` })
+      .from(dayFields)
+      .where(
+        and(
+          eq(dayFields.field, DayField.PATTERN),
+          isNotNull(dayFields.value),
+          ne(dayFields.value, "")
+        )
+      )
+      .all()
+      .map((row) => row.month);
+    const order = this.db.select().from(repeatOrders).get();
+    const orders = order === undefined ? [] : ordersOfRow(order).orders;
+    // Each order runs up to the start of the one after it; one with an
+    // empty sequence ends the repeating, and gives no shifts.
+    const repeats = orders.flatMap(({ sequence, start }, index) =>
+      sequence.length === 0
+        ? []
+        : [{ before: orders[index + 1]?.start ?? null, from: start }]
+    );
+    return { groupIds, months, repeats };
   }
 
   /** The usual name and photo, each empty before the user sets them. */
