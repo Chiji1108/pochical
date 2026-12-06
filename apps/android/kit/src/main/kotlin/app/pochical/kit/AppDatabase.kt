@@ -1,6 +1,7 @@
 package app.pochical.kit
 
 import android.content.Context
+import androidx.room3.AutoMigration
 import androidx.room3.Database
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
@@ -24,6 +25,11 @@ import androidx.sqlite.execSQL
  */
 @Database(
   version = AppDatabase.VERSION,
+  autoMigrations =
+    [
+      // シフトの変更はいつも通知 beside メンションはいつも通知, on in a row kept before it.
+      AutoMigration(from = 11, to = 12),
+    ],
   entities =
     [
       DayRow::class,
@@ -73,7 +79,7 @@ abstract class AppDatabase : RoomDatabase() {
   suspend fun owner(): String? = read { state().owner }.ifEmpty { null }
 
   companion object {
-    const val VERSION = 11
+    const val VERSION = 12
 
     /** The app's database in [context]'s files, or one in memory alone for tests. */
     fun open(context: Context, inMemory: Boolean = false): AppDatabase =

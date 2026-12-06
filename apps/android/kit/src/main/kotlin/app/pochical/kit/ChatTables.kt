@@ -1,5 +1,6 @@
 package app.pochical.kit
 
+import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
@@ -91,9 +92,17 @@ data class BlockRow(@PrimaryKey val userId: String)
 @Entity(tableName = "chatMutes", primaryKeys = ["groupId", "threadId"])
 data class ChatMuteRow(val groupId: String, val threadId: String)
 
-/** メンションはいつも通知, once the user has set it; none before, when it is on. One row. */
+/**
+ * メンションはいつも通知 and シフトの変更はいつも通知, once the user has set them; none before, when both
+ * are on. One row.
+ */
 @Entity(tableName = "chatNotificationSettings")
-data class ChatNotificationSettingsRow(@PrimaryKey val id: Int = 1, val mentionsWhenMuted: Boolean)
+data class ChatNotificationSettingsRow(
+  @PrimaryKey val id: Int = 1,
+  val mentionsWhenMuted: Boolean,
+  /** On while the server leaves it unset, as a row kept before it was known is (spec/sync-protocol.md, Chat notifications). */
+  @ColumnInfo(defaultValue = "1") val shiftsWhenMuted: Boolean = true,
+)
 
 /**
  * What was being written in a chat (spec/chat.md, Drafts): its words as they would be sent (its

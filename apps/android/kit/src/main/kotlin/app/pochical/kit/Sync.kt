@@ -4,6 +4,7 @@ import app.pochical.design.SyncLimits
 import app.pochical.v1.Change
 import app.pochical.v1.Change.KindCase
 import app.pochical.v1.ClientFrame
+import app.pochical.v1.EntryFinishedEdit
 import app.pochical.v1.CoworkerEdit
 import app.pochical.v1.CoworkerEdits
 import app.pochical.v1.DayEdit
@@ -148,7 +149,8 @@ internal fun framesOf(edits: List<OutboxEdit>): List<ClientFrame> {
     val change = Change.parseFrom(edit.change)
     val kind = change.frameKind ?: continue
     val run = runs.lastOrNull()
-    if (run != null && run.first == kind && run.second.size < SyncLimits.editsPerFrame) {
+    // A finish of entering goes alone, as its frame carries one.
+    if (run != null && run.first == kind && kind != ClientFrame.KindCase.ENTRY_FINISHED && run.second.size < SyncLimits.editsPerFrame) {
       run.second += edit to change
     } else {
       runs += kind to mutableListOf(edit to change)
@@ -168,6 +170,7 @@ private val Change.frameKind: ClientFrame.KindCase?
       KindCase.COWORKER,
       KindCase.COWORKER_ORDER -> ClientFrame.KindCase.COWORKER_EDITS
       KindCase.PREFERENCE -> ClientFrame.KindCase.PREFERENCE_EDITS
+      KindCase.ENTRY_FINISHED -> ClientFrame.KindCase.ENTRY_FINISHED
       else -> null
     }
 
@@ -210,6 +213,10 @@ private fun frameOf(kind: ClientFrame.KindCase, changes: List<Pair<OutboxEdit, C
           PreferenceEdit.newBuilder().setOpId(edit.opId).setValue(change.preference).build()
         })
       )
+    ClientFrame.KindCase.ENTRY_FINISHED -> {
+      val (edit, change) = changes.single()
+      frame.setEntryFinished(EntryFinishedEdit.newBuilder().setOpId(edit.opId).setFinished(change.entryFinished))
+    }
     else -> error("No edits go in a $kind frame")
   }
   return frame.build()

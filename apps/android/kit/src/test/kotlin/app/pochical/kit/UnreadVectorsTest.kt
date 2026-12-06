@@ -26,7 +26,7 @@ class UnreadVectorsTest {
   @Test
   fun unreadLinesNotifyAsTheVectorsSay() =
     unread.notifying.checkEach({ it.expected }) { case ->
-      case.groups.flatMap { it.chats }.sumOf { chat -> notifyingUnread(chat.unread, chat.muted, case.mentionsWhenMuted, "me") }
+      case.groups.flatMap { it.chats }.sumOf { chat -> notifyingUnread(chat.unread.map { LineContent.Words(it) }, chat.muted, ChatNotificationState(mentionsWhenMuted = case.mentionsWhenMuted), "me") }
     }
 
   @Test

@@ -16,7 +16,7 @@ class ChatSwitchingTest {
   @Test
   fun turningAChatOnAsksAndTurningItOffDoesNot() = runTest {
     val switches =
-      ChatNotificationSwitches(MutableStateFlow(ChatNotificationState()), MutableStateFlow("me"), { _, _, _ -> }, {}, backgroundScope)
+      ChatNotificationSwitches(MutableStateFlow(ChatNotificationState()), MutableStateFlow("me"), { _, _, _ -> }, { _, _ -> }, backgroundScope)
     val switching = ChatSwitching(switches, asking)
     switching.setMuted("g1", "group", muted = true) {}
     assertEquals(0, put)

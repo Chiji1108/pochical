@@ -76,7 +76,11 @@ internal suspend fun SyncDao.takeUserChat(change: Change): Boolean {
       val mute = change.chatMute
       if (mute.muted) upsert(ChatMuteRow(mute.groupId, mute.threadId)) else deleteChatMute(mute.groupId, mute.threadId)
     }
-    KindCase.CHAT_NOTIFICATIONS -> upsert(ChatNotificationSettingsRow(mentionsWhenMuted = change.chatNotifications.mentionsWhenMuted))
+    KindCase.CHAT_NOTIFICATIONS -> {
+      val settings = change.chatNotifications
+      // シフトの変更はいつも通知 unset is on, as before the user sets it.
+      upsert(ChatNotificationSettingsRow(mentionsWhenMuted = settings.mentionsWhenMuted, shiftsWhenMuted = !settings.hasShiftsWhenMuted() || settings.shiftsWhenMuted))
+    }
     else -> return false
   }
   return true

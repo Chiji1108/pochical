@@ -35,6 +35,7 @@ private val LineKind.isMessage: Boolean
       LineKind.Sticker,
       LineKind.Days,
       LineKind.Poll,
+      LineKind.Shifts,
       LineKind.Unknown -> true
       LineKind.Notice,
       LineKind.Unsent,
