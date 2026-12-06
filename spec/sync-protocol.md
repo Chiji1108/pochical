@@ -336,7 +336,7 @@ Tab and app icon badges need unread counts across every group, without a socket 
 
 - The User DO keeps one `unread_counts` row per group and thread, in its own log like the memberships, and sends each change to the user's devices on their socket as an `UnreadCount`. Counts can arrive out of order, so one counted at an older group cursor than the row's changes nothing. A failed call is put right by the member's next count.
 - Leaving a group deletes its rows, in the transaction that marks the membership left at a newer cursor, so the head never goes back; devices drop a group's counts as they hear of the leaving, and joining again starts at the chats' end.
-- A device shows the group's count, except in a chat where a read of its own still waits to be sent: there it counts the lines it holds past that read, so reading clears the badge at once. A group's icon adds up its chats' counts as what notifies, from the count and the mentions as the chat is on or off (Chat notifications), the グループ tab all groups' (spec/chat.md, Unread lines).
+- A device shows the group's count, except in a chat where a read of its own still waits to be sent: there it counts the lines it holds past that read, so reading clears the badge at once. A group's icon adds up its chats' counts as what notifies, from the count, the mentions and the shifts changed (`UnreadCount`) as the chat is on or off (Chat notifications), the グループ tab all groups' (spec/chat.md, Unread lines).
 - Reading on one device clears the badge on the user's other devices through the User DO.
 - The APNs `badge` is the User DO's total of these counts as what notifies, sent with each notification (Push); the app also sets it from its own counts as lines are read.
 

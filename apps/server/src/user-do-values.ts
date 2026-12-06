@@ -226,6 +226,7 @@ export const unreadCountChange = (row: UnreadCountRow): Change =>
         count: row.count,
         groupId: row.groupId,
         mentions: row.mentions,
+        shifts: row.shifts,
         threadId: row.threadId,
       },
     },

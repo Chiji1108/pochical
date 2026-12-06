@@ -1120,6 +1120,11 @@ public nonisolated struct Pochical_V1_UnreadCount: Sendable {
   /// chat turned off (spec/chat.md, Unread lines).
   public var mentions: UInt32 = 0
 
+  /// How many of them are members' shifts changed: what counts, and
+  /// notifies, in a chat turned off while シフトの変更はいつも通知 is on
+  /// (spec/chat.md, Shifts changed).
+  public var shifts: UInt32 = 0
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -4498,7 +4503,7 @@ nonisolated extension Pochical_V1_Block: SwiftProtobuf.Message, SwiftProtobuf._M
 
 nonisolated extension Pochical_V1_UnreadCount: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".UnreadCount"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}group_id\0\u{3}thread_id\0\u{1}count\0\u{1}mentions\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}group_id\0\u{3}thread_id\0\u{1}count\0\u{1}mentions\0\u{1}shifts\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -4510,6 +4515,7 @@ nonisolated extension Pochical_V1_UnreadCount: SwiftProtobuf.Message, SwiftProto
       case 2: try { try decoder.decodeSingularStringField(value: &self.threadID) }()
       case 3: try { try decoder.decodeSingularUInt32Field(value: &self.count) }()
       case 4: try { try decoder.decodeSingularUInt32Field(value: &self.mentions) }()
+      case 5: try { try decoder.decodeSingularUInt32Field(value: &self.shifts) }()
       default: break
       }
     }
@@ -4528,6 +4534,9 @@ nonisolated extension Pochical_V1_UnreadCount: SwiftProtobuf.Message, SwiftProto
     if self.mentions != 0 {
       try visitor.visitSingularUInt32Field(value: self.mentions, fieldNumber: 4)
     }
+    if self.shifts != 0 {
+      try visitor.visitSingularUInt32Field(value: self.shifts, fieldNumber: 5)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -4536,6 +4545,7 @@ nonisolated extension Pochical_V1_UnreadCount: SwiftProtobuf.Message, SwiftProto
     if lhs.threadID != rhs.threadID {return false}
     if lhs.count != rhs.count {return false}
     if lhs.mentions != rhs.mentions {return false}
+    if lhs.shifts != rhs.shifts {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

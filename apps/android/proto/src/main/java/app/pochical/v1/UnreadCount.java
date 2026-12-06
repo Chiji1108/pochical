@@ -184,6 +184,50 @@ public  final class UnreadCount extends
     mentions_ = 0;
   }
 
+  public static final int SHIFTS_FIELD_NUMBER = 5;
+  private int shifts_;
+  /**
+   * <pre>
+   * How many of them are members' shifts changed: what counts, and
+   * notifies, in a chat turned off while シフトの変更はいつも通知 is on
+   * (spec/chat.md, Shifts changed).
+   * </pre>
+   *
+   * <code>uint32 shifts = 5 [json_name = "shifts"];</code>
+   * @return The shifts.
+   */
+  @java.lang.Override
+  public int getShifts() {
+    return shifts_;
+  }
+  /**
+   * <pre>
+   * How many of them are members' shifts changed: what counts, and
+   * notifies, in a chat turned off while シフトの変更はいつも通知 is on
+   * (spec/chat.md, Shifts changed).
+   * </pre>
+   *
+   * <code>uint32 shifts = 5 [json_name = "shifts"];</code>
+   * @param value The shifts to set.
+   */
+  private void setShifts(int value) {
+    
+    shifts_ = value;
+  }
+  /**
+   * <pre>
+   * How many of them are members' shifts changed: what counts, and
+   * notifies, in a chat turned off while シフトの変更はいつも通知 is on
+   * (spec/chat.md, Shifts changed).
+   * </pre>
+   *
+   * <code>uint32 shifts = 5 [json_name = "shifts"];</code>
+   */
+  private void clearShifts() {
+
+    shifts_ = 0;
+  }
+
   public static app.pochical.v1.UnreadCount parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -455,6 +499,52 @@ public  final class UnreadCount extends
       return this;
     }
 
+    /**
+     * <pre>
+     * How many of them are members' shifts changed: what counts, and
+     * notifies, in a chat turned off while シフトの変更はいつも通知 is on
+     * (spec/chat.md, Shifts changed).
+     * </pre>
+     *
+     * <code>uint32 shifts = 5 [json_name = "shifts"];</code>
+     * @return The shifts.
+     */
+    @java.lang.Override
+    public int getShifts() {
+      return instance.getShifts();
+    }
+    /**
+     * <pre>
+     * How many of them are members' shifts changed: what counts, and
+     * notifies, in a chat turned off while シフトの変更はいつも通知 is on
+     * (spec/chat.md, Shifts changed).
+     * </pre>
+     *
+     * <code>uint32 shifts = 5 [json_name = "shifts"];</code>
+     * @param value The shifts to set.
+     * @return This builder for chaining.
+     */
+    public Builder setShifts(int value) {
+      copyOnWrite();
+      instance.setShifts(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * How many of them are members' shifts changed: what counts, and
+     * notifies, in a chat turned off while シフトの変更はいつも通知 is on
+     * (spec/chat.md, Shifts changed).
+     * </pre>
+     *
+     * <code>uint32 shifts = 5 [json_name = "shifts"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearShifts() {
+      copyOnWrite();
+      instance.clearShifts();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:pochical.v1.UnreadCount)
   }
   @java.lang.Override
@@ -475,10 +565,11 @@ public  final class UnreadCount extends
             "threadId_",
             "count_",
             "mentions_",
+            "shifts_",
           };
           java.lang.String info =
-              "\u0000\u0004\u0000\u0000\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u000b\u0004\u000b";
+              "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u000b\u0004\u000b\u0005\u000b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -50,4 +50,16 @@ public interface UnreadCountOrBuilder extends
    * @return The mentions.
    */
   int getMentions();
+
+  /**
+   * <pre>
+   * How many of them are members' shifts changed: what counts, and
+   * notifies, in a chat turned off while シフトの変更はいつも通知 is on
+   * (spec/chat.md, Shifts changed).
+   * </pre>
+   *
+   * <code>uint32 shifts = 5 [json_name = "shifts"];</code>
+   * @return The shifts.
+   */
+  int getShifts();
 }
