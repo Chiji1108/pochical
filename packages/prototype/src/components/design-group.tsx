@@ -552,7 +552,11 @@ export function DesignGroup({
             onScan={onScan}
             onSelect={setGroupId}
             selected={group.id}
+            // As a chat turned off counts for nothing here, a group whose
+            // shift changes are turned off is not dotted; inside it, they
+            // show all the same.
             changedIn={(id) =>
+              groups.find((item) => item.id === id)?.mutedShifts !== true &&
               changesOf(id).some((batch) => !seen.includes(batch.id))
             }
             unreadOf={unreadOf}
