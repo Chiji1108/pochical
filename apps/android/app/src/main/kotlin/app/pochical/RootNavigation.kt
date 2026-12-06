@@ -118,17 +118,27 @@ sealed interface RootPage : RootRoute, NavKey {
   /** このグループでのあなた, from its settings. */
   @Serializable data class GroupProfile(override val groupId: String) : RootPage
 
-  /** みんなのシフト, from the group's hub: on `date` ("YYYY-MM-DD") with its sheet up when given. */
-  @Serializable data class GroupShifts(override val groupId: String, val date: String? = null) : RootPage
+  /**
+   * みんなのシフト, from the group's hub: on `date` ("YYYY-MM-DD") with its sheet up when given; from
+   * a member's shifts changed (シフト表で見る), on 1人ずつ for `person`, at the month of the first of
+   * `changed` ("YYYY-MM-DD"), each of them dotted until the page is left.
+   */
+  @Serializable
+  data class GroupShifts(override val groupId: String, val date: String? = null, val person: String? = null, val changed: List<String> = emptyList()) :
+    RootPage
 
   /**
    * A chat of the group's, `threadId` its own (全体チャット) or a one-to-one chat, from its hub; with
-   * `sharing` ("YYYY-MM-DD") from みんなのシフト's 全体チャットで共有, the day set over its composer.
+   * `sharing` ("YYYY-MM-DD") from みんなのシフト's 全体チャットで共有, the day set over its composer; with
+   * `line`, from シフトの変更, gone to that line as it opens.
    */
-  @Serializable data class Chat(override val groupId: String, val threadId: String, val sharing: String? = null) : RootPage
+  @Serializable data class Chat(override val groupId: String, val threadId: String, val sharing: String? = null, val line: Long? = null) : RootPage
 
   /** 写真, the photos of a chat alone, from its ⋯. */
   @Serializable data class ChatPhotos(override val groupId: String, val threadId: String) : RootPage
+
+  /** シフトの変更, the members' shifts changed in 全体チャット alone, from its ⋯. */
+  @Serializable data class ShiftChanges(override val groupId: String) : RootPage
 
   /** QRコードで参加, from グループ. */
   @Serializable data object Scan : RootPage

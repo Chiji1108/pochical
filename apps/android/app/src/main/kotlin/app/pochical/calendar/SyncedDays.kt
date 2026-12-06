@@ -78,21 +78,48 @@ class SyncedDays(
   private val edited = MutableStateFlow(0)
   override val dayEdits: StateFlow<Int> = edited.asStateFlow()
 
+  /**
+   * A shift was put on the days since the last finish of entering, which says so to the groups.
+   * Read and written in the writes' turn alone. Lost with the process, the server says the days by
+   * themselves a while after their last change (spec/chat.md, Shifts changed: When).
+   */
+  private var unfinished = false
+
   override fun set(day: LocalDate, entry: DayEntry?) {
     // No memo in the entry keeps the day's.
     val shown = entry?.let { ShownDay(it.shift, it.start, it.end, people = it.people) }
-    writes.trySend { edits.setDays(mapOf(day to shown)) }
+    writes.trySend {
+      edits.setDays(mapOf(day to shown))
+      unfinished = true
+    }
     edited.update { it + 1 }
   }
 
   override fun enter(day: LocalDate, shift: String?) {
-    writes.trySend { edits.enter(shift, day) }
+    writes.trySend {
+      edits.enter(shift, day)
+      unfinished = true
+    }
     edited.update { it + 1 }
   }
 
   override fun fill(days: List<LocalDate>, shift: String) {
-    writes.trySend { edits.fill(days, shift) }
+    writes.trySend {
+      edits.fill(days, shift)
+      unfinished = true
+    }
     edited.update { it + 1 }
+  }
+
+  override fun finishEntering() {
+    writes.trySend { finish() }
+  }
+
+  /** Says the person finished entering, on their device's today, when they changed their days since the last time. */
+  private suspend fun finish() {
+    if (!unfinished) return
+    edits.finishEntering(LocalDate.now())
+    unfinished = false
   }
 
   override suspend fun shownOnceWritten(from: LocalDate, through: LocalDate): Set<LocalDate> =
@@ -121,7 +148,13 @@ class SyncedDays(
   }
 
   override suspend fun changeJob(ids: List<String>, sequence: List<String>, start: LocalDate, anchor: LocalDate): Boolean = inTurn {
-    edits.changeJob(readyCopies(ids), sequence, start, anchor, holidayCountry())
+    // Saved, its days given back to the new job's order: entering finished there.
+    edits.changeJob(readyCopies(ids), sequence, start, anchor, holidayCountry()).also { changed ->
+      if (changed) {
+        unfinished = true
+        finish()
+      }
+    }
   }
 
   /** What [work] gives once every write before it is done, in the writes' turn. */

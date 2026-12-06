@@ -100,6 +100,19 @@ class Chats internal constructor(
     }
 
   /**
+   * The members' shifts changed the device holds of the group's own chat, the latest first
+   * (spec/chat.md, Shifts changed: シフトの変更 and a day's sheet): the chat's own lines, so it keeps
+   * what the chat keeps and loses what it loses.
+   */
+  fun shiftChanges(groupId: String): Flow<List<ChatLine>> =
+    observe("chatLines") {
+      Timed(
+        linesOf(groupId, LineKind.Shifts.key).map { ChatLine.of(WireLine.parseFrom(it)) }.filter { it.threadId == GROUP_THREAD }.sortedByDescending { it.seq },
+        null,
+      )
+    }
+
+  /**
    * The group's chats that have a line, unread lines counted before their lines come, one of the
    * member's own on its way, or a draft: the one-to-one chats its list shows beside its own.
    */
