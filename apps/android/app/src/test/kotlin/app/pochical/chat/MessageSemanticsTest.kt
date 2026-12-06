@@ -165,6 +165,35 @@ class MessageSemanticsTest {
   }
 
   @Test
+  fun aMembersShiftsChangedOpenTheirMonthAfterTheirProfile() {
+    var opened: Pair<String, LineContent.Shifts>? = null
+    val aya = GroupMemberRow("g1", "u2", "あや", 0, left = false, deleted = false, ownName = false, photoId = "", ownPhoto = false, markStyle = "", markFill = true)
+    val shifts =
+      LineContent.Shifts(
+        app.pochical.v1.chatShiftChange {
+          days += app.pochical.v1.shiftChangeDay {
+            date = "2026-11-03"
+            before = app.pochical.v1.pattern { name = "出勤" }
+            after = app.pochical.v1.pattern { name = "休み"; emoji = "🌴"; symbol = "休"; icon = "star" }
+          }
+        }
+      )
+    val line = MessageLook("line-1", false, shifts, true, aya, true, "9:41", null, 1, ReplySwipe.Rightward, "あや、シフトを変更しました", listOf(ShiftsPart(shifts)))
+    val handlers =
+      MessageHandlers(
+        menu = LineMenuState(), items = { emptyList() }, reply = {}, jump = {}, nameOf = { it }, notKept = {}, reducedMotion = true,
+        lit = null, litShown = {}, me = "me", writers = emptyMap(), react = { _, _, _ -> }, moreReactions = {}, choosers = {}, spray = null,
+        openLink = {}, together = { _, _ -> emptySet() }, vote = { _, _, _ -> }, decide = {}, voters = { _, _ -> }, groupId = "g1",
+        openShiftChanges = { writer, changed -> opened = writer to changed }, stopSending = {}, openPhoto = { _, _ -> }, openOwnPhoto = { _, _ -> }, openProfile = {},
+      )
+    compose.setContent { CompositionLocalProvider(LocalDeviceSettings provides DeviceSettingsState(DeviceSettings()) {}) { Message(line, handlers) } }
+    val actions = actionsOf(line.said)
+    assertEquals(listOf("あやのプロフィール", "シフト表で見る"), actions.map { it.label })
+    actions.last().action()
+    assertEquals("u2" to shifts, opened)
+  }
+
+  @Test
   fun aPollsDaysAreGoneThroughOneByOneAndTheLineSettlesIt() {
     var voted: Triple<Long, String, Boolean>? = null
     var deciding: Long? = null
