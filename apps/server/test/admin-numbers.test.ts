@@ -121,7 +121,10 @@ describe("counting the numbers", () => {
     const first = await memberOf(groupId);
     const second = await memberOf(groupId);
     const phone = await device(first);
-    const month = new Date().toISOString().slice(0, 7);
+    // This month in Japan, as the count names it.
+    const month = new Date(Date.now() + 9 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 7);
     sendFrame(phone.socket, {
       case: "dayEdits",
       value: {

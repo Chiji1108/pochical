@@ -124,6 +124,13 @@ import {
   unreadCountChange,
 } from "./user-do-values";
 
+/** A day with a shift entered: not one cleared, or with only times or a memo. */
+const SHIFT_ENTERED = and(
+  eq(dayFields.field, DayField.PATTERN),
+  isNotNull(dayFields.value),
+  ne(dayFields.value, "")
+);
+
 /** The count a `select({ n: rowCount() })` gives. */
 const counted = (rows: { n: number }[]): number => rows[0]?.n ?? 0;
 
@@ -435,13 +442,7 @@ export class UserDO extends DurableObject<Env> {
       this.db
         .select({ n: rowCount() })
         .from(dayFields)
-        .where(
-          and(
-            eq(dayFields.field, DayField.PATTERN),
-            isNotNull(dayFields.value),
-            ne(dayFields.value, "")
-          )
-        )
+        .where(SHIFT_ENTERED)
         .all()
     );
     const named = counted(
@@ -779,13 +780,7 @@ export class UserDO extends DurableObject<Env> {
     const months = this.db
       .selectDistinct({ month: sql<string>`substr(${dayFields.date}, 1, 7)` })
       .from(dayFields)
-      .where(
-        and(
-          eq(dayFields.field, DayField.PATTERN),
-          isNotNull(dayFields.value),
-          ne(dayFields.value, "")
-        )
-      )
+      .where(SHIFT_ENTERED)
       .all()
       .map((row) => row.month);
     const order = this.db.select().from(repeatOrders).get();

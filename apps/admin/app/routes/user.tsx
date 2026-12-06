@@ -19,6 +19,7 @@ import {
   numeric,
   page,
   PageHeader,
+  section,
   sectionTitle,
   Stat,
   stats,
@@ -64,8 +65,6 @@ export const action = async ({ params, request, url }: Route.ActionArgs) => {
   }
   return redirect(url.pathname);
 };
-
-const section = css({ display: "flex", flexDirection: "column", gap: "3" });
 
 export default function User({
   actionData,

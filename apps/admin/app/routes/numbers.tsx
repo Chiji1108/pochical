@@ -4,9 +4,11 @@ import { env } from "cloudflare:workers";
 import {
   card,
   Empty,
+  meta,
   numeric,
   page,
   PageHeader,
+  section,
   sectionTitle,
   Stat,
   stats,
@@ -18,8 +20,6 @@ import type { Route } from "./+types/numbers";
 // went on, and how many groups took a second person, counted as the page
 // opens (spec/admin.md, 数字).
 export const loader = async () => await env.SERVER.numbers();
-
-const section = css({ display: "flex", flexDirection: "column", gap: "3" });
 
 /** "2026-12" as 2026年12月. */
 const monthName = (month: string): string => {
@@ -96,7 +96,7 @@ export default function Numbers({ loaderData: numbers }: Route.ComponentProps) {
             </table>
           )}
         </div>
-        <p className={css({ color: "text.tertiary", fontSize: "xs" })}>
+        <p className={meta}>
           その月に1日でもシフトがある人です。入力した日のほか、繰り返しで入る日も数えます。割合は今のユーザー全体に対してです。
         </p>
       </section>
@@ -136,7 +136,7 @@ export default function Numbers({ loaderData: numbers }: Route.ComponentProps) {
             </table>
           )}
         </div>
-        <p className={css({ color: "text.tertiary", fontSize: "xs" })}>
+        <p className={meta}>
           「翌月の分もある」は、登録した月の次の月にシフトがある人です。その月が近づくまでは少なく出ます。アカウントを消した人は数に入りません。
         </p>
       </section>
