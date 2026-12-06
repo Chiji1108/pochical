@@ -1066,6 +1066,8 @@ const shiftCard = {
     gap: "4px",
   }),
   before: css({ color: "text.tertiary" }),
+  // How many days a line only filling days filled, under what it did.
+  count: css({ color: "text.tertiary", textStyle: "caption2" }),
   row: css({
     alignItems: "center",
     display: "grid",
@@ -1116,9 +1118,12 @@ export function ShiftChangeCard({
           </span>
         </span>
       ))}
-      {rest > 0 && shown.length > 0 && (
-        <small className={dayCard.rest}>ほか{rest}日</small>
-      )}
+      {rest > 0 &&
+        (shown.length > 0 ? (
+          <small className={dayCard.rest}>ほか{rest}日</small>
+        ) : (
+          <small className={shiftCard.count}>{rest}日分</small>
+        ))}
     </span>
   );
 }

@@ -405,6 +405,21 @@ const picsumPhotos = (photos: [number, number, number][]): Photo[] =>
 export const sampleChats: Record<string, Chat> = {
   "family:group": {
     messages: [
+      // お母さん entering October yesterday, a line of shifts changed
+      // that only fills days (#1316).
+      {
+        content: {
+          changes: [1, 2, 3, 4, 5, 6].map((day, index) => ({
+            after: ["休み", "パート", "休み", "休み", "パート", "休み"][index],
+            date: new Date(2026, 9, day),
+          })),
+          kind: "shifts",
+        },
+        from: "mother",
+        id: "f0s",
+        time: "19:10",
+        when: "昨日",
+      },
       // An invitation whose link was remade since, so it no longer works.
       {
         content: {

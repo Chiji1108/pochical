@@ -4,6 +4,7 @@ import { cx } from "@pochical/styled-system/css";
 import {
   Bell,
   BellOff,
+  CalendarClock,
   CalendarDays,
   ChevronDown,
   Ellipsis,
@@ -62,6 +63,7 @@ import { LineFrame, MutedMark } from "./design-chat-parts";
 import { ChatPhotoList } from "./design-chat-photo-list";
 import { PinBar } from "./design-chat-pins";
 import { DecidePollSheet } from "./design-chat-poll";
+import { ChatShiftList } from "./design-chat-shift-list";
 import { chatAvatarSize, chatStyle } from "./design-chat-style";
 import { EmojiPickerSheet } from "./design-emoji-picker";
 import { Avatar, badge, photoPicker } from "./design-group-parts";
@@ -411,6 +413,8 @@ export function ChatScreen({
   // 写真 from ⋯: the chat's photos alone, over the chat, which keeps
   // where it was and what is being written under it.
   const [listingPhotos, setListingPhotos] = useState(false);
+  // The group chat's shifts changed alone (#1316).
+  const [listingShifts, setListingShifts] = useState(false);
   const replying = byId(composer.replyTo);
   const decidingContent = byId(deciding)?.content;
   const decidingPoll =
@@ -441,7 +445,7 @@ export function ChatScreen({
   };
   return (
     <>
-      <Screen hidden={listingPhotos}>
+      <Screen hidden={listingPhotos || listingShifts}>
         <header className={chatStyle.header}>
           <BackButton onClick={onBack}>{backLabel}</BackButton>
           {/* The group's name, and under it how many are in it, as
@@ -487,6 +491,18 @@ export function ChatScreen({
                 value="shifts"
               >
                 みんなのシフト
+              </MenuItem>
+            )}
+            {/* Only the group chat has the members' shifts changed. */}
+            {isGroup && onOpenShifts && (
+              <MenuItem
+                icon={<CalendarClock aria-hidden="true" size={18} />}
+                onSelect={() => {
+                  setListingShifts(true);
+                }}
+                value="shift-changes"
+              >
+                シフトの変更
               </MenuItem>
             )}
             <MenuItem
@@ -796,6 +812,20 @@ export function ChatScreen({
           />
         )}
       </Screen>
+      {listingShifts && (
+        <ChatShiftList
+          backLabel={title}
+          members={members}
+          messages={chat.messages}
+          onBack={() => {
+            setListingShifts(false);
+          }}
+          onJump={(id) => {
+            setListingShifts(false);
+            jumpTo(id);
+          }}
+        />
+      )}
       {listingPhotos && (
         <ChatPhotoList
           backLabel={title}
