@@ -196,17 +196,19 @@ const rail = {
     position: "absolute",
     right: "3px",
   }),
-  // Shift changes not seen yet (#1316): a dot over the mark's corner,
-  // apart from the chats' count, as they are to read, not to answer.
+  // Shift changes not seen yet (#1316), where the count would be when
+  // no chat has one: the accent's dot, as the hub's row and the table's
+  // days are dotted, so the dot leads to them. The count, in its red,
+  // is for lines to answer; a change is only to read.
   changed: css({
     bg: "accent.default",
     borderRadius: "circle",
+    bottom: "4px",
     boxShadow: "0 0 0 2px token(colors.fill.quaternary)",
-    height: "10px",
+    height: "12px",
     position: "absolute",
-    right: "5px",
-    top: "2px",
-    width: "10px",
+    right: "6px",
+    width: "12px",
   }),
   divider: css({
     bg: "border.default",
@@ -262,8 +264,9 @@ const rail = {
 };
 
 // Groups down the side, like chat apps with many rooms. The count is
-// unread messages across the group's chats; the dot, its members' shift
-// changes not seen yet.
+// unread messages across the group's chats; with none, a dot says its
+// members' shifts changed and are not seen yet, one mark in one place as
+// Slack's channels have.
 export function GroupRail({
   groups,
   selected,
@@ -305,7 +308,9 @@ export function GroupRail({
                 {unread}
               </span>
             )}
-            {changed && <span aria-hidden="true" className={rail.changed} />}
+            {unread === 0 && changed && (
+              <span aria-hidden="true" className={rail.changed} />
+            )}
           </button>
         );
       })}
