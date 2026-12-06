@@ -9,6 +9,8 @@ import { and, count, desc, eq, gt, gte, lt, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 
+import { countNumbers } from "./admin-numbers";
+import type { Numbers } from "./admin-numbers";
 import { auditBucket, cleanBucket } from "./bucket-audit";
 import type { BucketAudit, BucketCleanup } from "./bucket-audit";
 import { account, session, user } from "./db/auth-schema";
@@ -302,6 +304,15 @@ export class AdminEntrypoint extends WorkerEntrypoint<Env> {
       bytes: await photo.arrayBuffer(),
       type: photo.httpMetadata?.contentType ?? "image/jpeg",
     };
+  }
+
+  /**
+   * How many people have their shifts in, how those who signed up each
+   * week went on, and how many groups took a second person (数字),
+   * counted now from every user's own DO. Only reads.
+   */
+  async numbers(): Promise<Numbers> {
+    return await countNumbers(this.env, Date.now());
   }
 
   /**
