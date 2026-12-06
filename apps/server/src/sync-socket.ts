@@ -16,6 +16,7 @@ import type {
   ClientFrame,
   CoworkerEdits,
   DayEdits,
+  EntryFinishedEdit,
   PatternEdits,
   PreferenceEdits,
   RepeatOrdersEdits,
@@ -50,6 +51,7 @@ type ServerFrameKind = MessageInitShape<typeof ServerFrameSchema>["kind"];
 // The frames of the owner's edits of what they own, by their kind.
 type EditFrames = {
   dayEdits: DayEdits;
+  entryFinished: EntryFinishedEdit;
   patternEdits: PatternEdits;
   repeatOrdersEdits: RepeatOrdersEdits;
   coworkerEdits: CoworkerEdits;
@@ -432,6 +434,7 @@ export const handleSyncMessage = (
       return;
     }
     case "dayEdits":
+    case "entryFinished":
     case "patternEdits":
     case "repeatOrdersEdits":
     case "coworkerEdits":

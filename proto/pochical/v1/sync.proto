@@ -327,6 +327,10 @@ message UnreadCount {
   // How many of them mention the user: what counts, and notifies, in a
   // chat turned off (spec/chat.md, Unread lines).
   uint32 mentions = 4;
+  // How many of them are members' shifts changed: what counts, and
+  // notifies, in a chat turned off while シフトの変更はいつも通知 is on
+  // (spec/chat.md, Shifts changed).
+  uint32 shifts = 5;
 }
 
 // A group the user is in, with its name and mark as their User DO last
