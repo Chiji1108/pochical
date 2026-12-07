@@ -755,6 +755,7 @@ struct UnreadVectors: Decodable, Sendable {
     let muted: Bool
     let read: [String]
     let unread: [String]
+    let shifts: Int?
   }
 
   struct Group: Decodable, Sendable {
@@ -764,6 +765,7 @@ struct UnreadVectors: Decodable, Sendable {
   struct Notifying: VectorCase {
     let name: String
     let mentionsWhenMuted: Bool
+    let shiftsWhenMuted: Bool
     let groups: [Group]
     let expected: Int
   }
@@ -789,11 +791,13 @@ struct UnreadVectors: Decodable, Sendable {
 func unreadThatNotifies(_ vector: UnreadVectors.Notifying) {
   var notifications = ChatNotificationState()
   notifications.mentionsWhenMuted = vector.mentionsWhenMuted
+  notifications.shiftsWhenMuted = vector.shiftsWhenMuted
   let total = vector.groups.flatMap(\.chats).reduce(0) { total, chat in
-    total
-      + notifyingUnread(
-        chat.unread.map { .words(LineContent.Words(text: $0)) }, muted: chat.muted,
-        notifications: notifications, me: "me")
+    let words: [LineContent] = chat.unread.map { .words(LineContent.Words(text: $0)) }
+    let shifts: [LineContent] = Array(
+      repeating: .shifts([ShiftChangeDay(day: Day("2026-10-03")!)]), count: chat.shifts ?? 0)
+    return total
+      + notifyingUnread(words + shifts, muted: chat.muted, notifications: notifications, me: "me")
   }
   #expect(total == vector.expected)
 }

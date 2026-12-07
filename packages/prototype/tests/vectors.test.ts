@@ -977,6 +977,7 @@ describe("spec/vectors/unread.json", () => {
   for (const {
     name,
     mentionsWhenMuted,
+    shiftsWhenMuted,
     groups,
     expected,
   } of unread.notifying) {
@@ -990,25 +991,34 @@ describe("spec/vectors/unread.json", () => {
           if (chat.muted) {
             mutedChats.push(chatId);
           }
+          const shifts: number = "shifts" in chat ? Number(chat.shifts) : 0;
+          const contents: MessageContent[] = [
+            ...[...chat.read, ...chat.unread].map((said): MessageContent => ({
+              kind: "words",
+              text: said,
+            })),
+            ...Array.from({ length: shifts }, (): MessageContent => ({
+              changes: [],
+              kind: "shifts",
+            })),
+          ];
           chats[chatKey(id, chatId)] = {
-            messages: [...chat.read, ...chat.unread].map((words, index) => ({
-              content: { kind: "words", text: words },
+            messages: contents.map((content, index) => ({
+              content,
               from: "yuki",
               id: `line-${index}`,
               time: "10:00",
               when: "今日",
             })),
-            unread: chat.unread.length,
+            unread: chat.unread.length + shifts,
           };
         }
         return { id, mutedChats };
       });
-      // The vectors' lines are words; shifts changed come with #1316's
-      // spec.
       expect(
         groupsUnread(chats, summaries, {
           mentions: mentionsWhenMuted,
-          shifts: true,
+          shifts: shiftsWhenMuted,
         })
       ).toBe(expected);
     });

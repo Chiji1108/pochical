@@ -1,5 +1,6 @@
 package app.pochical.kit
 
+import app.pochical.v1.chatShiftChange
 import kotlinx.serialization.Serializable
 import org.junit.Test
 
@@ -7,12 +8,18 @@ import org.junit.Test
 class UnreadVectorsTest {
   @Serializable
   data class UnreadVectors(val notifying: List<Notifying>, val notificationsSummary: List<Summary>) {
-    @Serializable data class Chat(val muted: Boolean, val read: List<String>, val unread: List<String>)
+    @Serializable data class Chat(val muted: Boolean, val read: List<String>, val unread: List<String>, val shifts: Int = 0)
 
     @Serializable data class Group(val chats: List<Chat>)
 
     @Serializable
-    data class Notifying(override val name: String, val mentionsWhenMuted: Boolean, val groups: List<Group>, val expected: Int) : VectorCase
+    data class Notifying(
+      override val name: String,
+      val mentionsWhenMuted: Boolean,
+      val shiftsWhenMuted: Boolean,
+      val groups: List<Group>,
+      val expected: Int,
+    ) : VectorCase
 
     @Serializable data class SummaryGroup(val muted: Boolean, val directMuted: Boolean)
 
@@ -26,7 +33,11 @@ class UnreadVectorsTest {
   @Test
   fun unreadLinesNotifyAsTheVectorsSay() =
     unread.notifying.checkEach({ it.expected }) { case ->
-      case.groups.flatMap { it.chats }.sumOf { chat -> notifyingUnread(chat.unread.map { LineContent.Words(it) }, chat.muted, ChatNotificationState(mentionsWhenMuted = case.mentionsWhenMuted), "me") }
+      val heard = ChatNotificationState(mentionsWhenMuted = case.mentionsWhenMuted, shiftsWhenMuted = case.shiftsWhenMuted)
+      case.groups.flatMap { it.chats }.sumOf { chat ->
+        val unread = chat.unread.map { LineContent.Words(it) } + List(chat.shifts) { LineContent.Shifts(chatShiftChange {}) }
+        notifyingUnread(unread, chat.muted, heard, "me")
+      }
     }
 
   @Test
