@@ -270,6 +270,33 @@ describe("a member's shifts changed", () => {
     await expect(keptDays(groupId)).resolves.toBe(0);
   });
 
+  it("come alone as pages for シフトの変更, the lines between them left out", async () => {
+    const { groupId, guest, enter, finish } = await entering();
+    await enter([["2099-01-20", "day"]]);
+    await finish("2099-01-01");
+    const { frames, socket } = await syncSocket(
+      `/v1/groups/${groupId}/socket`,
+      guest
+    );
+    sendFrame(socket, {
+      case: "chatShiftsRequest",
+      value: { beforeSeq: 0n },
+    });
+    let page = await frames.next();
+    while (page.kind.case !== "chatShifts") {
+      // oxlint-disable-next-line no-await-in-loop -- frames come in order
+      page = await frames.next();
+    }
+    const { atStart, beforeSeq, lines } = page.kind.value;
+    expect({ atStart, beforeSeq }).toStrictEqual({
+      atStart: true,
+      beforeSeq: 0n,
+    });
+    expect(lines.map(daysOf)).toStrictEqual([
+      [{ after: "日勤", before: undefined, date: "2099-01-20" }],
+    ]);
+  });
+
   it("name a day's shift before as it was, its pattern deleted since", async () => {
     const { groupId, guest, enter, finish, forget } = await entering();
     await enter([["2099-01-20", "night"]]);

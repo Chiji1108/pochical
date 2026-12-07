@@ -1610,6 +1610,16 @@ export const chatPage = (
   return { atStart, lines, quoted: asRead(answeredChanges(db, lines)) };
 };
 
+/** The lines of writers `userId` has not blocked, whose lines fold away in the place's own chat. */
+const notBlockedBy = (db: DrizzleSqliteDODatabase, userId: string): SQL =>
+  notInArray(
+    chatLines.authorId,
+    db
+      .select({ blockedId: memberBlocks.blockedId })
+      .from(memberBlocks)
+      .where(eq(memberBlocks.userId, userId))
+  );
+
 /**
  * The chat's photos the reader sees among them (spec/vectors/chat-photos.json,
  * seen): not a line taken back or hidden from them, nor in the place's own
@@ -1624,16 +1634,42 @@ const seenPhotos = (
     eq(chatLines.threadId, threadId),
     kindIs("photos"),
     notHiddenFrom(userId),
-    threadId === GROUP_THREAD
-      ? notInArray(
-          chatLines.authorId,
-          db
-            .select({ blockedId: memberBlocks.blockedId })
-            .from(memberBlocks)
-            .where(eq(memberBlocks.userId, userId))
-        )
-      : undefined
+    threadId === GROUP_THREAD ? notBlockedBy(db, userId) : undefined
   );
+
+/**
+ * A page of 全体チャット's lines of shifts changed alone (ChatShiftsRequest),
+ * for シフトの変更: up to `size` before `beforeSeq` (the latest with 0), of
+ * writers the reader has not blocked, oldest first, as the reader reads
+ * them, and whether no such line comes before them.
+ */
+export const shiftsPage = (
+  db: DrizzleSqliteDODatabase,
+  userId: string,
+  beforeSeq: bigint,
+  size: number = chatRules.pageSize
+): { lines: ChatLine[]; atStart: boolean } => {
+  const rows = db
+    .select()
+    .from(chatLines)
+    .where(
+      and(
+        eq(chatLines.threadId, GROUP_THREAD),
+        kindIs("shifts"),
+        notBlockedBy(db, userId),
+        beforeSeq > 0n ? lt(chatLines.seq, Number(beforeSeq)) : undefined
+      )
+    )
+    .orderBy(desc(chatLines.seq))
+    // One past the page, to tell whether any comes before it.
+    .limit(size + 1)
+    .all();
+  const page = rows.slice(0, size).toReversed();
+  return {
+    atStart: rows.length <= size,
+    lines: linesOf(asReadBy(db, chatLineChanges(db, page), userId)),
+  };
+};
 
 /** The lines on the side of `seq` a ChatPhotosRequest asks for, all of them before 0. */
 const askedSide = (seq: number, after: boolean): SQL | undefined => {

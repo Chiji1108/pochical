@@ -232,5 +232,26 @@ public interface ClientFrameOrBuilder extends
    */
   app.pochical.v1.EntryFinishedEdit getEntryFinished();
 
+  /**
+   * <pre>
+   * Asks for a page of 全体チャット's lines of shifts changed alone;
+   * Group DO socket only.
+   * </pre>
+   *
+   * <code>.pochical.v1.ChatShiftsRequest chat_shifts_request = 13 [json_name = "chatShiftsRequest"];</code>
+   * @return Whether the chatShiftsRequest field is set.
+   */
+  boolean hasChatShiftsRequest();
+  /**
+   * <pre>
+   * Asks for a page of 全体チャット's lines of shifts changed alone;
+   * Group DO socket only.
+   * </pre>
+   *
+   * <code>.pochical.v1.ChatShiftsRequest chat_shifts_request = 13 [json_name = "chatShiftsRequest"];</code>
+   * @return The chatShiftsRequest.
+   */
+  app.pochical.v1.ChatShiftsRequest getChatShiftsRequest();
+
   public app.pochical.v1.ClientFrame.KindCase getKindCase();
 }

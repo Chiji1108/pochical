@@ -110,10 +110,13 @@ struct ShiftChangesOfChat: Hashable {
 /// changed the device holds of 全体チャット, the latest first, under the day
 /// they were written as the chat parts its days; a row each as the chats
 /// are listed, opening the chat on its line. Chips over them pick one
-/// member's, as 1人ずつ picks whom it shows.
+/// member's, as 1人ずつ picks whom it shows. The group's pages of them
+/// come into the device's lines, the latest as it opens and the page
+/// before as the list's end comes into sight (ShiftChangesPaging).
 struct ShiftChangesScreen: View {
   @Environment(\.themeColors) private var colors
   @Environment(\.rootNavigator) private var navigator
+  @Environment(\.groupSockets) private var groupSockets
   @Fetch private var held: [ChatLineRow] = []
   /// Whom the user has blocked: their lines are left out, as the chat
   /// folds them and 写真 leaves out their photos.
@@ -121,6 +124,7 @@ struct ShiftChangesScreen: View {
   let changes: ShiftChangesOfChat
   /// The member picked by a chip; none for すべて.
   @State private var picked: String?
+  @State private var paging = ShiftChangesPaging()
 
   init(changes: ShiftChangesOfChat) {
     self.changes = changes
@@ -135,20 +139,28 @@ struct ShiftChangesScreen: View {
     }
     let shown = lines.filter { picked == nil || $0.authorID == picked }
     Group {
-      if lines.isEmpty {
+      if lines.isEmpty, paging.atStart {
         ContentUnavailableView("シフトの変更はまだありません", systemImage: "calendar.badge.clock")
       } else {
         List {
-          chips(writers)
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
+          if !lines.isEmpty {
+            chips(writers)
+              .listRowInsets(EdgeInsets())
+              .listRowBackground(Color.clear)
+              .listRowSeparator(.hidden)
+          }
           ForEach(byDay(shown), id: \.day) { section in
             Section(ChatTime.day(section.day)) {
               ForEach(section.lines) { line in
                 row(line)
               }
             }
+          }
+          if !paging.atStart {
+            end
+              .frame(maxWidth: .infinity)
+              .listRowBackground(Color.clear)
+              .listRowSeparator(.hidden)
           }
         }
         .listStyle(.plain)
@@ -158,6 +170,45 @@ struct ShiftChangesScreen: View {
     .background(colors.backgroundBase)
     .navigationTitle("シフトの変更")
     .navigationBarTitleDisplayMode(.inline)
+    .task {
+      let pages = await client.shiftPages()
+      // A page asked for before it was listened to is asked again.
+      paging.dropped()
+      ask()
+      for await page in pages {
+        paging.take(page)
+        ask()
+      }
+    }
+    .task {
+      for await _ in await client.statuses().reopenings() {
+        paging.dropped()
+        ask()
+      }
+    }
+  }
+
+  /// The place's socket, the group chat's.
+  private var client: SyncClient { groupSockets.client(changes.group.id) }
+
+  /// The list's end, while the group has more: the system's spinner, the
+  /// page before asked for while it is in sight.
+  private var end: some View {
+    ProgressView()
+      .padding(.vertical, 16)
+      .onAppear {
+        paging.inSight = true
+        ask()
+      }
+      .onDisappear { paging.inSight = false }
+  }
+
+  /// The page the list wants now, asked once until it comes.
+  private func ask() {
+    guard let before = paging.ask() else { return }
+    Task {
+      if await !client.requestShifts(before: before) { paging.unasked(before) }
+    }
   }
 
   /// すべて, and each member who has a line here.

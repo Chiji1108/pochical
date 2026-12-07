@@ -35,6 +35,9 @@ message ClientFrame {
     // it in the same outbox (spec/chat.md, Shifts changed); User DO socket
     // only.
     EntryFinishedEdit entry_finished = 12;
+    // Asks for a page of 全体チャット's lines of shifts changed alone;
+    // Group DO socket only.
+    ChatShiftsRequest chat_shifts_request = 13;
   }
 }
 
@@ -78,6 +81,9 @@ message ServerFrame {
     Typing typing = 8;
     // A page of a chat's photos, answering a ChatPhotosRequest.
     ChatPhotos chat_photos = 10;
+    // A page of 全体チャット's lines of shifts changed, answering a
+    // ChatShiftsRequest.
+    ChatShifts chat_shifts = 11;
   }
   // Once SupportAnswered: the chat with Pochical's people is a chat place
   // of its own now, its changes on its own socket.
@@ -982,6 +988,26 @@ message ChatPhotos {
   // change up to it, so a device that has taken a later change to the
   // chat's photos drops the page and asks again.
   uint64 cursor = 7;
+}
+
+// Asks for a page of 全体チャット's lines of shifts changed alone, without
+// the lines between them (spec/sync-protocol.md, Chat), for シフトの変更
+// (spec/chat.md, Shifts changed) to page back through them.
+message ChatShiftsRequest {
+  // The lines before this one; 0 for the latest.
+  uint64 before_seq = 1;
+}
+
+// Up to chatRules.pageSize of 全体チャット's lines of shifts changed before
+// the asked one, oldest first, as the reader reads them: none of a member
+// they blocked. The device keeps them with the chat's other lines, as it
+// keeps the lines quotes answer.
+message ChatShifts {
+  uint64 before_seq = 1;
+  repeated ChatLine lines = 2;
+  // No line of shifts changed the reader sees comes before the page's
+  // first.
+  bool at_start = 3;
 }
 
 // A photo of a chat and the line that sent it, one entry a photo, a

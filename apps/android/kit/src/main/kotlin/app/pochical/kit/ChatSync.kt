@@ -7,6 +7,7 @@ import app.pochical.v1.Change.KindCase
 import app.pochical.v1.ChatContent
 import app.pochical.v1.ChatEdit
 import app.pochical.v1.ChatPage
+import app.pochical.v1.ChatShifts
 import app.pochical.v1.ClientFrame
 import app.pochical.v1.chatEdits
 import app.pochical.v1.clientFrame
@@ -49,6 +50,11 @@ private suspend fun SyncDao.take(line: WireLine, groupId: String) {
 /** A page of a chat's lines, answering the device's request, and the lines its replies answer from before it. */
 internal suspend fun SyncDao.take(page: ChatPage, groupId: String) {
   for (line in page.quotedList + page.linesList) take(line, groupId)
+}
+
+/** A page of 全体チャット's lines of shifts changed, answering シフトの変更's request, kept with the chat's other lines as the lines quotes answer are. */
+internal suspend fun SyncDao.take(page: ChatShifts, groupId: String) {
+  for (line in page.linesList) take(line, groupId)
 }
 
 /** A Reset of the group: its lines and read marks come again; the outbox and drafts stay. */

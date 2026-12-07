@@ -46,6 +46,7 @@ import m0043 from './0043_end-notice-outbox.sql';
 import m0044 from './0044_chat-line-sticker.sql';
 import m0045 from './0045_end-told.sql';
 import m0046 from './0046_shift-change.sql';
+import m0047 from './0047_chat_lines_shifts.sql';
 
   export default {
     journal,
@@ -96,7 +97,8 @@ m0042,
 m0043,
 m0044,
 m0045,
-m0046
+m0046,
+m0047
     }
   }
   
