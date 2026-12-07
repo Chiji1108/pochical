@@ -292,9 +292,9 @@ private class CardDays(val members: List<GroupMember>, val days: app.pochical.gr
   fun DateText(day: LocalDate, modifier: Modifier) {
     val english = LocalDeviceSettings.current.device.heading.english
     val tone = dayTone(day)
-    Row(modifier.clearAndSetSemantics { contentDescription = day.fullText }, verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(DATE_GAP)) {
-      Text(day.slashText, fontSize = DATE_SIZE.sp, fontWeight = FontWeight.SemiBold, color = tone, maxLines = 1, softWrap = false)
-      Text(weekdayName(day.weekday, english), fontSize = WEEKDAY_SIZE.sp, color = tone, maxLines = 1, softWrap = false)
+    Row(modifier.clearAndSetSemantics { contentDescription = day.fullText }, horizontalArrangement = Arrangement.spacedBy(DATE_GAP)) {
+      Text(day.slashText, Modifier.alignByBaseline(), fontSize = DATE_SIZE.sp, fontWeight = FontWeight.SemiBold, color = tone, maxLines = 1, softWrap = false)
+      Text(weekdayName(day.weekday, english), Modifier.alignByBaseline(), fontSize = WEEKDAY_SIZE.sp, color = tone, maxLines = 1, softWrap = false)
     }
   }
 }
