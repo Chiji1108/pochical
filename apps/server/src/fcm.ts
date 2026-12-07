@@ -3,11 +3,14 @@
 // gives for a JWT signed with the Firebase project's service account key
 // (RS256): the service account's JSON is the FCM_SERVICE_ACCOUNT secret.
 
+import * as z from "zod";
+
 import { fitted } from "./alert-size";
 import { signJwt } from "./jwt";
 import type { Alert, Outcome, Push, Recipient } from "./push";
 import { postPush, refusal } from "./push-refusal";
 import type { Device } from "./push-tokens";
+import { jsonOf, listOf, maybe } from "./schema";
 
 /** What the access token may do: send through FCM, nothing else. */
 const SCOPE = "https://www.googleapis.com/auth/firebase.messaging";
@@ -22,43 +25,27 @@ const GRANT_SECONDS = 3600;
 const EARLY_MS = 60 * 1000;
 
 /** The fields of a service account's JSON key that sending reads. */
-type ServiceAccount = {
-  client_email: string;
-  private_key: string;
-  private_key_id: string;
-  project_id: string;
-  token_uri: string;
-};
+const ServiceAccountSchema = z.object({
+  client_email: z.string().min(1),
+  private_key: z.string().min(1),
+  private_key_id: z.string().min(1),
+  project_id: z.string().min(1),
+  token_uri: z.string().min(1),
+});
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
+type ServiceAccount = z.infer<typeof ServiceAccountSchema>;
 
-const isAccount = (value: unknown): value is ServiceAccount =>
-  isRecord(value) &&
-  (
-    [
-      "client_email",
-      "private_key",
-      "private_key_id",
-      "project_id",
-      "token_uri",
-    ] as const
-  ).every((field) => typeof value[field] === "string" && value[field] !== "");
+const ServiceAccountJson = jsonOf(ServiceAccountSchema);
 
 /** The service account the secret holds, or why there is none. */
 const accountOf = (secret: string | undefined): ServiceAccount | string => {
   if (secret === undefined || secret === "") {
     return "no FCM_SERVICE_ACCOUNT";
   }
-  try {
-    const parsed: unknown = JSON.parse(secret);
-    if (isAccount(parsed)) {
-      return parsed;
-    }
-  } catch {
-    // Not JSON: not a service account's key either.
-  }
-  return "FCM_SERVICE_ACCOUNT is not a service account's key";
+  const parsed = ServiceAccountJson.safeParse(secret);
+  return parsed.success
+    ? parsed.data
+    : "FCM_SERVICE_ACCOUNT is not a service account's key";
 };
 
 /** An access token as this isolate keeps it, for the key it was given for. */
@@ -76,6 +63,12 @@ const QUOTA_WAIT_MS = 60_000;
 
 /** How long Google's OAuth may take to answer before the push fails. */
 const GRANT_TIMEOUT_MS = 10 * 1000;
+
+/** Google's access token, as its OAuth answers with one. */
+const GrantSchema = z.object({
+  access_token: z.string(),
+  expires_in: z.number(),
+});
 
 /** Asks Google for an access token for a JWT the service account signed. */
 const grant = async (
@@ -104,17 +97,16 @@ const grant = async (
     signal: AbortSignal.timeout(GRANT_TIMEOUT_MS),
   });
   const body: unknown = await response.json().catch(() => null);
-  if (
-    !response.ok ||
-    !isRecord(body) ||
-    typeof body.access_token !== "string" ||
-    typeof body.expires_in !== "number"
-  ) {
+  const given = GrantSchema.safeParse(body);
+  if (!(response.ok && given.success)) {
     throw new Error(
       `Google's OAuth answered ${response.status}: ${JSON.stringify(body)}`
     );
   }
-  return { expiresIn: body.expires_in, token: body.access_token };
+  return {
+    expiresIn: given.data.expires_in,
+    token: given.data.access_token,
+  };
 };
 
 /** The access token FCM takes, asked for now or kept from before. */
@@ -181,38 +173,40 @@ const messageOf = (token: string, push: Push): unknown => ({
 type Refusal = { reason: string; fields: string[] };
 
 /**
+ * FCM's error body, as much of it as a refusal reads: its status, and its
+ * details, of which an FcmError names its error code and a BadRequest the
+ * fields it found wrong. A detail of any other shape says nothing.
+ */
+const FcmErrorSchema = z.object({
+  error: z.object({
+    details: listOf(
+      z.object({
+        errorCode: maybe(z.string()),
+        fieldViolations: listOf(z.object({ field: z.string() })).catch([]),
+      })
+    ).catch([]),
+    status: maybe(z.string()),
+  }),
+});
+
+const FcmErrorJson = jsonOf(FcmErrorSchema);
+
+/**
  * FCM's refusal from its JSON body: the error code of its FcmError, else
  * its status, else the body; and the fields its BadRequest names.
  */
 const refusalOf = (body: string): Refusal => {
-  try {
-    const parsed: unknown = JSON.parse(body);
-    const error = isRecord(parsed) ? parsed.error : undefined;
-    if (isRecord(error)) {
-      const details: unknown[] = Array.isArray(error.details)
-        ? error.details
-        : [];
-      const code = details.find(
-        (detail) => isRecord(detail) && typeof detail.errorCode === "string"
-      );
-      const fields = details.flatMap((detail) =>
-        isRecord(detail) && Array.isArray(detail.fieldViolations)
-          ? detail.fieldViolations.flatMap((violation: unknown) =>
-              isRecord(violation) && typeof violation.field === "string"
-                ? [violation.field]
-                : []
-            )
-          : []
-      );
-      if (isRecord(code) && typeof code.errorCode === "string") {
-        return { fields, reason: code.errorCode };
-      }
-      if (typeof error.status === "string") {
-        return { fields, reason: error.status };
-      }
+  const parsed = FcmErrorJson.safeParse(body);
+  if (parsed.success) {
+    const { details, status } = parsed.data.error;
+    const code = details.find(({ errorCode }) => errorCode !== undefined);
+    const fields = details.flatMap(({ fieldViolations }) =>
+      fieldViolations.map(({ field }) => field)
+    );
+    const reason = code?.errorCode ?? status;
+    if (reason !== undefined) {
+      return { fields, reason };
     }
-  } catch {
-    // Not FCM's JSON: the body is all there is to say.
   }
   return { fields: [], reason: body };
 };

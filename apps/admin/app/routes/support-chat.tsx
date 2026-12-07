@@ -44,9 +44,7 @@ const opIdOf = async (draftId: string, words: string): Promise<string> => {
     "SHA-256",
     new TextEncoder().encode(`${draftId}\n${words}`)
   );
-  return Array.from(new Uint8Array(digest), (byte) =>
-    byte.toString(16).padStart(2, "0")
-  ).join("");
+  return new Uint8Array(digest).toHex();
 };
 
 export const action = async ({ params, request, url }: Route.ActionArgs) => {
