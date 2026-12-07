@@ -457,7 +457,7 @@ func aLinesContentFromTheWire(_ vector: ChatVectors.Content) throws {
   switch content {
   case .words(let words): #expect(words.text == vector.expected.words)
   case .unknown: #expect(LineContent.unknownWords == vector.expected.words)
-  case .photos, .sticker, .days, .poll, .notice, .unsent, .hidden:
+  case .photos, .sticker, .days, .poll, .shifts, .notice, .unsent, .hidden:
     #expect(vector.expected.words == nil)
   }
 }

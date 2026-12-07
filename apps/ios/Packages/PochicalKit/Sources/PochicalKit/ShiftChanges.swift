@@ -85,8 +85,10 @@ public struct ShiftChangeWords: Hashable, Sendable {
     if parts.named.isEmpty {
       self.init(what: Self.entered(months: parts.months), lines: [])
     } else {
-      self.init(
-        changed: parts.named.map { ($0.day, $0.before?.name, $0.after?.name) }, rest: parts.rest)
+      let changed: [(day: Day, before: String?, after: String?)] = parts.named.map { change in
+        (day: change.day, before: change.before?.name, after: change.after?.name)
+      }
+      self.init(changed: changed, rest: parts.rest)
     }
   }
 
@@ -98,10 +100,13 @@ public struct ShiftChangeWords: Hashable, Sendable {
   /// Days changed, each with its shift's name before and after, and how
   /// many more days the line has.
   private init(changed: [(day: Day, before: String?, after: String?)], rest: Int) {
-    self.init(
-      what: Self.changed,
-      lines: changed.map { "\($0.day.fullText) \($0.before ?? notEntered)→\($0.after ?? notEntered)" }
-        + (rest > 0 ? ["ほか\(rest)日"] : []))
+    var lines: [String] = changed.map { change -> String in
+      let before: String = change.before ?? notEntered
+      let after: String = change.after ?? notEntered
+      return "\(change.day.fullText) \(before)→\(after)"
+    }
+    if rest > 0 { lines.append("ほか\(rest)日") }
+    self.init(what: Self.changed, lines: lines)
   }
 
   /// What it says as a notification's body, after its writer's name: what
@@ -138,9 +143,9 @@ public struct ShiftChangeWords: Hashable, Sendable {
     var named: [(day: Day, before: String?, after: String?)] = []
     for at in stride(from: 0, to: args.count - 1, by: 3) {
       guard let day = Day(args[at]) else { return nil }
-      named.append(
-        (day, Optional(args[at + 1]).filter { !$0.isEmpty },
-          Optional(args[at + 2]).filter { !$0.isEmpty }))
+      let before: String? = args[at + 1].isEmpty ? nil : args[at + 1]
+      let after: String? = args[at + 2].isEmpty ? nil : args[at + 2]
+      named.append((day: day, before: before, after: after))
     }
     self.init(changed: named, rest: rest)
   }
@@ -175,17 +180,17 @@ public struct ShiftChangeParts: Hashable, Sendable {
 /// The latest of a member's lines of shifts changed that names `day`: when
 /// it was written and the day as it changed then, for a day's sheet in the
 /// shift table (spec/chat.md, Shifts changed). `lines` are 全体チャット's,
-/// any order.
+/// the latest first (ShiftChangeLinesRequest).
 public func latestChange(
   of userID: String, on day: Day, in lines: [ChatLineRow]
 ) -> (sentAtMs: Int64, change: ShiftChangeDay)? {
-  var latest: (sentAtMs: Int64, change: ShiftChangeDay, seq: Int64)?
-  for line in lines where line.authorID == userID && line.seq > (latest?.seq ?? .min) {
-    guard case .shifts(let days) = line.content, let change = days.first(where: { $0.day == day })
-    else { continue }
-    latest = (line.sentAtMs, change, line.seq)
+  for line in lines where line.authorID == userID {
+    guard case .shifts(let days) = line.content else { continue }
+    if let change = days.first(where: { $0.day == day }) {
+      return (sentAtMs: line.sentAtMs, change: change)
+    }
   }
-  return latest.map { ($0.sentAtMs, $0.change) }
+  return nil
 }
 
 /// A group's lines of shifts changed in 全体チャット that the device holds,
@@ -199,12 +204,61 @@ public struct ShiftChangeLinesRequest: FetchKeyRequest, Hashable {
   }
 
   public func fetch(_ db: Database) throws -> [ChatLineRow] {
-    try ChatLineRow.where {
-      $0.groupID.eq(groupID) && $0.threadID.eq(groupThread)
-        && $0.kind.eq(LineContent.Kind.shifts)
-    }
-    .order { $0.seq.desc() }
+    try ChatLineRow
+      .where { $0.groupID.eq(groupID) }
+      .where { $0.threadID.eq(groupThread) }
+      .where { $0.kind.eq(LineContent.Kind.shifts) }
+      .order { $0.seq.desc() }
     .fetchAll(db)
+  }
+}
+
+extension DatabaseMigrator {
+  /// A chat line may be a member's shifts changed: the lines' table again,
+  /// its kinds with `shifts` among them, as SQLite changes no table's
+  /// checks in place.
+  mutating func registerShiftChanges() {
+    registerMigration("Take shifts changed among the chats' lines") { db in
+      try #sql(
+        """
+        CREATE TABLE "chatLinesWithShifts" (
+          "groupID" TEXT NOT NULL,
+          "threadID" TEXT NOT NULL,
+          "seq" INTEGER NOT NULL,
+          "authorID" TEXT NOT NULL,
+          "sentAtMs" INTEGER NOT NULL,
+          "opID" TEXT NOT NULL,
+          "content" TEXT NOT NULL CHECK (
+            json_extract("content", '$.kind')
+              IN (
+                'words', 'photos', 'sticker', 'days', 'poll', 'shifts', 'notice', 'unsent',
+                'hidden', 'unknown'
+              )
+          ),
+          "reactionsJSON" TEXT NOT NULL DEFAULT '[]',
+          "pinnedOrder" INTEGER NOT NULL DEFAULT 0,
+          "replyTo" INTEGER,
+          PRIMARY KEY ("groupID", "threadID", "seq")
+        ) STRICT
+        """
+      )
+      .execute(db)
+      try #sql(
+        """
+        INSERT INTO "chatLinesWithShifts" (
+          "groupID", "threadID", "seq", "authorID", "sentAtMs", "opID", "content",
+          "reactionsJSON", "pinnedOrder", "replyTo"
+        )
+        SELECT
+          "groupID", "threadID", "seq", "authorID", "sentAtMs", "opID", "content",
+          "reactionsJSON", "pinnedOrder", "replyTo"
+        FROM "chatLines"
+        """
+      )
+      .execute(db)
+      try #sql(#"DROP TABLE "chatLines""#).execute(db)
+      try #sql(#"ALTER TABLE "chatLinesWithShifts" RENAME TO "chatLines""#).execute(db)
+    }
   }
 }
 

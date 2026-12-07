@@ -113,6 +113,7 @@ var migrator: DatabaseMigrator {
   migrator.registerChatDrafts()
   migrator.registerStickers()
   migrator.registerShiftsWhenMuted()
+  migrator.registerShiftChanges()
   // A new step goes here.
   return migrator
 }
