@@ -10,24 +10,79 @@ import { withinLimit } from "@pochical/design/text";
 import { waitUntil } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
+import * as z from "zod";
 
 import { supportChats } from "./db/schema";
 import { ChatEditSchema } from "./gen/pochical/v1/sync_pb";
 import { GROUP_THREAD } from "./group-chat";
+import { jsonOf, listOf, maybe } from "./schema";
 import {
-  emojiOfSlackName,
   fromSlackText,
-  isRecord,
+  maybeString,
   signedBySlack,
   slackCall,
   slackFile,
   slackSecret,
-  stringOf,
 } from "./slack";
+import { emojiOfSlackName } from "./slack-emoji";
 import { supportPlace } from "./support-lines";
 import { linesOfSlackTs } from "./support-place";
 
 type EditKind = MessageInitShape<typeof ChatEditSchema>["kind"];
+
+const maybeNumber = maybe(z.number());
+
+/** A file shared in a message: what it is, and its pictures. */
+const SlackFileSchema = z.object({
+  id: maybeString,
+  mimetype: maybeString,
+  original_h: maybeNumber,
+  original_w: maybeNumber,
+  thumb_1024: maybeString,
+  thumb_1024_h: maybeNumber,
+  thumb_1024_w: maybeNumber,
+  url_private_download: maybeString,
+});
+
+/** A message in the channel, new or deleted. */
+const MessageEventSchema = z.object({
+  blocks: z.unknown().optional(),
+  bot_id: z.unknown().optional(),
+  channel: z.unknown().optional(),
+  client_msg_id: maybeString,
+  deleted_ts: maybeString,
+  files: listOf(SlackFileSchema).catch([]),
+  subtype: maybeString,
+  text: maybeString,
+  thread_ts: maybeString,
+  ts: maybeString,
+  type: z.literal("message"),
+});
+
+type MessageEvent = z.infer<typeof MessageEventSchema>;
+
+/** An emoji put on a message in the channel, or taken off. */
+const ReactionEventSchema = z.object({
+  item: z.object({ channel: z.unknown().optional(), ts: z.string() }),
+  reaction: z.string(),
+  type: z.enum(["reaction_added", "reaction_removed"]),
+  user: maybeString,
+});
+
+type ReactionEvent = z.infer<typeof ReactionEventSchema>;
+
+/** What Slack's Events API sends: its check of the address, or an event. */
+const PayloadSchema = jsonOf(
+  z.object({
+    // The app's own bot, whose reactions are the app's, not a person's.
+    authorizations: listOf(z.object({ user_id: maybeString })).catch([]),
+    challenge: z.unknown().optional(),
+    event: maybe(z.union([MessageEventSchema, ReactionEventSchema])),
+    type: z.unknown().optional(),
+  })
+);
+
+type Payload = z.infer<typeof PayloadSchema>;
 
 /** One of Pochical's people's edits of the chat, as a member's outbox sends one. */
 const editOf = (opId: string, kind: EditKind) =>
@@ -42,18 +97,18 @@ const editOf = (opId: string, kind: EditKind) =>
 const keepSlackPhoto = async (
   env: Env,
   userId: string,
-  file: Record<string, unknown>
+  file: z.infer<typeof SlackFileSchema>
 ): Promise<{ id: string; width: number; height: number } | null> => {
-  const fileId = stringOf(file.id);
-  const thumb = stringOf(file.thumb_1024);
-  const url = thumb ?? stringOf(file.url_private_download);
+  const fileId = file.id;
+  const thumb = file.thumb_1024;
+  const url = thumb ?? file.url_private_download;
   const width = thumb === undefined ? file.original_w : file.thumb_1024_w;
   const height = thumb === undefined ? file.original_h : file.thumb_1024_h;
   if (
     fileId === undefined ||
     url === undefined ||
-    typeof width !== "number" ||
-    typeof height !== "number"
+    width === undefined ||
+    height === undefined
   ) {
     return null;
   }
@@ -85,10 +140,9 @@ const keepSlackPhoto = async (
  */
 const answerFromSlack = async (
   env: Env,
-  event: Record<string, unknown>
+  event: MessageEvent
 ): Promise<void> => {
-  const thread = stringOf(event.thread_ts);
-  const ts = stringOf(event.ts);
+  const { thread_ts: thread, ts } = event;
   if (thread === undefined || ts === undefined) {
     return;
   }
@@ -100,10 +154,10 @@ const answerFromSlack = async (
     return;
   }
   const place = env.GROUPS.getByName(supportPlace(chat.userId));
-  const base = stringOf(event.client_msg_id) ?? `slack-${ts}`;
-  const files = Array.isArray(event.files) ? event.files.filter(isRecord) : [];
+  const base = event.client_msg_id ?? `slack-${ts}`;
+  const { files } = event;
   const images = files
-    .filter((file) => stringOf(file.mimetype)?.startsWith("image/") === true)
+    .filter((file) => file.mimetype?.startsWith("image/") === true)
     .slice(0, chatRules.photosPerSend);
   const missed: string[] = [];
   if (images.length < files.length) {
@@ -132,7 +186,7 @@ const answerFromSlack = async (
       })
     );
   }
-  const words = fromSlackText(stringOf(event.text) ?? "", event.blocks).trim();
+  const words = fromSlackText(event.text ?? "", event.blocks).trim();
   if (words !== "" || images.length === 0) {
     if (words === "" || !withinLimit(words, textLimits.chatMessage)) {
       missed.push("空か、長すぎる文");
@@ -188,12 +242,11 @@ const unsendFromSlack = async (env: Env, ts: string): Promise<void> => {
  */
 const reactFromSlack = async (
   env: Env,
-  event: Record<string, unknown>,
-  on: boolean
+  event: ReactionEvent
 ): Promise<void> => {
-  const ts = isRecord(event.item) ? stringOf(event.item.ts) : undefined;
-  const emoji = emojiOfSlackName(stringOf(event.reaction) ?? "");
-  if (ts === undefined || emoji === undefined) {
+  const { ts } = event.item;
+  const emoji = emojiOfSlackName(event.reaction);
+  if (emoji === undefined) {
     return;
   }
   const [line] = await linesOfSlackTs(env, ts);
@@ -208,7 +261,12 @@ const reactFromSlack = async (
   await place.answerAsPochical([
     editOf(crypto.randomUUID(), {
       case: "react",
-      value: { emoji, on, seq: BigInt(line.seq), threadId: GROUP_THREAD },
+      value: {
+        emoji,
+        on: event.type === "reaction_added",
+        seq: BigInt(line.seq),
+        threadId: GROUP_THREAD,
+      },
     }),
   ]);
 };
@@ -220,38 +278,30 @@ const reactFromSlack = async (
 const REPLY_SUBTYPES = new Set([undefined, "thread_broadcast", "file_share"]);
 
 /** Whether an event is a person's new reply in a thread of the channel. */
-const isStaffReply = (event: Record<string, unknown>): boolean =>
-  event.type === "message" &&
-  REPLY_SUBTYPES.has(stringOf(event.subtype)) &&
+const isStaffReply = (event: MessageEvent): boolean =>
+  REPLY_SUBTYPES.has(event.subtype) &&
   event.bot_id === undefined &&
-  typeof event.thread_ts === "string" &&
+  event.thread_ts !== undefined &&
   event.thread_ts !== event.ts;
-
-/** The app's own bot, whose reactions are the app's, not a person's. */
-const botOf = (payload: Record<string, unknown>): string | undefined => {
-  const { authorizations } = payload;
-  const first: unknown = Array.isArray(authorizations)
-    ? authorizations.at(0)
-    : undefined;
-  return isRecord(first) ? stringOf(first.user_id) : undefined;
-};
 
 /** The work an event in the channel asks for, if any. */
 const workOf = (
   env: Env,
-  payload: Record<string, unknown>,
-  event: Record<string, unknown>
+  { authorizations, event }: Payload
 ): Promise<void> | undefined => {
-  const channel = isRecord(event.item) ? event.item.channel : event.channel;
+  if (event === undefined) {
+    return undefined;
+  }
+  const channel = event.type === "message" ? event.channel : event.item.channel;
   if (channel !== slackSecret(env.SLACK_CHANNEL_ID)) {
     return undefined;
   }
-  if (event.type === "reaction_added" || event.type === "reaction_removed") {
-    return event.user === botOf(payload)
+  if (event.type !== "message") {
+    return event.user === authorizations.at(0)?.user_id
       ? undefined
-      : reactFromSlack(env, event, event.type === "reaction_added");
+      : reactFromSlack(env, event);
   }
-  const deleted = stringOf(event.deleted_ts);
+  const deleted = event.deleted_ts;
   if (event.subtype === "message_deleted" && deleted !== undefined) {
     return unsendFromSlack(env, deleted);
   }
@@ -277,20 +327,14 @@ export const slackEvents = async (
   if (!signed) {
     return new Response("Not from Slack", { status: 401 });
   }
-  let payload: unknown = null;
-  try {
-    payload = JSON.parse(body);
-  } catch {
-    return new Response("Not JSON", { status: 400 });
-  }
-  if (!isRecord(payload)) {
+  const payload = PayloadSchema.safeParse(body).data;
+  if (payload === undefined) {
     return new Response("Not an event", { status: 400 });
   }
   if (payload.type === "url_verification") {
     return Response.json({ challenge: payload.challenge });
   }
-  const { event } = payload;
-  const work = isRecord(event) ? workOf(env, payload, event) : undefined;
+  const work = workOf(env, payload);
   if (work !== undefined) {
     waitUntil(work);
   }

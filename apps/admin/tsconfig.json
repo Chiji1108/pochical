@@ -11,7 +11,7 @@
     // Japanese broken between phrases (@pochical/jsx).
     "jsxImportSource": "@pochical/jsx",
     "module": "ESNext",
-    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "lib": ["ES2024", "ESNext.TypedArrays", "DOM", "DOM.Iterable"],
     "types": [
       "./worker-configuration.d.ts",
       "../server/worker-configuration.d.ts",

@@ -6,17 +6,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import {
   fromSlackText,
-  isRecord,
   signedBySlack,
   slackRefusal,
   toSlackText,
 } from "../src/slack";
+import { emojiOfSlackName, slackNameOf } from "../src/slack-emoji";
 import { supportPlace } from "../src/support-lines";
 import { alarmOf, alarmsSettled, runAlarm } from "./alarms";
 import { arrived, call, ORIGIN, signInAnonymously, until } from "./helpers";
 import { relayed, sendFrame, supportChat, untilAcked } from "./sync-helpers";
 
 const SECRET = "slack-signing-secret";
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
 
 // Each message Slack posts gets its own time, across the tests too.
 let posts = 0;
@@ -390,6 +393,51 @@ describe("a Slack message's emoji", () => {
   });
 });
 
+describe("an emoji's Slack name", () => {
+  it("is iamcal's, both ways, any of its names and its skin tone", () => {
+    expect(
+      [
+        "+1",
+        "thumbsup",
+        "heart",
+        "unicorn_face",
+        "+1::skin-tone-3",
+        "point_up::skin-tone-2",
+        "male-doctor::skin-tone-6",
+        // An emoji that takes no tone, or a tone not one of the five.
+        "white_check_mark::skin-tone-2",
+        "pray::skin-tone-9",
+        "pray::skin-tone-99999999",
+        "party_parrot",
+      ].map(emojiOfSlackName)
+    ).toStrictEqual([
+      "👍",
+      "👍",
+      "❤️",
+      "🦄",
+      "👍🏼",
+      "☝🏻",
+      "👨🏿‍⚕️",
+      "✅",
+      "🙏",
+      "🙏",
+      undefined,
+    ]);
+    expect(
+      ["👍", "❤️", "❤", "👍🏼", "☝🏻", "👨🏿‍⚕️", "🧑🏻‍🤝‍🧑🏿", "🫩"].map(slackNameOf)
+    ).toStrictEqual([
+      "+1",
+      "heart",
+      "heart",
+      "+1::skin-tone-3",
+      "point_up::skin-tone-2",
+      "male-doctor::skin-tone-6",
+      undefined,
+      "face_with_bags_under_eyes",
+    ]);
+  });
+});
+
 describe("a request from Slack", () => {
   it("is taken when signed with the secret, lately", async () => {
     const body = '{"type":"event_callback"}';
@@ -693,8 +741,8 @@ describe("reactions and lines taken back, in Slack", () => {
     const { edit, thread, userId } = await startedChat();
     await expect(slackTsOf(userId, 1)).resolves.toBe(thread);
     await edit([react("👍", true)]);
-    await edit([react("🦄", true)]);
-    await edit([react("🦄", false)]);
+    await edit([react("🧑🏻‍🤝‍🧑🏿", true)]);
+    await edit([react("🧑🏻‍🤝‍🧑🏿", false)]);
     await edit([
       {
         kind: { case: "unsend", value: { seq: 1n, threadId: "group" } },
@@ -713,7 +761,7 @@ describe("reactions and lines taken back, in Slack", () => {
     expect([
       calls[1]?.args.name,
       calls[1]?.args.timestamp,
-      String(calls[2]?.args.text).includes("🦄"),
+      String(calls[2]?.args.text).includes("🧑🏻‍🤝‍🧑🏿"),
       calls[4]?.args.ts,
       String(calls[4]?.args.text).includes("管理サイトで開く"),
     ]).toStrictEqual(["+1", thread, true, thread, true]);

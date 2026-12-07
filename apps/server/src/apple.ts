@@ -8,6 +8,9 @@
 // Apple's web page, through which Android signs in), from the team
 // (APNS_TEAM_ID, the team's one id).
 
+import { decodeJwt } from "jose";
+import * as z from "zod";
+
 import { signJwt } from "./jwt";
 
 const APPLE = "https://appleid.apple.com";
@@ -25,9 +28,6 @@ export type AppleClient = { id: string; redirectUri?: string };
 /** What revoking came to. */
 export type Revoked = "revoked" | "refused" | "unset";
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
-
 /** Apple's form-encoded call, answered in JSON. */
 const callApple = async (
   path: string,
@@ -42,17 +42,21 @@ const callApple = async (
   return { body, ok: response.ok };
 };
 
-/** Who an ID token is of: its `sub`. */
-const subjectOf = (idToken: unknown): unknown => {
-  const [, body] = typeof idToken === "string" ? idToken.split(".") : [];
-  if (body === undefined) {
-    return undefined;
-  }
+/**
+ * Apple's answer to a code exchanged: its tokens, of which a refresh token
+ * is revoked rather than the access token when it gives one, and who the
+ * ID token is of.
+ */
+const ExchangedSchema = z.object({
+  access_token: z.string().optional().catch(undefined),
+  id_token: z.string(),
+  refresh_token: z.string().optional().catch(undefined),
+});
+
+/** Who an ID token is of: its `sub`, if it reads. */
+const subjectOf = (idToken: string): string | undefined => {
   try {
-    const claims: unknown = JSON.parse(
-      atob(body.replaceAll("-", "+").replaceAll("_", "/"))
-    );
-    return isRecord(claims) ? claims.sub : undefined;
+    return decodeJwt(idToken).sub;
   } catch {
     return undefined;
   }
@@ -94,16 +98,15 @@ export const revokeApple = async (
       ? {}
       : { redirect_uri: client.redirectUri }),
   });
-  const { body } = exchanged;
-  const refresh = isRecord(body) ? body.refresh_token : undefined;
-  const access = isRecord(body) ? body.access_token : undefined;
+  const body = ExchangedSchema.safeParse(exchanged.body).data;
   const [hint, token] =
-    typeof refresh === "string"
-      ? ["refresh_token", refresh]
-      : ["access_token", access];
+    body?.refresh_token === undefined
+      ? ["access_token", body?.access_token]
+      : ["refresh_token", body.refresh_token];
   // Apple answers straight, so its ID token needs no check of its own.
-  const sameAccount = isRecord(body) && subjectOf(body.id_token) === subject;
-  if (!exchanged.ok || typeof token !== "string" || !sameAccount) {
+  const sameAccount =
+    body !== undefined && subjectOf(body.id_token) === subject;
+  if (!exchanged.ok || token === undefined || !sameAccount) {
     return "refused";
   }
   const revoked = await callApple("/auth/revoke", {

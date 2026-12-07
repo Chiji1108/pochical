@@ -5,10 +5,13 @@
 // fails what the user did.
 import { and, eq, isNull, notExists, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
+import * as z from "zod";
 
 import { erasingSlackThreads, supportChats } from "./db/schema";
 import { errorFields } from "./log";
 import { photoKey } from "./photos";
+import { jsonOf, listOf, maybe } from "./schema";
+import { slackNameOf } from "./slack-emoji";
 import { photoWords, STICKER_WORDS, supportPlace } from "./support-lines";
 import type { SupportLine } from "./support-lines";
 
@@ -24,11 +27,8 @@ export const ADMIN_SITE = "https://admin.pochical.app";
 /** How long a signed request from Slack stays good, against replays. */
 const SIGNATURE_AGE_S = 300;
 
-export const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
-
-export const stringOf = (value: unknown): string | undefined =>
-  typeof value === "string" ? value : undefined;
+/** A string field of Slack's, if it is one. */
+export const maybeString = maybe(z.string());
 
 /** Words as Slack shows them as written: no mention, link or markup. */
 export const toSlackText = (text: string): string =>
@@ -36,37 +36,45 @@ export const toSlackText = (text: string): string =>
 
 const SLACK_LINK = /<(?<target>[^<>|]*)(?:\|(?<label>[^<>]*))?>/gu;
 
+/** An emoji in a message's rich text blocks: its name, tone and character. */
+const RichEmojiSchema = z.object({
+  name: z.string(),
+  skin_tone: maybe(z.number()),
+  type: z.literal("emoji"),
+  unicode: z.string(),
+});
+
+/** What a part of a message's rich text holds: other parts, if any. */
+const RichPartsSchema = z.union([
+  z.array(z.unknown()),
+  z
+    .object({ elements: z.array(z.unknown()) })
+    .transform(({ elements }) => elements),
+]);
+
 /**
  * Each emoji in a message's rich text blocks, as its text writes it
  * (`:+1::skin-tone-2:`) and as the character it stands for. A workspace's
  * own emoji have no character, and stay as written.
  */
 const emojiIn = (blocks: unknown, found = new Map<string, string>()) => {
-  if (Array.isArray(blocks)) {
-    for (const block of blocks) {
-      emojiIn(block, found);
-    }
-  } else if (isRecord(blocks)) {
-    const { name, skin_tone: tone, type, unicode } = blocks;
+  const emoji = RichEmojiSchema.safeParse(blocks).data;
+  if (emoji !== undefined) {
+    const { name, skin_tone: tone, unicode } = emoji;
+    const skin = tone === undefined ? "" : `:skin-tone-${tone}:`;
+    const points = unicode
+      .split("-")
+      .map((point) => Number.parseInt(point, 16));
     if (
-      type === "emoji" &&
-      typeof name === "string" &&
-      typeof unicode === "string"
+      points.every(
+        (point) => Number.isInteger(point) && point >= 0 && point <= 0x10_ff_ff
+      )
     ) {
-      const skin = typeof tone === "number" ? `:skin-tone-${tone}:` : "";
-      const points = unicode
-        .split("-")
-        .map((point) => Number.parseInt(point, 16));
-      if (
-        points.every(
-          (point) =>
-            Number.isInteger(point) && point >= 0 && point <= 0x10_ff_ff
-        )
-      ) {
-        found.set(`:${name}:${skin}`, String.fromCodePoint(...points));
-      }
+      found.set(`:${name}:${skin}`, String.fromCodePoint(...points));
     }
-    emojiIn(blocks.elements, found);
+  }
+  for (const part of RichPartsSchema.safeParse(blocks).data ?? []) {
+    emojiIn(part, found);
   }
   return found;
 };
@@ -107,13 +115,13 @@ export const fromSlackText = (text: string, blocks?: unknown): string =>
     .replaceAll("&gt;", ">")
     .replaceAll("&amp;", "&");
 
+/** Hex's bytes, or null for what is not hex. */
 const bytesOfHex = (hex: string): Uint8Array<ArrayBuffer> | null => {
-  if (!/^(?:[0-9a-f]{2})+$/u.test(hex)) {
+  try {
+    return Uint8Array.fromHex(hex);
+  } catch {
     return null;
   }
-  return new Uint8Array(
-    hex.match(/../gu)?.map((pair) => Number.parseInt(pair, 16)) ?? []
-  );
 };
 
 /**
@@ -220,6 +228,12 @@ export class SlackRefusedError extends Error {
   }
 }
 
+/** Slack's answer to a call it took, with all it gave back. */
+const SlackTakenSchema = z.looseObject({ ok: z.literal(true) });
+
+/** Slack's answer to a call it did not take, naming why if it does. */
+const SlackErrorSchema = z.object({ error: maybeString }).catch({});
+
 /** Slack's answer to a call: what it gave back, or why it refused. */
 type SlackAnswer =
   | { taken: Record<string, unknown> }
@@ -269,14 +283,14 @@ const askSlack = async (
     return { refused: passing("network") };
   }
   const result: unknown = await response.json().catch(() => null);
-  if (isRecord(result) && result.ok === true) {
-    return { taken: result };
+  const taken = SlackTakenSchema.safeParse(result);
+  if (taken.success) {
+    return { taken: taken.data };
   }
-  const error = isRecord(result) ? stringOf(result.error) : undefined;
   const refused = slackRefusal(
     response.status,
     response.headers.get("Retry-After"),
-    error
+    SlackErrorSchema.parse(result).error
   );
   console.error({
     message: "Slack refused a call",
@@ -330,54 +344,6 @@ export const threadOf = async (
   return chat?.thread ?? null;
 };
 
-/**
- * Each reaction the app offers first (Reactions.swift's reactionChoices)
- * and others Pochical's people often use, by their Slack names: Slack
- * names an emoji where the app writes it.
- */
-const SLACK_EMOJI: Record<string, string> = {
-  "+1": "👍",
-  "-1": "👎",
-  "100": "💯",
-  bow: "🙇",
-  clap: "👏",
-  cry: "😢",
-  eyes: "👀",
-  fire: "🔥",
-  heart: "❤️",
-  heart_eyes: "😍",
-  joy: "😂",
-  muscle: "💪",
-  ok_hand: "👌",
-  pray: "🙏",
-  raised_hands: "🙌",
-  slightly_smiling_face: "🙂",
-  smile: "😄",
-  sob: "😭",
-  sparkles: "✨",
-  sweat_smile: "😅",
-  tada: "🎉",
-  thinking_face: "🤔",
-  white_check_mark: "✅",
-};
-
-/** A reaction's Slack name as the emoji, its skin tone too, if known. */
-export const emojiOfSlackName = (name: string): string | undefined => {
-  const [base = "", tone] = name.split("::skin-tone-");
-  const emoji = SLACK_EMOJI[base];
-  const shade = Number(tone);
-  if (emoji === undefined || tone === undefined) {
-    return emoji;
-  }
-  // Skin tones 2 to 6 are the five modifiers, U+1F3FB on.
-  return Number.isInteger(shade) && shade >= 2 && shade <= 6
-    ? emoji + String.fromCodePoint(0x1_f3_fb + shade - 2)
-    : emoji;
-};
-
-const slackNameOf = (emoji: string): string | undefined =>
-  Object.entries(SLACK_EMOJI).find(([, each]) => each === emoji)?.[0];
-
 /** The first words of a line, as a reply to it shows them. */
 const QUOTE_LENGTH = 80;
 
@@ -403,21 +369,43 @@ const lineMetadata = (line: SupportLine) => ({
   event_type: LINE_EVENT,
 });
 
+/**
+ * A message in Slack, as much of it as is read: by whom, its metadata,
+ * reactions and files.
+ */
+const SlackMessageSchema = z.object({
+  bot_id: maybeString,
+  files: listOf(
+    z.object({ id: maybeString, name: maybeString, user: maybeString })
+  ).catch([]),
+  metadata: maybe(
+    z.object({ event_payload: z.unknown().optional(), event_type: maybeString })
+  ),
+  reactions: listOf(
+    z.object({ name: maybeString, users: z.array(z.unknown()).catch([]) })
+  ).catch([]),
+  ts: maybeString,
+  user: maybeString,
+});
+
+type SlackMessage = z.infer<typeof SlackMessageSchema>;
+
+/** The payload of a line's metadata. */
+const LinePayloadSchema = z.object({
+  // Slack may give a number in the payload back as a string.
+  seq: z.coerce.number(),
+  user_id: maybeString,
+});
+
 /** Whether a message in Slack is the one the relay posted for `line`. */
 const isMessageOf =
   (line: SupportLine) =>
-  (message: Record<string, unknown>): boolean => {
-    const { metadata } = message;
-    if (!isRecord(metadata) || metadata.event_type !== LINE_EVENT) {
+  ({ metadata }: SlackMessage): boolean => {
+    if (metadata?.event_type !== LINE_EVENT) {
       return false;
     }
-    const payload = metadata.event_payload;
-    return (
-      isRecord(payload) &&
-      // Slack may give a number in the payload back as a string.
-      Number(payload.seq) === line.seq &&
-      payload.user_id === line.userId
-    );
+    const payload = LinePayloadSchema.safeParse(metadata.event_payload).data;
+    return payload?.seq === line.seq && payload.user_id === line.userId;
   };
 
 /**
@@ -451,16 +439,13 @@ const photoFile = (
 
 const hasPhotoOf =
   (line: SupportLine) =>
-  (message: Record<string, unknown>): boolean => {
+  (message: SlackMessage): boolean => {
     const names = new Set(line.photos.map((_, at) => photoName(line, at)));
     return (
       // Posted by an app, so not a file of the same name a person shared.
-      typeof message.bot_id === "string" &&
-      Array.isArray(message.files) &&
-      message.files.some(
-        (file: unknown) =>
-          isRecord(file) &&
-          names.has(String(file.name).replace(/\.[a-z]+$/u, ""))
+      message.bot_id !== undefined &&
+      message.files.some((file) =>
+        names.has(String(file.name).replace(/\.[a-z]+$/u, ""))
       )
     );
   };
@@ -471,21 +456,27 @@ const CLOCK_SKEW_S = 60;
 /** The most messages one look asks Slack for, as its references advise. */
 const LOOK_PAGE = 200;
 
+/** A page of messages a conversations.* method gives, and the next's cursor. */
+const MessagePageSchema = z.object({
+  messages: listOf(SlackMessageSchema).catch([]),
+  response_metadata: maybe(z.object({ next_cursor: maybeString })),
+});
+
 /**
  * The messages a conversations.* method gives for `args`, with their
  * metadata, page after page.
- * @yields {Record<string, unknown>[]} Each page's messages.
+ * @yields {SlackMessage[]} Each page's messages.
  * @throws {SlackRefusedError} When Slack refuses a page.
  */
 const messagePages = async function* messagePages(
   env: Env,
   method: string,
   args: Record<string, unknown>
-): AsyncGenerator<Record<string, unknown>[]> {
+): AsyncGenerator<SlackMessage[]> {
   let cursor = "";
   do {
     // oxlint-disable-next-line no-await-in-loop -- page after page
-    const page = await slackTake(
+    const taken = await slackTake(
       env,
       method,
       {
@@ -497,12 +488,9 @@ const messagePages = async function* messagePages(
       "a look for messages",
       true
     );
-    const messages: unknown[] = Array.isArray(page.messages)
-      ? page.messages
-      : [];
-    yield messages.filter(isRecord);
-    const next = page.response_metadata;
-    cursor = (isRecord(next) ? stringOf(next.next_cursor) : undefined) ?? "";
+    const page = MessagePageSchema.parse(taken);
+    yield page.messages;
+    cursor = page.response_metadata?.next_cursor ?? "";
   } while (cursor !== "");
 };
 
@@ -519,7 +507,7 @@ const findPosted = async (
   env: Env,
   since: Date,
   thread: string | null,
-  matches: (message: Record<string, unknown>) => boolean,
+  matches: (message: SlackMessage) => boolean,
   until?: Date
 ): Promise<string | undefined> => {
   const pages = messagePages(
@@ -534,7 +522,7 @@ const findPosted = async (
     }
   );
   for await (const messages of pages) {
-    const ts = stringOf(messages.find(matches)?.ts);
+    const ts = messages.find(matches)?.ts;
     if (ts !== undefined) {
       return ts;
     }
@@ -542,14 +530,19 @@ const findPosted = async (
   return undefined;
 };
 
+/** A post Slack took: its message, and its warnings of it. */
+const PostedSchema = z.object({
+  response_metadata: maybe(z.object({ warnings: maybe(z.array(z.unknown())) })),
+  ts: maybeString,
+});
+
 /**
  * Slack's warnings on a post logged: it takes a post whose metadata it
  * finds wrong without the metadata, by which the post is found again.
  */
 const warnOfPost = (posted: Record<string, unknown>, what: string): void => {
-  const said = posted.response_metadata;
-  const warnings = isRecord(said) ? said.warnings : undefined;
-  if (Array.isArray(warnings) && warnings.length > 0) {
+  const { warnings = [] } = PostedSchema.parse(posted).response_metadata ?? {};
+  if (warnings.length > 0) {
     console.warn({ message: "Slack warned of a post", warnings, what });
   }
 };
@@ -573,7 +566,7 @@ const postForRelay = async (
     what
   );
   warnOfPost(posted, "a relay post");
-  const ts = stringOf(posted.ts);
+  const { ts } = PostedSchema.parse(posted);
   if (ts === undefined) {
     throw new SlackRefusedError(what, passing("no_ts"));
   }
@@ -670,21 +663,38 @@ const startThread = async (
 const SHARE_TRIES = 3;
 const SHARE_WAIT_MS = 1000;
 
+/** Where a file is shared, by channel: each message it is in. */
+const SharesSchema = maybe(
+  z.record(z.string(), listOf(z.object({ ts: maybeString })))
+);
+
+/** What files.info says of where a file is shared. */
+const FileInfoSchema = z.object({
+  file: maybe(
+    z.object({
+      shares: z
+        .object({ private: SharesSchema, public: SharesSchema })
+        .catch({}),
+    })
+  ),
+});
+
 /** The message a file was shared in, in the channel, once Slack says. */
-const sharedTs = (file: unknown, channel: string): string | undefined => {
-  const shares = isRecord(file) && isRecord(file.shares) ? file.shares : {};
-  for (const kind of [shares.private, shares.public]) {
-    const inChannel = isRecord(kind) ? kind[channel] : undefined;
-    const first: unknown = Array.isArray(inChannel)
-      ? inChannel.at(0)
-      : undefined;
-    const ts = isRecord(first) ? stringOf(first.ts) : undefined;
-    if (ts !== undefined) {
-      return ts;
-    }
-  }
-  return undefined;
+const sharedTs = (
+  info: Record<string, unknown> | null,
+  channel: string
+): string | undefined => {
+  const shares = FileInfoSchema.parse(info ?? {}).file?.shares ?? {};
+  return [shares.private, shares.public]
+    .map((kind) => kind?.[channel]?.at(0)?.ts)
+    .find((ts) => ts !== undefined);
 };
+
+/** Where files.getUploadURLExternal says to upload a file, and its id. */
+const UploadSlotSchema = z.object({
+  file_id: maybeString,
+  upload_url: maybeString,
+});
 
 /**
  * A photo's bytes uploaded to Slack (files.getUploadURLExternal) as
@@ -701,8 +711,7 @@ const uploadPhoto = async (
     { alt_txt: title, filename, length: bytes.byteLength },
     "a photo"
   );
-  const url = stringOf(slot.upload_url);
-  const fileId = stringOf(slot.file_id);
+  const { file_id: fileId, upload_url: url } = UploadSlotSchema.parse(slot);
   if (url === undefined || fileId === undefined) {
     throw new SlackRefusedError("a photo", passing("no_upload_url"));
   }
@@ -783,7 +792,7 @@ const postPhotos = async (
   for (let tries = 0; tries < SHARE_TRIES; tries += 1) {
     // oxlint-disable-next-line no-await-in-loop -- Slack shares it in a moment
     const info = await slackCall(env, "files.info", { file: first });
-    const ts = sharedTs(info?.file, env.SLACK_CHANNEL_ID);
+    const ts = sharedTs(info, env.SLACK_CHANNEL_ID);
     if (ts !== undefined) {
       return ts;
     }
@@ -946,7 +955,7 @@ export const tellStaffOfReaction = async (
     text: `ユーザーが ${emoji} を付けました：「${toSlackText(line.words.slice(0, QUOTE_LENGTH))}」`,
     thread_ts: thread,
   });
-  return stringOf(posted?.ts);
+  return posted === null ? undefined : PostedSchema.parse(posted).ts;
 };
 
 /** A line the user took back, so said in its place in Slack (`slackTs`). */
@@ -976,58 +985,65 @@ const REASON_WORDS: Record<string, string> = {
 /** The most of each reported line's words a report shows. */
 const REPORT_LINE_LENGTH = 200;
 
+/** A shift changed on a day, as a report's context keeps it. */
+const ReportedDaySchema = z.object({
+  after: maybeString,
+  before: maybeString,
+  date: maybeString,
+});
+
+/** A line around a reported one, as a report's context keeps it. */
+const ReportRowSchema = z.object({
+  days: maybe(z.array(z.unknown())),
+  name: maybeString,
+  photos: maybe(z.array(z.unknown())),
+  reported: maybe(z.boolean()),
+  shifts: maybe(listOf(ReportedDaySchema)),
+  sticker: maybe(z.boolean()),
+  text: maybeString,
+  unsent: maybe(z.boolean()),
+});
+
+/** A report's context: the lines around the reported one, as JSON. */
+const ReportContextSchema = jsonOf(listOf(ReportRowSchema)).catch([]);
+
 /**
  * A reported line of shifts changed, as its days: 🗓️ and each its date
  * and shift before and after (未入力 for none).
  */
-const shiftWords = (days: unknown[]): string =>
+const shiftWords = (days: z.infer<typeof ReportedDaySchema>[]): string =>
   toSlackText(
     `🗓️ ${days
-      .filter(isRecord)
       .map(
         ({ date, before, after }) =>
-          `${stringOf(date) ?? ""} ${stringOf(before) ?? "未入力"}→${stringOf(after) ?? "未入力"}`
+          `${date ?? ""} ${before ?? "未入力"}→${after ?? "未入力"}`
       )
       .join("、")}`.slice(0, REPORT_LINE_LENGTH)
   );
 
-/** A line around a reported one, as a report's context keeps it. */
-const reportLineOf = (row: unknown): string | undefined => {
-  if (!isRecord(row)) {
-    return undefined;
-  }
+/** A line around a reported one, as a report shows it. */
+const reportLineOf = (row: z.infer<typeof ReportRowSchema>): string => {
   let words = toSlackText(
-    (stringOf(row.text) ?? "")
-      .replaceAll("\n", " ")
-      .slice(0, REPORT_LINE_LENGTH)
+    (row.text ?? "").replaceAll("\n", " ").slice(0, REPORT_LINE_LENGTH)
   );
   if (row.unsent === true) {
     words = "（取り消されたメッセージ）";
   } else if (row.sticker === true) {
     words = STICKER_WORDS;
-  } else if (Array.isArray(row.photos) && row.photos.length > 0) {
+  } else if (row.photos !== undefined && row.photos.length > 0) {
     words = photoWords(row.photos.length);
-  } else if (Array.isArray(row.days) && row.days.length > 0 && words === "") {
+  } else if (row.days !== undefined && row.days.length > 0 && words === "") {
     words = "📅 日にち";
-  } else if (Array.isArray(row.shifts)) {
+  } else if (row.shifts !== undefined) {
     words = shiftWords(row.shifts);
   }
   const mark = row.reported === true ? "▶" : "・";
-  return `${mark} ${toSlackText(stringOf(row.name) ?? "メンバー")}：${words}`;
+  return `${mark} ${toSlackText(row.name ?? "メンバー")}：${words}`;
 };
 
 /** What a report's context says: the lines around the reported one. */
-const reportLinesOf = (context: string): string[] => {
-  let parsed: unknown = null;
-  try {
-    parsed = JSON.parse(context);
-  } catch {
-    return [];
-  }
-  return Array.isArray(parsed)
-    ? parsed.flatMap((row) => reportLineOf(row) ?? [])
-    : [];
-};
+const reportLinesOf = (context: string): string[] =>
+  ReportContextSchema.parse(context).map(reportLineOf);
 
 /**
  * The metadata a report's message carries, as a relay post's does: the
@@ -1036,17 +1052,15 @@ const reportLinesOf = (context: string): string[] => {
  */
 const REPORT_EVENT = "pochical_report";
 
+/** The payload of a report's metadata. */
+const ReportPayloadSchema = z.object({ report_id: maybeString });
+
 const isReportMessage =
   (id: string) =>
-  (message: Record<string, unknown>): boolean => {
-    const { metadata } = message;
-    return (
-      isRecord(metadata) &&
-      metadata.event_type === REPORT_EVENT &&
-      isRecord(metadata.event_payload) &&
-      metadata.event_payload.report_id === id
-    );
-  };
+  ({ metadata }: SlackMessage): boolean =>
+    metadata?.event_type === REPORT_EVENT &&
+    ReportPayloadSchema.safeParse(metadata.event_payload).data?.report_id ===
+      id;
 
 /**
  * How long after a report is made its message may be posted: the post is
@@ -1087,7 +1101,7 @@ export const tellStaffOfReport = async (
   if (posted !== null) {
     warnOfPost(posted, "a report post");
   }
-  return stringOf(posted?.ts);
+  return posted === null ? undefined : PostedSchema.parse(posted).ts;
 };
 
 /**
@@ -1166,8 +1180,8 @@ const DELETED_WORDS =
 const threadMessages = async (
   env: Env,
   thread: string
-): Promise<Record<string, unknown>[]> => {
-  const byTs = new Map<unknown, Record<string, unknown>>();
+): Promise<SlackMessage[]> => {
+  const byTs = new Map<string | undefined, SlackMessage>();
   try {
     for await (const messages of messagePages(env, "conversations.replies", {
       ts: thread,
@@ -1189,7 +1203,11 @@ const threadMessages = async (
 };
 
 /** The app's bot and its user, as Slack names them for its token. */
-type SlackApp = { bot?: string; user?: string };
+const SlackAppSchema = z
+  .object({ bot_id: maybeString, user_id: maybeString })
+  .transform(({ bot_id: bot, user_id: user }) => ({ bot, user }));
+
+type SlackApp = z.infer<typeof SlackAppSchema>;
 
 /**
  * What the app put on one message of a deleted account's chat thread
@@ -1202,10 +1220,10 @@ const eraseAppPartOf = async (
   env: Env,
   app: SlackApp,
   thread: string,
-  message: Record<string, unknown>
+  message: SlackMessage
 ): Promise<void> => {
   const { metadata, ts } = message;
-  if (typeof ts !== "string") {
+  if (ts === undefined) {
     return;
   }
   const byApp =
@@ -1214,7 +1232,7 @@ const eraseAppPartOf = async (
   if (byApp && ts !== thread) {
     await settle(env, "chat.delete", { ts }, ["message_not_found"]);
   } else if (byApp) {
-    if (!isRecord(metadata) || metadata.event_type !== DELETED_EVENT) {
+    if (metadata?.event_type !== DELETED_EVENT) {
       await settle(
         env,
         "chat.update",
@@ -1228,15 +1246,8 @@ const eraseAppPartOf = async (
       );
     }
   } else {
-    const reactions: unknown[] = Array.isArray(message.reactions)
-      ? message.reactions
-      : [];
-    for (const reaction of reactions) {
-      if (
-        isRecord(reaction) &&
-        Array.isArray(reaction.users) &&
-        reaction.users.includes(app.user)
-      ) {
+    for (const reaction of message.reactions) {
+      if (reaction.users.includes(app.user)) {
         // oxlint-disable-next-line no-await-in-loop -- Slack takes one at a time
         await settle(
           env,
@@ -1247,9 +1258,8 @@ const eraseAppPartOf = async (
       }
     }
   }
-  const files: unknown[] = Array.isArray(message.files) ? message.files : [];
-  for (const file of files) {
-    if (isRecord(file) && app.user !== undefined && file.user === app.user) {
+  for (const file of message.files) {
+    if (app.user !== undefined && file.user === app.user) {
       // oxlint-disable-next-line no-await-in-loop -- as above
       await settle(env, "files.delete", { file: file.id }, [
         "file_deleted",
@@ -1273,7 +1283,7 @@ export const eraseSupportThread = async (
 ): Promise<boolean> => {
   try {
     const me = await slackTake(env, "auth.test", {}, "who the app is");
-    const app = { bot: stringOf(me.bot_id), user: stringOf(me.user_id) };
+    const app = SlackAppSchema.parse(me);
     for (const message of await threadMessages(env, thread)) {
       // oxlint-disable-next-line no-await-in-loop -- Slack takes one at a time
       await eraseAppPartOf(env, app, thread, message);

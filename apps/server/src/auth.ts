@@ -4,6 +4,7 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { anonymous, bearer } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
+import * as z from "zod";
 
 import { account, session, user, verification } from "./db/auth-schema";
 import { SignInProvider } from "./gen/pochical/v1/user_pb";
@@ -51,6 +52,11 @@ export const USER_SUSPENDED = "USER_SUSPENDED";
 /** The code linking a user linked already is answered with (400). */
 export const ALREADY_LINKED = "ALREADY_LINKED";
 
+/** A body with no ID token, or with one sent with its nonce. */
+const NoncedSchema = z
+  .object({ idToken: z.object({ nonce: z.string().min(1) }).optional() })
+  .nullish();
+
 /**
  * Refuses a provider's ID token sent without the nonce the app asked
  * with: better-auth checks the nonce only when one is sent, and the nonce
@@ -61,16 +67,7 @@ const requireNonce = createAuthMiddleware(async (ctx) => {
   if (ctx.path !== "/link-social" && ctx.path !== "/sign-in/social") {
     return;
   }
-  const body: unknown = ctx.body;
-  const idToken =
-    typeof body === "object" && body !== null && "idToken" in body
-      ? body.idToken
-      : undefined;
-  const nonce =
-    typeof idToken === "object" && idToken !== null && "nonce" in idToken
-      ? idToken.nonce
-      : undefined;
-  if (idToken !== undefined && (typeof nonce !== "string" || nonce === "")) {
+  if (!NoncedSchema.safeParse(ctx.body).success) {
     throw new APIError("BAD_REQUEST", {
       code: "NONCE_REQUIRED",
       message: "An ID token comes with its nonce",
