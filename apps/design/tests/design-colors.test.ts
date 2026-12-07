@@ -75,8 +75,11 @@ const sources = componentFiles
   .filter(({ file }) => file.endsWith(".tsx") && !outside.has(file))
   .map(({ file, full }) => ({
     file,
-    // Comments may name colors freely.
-    source: readFileSync(full, "utf-8").replaceAll(/^\s*\/\/.*$/gmu, ""),
+    // Comments may name colors freely, JSX's {/* */} among them, and
+    // issues by their #n.
+    source: readFileSync(full, "utf-8")
+      .replaceAll(/^\s*\/\/.*$/gmu, "")
+      .replaceAll(/\/\*[\s\S]*?\*\//gu, ""),
   }));
 
 test("colors come from the color tokens", () => {

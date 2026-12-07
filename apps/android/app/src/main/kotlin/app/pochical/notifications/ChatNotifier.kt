@@ -44,6 +44,10 @@ import java.time.ZoneId
 import java.util.MissingFormatArgumentException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
+import app.pochical.chat.shiftChangeDayLines
+import app.pochical.chat.shiftChangeWhat
+import app.pochical.kit.shiftChangeSaidOfPush
+import app.pochical.kit.SHIFTS_KEY
 
 /**
  * The chats' notifications (spec/chat.md, Notifications), as the server pushes them: shown as
@@ -493,6 +497,7 @@ class ChatNotifier(
    */
   private fun worded(localized: Localized): String {
     val id = WORDS[localized.key] ?: return context.getString(R.string.app_name)
+    if (localized.key in SHIFTS_KEYS) return shiftsWorded(localized)
     // A group's end comes as a moment, said as the day this device's clock shows for it, in the
     // chat's line's own words; one that is no moment is never said ([showEnd]).
     if (localized.key == GROUP_ENDS) {
@@ -504,6 +509,19 @@ class ChatNotifier(
     } catch (e: MissingFormatArgumentException) {
       localized.args.joinToString(" ")
     }
+  }
+
+  /**
+   * A member's shifts changed, as their card says it (spec/chat.md, Shifts changed): what they did,
+   * after their name in a body that carries it ([SHIFTS_KEY]), then a line for each day it names and
+   * ほか{n}日; arguments laid out otherwise are shown as they came.
+   */
+  private fun shiftsWorded(localized: Localized): String {
+    val named = localized.key == SHIFTS_KEY
+    val said = shiftChangeSaidOfPush(if (named) localized.args.drop(1) else localized.args) ?: return localized.args.joinToString(" ")
+    val what = shiftChangeWhat(context.resources, said)
+    val head = if (named) context.getString(R.string.push_chat_group_shifts, localized.args.first(), what) else what
+    return (listOf(head) + shiftChangeDayLines(context.resources, said)).joinToString("\n")
   }
 
   /** [body] as the app words it: its own when the app has words for its key, else what stands in for it (`Localized.body`). */
@@ -560,6 +578,11 @@ class ChatNotifier(
       return AppLink.Chat(groupId, intent.getStringExtra(EXTRA_THREAD_ID) ?: return null)
     }
 
+    /** A member's shifts changed as a group chat's line is worded, the system showing who wrote it. */
+    private val SHIFTS_LINE_KEY = LINE_KEY + SHIFTS_KEY.removePrefix(GROUP_LINE_KEY)
+
+    private val SHIFTS_KEYS = setOf(SHIFTS_KEY, SHIFTS_LINE_KEY)
+
     /** The strings each key the server sends is worded with (spec/sync-protocol.md, Push). */
     private val WORDS =
       mapOf(
@@ -574,6 +597,9 @@ class ChatNotifier(
         "CHAT_GROUP_STICKER" to R.string.push_chat_group_sticker,
         "CHAT_GROUP_DAYS" to R.string.push_chat_group_days,
         "CHAT_GROUP_POLL" to R.string.push_chat_group_poll,
+        // Worded from their arguments (`shiftsWorded`); the one without the writer is the group's, worded as a one-to-one chat's.
+        SHIFTS_KEY to R.string.push_chat_group_shifts,
+        SHIFTS_LINE_KEY to R.string.shifts_changed,
         "SUPPORT_TITLE" to R.string.push_support_title,
         // Its argument the end in ms, worded as a day (`groupEndsWords`).
         GROUP_ENDS to R.string.group_ends_on,

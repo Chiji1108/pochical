@@ -1,10 +1,11 @@
-import { create } from "@bufbuild/protobuf";
+import { create, fromJsonString } from "@bufbuild/protobuf";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { chatRules } from "@pochical/design/chat";
 import type { ChatPlaceRules } from "@pochical/design/chat";
 import {
   POLL_MIN_DAYS,
   SHARED_DAYS_MAX,
+  SHIFT_CHANGE_LINES,
   textLimits,
 } from "@pochical/design/limits";
 import { fitsText, isEmoji } from "@pochical/design/text";
@@ -49,6 +50,7 @@ import {
   ChangeSchema,
   ChatLineSchema,
   ChatNotice_Kind,
+  PatternSchema,
   RefusedSend_Reason,
 } from "./gen/pochical/v1/sync_pb";
 import type {
@@ -65,7 +67,10 @@ import type {
   ChatReact,
   ChatRecall,
   ChatSend,
+  ChatShiftChange,
   ChatVote,
+  Pattern,
+  ShiftChangeDay,
 } from "./gen/pochical/v1/sync_pb";
 import {
   chatLines,
@@ -317,6 +322,10 @@ const noticeKinds = {
 
 type OnLine = ReturnType<ReturnType<typeof onLines>>;
 
+/** A pattern a line of shifts changed keeps, as the wire carries it. */
+const patternOfKept = (kept: string | null): Pattern | undefined =>
+  kept === null ? undefined : fromJsonString(PatternSchema, kept);
+
 /** What a line is as the wire carries it, a poll with its votes. */
 const contentWire = (
   content: LineContent,
@@ -350,6 +359,20 @@ const contentWire = (
       const { days, decided } = content;
       return {
         kind: { case: "poll", value: { days, decided: decided ?? "", votes } },
+      };
+    }
+    case "shifts": {
+      return {
+        kind: {
+          case: "shifts",
+          value: {
+            days: content.days.map(({ date, before, after }) => ({
+              after: patternOfKept(after),
+              before: patternOfKept(before),
+              date,
+            })),
+          },
+        },
       };
     }
     case "notice": {
@@ -815,15 +838,15 @@ export const readMarkOf = (
 
 /**
  * A chat's lines `userId` has not read, others' past their read mark, and
- * how many of them mention them (spec/chat.md, Unread lines): what the
- * user's badges count, all of them in a chat that is on, the mentions in
- * one turned off.
+ * how many of them mention them or are a member's shifts changed
+ * (spec/chat.md, Unread lines): what the user's badges count, all of them
+ * in a chat that is on, the mentions and shifts changed in one turned off.
  */
 export const unreadCount = (
   db: DrizzleSqliteDODatabase,
   userId: string,
   threadId: string
-): { count: number; mentions: number } => {
+): { count: number; mentions: number; shifts: number } => {
   const unread = and(
     eq(chatLines.threadId, threadId),
     gt(chatLines.seq, readMarkOf(db, userId, threadId)),
@@ -843,7 +866,13 @@ export const unreadCount = (
     .where(and(unread, sql`instr(${text}, ${mentionOf(userId)})`))
     .all()
     .filter((line) => mentions(line.text, userId)).length;
-  return { count: counted, mentions: mentioned };
+  const shifts =
+    db
+      .select({ n: count() })
+      .from(chatLines)
+      .where(and(unread, kindIs("shifts")))
+      .get()?.n ?? 0;
+  return { count: counted, mentions: mentioned, shifts };
 };
 
 /**
@@ -1815,6 +1844,14 @@ export const reportContext = (
         photos: photos.length === 0 ? undefined : photos.map(({ id }) => id),
         reported: seq === target.seq,
         seq,
+        shifts:
+          content.kind === "shifts"
+            ? content.days.map(({ date, before, after }) => ({
+                after: patternOfKept(after)?.name ?? null,
+                before: patternOfKept(before)?.name ?? null,
+                date,
+              }))
+            : undefined,
         sticker: content.kind === "sticker",
         text: content.kind === "words" ? plainText(content.text, nameOf) : "",
         unsent: content.kind === "unsent",
@@ -1847,6 +1884,9 @@ const alertKind = (content: ChatContent["kind"] | undefined): string => {
     case "days": {
       return "DAYS";
     }
+    case "shifts": {
+      return "SHIFTS";
+    }
     case "words":
     case "notice":
     case "unsent":
@@ -1858,6 +1898,51 @@ const alertKind = (content: ChatContent["kind"] | undefined): string => {
       return content satisfies never;
     }
   }
+};
+
+/** The months of `days` ("YYYY-MM-DD"), each once, as "YYYY-MM". */
+const monthsOf = (days: ShiftChangeDay[]): string[] => [
+  ...new Set(days.map(({ date }) => date.slice(0, "YYYY-MM".length))),
+];
+
+/**
+ * What a line of shifts changed says in its notification, after its
+ * writer (spec/sync-protocol.md, Push), for the app to word (spec/chat.md,
+ * Shifts changed). When no day had a shift before, the months filled, each
+ * "YYYY-MM", in order: [month, ...]. Else the first SHIFT_CHANGE_LINES
+ * days that had one, each as three arguments, its date "YYYY-MM-DD" and
+ * its shift's name before and after ("" for a day emptied, 未入力), then
+ * how many more days changed, as digits ("0" for none): [date, before,
+ * after, ..., more]. A month and a day are told apart by their length.
+ */
+export const shiftsArguments = ({ days }: ChatShiftChange): string[] => {
+  const changed = days.filter(({ before }) => before !== undefined);
+  if (changed.length === 0) {
+    return monthsOf(days);
+  }
+  const named = changed.slice(0, SHIFT_CHANGE_LINES);
+  return [
+    ...named.flatMap(({ date, before, after }) => [
+      date,
+      before?.name ?? "",
+      after?.name ?? "",
+    ]),
+    String(days.length - named.length),
+  ];
+};
+
+/**
+ * What a new line's notification says of it after any writer: a
+ * message's words, or what a line of shifts changed names.
+ */
+const argumentsOf = (
+  content: ChatContent["kind"] | undefined,
+  words: string
+): string[] => {
+  if (content?.case === "shifts") {
+    return shiftsArguments(content.value);
+  }
+  return alertKind(content) === "TEXT" ? [words] : [];
 };
 
 /** A line's words as the wire carries them; none for any other kind. */
@@ -1887,7 +1972,7 @@ export const alertOf = (
     .slice(0, ALERT_TEXT_MAX)
     .map(({ segment }) => segment)
     .join("");
-  const said = kind === "TEXT" ? [words] : [];
+  const said = argumentsOf(line.content?.kind, words);
   return {
     body: direct
       ? { args: said, key: `CHAT_${kind}` }

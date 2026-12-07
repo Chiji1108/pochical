@@ -212,6 +212,7 @@ public struct PushWords: Hashable, Sendable, Decodable {
   ) -> String {
     let body = body(known: known)
     if let ms = body.groupEnd { return GroupEnd.coming(ms, in: zone, today: today) }
+    if let shifts = body.shifts { return shifts }
     let format = format(body.key)
     let blanks = Array(repeating: "", count: format.count { $0 == "%" })
     return String(format: format, arguments: body.args + blanks)
@@ -222,6 +223,26 @@ public struct PushWords: Hashable, Sendable, Decodable {
   /// app has no words for, nor that a group ends soon, whose day no format
   /// gives.
   public func saysItsFormat(known: (String) -> Bool) -> Bool {
-    known(key) && groupEnd == nil
+    known(key) && groupEnd == nil && shifts == nil
   }
+
+  /// A member's shifts changed (spec/chat.md, Shifts changed), its group's
+  /// key with the writer first, or a one-to-one chat's without, as the
+  /// Notification Service Extension words a group's line: what was done and
+  /// a line for each day it names, which no format can (ShiftChangeWords);
+  /// nil for any other body, or arguments it cannot read.
+  var shifts: String? {
+    switch key {
+    case Self.groupKey + Self.shiftsKind:
+      args.first.flatMap { writer in
+        ShiftChangeWords(pushed: args.dropFirst())?.body(by: writer)
+      }
+    case Self.chatKey + Self.shiftsKind:
+      ShiftChangeWords(pushed: args)?.body(by: nil)
+    default:
+      nil
+    }
+  }
+
+  private static let shiftsKind = "SHIFTS"
 }

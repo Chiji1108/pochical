@@ -713,7 +713,8 @@ const banner = {
     gap: "12px",
     padding: "12px 16px",
   }),
-  text: css({ textStyle: "subheadline" }),
+  // A notification's lines as it sends them, one a day changed.
+  text: css({ textStyle: "subheadline", whiteSpace: "pre-line" }),
   title: css({ fontWeight: 600, textStyle: "subheadline" }),
 };
 
@@ -796,14 +797,34 @@ const sampleTitle = css({
   textStyle: "subheadline",
 });
 
+// What a chat turned off still notifies, said under its switch: a line
+// that mentions you, and a member's shifts changed (#1316), each while its
+// いつも通知 is on.
+export function useMutedNote() {
+  const mentions = useUser((state) => state.mentionsWhenMuted);
+  const shifts = useUser((state) => state.shiftsWhenMuted);
+  const heard = [
+    ...(mentions ? ["自分へのメンション"] : []),
+    ...(shifts ? ["シフトの変更"] : []),
+  ];
+  return heard.length > 0
+    ? `オフにしても、${heard.join("と")}は通知されます。`
+    : undefined;
+}
+
 // The chats of each group, on or off. The same switch is in the group's own
 // settings; off, its group chat and one-to-one chats alike stay quiet, but
-// for a line that mentions you, as in LINE and Slack: it is meant for you.
-// メンションはいつも通知, turned off, silences those too.
+// for a line that mentions you, as in LINE and Slack: it is meant for you,
+// and a member's shifts changed, their line in the group chat (#1316),
+// which a workplace's group turned off for its talk still needs to hear.
+// Each いつも通知, turned off, silences those too.
 export function ChatNotificationsPage({ onBack }: { onBack: () => void }) {
   const groups = useUser((state) => state.groups);
   const setGroups = useUser((state) => state.setGroups);
   const mentionsWhenMuted = useUser((state) => state.mentionsWhenMuted);
+  const shiftsWhenMuted = useUser((state) => state.shiftsWhenMuted);
+  const setShiftsWhenMuted = useUser((state) => state.setShiftsWhenMuted);
+  const mutedNote = useMutedNote();
   const blocked = useUser((state) => state.blocked);
   const setBlocked = useUser((state) => state.setBlocked);
   const [unblocking, setUnblocking] = useState<Member>();
@@ -865,9 +886,7 @@ export function ChatNotificationsPage({ onBack }: { onBack: () => void }) {
               />
             ))}
           </List>
-          {mentionsWhenMuted && (
-            <Note>オフにしても、自分へのメンションは通知されます。</Note>
-          )}
+          {mutedNote && <Note>{mutedNote}</Note>}
         </Section>
         {/* Only those turned off: each is turned off in its own chat's
             menu, and found again here. */}
@@ -897,16 +916,23 @@ export function ChatNotificationsPage({ onBack }: { onBack: () => void }) {
             個人チャットの通知は、それぞれのチャットの右上のメニューでオフにできます。
           </Note>
         </Section>
-        {/* One switch for every chat: wanting a group quiet even when it
-            calls you is rare, and kept simple until someone asks for it
-            group by group. */}
-        <Section title="メンション">
+        {/* One switch each for every chat: wanting a group quiet even when
+            it calls you, or its shifts unheard while its talk is heard,
+            is rare, and kept simple until someone asks for it group by
+            group. */}
+        <Section title="通知をオフにしたチャットでも">
           <List>
             <SwitchRow
               checked={mentionsWhenMuted}
-              detail="通知をオフにしたチャットでも"
+              detail="自分へのメンション"
               label="メンションはいつも通知"
               onChange={setMentionsWhenMuted}
+            />
+            <SwitchRow
+              checked={shiftsWhenMuted}
+              detail="メンバーがシフトの入力を終えたとき"
+              label="シフトの変更はいつも通知"
+              onChange={setShiftsWhenMuted}
             />
           </List>
         </Section>

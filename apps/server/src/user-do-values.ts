@@ -28,6 +28,7 @@ import type {
   coworkerOrder,
   coworkers,
   dayFields,
+  entryFinished,
   memberships,
   patternOrder,
   patterns,
@@ -225,6 +226,7 @@ export const unreadCountChange = (row: UnreadCountRow): Change =>
         count: row.count,
         groupId: row.groupId,
         mentions: row.mentions,
+        shifts: row.shifts,
         threadId: row.threadId,
       },
     },
@@ -256,8 +258,19 @@ export const chatSettingsChange = (row: ChatSettingsRow): Change =>
     cursor: BigInt(row.cursor),
     kind: {
       case: "chatNotifications",
-      value: { mentionsWhenMuted: row.mentionsWhenMuted },
+      value: {
+        mentionsWhenMuted: row.mentionsWhenMuted,
+        shiftsWhenMuted: row.shiftsWhenMuted ?? undefined,
+      },
     },
+  });
+
+type EntryFinishedRow = typeof entryFinished.$inferSelect;
+
+export const entryFinishedChange = (row: EntryFinishedRow): Change =>
+  create(ChangeSchema, {
+    cursor: BigInt(row.cursor),
+    kind: { case: "entryFinished", value: { today: row.today } },
   });
 
 type ProfileRow = typeof profile.$inferSelect;
@@ -281,15 +294,19 @@ export const profileChange = (row: ProfileRow): Change =>
 /**
  * How many of a chat's unread lines count, as what notifies (spec/chat.md,
  * Unread lines; spec/vectors/unread.json): all of them in a chat that is
- * on; in one turned off its mentions of the user, while mentions notify.
+ * on; in one turned off its mentions of the user, while mentions notify,
+ * and its members' shifts changed, while those do.
  */
 export const notifyingCount = (
-  unread: { count: number; mentions: number },
+  unread: { count: number; mentions: number; shifts: number },
   muted: boolean,
-  mentionsWhenMuted: boolean
+  whenMuted: { mentions: boolean; shifts: boolean }
 ): number => {
   if (!muted) {
     return unread.count;
   }
-  return mentionsWhenMuted ? unread.mentions : 0;
+  return (
+    (whenMuted.mentions ? unread.mentions : 0) +
+    (whenMuted.shifts ? unread.shifts : 0)
+  );
 };

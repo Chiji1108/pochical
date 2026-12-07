@@ -172,5 +172,28 @@ public interface ChatContentOrBuilder extends
    */
   app.pochical.v1.ChatSticker getSticker();
 
+  /**
+   * <pre>
+   * A member's days as they changed in one go, which the Group DO writes
+   * as theirs once they finish entering (spec/chat.md, Shifts changed);
+   * 全体チャット only. No member sends one.
+   * </pre>
+   *
+   * <code>.pochical.v1.ChatShiftChange shifts = 9 [json_name = "shifts"];</code>
+   * @return Whether the shifts field is set.
+   */
+  boolean hasShifts();
+  /**
+   * <pre>
+   * A member's days as they changed in one go, which the Group DO writes
+   * as theirs once they finish entering (spec/chat.md, Shifts changed);
+   * 全体チャット only. No member sends one.
+   * </pre>
+   *
+   * <code>.pochical.v1.ChatShiftChange shifts = 9 [json_name = "shifts"];</code>
+   * @return The shifts.
+   */
+  app.pochical.v1.ChatShiftChange getShifts();
+
   public app.pochical.v1.ChatContent.KindCase getKindCase();
 }

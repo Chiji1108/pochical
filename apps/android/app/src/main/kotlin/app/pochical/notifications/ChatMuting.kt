@@ -39,6 +39,8 @@ class ChatSwitching(private val switches: ChatNotificationSwitches, private val 
   }
 
   fun setMentionsWhenMuted(on: Boolean, done: (kept: Boolean) -> Unit) = switches.setMentionsWhenMuted(on, done)
+
+  fun setShiftsWhenMuted(on: Boolean, done: (kept: Boolean) -> Unit) = switches.setShiftsWhenMuted(on, done)
 }
 
 /** [ChatSwitching] for the screen it is in. */

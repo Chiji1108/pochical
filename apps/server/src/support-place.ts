@@ -82,6 +82,7 @@ const contentView = (
     }
     case "days":
     case "poll":
+    case "shifts":
     case "notice": {
       return none;
     }

@@ -209,5 +209,28 @@ public interface ClientFrameOrBuilder extends
    */
   app.pochical.v1.ChatPhotosRequest getChatPhotosRequest();
 
+  /**
+   * <pre>
+   * The owner finished entering their days, after the day edits before
+   * it in the same outbox (spec/chat.md, Shifts changed); User DO socket
+   * only.
+   * </pre>
+   *
+   * <code>.pochical.v1.EntryFinishedEdit entry_finished = 12 [json_name = "entryFinished"];</code>
+   * @return Whether the entryFinished field is set.
+   */
+  boolean hasEntryFinished();
+  /**
+   * <pre>
+   * The owner finished entering their days, after the day edits before
+   * it in the same outbox (spec/chat.md, Shifts changed); User DO socket
+   * only.
+   * </pre>
+   *
+   * <code>.pochical.v1.EntryFinishedEdit entry_finished = 12 [json_name = "entryFinished"];</code>
+   * @return The entryFinished.
+   */
+  app.pochical.v1.EntryFinishedEdit getEntryFinished();
+
   public app.pochical.v1.ClientFrame.KindCase getKindCase();
 }

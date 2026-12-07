@@ -80,6 +80,19 @@ class ChatNotifierTest {
     assertEquals(listOf("今週どう？", "土曜とか", "写真を送りました", "スタンプを送りました"), messagesOf().messages.map { it.text.toString() })
   }
 
+  /** A member's shifts changed, worded from the server's arguments as the card says them (spec/chat.md, Shifts changed). */
+  @Test
+  fun aMembersShiftsChangedSayWhatTheyDidAndTheDays() = runTest {
+    val changed = listOf("さくら", "2099-01-20", "日勤", "夜勤", "2099-02-03", "日勤", "", "1")
+    notifier.show(groupLine(2, "").copy(body = Localized("CHAT_GROUP_SHIFTS", changed)))
+    notifier.show(groupLine(3, "").copy(body = Localized("CHAT_GROUP_SHIFTS", listOf("さくら", "2026-12", "2027-01"))))
+    assertEquals(
+      listOf("シフトを変更しました\n2099年1月20日(火) 日勤→夜勤\n2099年2月3日(火) 日勤→未入力\nほか1日", "12月・1月のシフトを入力しました"),
+      messagesOf().messages.map { it.text.toString() },
+    )
+    assertEquals("さくら", messagesOf().messages.first().person?.name)
+  }
+
   /** A kind of line added after this app, whose key it has no words for (spec/sync-protocol.md, Push). */
   @Test
   fun aLineOfAKindTheAppHasNoWordsForIsAMessage() = runTest {

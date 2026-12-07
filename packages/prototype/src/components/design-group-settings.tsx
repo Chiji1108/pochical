@@ -23,7 +23,6 @@ import type {
   Member,
   Profile,
 } from "../lib/design-group-data";
-import { useUser } from "../lib/design-user-store";
 import { drawings } from "../lib/drawings";
 import {
   aMonthOn,
@@ -64,6 +63,7 @@ import { HeaderAction, PageHeader } from "./design-header";
 import { IconPickerSheet } from "./design-icon-picker";
 import { List, ListRow, SwitchRow } from "./design-list";
 import { OtherChoicesButton, withPicked } from "./design-look-editor";
+import { useMutedNote } from "./design-notifications";
 import { ConfirmDialog } from "./design-sheet";
 import {
   DestructiveButton,
@@ -121,7 +121,7 @@ export function GroupSettingsPage({
   const [view, setView] = useState<"settings" | "edit" | "end" | "profile">(
     "settings"
   );
-  const mentionsWhenMuted = useUser((state) => state.mentionsWhenMuted);
+  const mutedNote = useMutedNote();
   const [leaving, setLeaving] = useState(false);
   const segmented = useContext(SegmentedContext);
   const shown = profileIn(group, profile);
@@ -224,9 +224,7 @@ export function GroupSettingsPage({
             symbol={notificationsSymbol}
           />
         </List>
-        {mentionsWhenMuted && (
-          <Note>オフにしても、自分へのメンションは通知されます。</Note>
-        )}
+        {mutedNote && <Note>{mutedNote}</Note>}
       </Section>
       <Section title="メンバー">
         <List>

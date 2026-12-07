@@ -10,6 +10,11 @@
 "CHAT_GROUP_STICKER" = "%@がスタンプを送りました";
 "CHAT_GROUP_DAYS" = "%@が日にちを共有しました";
 "CHAT_GROUP_POLL" = "%@が日にちの投票を始めました";
+/* A member's shifts changed (spec/chat.md, Shifts changed): worded by the
+   Notification Service Extension from its arguments (PushWords.shifts),
+   with the days it names; these words stand where iOS shows it as it
+   came. */
+"CHAT_GROUP_SHIFTS" = "%@がシフトを変更しました";
 
 /* A one-to-one chat's line. */
 "CHAT_TEXT" = "%@";
@@ -17,6 +22,7 @@
 "CHAT_STICKER" = "スタンプを送りました";
 "CHAT_DAYS" = "日にちを共有しました";
 "CHAT_POLL" = "日にちの投票を始めました";
+"CHAT_SHIFTS" = "シフトを変更しました";
 
 /* That a group ends soon (spec/sync-protocol.md, A group's end). Its
    argument is the end in ms, never shown: the Notification Service

@@ -5,33 +5,42 @@ data class ChatKey(val groupId: String, val threadId: String)
 
 /**
  * The user's chat notifications (spec/chat.md, Notifications), as their User DO sends them: the
- * chats turned off, and メンションはいつも通知, on until the user turns it off.
+ * chats turned off, and メンションはいつも通知 and シフトの変更はいつも通知, each on until the user turns it
+ * off.
  */
-data class ChatNotificationState(val muted: Set<ChatKey> = emptySet(), val mentionsWhenMuted: Boolean = true) {
+data class ChatNotificationState(
+  val muted: Set<ChatKey> = emptySet(),
+  val mentionsWhenMuted: Boolean = true,
+  val shiftsWhenMuted: Boolean = true,
+) {
   fun isMuted(groupId: String, threadId: String) = ChatKey(groupId, threadId) in muted
 
   companion object {
     /** As the database holds it. */
     fun of(mutes: List<ChatMuteRow>, settings: ChatNotificationSettingsRow?) =
-      ChatNotificationState(mutes.mapTo(HashSet()) { ChatKey(it.groupId, it.threadId) }, settings?.mentionsWhenMuted ?: true)
+      ChatNotificationState(
+        mutes.mapTo(HashSet()) { ChatKey(it.groupId, it.threadId) },
+        settings?.mentionsWhenMuted ?: true,
+        settings?.shiftsWhenMuted ?: true,
+      )
   }
 }
 
 /**
- * How many of a chat's unread lines notify, from the count of them and of their mentions of the
- * reader: all of them in a chat that is on; in one turned off only the mentions, and those only
- * while メンションはいつも通知 is on (spec/chat.md, Unread lines; spec/vectors/unread.json, notifying).
+ * How many of a chat's unread lines notify, from the count of them, of their mentions of the reader
+ * and of the members' shifts changed among them: all of them in a chat that is on; in one turned off
+ * only the mentions, while メンションはいつも通知 is on, and the shifts changed, while
+ * シフトの変更はいつも通知 is (spec/chat.md, Unread lines; spec/vectors/unread.json, notifying).
  */
-fun notifyingCount(count: Int, mentions: Int, muted: Boolean, mentionsWhenMuted: Boolean): Int =
-  when {
-    !muted -> count
-    mentionsWhenMuted -> mentions
-    else -> 0
-  }
+fun notifyingCount(count: Int, mentions: Int, shifts: Int, muted: Boolean, heard: ChatNotificationState): Int =
+  if (!muted) count else (if (heard.mentionsWhenMuted) mentions else 0) + (if (heard.shiftsWhenMuted) shifts else 0)
 
-/** How many of others' unread lines, by their [words], notify [me] (`notifyingCount`). */
-fun notifyingUnread(words: List<String>, muted: Boolean, mentionsWhenMuted: Boolean, me: String): Int =
-  notifyingCount(words.size, words.count { me in mentions(it) }, muted, mentionsWhenMuted)
+/** How many of others' [unread] lines notify [me] (`notifyingCount`). */
+fun notifyingUnread(unread: List<LineContent>, muted: Boolean, heard: ChatNotificationState, me: String): Int =
+  notifyingCount(unread.size, unread.count { it.mentioning(me) }, unread.count { it is LineContent.Shifts }, muted, heard)
+
+/** Whether the line's words mention [me]. */
+fun LineContent.mentioning(me: String): Boolean = this is LineContent.Words && me in mentions(text)
 
 /** 設定 › 通知 › チャット's value. */
 sealed interface ChatNotificationsSummary {

@@ -1,6 +1,7 @@
 import { plainText } from "../lib/chat-text";
 import { dateKey, formatDay } from "../lib/design-days";
 import type { Member, Message, Poll } from "../lib/design-group-data";
+import { shiftChangeLines } from "../lib/design-shift-notice";
 
 // A chat's lines put in a few words, where a line is named rather than
 // drawn: a quote, the pin bar, the line being answered or changed, and
@@ -74,6 +75,9 @@ export function summaryOf(message: Message, nameOf: (id: string) => string) {
     }
     case "days": {
       return daysSummary(content.days);
+    }
+    case "shifts": {
+      return `🗓️ ${shiftChangeLines(content.changes).what}`;
     }
     case "words":
     case "notice": {

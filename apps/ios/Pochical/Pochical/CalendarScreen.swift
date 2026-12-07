@@ -53,6 +53,12 @@ struct CalendarScreen: View {
     get { place.changed }
     nonmutating set { place.changed = newValue }
   }
+  /// A day was changed since entering or a day was opened, so closing
+  /// them finishes entering (spec/chat.md, Shifts changed).
+  private var daysChanged: Bool {
+    get { place.daysChanged }
+    nonmutating set { place.daysChanged = newValue }
+  }
   @Environment(\.requestReview) private var requestReview
   /// The reminders offered, once, after shifts were first entered: the
   /// time they come at.
@@ -260,16 +266,16 @@ struct CalendarScreen: View {
         // A swipe left unsettled as the week closed goes with it.
         swipedWeek = nil
         landing = nil
-        askForReviewIfDue()
+        closedAfterChange()
         return
       }
       shownMonth = monthShowing(day)
       // On a wide screen a day closes as another takes the pane, today's
       // shown while none was open included.
-      if wide { askForReviewIfDue() }
+      if wide { closedAfterChange() }
     }
     .onChange(of: entering) { _, day in
-      if day == nil { askForReviewIfDue(afterEntering: true) }
+      if day == nil { closedAfterChange(afterEntering: true) }
       if let day, period.month(holding: day) != shownMonth {
         withAnimation(Springs.standard) {
           shownMonth = period.month(holding: day)
@@ -321,7 +327,7 @@ struct CalendarScreen: View {
     .onChange(of: gaps) { _, gaps in
       if gaps.isEmpty {
         gapFill = nil
-        askForReviewIfDue(afterEntering: true)
+        closedAfterChange(afterEntering: true)
         openLastEntered()
       }
     }
@@ -523,10 +529,9 @@ struct CalendarScreen: View {
               let listed = (entry?.people ?? []).filter { id in
                 calendar.coworkers.contains { $0.id == id }
               }
-              if var entry, fitsDayPeople(listed + [id]) {
-                entry.people = listed + [id]
-                try OwnValues.set(day, to: entry, now: now, in: db)
-              }
+              guard var entry, fitsDayPeople(listed + [id]) else { return false }
+              entry.people = listed + [id]
+              return try OwnValues.set(day, to: entry, now: now, in: db)
             }
           },
           // While entering, ‹ › move the day being entered, as a day tapped
@@ -818,12 +823,18 @@ struct CalendarScreen: View {
     }
   }
 
-  /// Asks the store for its review prompt once entering, a day and 完了's
-  /// question have all closed after something was put on the days, if the
-  /// person has used Pochical long enough (spec/review.md).
-  private func askForReviewIfDue(afterEntering: Bool = false) {
+  /// Once entering, a day and 完了's question have all closed after
+  /// something was put on the days: the days changed are finished, for
+  /// their groups to hear (spec/chat.md, Shifts changed), and the store's
+  /// review prompt is asked for if the person has used Pochical long
+  /// enough (spec/review.md).
+  private func closedAfterChange(afterEntering: Bool = false) {
     guard changed, entering == nil, wide || opened == nil, gaps.isEmpty else { return }
     changed = false
+    if daysChanged {
+      daysChanged = false
+      write { try OwnValues.finishEntering(today: .today, in: $0) }
+    }
     // The first time shifts are entered, the reminders are offered
     // instead, once; the review waits for another time.
     if afterEntering, let time = ReminderOffer.due(reminders: settings.device.reminders) {
@@ -836,16 +847,19 @@ struct CalendarScreen: View {
     ReviewPrompt.asked()
   }
 
-  /// Keeps the person's edit (WriteAction); true when kept.
+  /// Keeps the person's edit (WriteAction); true when kept. `edit` says
+  /// whether it changed a day.
   @discardableResult
-  private func keep(_ edit: (Database, Int64) throws -> Void) -> Bool {
+  private func keep(_ edit: (Database, Int64) throws -> Bool) -> Bool {
     let now = Int64(Date.now.timeIntervalSince1970 * 1000)
-    guard write({ try edit($0, now) }) else { return false }
+    var changedDay = false
+    guard write({ changedDay = try edit($0, now) }) else { return false }
     changed = true
+    if changedDay { daysChanged = true }
     // A memo kept as its day closes comes after the day has gone; the
     // pane beside the month never closes, and its edits wait for another
     // day to take it.
-    if !wide { askForReviewIfDue() }
+    if !wide { closedAfterChange() }
     return true
   }
 
@@ -1009,6 +1023,9 @@ struct CalendarScreen: View {
   /// Something was put on the days since entering or a day was opened,
   /// so closing them is a moment to ask for a review (spec/review.md).
   var changed = false
+  /// A day was changed since entering or a day was opened, so closing
+  /// them finishes entering (spec/chat.md, Shifts changed).
+  var daysChanged = false
   /// What the day's detail is in the middle of, for it to go on with as
   /// it moves between the sheet and the pane.
   let handover = DayDetailHandover()

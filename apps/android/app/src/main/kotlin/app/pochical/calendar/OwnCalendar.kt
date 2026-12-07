@@ -111,6 +111,13 @@ interface OwnDays {
   fun fill(days: List<LocalDate>, shift: String)
 
   /**
+   * The person finished entering (spec/chat.md, Shifts changed): ポチポチ入力 and its question closed,
+   * a day's detail left. Said to their groups after the days, only when the days changed since the
+   * last finish, so a finish with nothing entered says nothing.
+   */
+  fun finishEntering()
+
+  /**
    * The days from `from` through `through` that show a shift once every edit made before this is
    * written, which [calendar] may not show yet: what 完了 asks about must count the last key.
    */

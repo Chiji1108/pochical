@@ -24,8 +24,10 @@ import groupEnd from "../../../spec/vectors/group-end.json";
 import hlc from "../../../spec/vectors/hlc.json";
 import orderClears from "../../../spec/vectors/order-clears.json";
 import patterns from "../../../spec/vectors/patterns.json";
+import shiftChanges from "../../../spec/vectors/shift-changes.json";
 import text from "../../../spec/vectors/text.json";
 import unread from "../../../spec/vectors/unread.json";
+import type { LineContent } from "../src/chat-content";
 import { inviteCodeOf, textParts } from "../src/chat-links";
 import { pinStep } from "../src/chat-pins";
 import { fitsField } from "../src/day-values";
@@ -35,6 +37,7 @@ import {
   ChatContentSchema,
   ChatNotice_Kind,
   ChatEditSchema,
+  ChatShiftChangeSchema,
   DayField,
   PatternSchema,
 } from "../src/gen/pochical/v1/sync_pb";
@@ -44,6 +47,7 @@ import {
   lineKey,
   plainText,
   reactionsOn,
+  shiftsArguments,
   takeChatEdit,
   unreadCount,
 } from "../src/group-chat";
@@ -347,26 +351,52 @@ describe("spec/vectors/chat-photos.json", () => {
   );
 });
 
-describe("spec/vectors/unread.json", () => {
-  type Chat = { muted: boolean; read: string[]; unread: string[] };
+describe("spec/vectors/shift-changes.json", () => {
+  it.each(shiftChanges.said)("$name", ({ days, args }) => {
+    const change = create(ChatShiftChangeSchema, {
+      days: days.map((day) => ({
+        after: "after" in day ? { name: day.after } : undefined,
+        before: "before" in day ? { name: day.before } : undefined,
+        date: day.date,
+      })),
+    });
+    expect(shiftsArguments(change)).toStrictEqual(args);
+  });
+});
 
-  // A chat's unread lines and their mentions of `me`, as its group counts
-  // them from its database.
-  const countedIn = async ({ read, unread: lines }: Chat) =>
+describe("spec/vectors/unread.json", () => {
+  type Chat = {
+    muted: boolean;
+    read: string[];
+    unread: string[];
+    shifts?: number;
+  };
+
+  // A chat's unread lines, their mentions of `me` and its members' shifts
+  // changed, as its group counts them from its database.
+  const countedIn = async ({ read, unread: words, shifts = 0 }: Chat) =>
     await runInDurableObject(
       env.GROUPS.getByName(crypto.randomUUID()),
       (_, state) => {
         const db = drizzle(state.storage);
-        for (const [index, words] of [...read, ...lines].entries()) {
+        const contents: LineContent[] = [
+          ...[...read, ...words].map((said): LineContent => ({
+            edited: false,
+            kind: "words",
+            preview: null,
+            text: said,
+          })),
+          ...Array.from({ length: shifts }, (): LineContent => ({
+            days: [{ after: "off", before: "day", date: "2026-10-03" }],
+            kind: "shifts",
+          })),
+        ];
+        const lines = contents.slice(read.length);
+        for (const [index, content] of contents.entries()) {
           db.insert(chatLines)
             .values({
               authorId: "yuki",
-              content: {
-                edited: false,
-                kind: "words",
-                preview: null,
-                text: words,
-              },
+              content,
               createdCursor: index + 1,
               cursor: index + 1,
               opId: `op-${index}`,
@@ -390,12 +420,15 @@ describe("spec/vectors/unread.json", () => {
 
   it.each(unread.notifying)(
     "$name",
-    async ({ expected, groups, mentionsWhenMuted }) => {
+    async ({ expected, groups, mentionsWhenMuted, shiftsWhenMuted }) => {
       const counts = await Promise.all(
         groups
           .flatMap((group) => group.chats)
           .map(async (one) =>
-            notifyingCount(await countedIn(one), one.muted, mentionsWhenMuted)
+            notifyingCount(await countedIn(one), one.muted, {
+              mentions: mentionsWhenMuted,
+              shifts: shiftsWhenMuted,
+            })
           )
       );
       expect(counts.reduce((sum, count) => sum + count, 0)).toBe(expected);

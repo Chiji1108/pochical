@@ -31,7 +31,29 @@ message ClientFrame {
     PreferenceEdits preference_edits = 10;
     // Asks for a page of a chat's photos alone; Group DO socket only.
     ChatPhotosRequest chat_photos_request = 11;
+    // The owner finished entering their days, after the day edits before
+    // it in the same outbox (spec/chat.md, Shifts changed); User DO socket
+    // only.
+    EntryFinishedEdit entry_finished = 12;
   }
+}
+
+// The owner finished entering their days: ポチポチ入力 closed (完了), a
+// day's sheet closed, or another change of their days saved.
+message EntryFinishedEdit {
+  // Unique per finish, so its acknowledgement finds it in the outbox.
+  string op_id = 1;
+  EntryFinished finished = 2;
+}
+
+// A finish of entering, as the User DO keeps it in its log and pushes it
+// to the user's groups after the days before it (spec/sync-protocol.md,
+// Group projection). The user's own devices hear of it on the User DO
+// socket and do nothing with it.
+message EntryFinished {
+  // The user's today as their device's clock had it, "YYYY-MM-DD": days
+  // before it are not said.
+  string today = 1;
 }
 
 // Every binary WebSocket message from the server is one ServerFrame.
@@ -245,6 +267,10 @@ message Change {
     // One of the user's preferences, as one of their devices last set it
     // (spec/sync-protocol.md, Preferences); User DO only.
     PreferenceValue preference = 21;
+    // The user finished entering their days (spec/chat.md, Shifts
+    // changed): in the User DO's log, and pushed to their groups after the
+    // days before it.
+    EntryFinished entry_finished = 22;
   }
 }
 
@@ -273,11 +299,15 @@ message ChatMute {
 }
 
 // The user's chat notification settings for the whole account. Before
-// the user sets them, none is sent, and mentions notify.
+// the user sets them, none is sent, and mentions and shifts changed notify.
 message ChatNotifications {
   // メンションはいつも通知: a line mentioning the user notifies, and
   // counts, in a chat turned off.
   bool mentions_when_muted = 1;
+  // シフトの変更はいつも通知: a member's shifts changed notify, and count,
+  // in a chat turned off (spec/chat.md, Shifts changed). Unset is on, as
+  // before the user sets it.
+  optional bool shifts_when_muted = 2;
 }
 
 // Someone the user has blocked, in every group they share: one value per
@@ -297,6 +327,10 @@ message UnreadCount {
   // How many of them mention the user: what counts, and notifies, in a
   // chat turned off (spec/chat.md, Unread lines).
   uint32 mentions = 4;
+  // How many of them are members' shifts changed: what counts, and
+  // notifies, in a chat turned off while シフトの変更はいつも通知 is on
+  // (spec/chat.md, Shifts changed).
+  uint32 shifts = 5;
 }
 
 // A group the user is in, with its name and mark as their User DO last
@@ -596,7 +630,28 @@ message ChatContent {
     // Stickers): drawn with no bubble, see-through where it is, moving
     // where it moves.
     ChatSticker sticker = 8;
+    // A member's days as they changed in one go, which the Group DO writes
+    // as theirs once they finish entering (spec/chat.md, Shifts changed);
+    // 全体チャット only. No member sends one.
+    ChatShiftChange shifts = 9;
   }
+}
+
+// What a member entered in one go: each day whose pattern differs from
+// before they started, in date order.
+message ChatShiftChange {
+  repeated ShiftChangeDay days = 1;
+}
+
+message ShiftChangeDay {
+  // "YYYY-MM-DD".
+  string date = 1;
+  // The day's pattern as it showed, its own or its order's: before, as it
+  // was when the member began entering; after, as it was when the line was
+  // written. So a pattern renamed or deleted since leaves the line as it
+  // was said. Unset for a day with no shift.
+  Pattern before = 2;
+  Pattern after = 3;
 }
 
 message ChatWords {

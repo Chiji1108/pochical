@@ -8,6 +8,7 @@ import app.pochical.v1.ChatPoll
 import app.pochical.v1.ChatVotes
 import app.pochical.v1.chatVotes
 import app.pochical.v1.ChatSendContent
+import app.pochical.v1.ChatShiftChange
 import app.pochical.v1.ChatSticker
 import app.pochical.v1.LinkPreview
 import app.pochical.v1.ChatLine as WireLine
@@ -66,6 +67,15 @@ sealed interface LineContent {
       get() = LineKind.Poll
   }
 
+  /**
+   * A member's days as they changed in one go, which the group writes as theirs once they finish
+   * entering (spec/chat.md, Shifts changed): in 全体チャット only, and sent by no member.
+   */
+  data class Shifts(val change: ChatShiftChange) : LineContent {
+    override val kind
+      get() = LineKind.Shifts
+  }
+
   /** A line from the app in 全体チャット (spec/chat.md, Notices). */
   data class Notice(val notice: ChatNotice) : LineContent {
     override val kind
@@ -107,6 +117,7 @@ sealed interface LineContent {
         ChatContent.KindCase.STICKER -> Sticker(wire.sticker)
         ChatContent.KindCase.DAYS -> Days(wire.days.daysList)
         ChatContent.KindCase.POLL -> Poll(wire.poll)
+        ChatContent.KindCase.SHIFTS -> Shifts(wire.shifts)
         ChatContent.KindCase.NOTICE ->
           when (wire.notice.kind) {
             ChatNotice.Kind.KIND_UNSPECIFIED,
@@ -143,6 +154,7 @@ enum class LineKind(val key: String) {
   Sticker("sticker"),
   Days("days"),
   Poll("poll"),
+  Shifts("shifts"),
   Notice("notice"),
   Unsent("unsent"),
   Hidden("hidden"),

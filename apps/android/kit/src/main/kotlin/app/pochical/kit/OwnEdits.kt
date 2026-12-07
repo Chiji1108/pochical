@@ -7,12 +7,15 @@ import app.pochical.v1.change
 import app.pochical.v1.coworkerOrder
 import app.pochical.v1.coworkerValue
 import app.pochical.v1.dayValue
+import app.pochical.v1.entryFinished
 import app.pochical.v1.patternOrder
 import app.pochical.v1.patternValue
 import app.pochical.v1.preferenceValue
 import app.pochical.v1.repeatOrders
 import com.google.protobuf.ByteString
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.UUID
 
 /**
@@ -70,6 +73,18 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
     val shown = calendar.shown(day, next)
     val entered = enteringShift(shift, day, shown, calendar::nextDay)
     setShown(listOf(day, next).filter { entered[it] != shown[it] }.associateWith { entered[it] }, calendar)
+  }
+
+  /**
+   * Says the person finished entering their days on [today] (spec/chat.md, Shifts changed): kept in
+   * the outbox after the day edits before it, so the user's socket sends it after them, and their
+   * groups compare their days then. Not a value of theirs: nothing shows it, and it is sent once.
+   */
+  suspend fun finishEntering(today: LocalDate) = database.write { finish(today) }
+
+  private suspend fun SyncDao.finish(today: LocalDate) {
+    val opId = newId()
+    insert(OutboxEdit(opId = opId, key = "$ENTRY_FINISHED/$opId", change = change { entryFinished = entryFinished { this.today = today.toString() } }.toByteArray(), clearFrom = null))
   }
 
   /** Puts [shift] on each of [days], as filling the blanks 完了 asks about does. */
@@ -254,6 +269,8 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
         hlc = clock
       }
     }, clearFrom)
+    // Saved whole, so entering ends with it (spec/chat.md, Shifts changed).
+    finish(Instant.ofEpochMilli(now()).atZone(ZoneId.systemDefault()).toLocalDate())
   }
 
   /** Keeps [pattern] under [id], or deletes it with null, kept as a tombstone. */

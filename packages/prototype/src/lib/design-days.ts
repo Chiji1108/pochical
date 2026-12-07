@@ -1,11 +1,9 @@
 import { dayRules } from "@pochical/design/days";
+import { fallbackHolidayCountry } from "@pochical/design/holidays";
+import { orderShiftOn, sequenceShiftOn } from "@pochical/design/orders";
+import type { DayOrder } from "@pochical/design/orders";
 
-import {
-  dateKey,
-  holidayName,
-  weekdayNames,
-  weekLength,
-} from "../components/design-week";
+import { dateKey, weekdayNames, weekLength } from "../components/design-week";
 import { isDayOff } from "./design-patterns";
 import type {
   Pattern,
@@ -218,23 +216,17 @@ export function repeatSchedule(
   holidayShift?: Shift
 ): Schedule {
   const schedule: Schedule = {};
-  const anchorTime = Date.UTC(
-    anchor.getFullYear(),
-    anchor.getMonth(),
-    anchor.getDate()
-  );
+  const anchorKey = dateKey(anchor);
   for (let date = from; date <= to; date = addDays(date, 1)) {
-    const offset = Math.round(
-      (Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) -
-        anchorTime) /
-        dayMilliseconds
+    const key = dateKey(date);
+    const shift = sequenceShiftOn(
+      sequence,
+      anchorKey,
+      key,
+      holidayShift,
+      fallbackHolidayCountry
     );
-    const index =
-      ((offset % sequence.length) + sequence.length) % sequence.length;
-    const shift = sequence[index];
-    schedule[dateKey(date)] = {
-      shift: holidayShift && holidayName(date) ? holidayShift : shift,
-    };
+    schedule[key] = shift === undefined ? undefined : { shift };
   }
   return schedule;
 }
@@ -301,27 +293,24 @@ export function plannedShifts(
   known: ReadonlySet<Shift>,
   through: Date
 ): Record<string, Shift> {
-  const ordered = rules.toSorted(
-    (a, b) => a.start.getTime() - b.start.getTime()
-  );
+  const orders: DayOrder[] = rules.map((rule) => ({
+    anchor: rule.anchor && dateKey(rule.anchor),
+    holidayCountry: fallbackHolidayCountry,
+    holidayShift: rule.holidayShift,
+    holidaysOff: rule.holidaysOff,
+    sequence: rule.sequence,
+    start: dateKey(rule.start),
+  }));
   const planned: Record<string, Shift> = {};
-  for (const [index, rule] of ordered.entries()) {
-    const next = ordered[index + 1];
-    const to = next ? addDays(next.start, -1) : through;
-    if (rule.sequence.length === 0 || to < rule.start) {
-      continue;
-    }
-    const days = repeatSchedule(
-      rule.sequence,
-      rule.anchor ?? rule.start,
-      rule.start,
-      to,
-      rule.holidaysOff ? rule.holidayShift : undefined
-    );
-    for (const [key, entry] of Object.entries(days)) {
-      if (entry && known.has(entry.shift)) {
-        planned[key] = entry.shift;
-      }
+  if (rules.length === 0) {
+    return planned;
+  }
+  const first = Math.min(...rules.map(({ start }) => start.getTime()));
+  for (let date = new Date(first); date <= through; date = addDays(date, 1)) {
+    const key = dateKey(date);
+    const shift = orderShiftOn(orders, key);
+    if (shift !== undefined && known.has(shift)) {
+      planned[key] = shift;
     }
   }
   return planned;

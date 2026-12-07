@@ -100,6 +100,19 @@ class Chats internal constructor(
     }
 
   /**
+   * The members' shifts changed the device holds of the group's own chat, the latest first
+   * (spec/chat.md, Shifts changed: シフトの変更 and a day's sheet): the chat's own lines, so it keeps
+   * what the chat keeps and loses what it loses.
+   */
+  fun shiftChanges(groupId: String): Flow<List<ChatLine>> =
+    observe("chatLines") {
+      Timed(
+        linesOf(groupId, LineKind.Shifts.key).map { ChatLine.of(WireLine.parseFrom(it)) }.filter { it.threadId == GROUP_THREAD }.sortedByDescending { it.seq },
+        null,
+      )
+    }
+
+  /**
    * The group's chats that have a line, unread lines counted before their lines come, one of the
    * member's own on its way, or a draft: the one-to-one chats its list shows beside its own.
    */
@@ -687,7 +700,7 @@ internal suspend fun SyncDao.chatSummary(groupId: String, threadId: String, me: 
   // past it; an unread line mentions the reader among them.
   val past = if (waiting.ownRead == 0L) null else othersPast(groupId, threadId, read, me)
   val unread = past?.size ?: counted?.count ?: 0
-  val mentioned = unread > 0 && if (past == null) (counted?.mentions ?: 0) > 0 else past.any { me in mentions(it) }
+  val mentioned = unread > 0 && if (past == null) (counted?.mentions ?: 0) > 0 else past.any { it.mentioning(me) }
   return ChatSummary(last, latest, waiting.failsAt, unread, keptDraft(groupId, threadId, waiting), mentioned)
 }
 
@@ -707,10 +720,9 @@ internal suspend fun SyncDao.notifyingByPlace(me: String): Map<String, Int> {
     val ownRead = waitingReads[chat]
     val unread =
       if (ownRead == null) {
-        notifyingCount(row.count, row.mentions, muted, notifications.mentionsWhenMuted)
+        notifyingCount(row.count, row.mentions, row.shifts, muted, notifications)
       } else {
-        val mark = readMarks(row.groupId, row.threadId).firstOrNull { it.userId == me }?.lastReadSeq ?: 0
-        notifyingUnread(othersPast(row.groupId, row.threadId, maxOf(mark, ownRead), me), muted, notifications.mentionsWhenMuted, me)
+        notifyingUnread(othersPast(row.groupId, row.threadId, maxOf(readMarks(row.groupId, row.threadId).firstOrNull { it.userId == me }?.lastReadSeq ?: 0, ownRead), me), muted, notifications, me)
       }
     if (unread > 0) counts.merge(row.groupId, unread, Int::plus)
   }
@@ -724,12 +736,12 @@ internal suspend fun SyncDao.readStateOf(me: String): ReadState {
   return ReadState(clearedCounts().mapTo(HashSet()) { ChatKey(it.groupId, it.threadId) }, marks)
 }
 
-/** The words of others' lines the device holds past [read], as they count unread (none for a line without words). */
-private suspend fun SyncDao.othersPast(groupId: String, threadId: String, read: Long, me: String): List<String> =
+/** Others' lines the device holds past [read], as they count unread. */
+private suspend fun SyncDao.othersPast(groupId: String, threadId: String, read: Long, me: String): List<LineContent> =
   lines(groupId, threadId, read + 1, Long.MAX_VALUE)
     .map { ChatLine.of(WireLine.parseFrom(it.line)) }
     .filter { it.writer(me) == LineWriter.Others }
-    .map { (it.content as? LineContent.Words)?.text.orEmpty() }
+    .map { it.content }
 
 /** The member's newest read waiting to be sent in each chat, from the whole outbox read once. */
 private suspend fun SyncDao.waitingReads(): Map<ChatKey, Long> {

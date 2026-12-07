@@ -111,6 +111,35 @@ public object UnreadCountKt {
     public fun clearMentions() {
       _builder.clearMentions()
     }
+
+    /**
+     * ```
+     * How many of them are members' shifts changed: what counts, and
+     * notifies, in a chat turned off while シフトの変更はいつも通知 is on
+     * (spec/chat.md, Shifts changed).
+     * ```
+     *
+     * `uint32 shifts = 5 [json_name = "shifts"];`
+     */
+    public var shifts: kotlin.Int
+      @kotlin.jvm.JvmName("getShifts")
+        get() = _builder.shifts
+      @kotlin.jvm.JvmName("setShifts")
+        set(value) {
+        _builder.shifts = value
+      }
+    /**
+     * ```
+     * How many of them are members' shifts changed: what counts, and
+     * notifies, in a chat turned off while シフトの変更はいつも通知 is on
+     * (spec/chat.md, Shifts changed).
+     * ```
+     *
+     * `uint32 shifts = 5 [json_name = "shifts"];`
+     */
+    public fun clearShifts() {
+      _builder.clearShifts()
+    }
   }
 }
 public inline fun app.pochical.v1.UnreadCount.copy(block: `app.pochical.v1`.UnreadCountKt.Dsl.() -> kotlin.Unit): app.pochical.v1.UnreadCount =
