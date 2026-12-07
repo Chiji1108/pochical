@@ -18,8 +18,8 @@ struct InvitePage: View {
   @State private var confirmingRemake = false
   @State private var remakeFailed = false
   @State private var copied = false
-  /// Whether the QR code was saved to Photos, for a moment.
-  @State private var notice: String?
+  /// What a save or a copy did, said for a moment.
+  @State private var notice = Notice()
   /// Saves and copies done, each felt as it is (spec/haptics.md).
   @State private var done = 0
 
@@ -102,8 +102,8 @@ struct InvitePage: View {
     .background(colors.backgroundBase)
     .sensoryFeedback(.success, trigger: done)
     .overlay(alignment: .top) {
-      if let notice {
-        NoticeCapsule(words: notice)
+      if let words = notice.words {
+        NoticeCapsule(words: words)
           .comesAsNotice()
       }
     }
@@ -142,7 +142,7 @@ struct InvitePage: View {
       }
       sayDone("写真に保存しました")
     } catch {
-      say("保存できませんでした")
+      notice.say("保存できませんでした")
     }
   }
 
@@ -150,17 +150,7 @@ struct InvitePage: View {
   /// happens out of sight, in Photos or on the clipboard.
   private func sayDone(_ words: String) {
     done += 1
-    say(words)
-  }
-
-  private func say(_ words: String) {
-    withAnimation { notice = words }
-    Task { @MainActor in
-      try? await Task.sleep(for: .seconds(2.5))
-      if notice == words {
-        withAnimation { notice = nil }
-      }
-    }
+    notice.say(words)
   }
 
   private func load(remaking: Bool = false) async {

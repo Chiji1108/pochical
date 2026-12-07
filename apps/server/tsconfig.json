@@ -9,7 +9,7 @@
     "target": "ES2024",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "lib": ["ES2024"],
+    "lib": ["ES2024", "ESNext.TypedArrays"],
     "types": ["./worker-configuration.d.ts", "@cloudflare/vitest-plugin/types"],
     "verbatimModuleSyntax": true,
     // drizzle-kit writes the Group DO's migrations as JS importing JSON.

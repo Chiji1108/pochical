@@ -17,7 +17,7 @@ struct MonthPicturePage: View {
   let page: Period
   let byPeriod: Bool
   let calendar: OwnCalendar
-  @State private var notice: String?
+  @State private var notice = Notice()
   /// Saves and copies done, each felt as it is (spec/haptics.md).
   @State private var done = 0
   /// The picture made as it now looks, made again only when its look
@@ -125,8 +125,8 @@ struct MonthPicturePage: View {
       }
       .sensoryFeedback(.success, trigger: done)
       .overlay(alignment: .top) {
-        if let notice {
-          NoticeCapsule(words: notice)
+        if let words = notice.words {
+          NoticeCapsule(words: words)
             .comesAsNotice()
         }
       }
@@ -208,7 +208,7 @@ struct MonthPicturePage: View {
       sayDone("写真に保存しました")
     } catch {
       ReviewPrompt.troubled = true
-      say("保存できませんでした")
+      notice.say("保存できませんでした")
     }
   }
 
@@ -216,17 +216,7 @@ struct MonthPicturePage: View {
   /// happens out of sight, in Photos or on the clipboard.
   private func sayDone(_ words: String) {
     done += 1
-    say(words)
-  }
-
-  private func say(_ words: String) {
-    withAnimation { notice = words }
-    Task { @MainActor in
-      try? await Task.sleep(for: .seconds(2.5))
-      if notice == words {
-        withAnimation { notice = nil }
-      }
-    }
+    notice.say(words)
   }
 }
 
