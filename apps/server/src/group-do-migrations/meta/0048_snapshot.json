@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d3943844-c312-4975-92ca-a860e283ddbc",
+  "id": "19948a34-61e1-45c3-b3fa-74da7fb4ee0d",
   "prevId": "e81bccb8-d0de-458a-b621-0c9d4300ecb2",
   "tables": {
     "chat_lines": {
@@ -1031,6 +1031,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "pushed_at": {
+          "name": "pushed_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
         "user_id": {
           "name": "user_id",
           "type": "text",
@@ -1058,6 +1065,13 @@
         "pattern_id": {
           "name": "pattern_id",
           "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "pushed_at": {
+          "name": "pushed_at",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
