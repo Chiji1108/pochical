@@ -575,8 +575,9 @@ private struct DaySheet: View {
       List(members) { member in
         let entry = member.calendar.shown(from: day, through: day)[day]
         let pattern = entry.flatMap { member.calendar.patternsByID[$0.shift] }
-        // On one line, as /design's: the mark, the pattern and its hours;
-        // under the name, when it last changed.
+        // On one line, as /design's: the name, the mark, the pattern and
+        // its hours; under the name, when it last changed, whole on as
+        // many lines as it takes.
         HStack(spacing: 8) {
           MemberAvatar(
             name: member.name, photoID: member.photoID, shelf: .group(groupID), size: 28,
@@ -588,6 +589,7 @@ private struct DaySheet: View {
               Text(changed)
                 .font(.caption)
                 .foregroundStyle(colors.textTertiary)
+                .lineLimit(nil)
             }
           }
           .lineLimit(1)
