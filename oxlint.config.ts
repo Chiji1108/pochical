@@ -89,6 +89,8 @@ export default defineConfig({
       files: ["apps/server/**"],
       globals: { WebSocketPair: "readonly" },
       rules: {
+        // Hono's middleware awaits its `next`, which is no Node callback.
+        "node/callback-return": ["error", ["callback", "cb"]],
         // The runtime calls these Durable Object handlers on the instance.
         "class-methods-use-this": [
           "error",

@@ -66,10 +66,6 @@ export const deleteGroupPhotos = async (
 const wantsSmall = (request: Request): boolean =>
   new URL(request.url).searchParams.get("size") === "small";
 
-/** A group's photo by its path: /v1/groups/{groupId}/photos/{photoId}. */
-export const PHOTO_PATH =
-  /^\/v1\/groups\/(?<groupId>[^/]+)\/photos\/(?<photoId>[^/]+)$/u;
-
 // A JPEG starts with its Start of Image marker and another marker.
 const JPEG_START = [0xff, 0xd8, 0xff];
 
@@ -118,7 +114,9 @@ const uploadOf = async (
   request: Request,
   photoId: string
 ): Promise<{ bytes: Uint8Array; type: string } | Response> => {
-  if (!isId(photoId)) {
+  // The id ends the photo's key, which its small version extends past a
+  // slash: an id holding one (a path's `%2F`, decoded) would be another's.
+  if (!isId(photoId) || photoId.includes("/")) {
     return new Response("Not a photo id", { status: 400 });
   }
   const declared = Number(request.headers.get("Content-Length") ?? 0);
@@ -253,13 +251,6 @@ export const deletePhotosUnder = async (
 };
 
 /**
- * A photo in the user's chat with Pochical's people: /v1/support/photos/{photoId},
- * kept with that place's photos (its Group DO, supportPlace) as a group's
- * are, the user's uploads noted by it, read by the user alone.
- */
-export const SUPPORT_PHOTO_PATH = /^\/v1\/support\/photos\/(?<photoId>[^/]+)$/u;
-
-/**
  * Where a user's usual photo is kept (spec/sync-protocol.md, Profile),
  * read by them alone and copied into each group that shows it: copied
  * here from their upload as SetProfile names it (UserDO.setProfile).
@@ -282,9 +273,6 @@ export const UPLOADS = "uploads/";
 export const uploadedPhotoKey = (userId: string, photoId: string): string =>
   `${UPLOADS}people/${userId}/${photoId}`;
 
-/** The user's own photo: /v1/me/photos/{photoId}. */
-export const PERSON_PHOTO_PATH = /^\/v1\/me\/photos\/(?<photoId>[^/]+)$/u;
-
 /** One of the user's own photos: their usual one, else their upload of it. */
 export const personPhotoOf = async (
   env: Env,
@@ -294,36 +282,34 @@ export const personPhotoOf = async (
   (await env.PHOTOS.get(personPhotoKey(userId, photoId))) ??
   (await env.PHOTOS.get(uploadedPhotoKey(userId, photoId)));
 
-/** The user's upload of their own photo, or a read of one. */
-export const personPhoto = async (
+/** The user's upload of their own photo. */
+export const putPersonPhoto = async (
   request: Request,
   env: Env,
   photoId: string,
   userId: string
 ): Promise<Response> => {
-  switch (request.method) {
-    case "PUT": {
-      const upload = await uploadOf(request, photoId);
-      if (upload instanceof Response) {
-        return upload;
-      }
-      // A face is a photo, never a sticker.
-      if (upload.type !== "image/jpeg") {
-        return new Response("Not a JPEG", { status: 415 });
-      }
-      await env.PHOTOS.put(uploadedPhotoKey(userId, photoId), upload.bytes, {
-        httpMetadata: { contentType: "image/jpeg" },
-      });
-      return new Response(null, { status: 204 });
-    }
-    case "GET": {
-      return photoResponse(await personPhotoOf(env, userId, photoId));
-    }
-    default: {
-      return new Response("Method not allowed", { status: 405 });
-    }
+  const upload = await uploadOf(request, photoId);
+  if (upload instanceof Response) {
+    return upload;
   }
+  // A face is a photo, never a sticker.
+  if (upload.type !== "image/jpeg") {
+    return new Response("Not a JPEG", { status: 415 });
+  }
+  await env.PHOTOS.put(uploadedPhotoKey(userId, photoId), upload.bytes, {
+    httpMetadata: { contentType: "image/jpeg" },
+  });
+  return new Response(null, { status: 204 });
 };
+
+/** A read of one of the user's own photos. */
+export const getPersonPhoto = async (
+  env: Env,
+  photoId: string,
+  userId: string
+): Promise<Response> =>
+  photoResponse(await personPhotoOf(env, userId, photoId));
 
 /** Whether the user has this photo of their own, as their usual one or uploaded. */
 export const hasPersonPhoto = async (
@@ -384,13 +370,6 @@ export const sharePersonPhoto = async (
   await env.GROUPS.getByName(groupId).sharePhoto(photoId, userId);
 
 /**
- * A face on an invitation's join screen, by its path:
- * /v1/invites/{code}/photos/{photoId}.
- */
-export const INVITE_PHOTO_PATH =
-  /^\/v1\/invites\/(?<code>[^/]+)\/photos\/(?<photoId>[^/]+)$/u;
-
-/**
  * A member's face for whoever holds a live invitation to their group, as
  * its join screen shows them with their names: only photos the group
  * shows of someone in it now.
@@ -411,12 +390,6 @@ export const getInvitePhoto = async (
 };
 
 /**
- * A group's photo mark, by its path: /v1/invites/{code}/mark/{photoId}.
- */
-export const INVITE_MARK_PATH =
-  /^\/v1\/invites\/(?<code>[^/]+)\/mark\/(?<photoId>[^/]+)$/u;
-
-/**
  * A group's photo mark for anyone holding a live invitation to it, as the
  * invitation's page and share image show it with the group's name
  * (spec/sync-protocol.md, Groups): only the group's mark now.
@@ -434,9 +407,6 @@ export const getInviteMark = async (
   }
   return await servePhoto(env, photoKey(groupId, photoId));
 };
-
-/** A link preview's picture by its path: /v1/previews/{imageId}. */
-export const PREVIEW_IMAGE_PATH = /^\/v1\/previews\/(?<imageId>[^/]+)$/u;
 
 /** A link preview's picture, kept by the device as a photo is. */
 export const getPreviewImage = async (
