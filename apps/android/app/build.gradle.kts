@@ -47,6 +47,7 @@ val googleWebClientId =
 android {
   namespace = "app.pochical"
   compileSdk = libs.versions.compileSdk.get().toInt()
+  compileSdkMinor = libs.versions.compileSdkMinor.get().toInt()
   defaultConfig {
     applicationId = "app.pochical"
     minSdk = libs.versions.minSdk.get().toInt()
