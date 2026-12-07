@@ -3193,6 +3193,8 @@
     "patternsPerPage": 10,
     "pollMinDays": 2,
     "sharedDaysMax": 31,
+    "shiftChangeLines": 4,
+    "shiftChangeSettleMinutes": 30,
     "sync": {
       "changesPerFrame": 500,
       "clockAheadMs": 300000,

@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file pochical/v1/sync.proto.
  */
 export const file_pochical_v1_sync: GenFile = /*@__PURE__*/
-  fileDesc("ChZwb2NoaWNhbC92MS9zeW5jLnByb3RvEgtwb2NoaWNhbC52MSK7BAoLQ2xpZW50RnJhbWUSIwoFaGVsbG8YASABKAsyEi5wb2NoaWNhbC52MS5IZWxsb0gAEiEKBHBpbmcYAiABKAsyES5wb2NoaWNhbC52MS5QaW5nSAASKgoJZGF5X2VkaXRzGAMgASgLMhUucG9jaGljYWwudjEuRGF5RWRpdHNIABIyCg1wYXR0ZXJuX2VkaXRzGAQgASgLMhkucG9jaGljYWwudjEuUGF0dGVybkVkaXRzSAASPQoTcmVwZWF0X29yZGVyc19lZGl0cxgFIAEoCzIeLnBvY2hpY2FsLnYxLlJlcGVhdE9yZGVyc0VkaXRzSAASNAoOY293b3JrZXJfZWRpdHMYBiABKAsyGi5wb2NoaWNhbC52MS5Db3dvcmtlckVkaXRzSAASLAoKY2hhdF9lZGl0cxgHIAEoCzIWLnBvY2hpY2FsLnYxLkNoYXRFZGl0c0gAEjkKEWNoYXRfcGFnZV9yZXF1ZXN0GAggASgLMhwucG9jaGljYWwudjEuQ2hhdFBhZ2VSZXF1ZXN0SAASJQoGdHlwaW5nGAkgASgLMhMucG9jaGljYWwudjEuVHlwaW5nSAASOAoQcHJlZmVyZW5jZV9lZGl0cxgKIAEoCzIcLnBvY2hpY2FsLnYxLlByZWZlcmVuY2VFZGl0c0gAEj0KE2NoYXRfcGhvdG9zX3JlcXVlc3QYCyABKAsyHi5wb2NoaWNhbC52MS5DaGF0UGhvdG9zUmVxdWVzdEgAQgYKBGtpbmQimgMKC1NlcnZlckZyYW1lEicKB3dlbGNvbWUYASABKAsyFC5wb2NoaWNhbC52MS5XZWxjb21lSAASIQoEcG9uZxgCIAEoCzIRLnBvY2hpY2FsLnYxLlBvbmdIABIpCgVlcnJvchgDIAEoCzIYLnBvY2hpY2FsLnYxLlNlcnZlckVycm9ySAASJwoHY2hhbmdlcxgEIAEoCzIULnBvY2hpY2FsLnYxLkNoYW5nZXNIABIjCgVhY2tlZBgFIAEoCzISLnBvY2hpY2FsLnYxLkFja2VkSAASIwoFcmVzZXQYBiABKAsyEi5wb2NoaWNhbC52MS5SZXNldEgAEioKCWNoYXRfcGFnZRgHIAEoCzIVLnBvY2hpY2FsLnYxLkNoYXRQYWdlSAASJQoGdHlwaW5nGAggASgLMhMucG9jaGljYWwudjEuVHlwaW5nSAASLgoLY2hhdF9waG90b3MYCiABKAsyFy5wb2NoaWNhbC52MS5DaGF0UGhvdG9zSABCBgoEa2luZEoECAkQClIQc3VwcG9ydF9hbnN3ZXJlZCI4CgZUeXBpbmcSEQoJdGhyZWFkX2lkGAEgASgJEg8KB3VzZXJfaWQYAiABKAkSCgoCb24YAyABKAgiMQoFSGVsbG8SGAoQcHJvdG9jb2xfdmVyc2lvbhgBIAEoDRIOCgZjdXJzb3IYAiABKAQiLAoHV2VsY29tZRIOCgZjdXJzb3IYASABKAQSEQoJc2VydmVyX21zGAIgASgDIhUKBFBpbmcSDQoFbm9uY2UYASABKA0iFQoEUG9uZxINCgVub25jZRgBIAEoDSKuAQoLU2VydmVyRXJyb3ISKwoEY29kZRgBIAEoDjIdLnBvY2hpY2FsLnYxLlNlcnZlckVycm9yLkNvZGUSDwoHbWVzc2FnZRgCIAEoCSJhCgRDb2RlEhQKEENPREVfVU5TUEVDSUZJRUQQABIZChVDT0RFX1BST1RPQ09MX1RPT19PTEQQARISCg5DT0RFX0JBRF9GUkFNRRACEhQKEENPREVfQ0xPQ0tfQUhFQUQQAyI+CgNIbGMSEwoLcGh5c2ljYWxfbXMYASABKAMSDwoHY291bnRlchgCIAEoDRIRCglkZXZpY2VfaWQYAyABKAkiewoIRGF5VmFsdWUSDAoEZGF0ZRgBIAEoCRIkCgVmaWVsZBgCIAEoDjIVLnBvY2hpY2FsLnYxLkRheUZpZWxkEhIKBXZhbHVlGAMgASgJSACIAQESHQoDaGxjGAQgASgLMhAucG9jaGljYWwudjEuSGxjQggKBl92YWx1ZSIvCghEYXlFZGl0cxIjCgVlZGl0cxgBIAMoCzIULnBvY2hpY2FsLnYxLkRheUVkaXQiPgoHRGF5RWRpdBINCgVvcF9pZBgBIAEoCRIkCgV2YWx1ZRgCIAEoCzIVLnBvY2hpY2FsLnYxLkRheVZhbHVlIkIKBUFja2VkEg4KBm9wX2lkcxgBIAMoCRIpCgdyZWZ1c2VkGAIgAygLMhgucG9jaGljYWwudjEuUmVmdXNlZFNlbmQioQEKC1JlZnVzZWRTZW5kEg0KBW9wX2lkGAEgASgJEi8KBnJlYXNvbhgCIAEoDjIfLnBvY2hpY2FsLnYxLlJlZnVzZWRTZW5kLlJlYXNvbiJSCgZSZWFzb24SFgoSUkVBU09OX1VOU1BFQ0lGSUVEEAASFwoTUkVBU09OX0RPRVNfTk9UX0ZJVBABEhcKE1JFQVNPTl9OT1RfSU5fR1JPVVAQAiIvCgdDaGFuZ2VzEiQKB2NoYW5nZXMYASADKAsyEy5wb2NoaWNhbC52MS5DaGFuZ2Ui5wcKBkNoYW5nZRIOCgZjdXJzb3IYASABKAQSJAoDZGF5GAIgASgLMhUucG9jaGljYWwudjEuRGF5VmFsdWVIABIsCgdwYXR0ZXJuGAMgASgLMhkucG9jaGljYWwudjEuUGF0dGVyblZhbHVlSAASMgoNcGF0dGVybl9vcmRlchgEIAEoCzIZLnBvY2hpY2FsLnYxLlBhdHRlcm5PcmRlckgAEiwKCm1lbWJlcl9kYXkYBSABKAsyFi5wb2NoaWNhbC52MS5NZW1iZXJEYXlIABI0Cg5tZW1iZXJfcGF0dGVybhgGIAEoCzIaLnBvY2hpY2FsLnYxLk1lbWJlclBhdHRlcm5IABIyCg1yZXBlYXRfb3JkZXJzGAcgASgLMhkucG9jaGljYWwudjEuUmVwZWF0T3JkZXJzSAASLgoIY293b3JrZXIYCCABKAsyGi5wb2NoaWNhbC52MS5Db3dvcmtlclZhbHVlSAASNAoOY293b3JrZXJfb3JkZXIYCSABKAsyGi5wb2NoaWNhbC52MS5Db3dvcmtlck9yZGVySAASPwoUbWVtYmVyX3JlcGVhdF9vcmRlcnMYCiABKAsyHy5wb2NoaWNhbC52MS5NZW1iZXJSZXBlYXRPcmRlcnNIABItCgptZW1iZXJzaGlwGAsgASgLMhcucG9jaGljYWwudjEuTWVtYmVyc2hpcEgAEjIKDWdyb3VwX3Byb2ZpbGUYDCABKAsyGS5wb2NoaWNhbC52MS5Hcm91cFByb2ZpbGVIABIlCgZtZW1iZXIYDSABKAsyEy5wb2NoaWNhbC52MS5NZW1iZXJIABIqCgljaGF0X2xpbmUYDiABKAsyFS5wb2NoaWNhbC52MS5DaGF0TGluZUgAEioKCXJlYWRfbWFyaxgPIAEoCzIVLnBvY2hpY2FsLnYxLlJlYWRNYXJrSAASMAoMdW5yZWFkX2NvdW50GBAgASgLMhgucG9jaGljYWwudjEuVW5yZWFkQ291bnRIABIjCgVibG9jaxgRIAEoCzISLnBvY2hpY2FsLnYxLkJsb2NrSAASKgoJY2hhdF9tdXRlGBIgASgLMhUucG9jaGljYWwudjEuQ2hhdE11dGVIABI8ChJjaGF0X25vdGlmaWNhdGlvbnMYEyABKAsyHi5wb2NoaWNhbC52MS5DaGF0Tm90aWZpY2F0aW9uc0gAEicKB3Byb2ZpbGUYFCABKAsyFC5wb2NoaWNhbC52MS5Qcm9maWxlSAASMgoKcHJlZmVyZW5jZRgVIAEoCzIcLnBvY2hpY2FsLnYxLlByZWZlcmVuY2VWYWx1ZUgAQgYKBGtpbmQiUwoHUHJvZmlsZRIMCgRuYW1lGAEgASgJEhAKCHBob3RvX2lkGAIgASgJEigKCW1hcmtfbG9vaxgDIAEoCzIVLnBvY2hpY2FsLnYxLk1hcmtMb29rIj4KCENoYXRNdXRlEhAKCGdyb3VwX2lkGAEgASgJEhEKCXRocmVhZF9pZBgCIAEoCRINCgVtdXRlZBgDIAEoCCIwChFDaGF0Tm90aWZpY2F0aW9ucxIbChNtZW50aW9uc193aGVuX211dGVkGAEgASgIIiQKBUJsb2NrEg8KB3VzZXJfaWQYASABKAkSCgoCb24YAiABKAgiUwoLVW5yZWFkQ291bnQSEAoIZ3JvdXBfaWQYASABKAkSEQoJdGhyZWFkX2lkGAIgASgJEg0KBWNvdW50GAMgASgNEhAKCG1lbnRpb25zGAQgASgNIoMBCgpNZW1iZXJzaGlwEhAKCGdyb3VwX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSJAoEbWFyaxgGIAEoCzIWLnBvY2hpY2FsLnYxLkdyb3VwTWFyaxIUCgxqb2luZWRfYXRfbXMYBCABKAMSDAoEbGVmdBgFIAEoCEoECAMQBFIFZW1vamkiYwoMR3JvdXBQcm9maWxlEgwKBG5hbWUYASABKAkSJAoEbWFyaxgDIAEoCzIWLnBvY2hpY2FsLnYxLkdyb3VwTWFyaxISCgplbmRzX2F0X21zGAQgASgDSgQIAhADUgVlbW9qaSLZAQoGTWVtYmVyEg8KB3VzZXJfaWQYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEhQKDGpvaW5lZF9hdF9tcxgDIAEoAxIMCgRsZWZ0GAQgASgIEg8KB2RlbGV0ZWQYBSABKAgSEAoIb3duX25hbWUYBiABKAgSEAoIcGhvdG9faWQYByABKAkSEQoJb3duX3Bob3RvGAggASgIEigKCW1hcmtfbG9vaxgJIAEoCzIVLnBvY2hpY2FsLnYxLk1hcmtMb29rEhIKCnJlbW92ZWRfYnkYCiABKAkiQAoJTWVtYmVyRGF5Eg8KB3VzZXJfaWQYASABKAkSIgoDZGF5GAIgASgLMhUucG9jaGljYWwudjEuRGF5VmFsdWUiTAoNTWVtYmVyUGF0dGVybhIPCgd1c2VyX2lkGAEgASgJEioKB3BhdHRlcm4YAiABKAsyGS5wb2NoaWNhbC52MS5QYXR0ZXJuVmFsdWUi2AEKB1BhdHRlcm4SDAoEbmFtZRgBIAEoCRINCgVlbW9qaRgCIAEoCRIOCgZzeW1ib2wYAyABKAkSDAoEaWNvbhgEIAEoCRINCgVjb2xvchgFIAEoDRISCgVzdGFydBgGIAEoCUgAiAEBEhAKA2VuZBgHIAEoCUgBiAEBEhUKDWNvdW50c19hc19vZmYYCCABKAgSFQoIbmV4dF9kYXkYCSABKAlIAogBARIQCghhcmNoaXZlZBgKIAEoCEIICgZfc3RhcnRCBgoEX2VuZEILCglfbmV4dF9kYXkicQoMUGF0dGVyblZhbHVlEgoKAmlkGAEgASgJEioKB3BhdHRlcm4YAiABKAsyFC5wb2NoaWNhbC52MS5QYXR0ZXJuSACIAQESHQoDaGxjGAMgASgLMhAucG9jaGljYWwudjEuSGxjQgoKCF9wYXR0ZXJuIjoKDFBhdHRlcm5PcmRlchILCgNpZHMYASADKAkSHQoDaGxjGAIgASgLMhAucG9jaGljYWwudjEuSGxjIjcKDFBhdHRlcm5FZGl0cxInCgVlZGl0cxgBIAMoCzIYLnBvY2hpY2FsLnYxLlBhdHRlcm5FZGl0In4KC1BhdHRlcm5FZGl0Eg0KBW9wX2lkGAEgASgJEiwKB3BhdHRlcm4YAiABKAsyGS5wb2NoaWNhbC52MS5QYXR0ZXJuVmFsdWVIABIqCgVvcmRlchgDIAEoCzIZLnBvY2hpY2FsLnYxLlBhdHRlcm5PcmRlckgAQgYKBGtpbmQiqwEKC1JlcGVhdE9yZGVyEg0KBXN0YXJ0GAEgASgJEhMKBmFuY2hvchgCIAEoCUgAiAEBEhAKCHNlcXVlbmNlGAMgAygJEhQKDGhvbGlkYXlzX29mZhgEIAEoCBIaCg1ob2xpZGF5X3NoaWZ0GAUgASgJSAGIAQESFwoPaG9saWRheV9jb3VudHJ5GAYgASgJQgkKB19hbmNob3JCEAoOX2hvbGlkYXlfc2hpZnQiVwoMUmVwZWF0T3JkZXJzEigKBm9yZGVycxgBIAMoCzIYLnBvY2hpY2FsLnYxLlJlcGVhdE9yZGVyEh0KA2hsYxgCIAEoCzIQLnBvY2hpY2FsLnYxLkhsYyJBChFSZXBlYXRPcmRlcnNFZGl0cxIsCgVlZGl0cxgBIAMoCzIdLnBvY2hpY2FsLnYxLlJlcGVhdE9yZGVyc0VkaXQidAoQUmVwZWF0T3JkZXJzRWRpdBINCgVvcF9pZBgBIAEoCRIpCgZvcmRlcnMYAiABKAsyGS5wb2NoaWNhbC52MS5SZXBlYXRPcmRlcnMSFwoKY2xlYXJfZnJvbRgDIAEoCUgAiAEBQg0KC19jbGVhcl9mcm9tIlAKEk1lbWJlclJlcGVhdE9yZGVycxIPCgd1c2VyX2lkGAEgASgJEikKBm9yZGVycxgCIAEoCzIZLnBvY2hpY2FsLnYxLlJlcGVhdE9yZGVycyJWCg1Db3dvcmtlclZhbHVlEgoKAmlkGAEgASgJEhEKBG5hbWUYAiABKAlIAIgBARIdCgNobGMYAyABKAsyEC5wb2NoaWNhbC52MS5IbGNCBwoFX25hbWUiOwoNQ293b3JrZXJPcmRlchILCgNpZHMYASADKAkSHQoDaGxjGAIgASgLMhAucG9jaGljYWwudjEuSGxjIjkKDUNvd29ya2VyRWRpdHMSKAoFZWRpdHMYASADKAsyGS5wb2NoaWNhbC52MS5Db3dvcmtlckVkaXQiggEKDENvd29ya2VyRWRpdBINCgVvcF9pZBgBIAEoCRIuCghjb3dvcmtlchgCIAEoCzIaLnBvY2hpY2FsLnYxLkNvd29ya2VyVmFsdWVIABIrCgVvcmRlchgDIAEoCzIaLnBvY2hpY2FsLnYxLkNvd29ya2VyT3JkZXJIAEIGCgRraW5kImwKD1ByZWZlcmVuY2VWYWx1ZRILCgNrZXkYASABKAkSHQoDaGxjGAMgASgLMhAucG9jaGljYWwudjEuSGxjEhQKB21lc3NhZ2UYBCABKAxIAIgBAUIKCghfbWVzc2FnZUoECAIQA1IFdmFsdWUiPQoPUHJlZmVyZW5jZUVkaXRzEioKBWVkaXRzGAEgAygLMhsucG9jaGljYWwudjEuUHJlZmVyZW5jZUVkaXQiTAoOUHJlZmVyZW5jZUVkaXQSDQoFb3BfaWQYASABKAkSKwoFdmFsdWUYAiABKAsyHC5wb2NoaWNhbC52MS5QcmVmZXJlbmNlVmFsdWUiBwoFUmVzZXQikAMKCENoYXRMaW5lEhEKCXRocmVhZF9pZBgBIAEoCRILCgNzZXEYAiABKAQSEQoJYXV0aG9yX2lkGAMgASgJEhIKCnNlbnRfYXRfbXMYBSABKAMSDQoFb3BfaWQYCCABKAkSLAoJcmVhY3Rpb25zGAkgAygLMhkucG9jaGljYWwudjEuQ2hhdFJlYWN0aW9uEhQKDHBpbm5lZF9vcmRlchgKIAEoBBIQCghyZXBseV90bxgSIAEoBBIpCgdjb250ZW50GBYgASgLMhgucG9jaGljYWwudjEuQ2hhdENvbnRlbnRKBAgEEAVKBAgGEAdKBAgHEAhKBAgLEAxKBAgMEA1KBAgNEA5KBAgOEA9KBAgPEBBKBAgQEBFKBAgREBJKBAgTEBRKBAgUEBVKBAgVEBZSBHRleHRSBmVkaXRlZFIGdW5zZW50UgRkYXlzUgRwb2xsUgV2b3Rlc1IHZGVjaWRlZFIFcGhvdG9SBWFsYnVtUgdwcmV2aWV3UgZoaWRkZW5SBm5vdGljZVIGcGhvdG9zIu0CCgtDaGF0Q29udGVudBInCgV3b3JkcxgBIAEoCzIWLnBvY2hpY2FsLnYxLkNoYXRXb3Jkc0gAEigKBnBob3RvcxgCIAEoCzIWLnBvY2hpY2FsLnYxLkNoYXRBbGJ1bUgAEisKBGRheXMYAyABKAsyGy5wb2NoaWNhbC52MS5DaGF0U2hhcmVkRGF5c0gAEiUKBHBvbGwYBCABKAsyFS5wb2NoaWNhbC52MS5DaGF0UG9sbEgAEikKBm5vdGljZRgFIAEoCzIXLnBvY2hpY2FsLnYxLkNoYXROb3RpY2VIABIsCgZ1bnNlbnQYBiABKAsyGi5wb2NoaWNhbC52MS5DaGF0VGFrZW5CYWNrSAASKQoGaGlkZGVuGAcgASgLMhcucG9jaGljYWwudjEuQ2hhdEhpZGRlbkgAEisKB3N0aWNrZXIYCCABKAsyGC5wb2NoaWNhbC52MS5DaGF0U3RpY2tlckgAQgYKBGtpbmQiVAoJQ2hhdFdvcmRzEgwKBHRleHQYASABKAkSDgoGZWRpdGVkGAIgASgIEikKB3ByZXZpZXcYAyABKAsyGC5wb2NoaWNhbC52MS5MaW5rUHJldmlldyIzCglDaGF0QWxidW0SJgoGcGhvdG9zGAEgAygLMhYucG9jaGljYWwudjEuQ2hhdFBob3RvIh4KDkNoYXRTaGFyZWREYXlzEgwKBGRheXMYASADKAkiUAoIQ2hhdFBvbGwSDAoEZGF5cxgBIAMoCRIlCgV2b3RlcxgCIAMoCzIWLnBvY2hpY2FsLnYxLkNoYXRWb3RlcxIPCgdkZWNpZGVkGAMgASgJIg8KDUNoYXRUYWtlbkJhY2siDAoKQ2hhdEhpZGRlbiLhAgoKQ2hhdE5vdGljZRIqCgRraW5kGAEgASgOMhwucG9jaGljYWwudjEuQ2hhdE5vdGljZS5LaW5kEhIKCnN1YmplY3RfaWQYAiABKAkSDAoEbmFtZRgDIAEoCRIUCgxtYXJrX2NoYW5nZWQYBCABKAgSEgoKZW5kc19hdF9tcxgFIAEoAyLaAQoES2luZBIUChBLSU5EX1VOU1BFQ0lGSUVEEAASDwoLS0lORF9KT0lORUQQARINCglLSU5EX0xFRlQQAhIQCgxLSU5EX1JFTU9WRUQQAxIWChJLSU5EX0lOVklURV9SRU1BREUQBBIYChRLSU5EX1BST0ZJTEVfQ0hBTkdFRBAFEhwKGEtJTkRfUkVNT1ZFRF9CWV9QT0NISUNBTBAGEhAKDEtJTkRfRU5EX1NFVBAHEhQKEEtJTkRfRU5EX0NMRUFSRUQQCBISCg5LSU5EX0VORFNfU09PThAJIkoKCUNoYXRQaG90bxIKCgJpZBgBIAEoCRINCgV3aWR0aBgCIAEoDRIOCgZoZWlnaHQYAyABKA0SEgoKdGh1bWJfaGFzaBgEIAEoDCI4CgtDaGF0U3RpY2tlchIKCgJpZBgBIAEoCRINCgV3aWR0aBgCIAEoDRIOCgZoZWlnaHQYAyABKA0iKgoJQ2hhdFZvdGVzEgsKA2RheRgBIAEoCRIQCgh1c2VyX2lkcxgCIAMoCSIvCgxDaGF0UmVhY3Rpb24SDQoFZW1vamkYASABKAkSEAoIdXNlcl9pZHMYAiADKAkiRQoIUmVhZE1hcmsSDwoHdXNlcl9pZBgBIAEoCRIRCgl0aHJlYWRfaWQYAiABKAkSFQoNbGFzdF9yZWFkX3NlcRgDIAEoBCIxCglDaGF0RWRpdHMSJAoFZWRpdHMYASADKAsyFS5wb2NoaWNhbC52MS5DaGF0RWRpdCKQAwoIQ2hhdEVkaXQSDQoFb3BfaWQYASABKAkSJQoEc2VuZBgCIAEoCzIVLnBvY2hpY2FsLnYxLkNoYXRTZW5kSAASKQoGY2hhbmdlGAMgASgLMhcucG9jaGljYWwudjEuQ2hhdENoYW5nZUgAEikKBnVuc2VuZBgEIAEoCzIXLnBvY2hpY2FsLnYxLkNoYXRVbnNlbmRIABIlCgRyZWFkGAUgASgLMhUucG9jaGljYWwudjEuQ2hhdFJlYWRIABInCgVyZWFjdBgGIAEoCzIWLnBvY2hpY2FsLnYxLkNoYXRSZWFjdEgAEiMKA3BpbhgHIAEoCzIULnBvY2hpY2FsLnYxLkNoYXRQaW5IABIlCgR2b3RlGAggASgLMhUucG9jaGljYWwudjEuQ2hhdFZvdGVIABIpCgZkZWNpZGUYCSABKAsyFy5wb2NoaWNhbC52MS5DaGF0RGVjaWRlSAASKQoGcmVjYWxsGAogASgLMhcucG9jaGljYWwudjEuQ2hhdFJlY2FsbEgAQgYKBGtpbmQiQwoIQ2hhdFZvdGUSEQoJdGhyZWFkX2lkGAEgASgJEgsKA3NlcRgCIAEoBBILCgNkYXkYAyABKAkSCgoCb24YBCABKAgiOQoKQ2hhdERlY2lkZRIRCgl0aHJlYWRfaWQYASABKAkSCwoDc2VxGAIgASgEEgsKA2RheRgDIAEoCSI1CgdDaGF0UGluEhEKCXRocmVhZF9pZBgBIAEoCRILCgNzZXEYAiABKAQSCgoCb24YAyABKAgiRgoJQ2hhdFJlYWN0EhEKCXRocmVhZF9pZBgBIAEoCRILCgNzZXEYAiABKAQSDQoFZW1vamkYAyABKAkSCgoCb24YBCABKAgi4AEKCENoYXRTZW5kEhEKCXRocmVhZF9pZBgBIAEoCRItCgdjb250ZW50GAwgASgLMhwucG9jaGljYWwudjEuQ2hhdFNlbmRDb250ZW50EhAKCHJlcGx5X3RvGAcgASgEEg4KBmRldmljZRgJIAEoCUoECAIQA0oECAMQBEoECAQQBUoECAUQBkoECAYQB0oECAgQCUoECAoQC0oECAsQDFIEdGV4dFIEZGF5c1IEcG9sbFIFcGhvdG9SBWFsYnVtUgdwcmV2aWV3Ug93aXRob3V0X3ByZXZpZXdSBnBob3RvcyL3AQoPQ2hhdFNlbmRDb250ZW50EisKBXdvcmRzGAEgASgLMhoucG9jaGljYWwudjEuQ2hhdFNlbmRXb3Jkc0gAEigKBnBob3RvcxgCIAEoCzIWLnBvY2hpY2FsLnYxLkNoYXRBbGJ1bUgAEisKBGRheXMYAyABKAsyGy5wb2NoaWNhbC52MS5DaGF0U2hhcmVkRGF5c0gAEisKBHBvbGwYBCABKAsyGy5wb2NoaWNhbC52MS5DaGF0U2hhcmVkRGF5c0gAEisKB3N0aWNrZXIYBSABKAsyGC5wb2NoaWNhbC52MS5DaGF0U3RpY2tlckgAQgYKBGtpbmQiYQoNQ2hhdFNlbmRXb3JkcxIMCgR0ZXh0GAEgASgJEikKB3ByZXZpZXcYAiABKAsyGC5wb2NoaWNhbC52MS5MaW5rUHJldmlldxIXCg93aXRob3V0X3ByZXZpZXcYAyABKAgifAoKQ2hhdENoYW5nZRIRCgl0aHJlYWRfaWQYASABKAkSCwoDc2VxGAIgASgEEgwKBHRleHQYAyABKAkSFQoNa2VlcHNfcHJldmlldxgEIAEoCBIpCgdwcmV2aWV3GAUgASgLMhgucG9jaGljYWwudjEuTGlua1ByZXZpZXciLAoKQ2hhdFVuc2VuZBIRCgl0aHJlYWRfaWQYASABKAkSCwoDc2VxGAIgASgEIlYKCkNoYXRSZWNhbGwSEQoJdGhyZWFkX2lkGAEgASgJEhIKCnNlbmRfb3BfaWQYAiABKAkSEQoJcGhvdG9faWRzGAQgAygJSgQIAxAEUghwaG90b19pZCI0CghDaGF0UmVhZBIRCgl0aHJlYWRfaWQYASABKAkSFQoNbGFzdF9yZWFkX3NlcRgCIAEoBCI4Cg9DaGF0UGFnZVJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJEhIKCmJlZm9yZV9zZXEYAiABKAQikAEKCENoYXRQYWdlEhEKCXRocmVhZF9pZBgBIAEoCRISCgpiZWZvcmVfc2VxGAIgASgEEiQKBWxpbmVzGAMgAygLMhUucG9jaGljYWwudjEuQ2hhdExpbmUSEAoIYXRfc3RhcnQYBCABKAgSJQoGcXVvdGVkGAUgAygLMhUucG9jaGljYWwudjEuQ2hhdExpbmUiQgoRQ2hhdFBob3Rvc1JlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJEgsKA3NlcRgCIAEoBBINCgVhZnRlchgDIAEoCCKXAQoKQ2hhdFBob3RvcxIRCgl0aHJlYWRfaWQYASABKAkSCwoDc2VxGAIgASgEEg0KBWFmdGVyGAMgASgIEisKBnBob3RvcxgEIAMoCzIbLnBvY2hpY2FsLnYxLkNoYXRQaG90b0VudHJ5Eg4KBm9mZnNldBgFIAEoDRINCgV0b3RhbBgGIAEoDRIOCgZjdXJzb3IYByABKAQiawoOQ2hhdFBob3RvRW50cnkSCwoDc2VxGAEgASgEEhEKCWF1dGhvcl9pZBgCIAEoCRISCgpzZW50X2F0X21zGAMgASgDEiUKBXBob3RvGAQgASgLMhYucG9jaGljYWwudjEuQ2hhdFBob3RvKo4BCghEYXlGaWVsZBIZChVEQVlfRklFTERfVU5TUEVDSUZJRUQQABIVChFEQVlfRklFTERfUEFUVEVSThABEhMKD0RBWV9GSUVMRF9TVEFSVBACEhEKDURBWV9GSUVMRF9FTkQQAxISCg5EQVlfRklFTERfTk9URRAEEhQKEERBWV9GSUVMRF9QRU9QTEUQBUJpCg9hcHAucG9jaGljYWwudjFCCVN5bmNQcm90b1ABogIDUFhYqgILUG9jaGljYWwuVjHKAgtQb2NoaWNhbFxWMeICF1BvY2hpY2FsXFYxXEdQQk1ldGFkYXRh6gIMUG9jaGljYWw6OlYxYgZwcm90bzM", [file_pochical_v1_chat, file_pochical_v1_marks]);
+  fileDesc("ChZwb2NoaWNhbC92MS9zeW5jLnByb3RvEgtwb2NoaWNhbC52MSL1BAoLQ2xpZW50RnJhbWUSIwoFaGVsbG8YASABKAsyEi5wb2NoaWNhbC52MS5IZWxsb0gAEiEKBHBpbmcYAiABKAsyES5wb2NoaWNhbC52MS5QaW5nSAASKgoJZGF5X2VkaXRzGAMgASgLMhUucG9jaGljYWwudjEuRGF5RWRpdHNIABIyCg1wYXR0ZXJuX2VkaXRzGAQgASgLMhkucG9jaGljYWwudjEuUGF0dGVybkVkaXRzSAASPQoTcmVwZWF0X29yZGVyc19lZGl0cxgFIAEoCzIeLnBvY2hpY2FsLnYxLlJlcGVhdE9yZGVyc0VkaXRzSAASNAoOY293b3JrZXJfZWRpdHMYBiABKAsyGi5wb2NoaWNhbC52MS5Db3dvcmtlckVkaXRzSAASLAoKY2hhdF9lZGl0cxgHIAEoCzIWLnBvY2hpY2FsLnYxLkNoYXRFZGl0c0gAEjkKEWNoYXRfcGFnZV9yZXF1ZXN0GAggASgLMhwucG9jaGljYWwudjEuQ2hhdFBhZ2VSZXF1ZXN0SAASJQoGdHlwaW5nGAkgASgLMhMucG9jaGljYWwudjEuVHlwaW5nSAASOAoQcHJlZmVyZW5jZV9lZGl0cxgKIAEoCzIcLnBvY2hpY2FsLnYxLlByZWZlcmVuY2VFZGl0c0gAEj0KE2NoYXRfcGhvdG9zX3JlcXVlc3QYCyABKAsyHi5wb2NoaWNhbC52MS5DaGF0UGhvdG9zUmVxdWVzdEgAEjgKDmVudHJ5X2ZpbmlzaGVkGAwgASgLMh4ucG9jaGljYWwudjEuRW50cnlGaW5pc2hlZEVkaXRIAEIGCgRraW5kIlAKEUVudHJ5RmluaXNoZWRFZGl0Eg0KBW9wX2lkGAEgASgJEiwKCGZpbmlzaGVkGAIgASgLMhoucG9jaGljYWwudjEuRW50cnlGaW5pc2hlZCIeCg1FbnRyeUZpbmlzaGVkEg0KBXRvZGF5GAEgASgJIpoDCgtTZXJ2ZXJGcmFtZRInCgd3ZWxjb21lGAEgASgLMhQucG9jaGljYWwudjEuV2VsY29tZUgAEiEKBHBvbmcYAiABKAsyES5wb2NoaWNhbC52MS5Qb25nSAASKQoFZXJyb3IYAyABKAsyGC5wb2NoaWNhbC52MS5TZXJ2ZXJFcnJvckgAEicKB2NoYW5nZXMYBCABKAsyFC5wb2NoaWNhbC52MS5DaGFuZ2VzSAASIwoFYWNrZWQYBSABKAsyEi5wb2NoaWNhbC52MS5BY2tlZEgAEiMKBXJlc2V0GAYgASgLMhIucG9jaGljYWwudjEuUmVzZXRIABIqCgljaGF0X3BhZ2UYByABKAsyFS5wb2NoaWNhbC52MS5DaGF0UGFnZUgAEiUKBnR5cGluZxgIIAEoCzITLnBvY2hpY2FsLnYxLlR5cGluZ0gAEi4KC2NoYXRfcGhvdG9zGAogASgLMhcucG9jaGljYWwudjEuQ2hhdFBob3Rvc0gAQgYKBGtpbmRKBAgJEApSEHN1cHBvcnRfYW5zd2VyZWQiOAoGVHlwaW5nEhEKCXRocmVhZF9pZBgBIAEoCRIPCgd1c2VyX2lkGAIgASgJEgoKAm9uGAMgASgIIjEKBUhlbGxvEhgKEHByb3RvY29sX3ZlcnNpb24YASABKA0SDgoGY3Vyc29yGAIgASgEIiwKB1dlbGNvbWUSDgoGY3Vyc29yGAEgASgEEhEKCXNlcnZlcl9tcxgCIAEoAyIVCgRQaW5nEg0KBW5vbmNlGAEgASgNIhUKBFBvbmcSDQoFbm9uY2UYASABKA0irgEKC1NlcnZlckVycm9yEisKBGNvZGUYASABKA4yHS5wb2NoaWNhbC52MS5TZXJ2ZXJFcnJvci5Db2RlEg8KB21lc3NhZ2UYAiABKAkiYQoEQ29kZRIUChBDT0RFX1VOU1BFQ0lGSUVEEAASGQoVQ09ERV9QUk9UT0NPTF9UT09fT0xEEAESEgoOQ09ERV9CQURfRlJBTUUQAhIUChBDT0RFX0NMT0NLX0FIRUFEEAMiPgoDSGxjEhMKC3BoeXNpY2FsX21zGAEgASgDEg8KB2NvdW50ZXIYAiABKA0SEQoJZGV2aWNlX2lkGAMgASgJInsKCERheVZhbHVlEgwKBGRhdGUYASABKAkSJAoFZmllbGQYAiABKA4yFS5wb2NoaWNhbC52MS5EYXlGaWVsZBISCgV2YWx1ZRgDIAEoCUgAiAEBEh0KA2hsYxgEIAEoCzIQLnBvY2hpY2FsLnYxLkhsY0IICgZfdmFsdWUiLwoIRGF5RWRpdHMSIwoFZWRpdHMYASADKAsyFC5wb2NoaWNhbC52MS5EYXlFZGl0Ij4KB0RheUVkaXQSDQoFb3BfaWQYASABKAkSJAoFdmFsdWUYAiABKAsyFS5wb2NoaWNhbC52MS5EYXlWYWx1ZSJCCgVBY2tlZBIOCgZvcF9pZHMYASADKAkSKQoHcmVmdXNlZBgCIAMoCzIYLnBvY2hpY2FsLnYxLlJlZnVzZWRTZW5kIqEBCgtSZWZ1c2VkU2VuZBINCgVvcF9pZBgBIAEoCRIvCgZyZWFzb24YAiABKA4yHy5wb2NoaWNhbC52MS5SZWZ1c2VkU2VuZC5SZWFzb24iUgoGUmVhc29uEhYKElJFQVNPTl9VTlNQRUNJRklFRBAAEhcKE1JFQVNPTl9ET0VTX05PVF9GSVQQARIXChNSRUFTT05fTk9UX0lOX0dST1VQEAIiLwoHQ2hhbmdlcxIkCgdjaGFuZ2VzGAEgAygLMhMucG9jaGljYWwudjEuQ2hhbmdlIp0ICgZDaGFuZ2USDgoGY3Vyc29yGAEgASgEEiQKA2RheRgCIAEoCzIVLnBvY2hpY2FsLnYxLkRheVZhbHVlSAASLAoHcGF0dGVybhgDIAEoCzIZLnBvY2hpY2FsLnYxLlBhdHRlcm5WYWx1ZUgAEjIKDXBhdHRlcm5fb3JkZXIYBCABKAsyGS5wb2NoaWNhbC52MS5QYXR0ZXJuT3JkZXJIABIsCgptZW1iZXJfZGF5GAUgASgLMhYucG9jaGljYWwudjEuTWVtYmVyRGF5SAASNAoObWVtYmVyX3BhdHRlcm4YBiABKAsyGi5wb2NoaWNhbC52MS5NZW1iZXJQYXR0ZXJuSAASMgoNcmVwZWF0X29yZGVycxgHIAEoCzIZLnBvY2hpY2FsLnYxLlJlcGVhdE9yZGVyc0gAEi4KCGNvd29ya2VyGAggASgLMhoucG9jaGljYWwudjEuQ293b3JrZXJWYWx1ZUgAEjQKDmNvd29ya2VyX29yZGVyGAkgASgLMhoucG9jaGljYWwudjEuQ293b3JrZXJPcmRlckgAEj8KFG1lbWJlcl9yZXBlYXRfb3JkZXJzGAogASgLMh8ucG9jaGljYWwudjEuTWVtYmVyUmVwZWF0T3JkZXJzSAASLQoKbWVtYmVyc2hpcBgLIAEoCzIXLnBvY2hpY2FsLnYxLk1lbWJlcnNoaXBIABIyCg1ncm91cF9wcm9maWxlGAwgASgLMhkucG9jaGljYWwudjEuR3JvdXBQcm9maWxlSAASJQoGbWVtYmVyGA0gASgLMhMucG9jaGljYWwudjEuTWVtYmVySAASKgoJY2hhdF9saW5lGA4gASgLMhUucG9jaGljYWwudjEuQ2hhdExpbmVIABIqCglyZWFkX21hcmsYDyABKAsyFS5wb2NoaWNhbC52MS5SZWFkTWFya0gAEjAKDHVucmVhZF9jb3VudBgQIAEoCzIYLnBvY2hpY2FsLnYxLlVucmVhZENvdW50SAASIwoFYmxvY2sYESABKAsyEi5wb2NoaWNhbC52MS5CbG9ja0gAEioKCWNoYXRfbXV0ZRgSIAEoCzIVLnBvY2hpY2FsLnYxLkNoYXRNdXRlSAASPAoSY2hhdF9ub3RpZmljYXRpb25zGBMgASgLMh4ucG9jaGljYWwudjEuQ2hhdE5vdGlmaWNhdGlvbnNIABInCgdwcm9maWxlGBQgASgLMhQucG9jaGljYWwudjEuUHJvZmlsZUgAEjIKCnByZWZlcmVuY2UYFSABKAsyHC5wb2NoaWNhbC52MS5QcmVmZXJlbmNlVmFsdWVIABI0Cg5lbnRyeV9maW5pc2hlZBgWIAEoCzIaLnBvY2hpY2FsLnYxLkVudHJ5RmluaXNoZWRIAEIGCgRraW5kIlMKB1Byb2ZpbGUSDAoEbmFtZRgBIAEoCRIQCghwaG90b19pZBgCIAEoCRIoCgltYXJrX2xvb2sYAyABKAsyFS5wb2NoaWNhbC52MS5NYXJrTG9vayI+CghDaGF0TXV0ZRIQCghncm91cF9pZBgBIAEoCRIRCgl0aHJlYWRfaWQYAiABKAkSDQoFbXV0ZWQYAyABKAgiZgoRQ2hhdE5vdGlmaWNhdGlvbnMSGwoTbWVudGlvbnNfd2hlbl9tdXRlZBgBIAEoCBIeChFzaGlmdHNfd2hlbl9tdXRlZBgCIAEoCEgAiAEBQhQKEl9zaGlmdHNfd2hlbl9tdXRlZCIkCgVCbG9jaxIPCgd1c2VyX2lkGAEgASgJEgoKAm9uGAIgASgIImMKC1VucmVhZENvdW50EhAKCGdyb3VwX2lkGAEgASgJEhEKCXRocmVhZF9pZBgCIAEoCRINCgVjb3VudBgDIAEoDRIQCghtZW50aW9ucxgEIAEoDRIOCgZzaGlmdHMYBSABKA0igwEKCk1lbWJlcnNoaXASEAoIZ3JvdXBfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIkCgRtYXJrGAYgASgLMhYucG9jaGljYWwudjEuR3JvdXBNYXJrEhQKDGpvaW5lZF9hdF9tcxgEIAEoAxIMCgRsZWZ0GAUgASgISgQIAxAEUgVlbW9qaSJjCgxHcm91cFByb2ZpbGUSDAoEbmFtZRgBIAEoCRIkCgRtYXJrGAMgASgLMhYucG9jaGljYWwudjEuR3JvdXBNYXJrEhIKCmVuZHNfYXRfbXMYBCABKANKBAgCEANSBWVtb2ppItkBCgZNZW1iZXISDwoHdXNlcl9pZBgBIAEoCRIUCgxkaXNwbGF5X25hbWUYAiABKAkSFAoMam9pbmVkX2F0X21zGAMgASgDEgwKBGxlZnQYBCABKAgSDwoHZGVsZXRlZBgFIAEoCBIQCghvd25fbmFtZRgGIAEoCBIQCghwaG90b19pZBgHIAEoCRIRCglvd25fcGhvdG8YCCABKAgSKAoJbWFya19sb29rGAkgASgLMhUucG9jaGljYWwudjEuTWFya0xvb2sSEgoKcmVtb3ZlZF9ieRgKIAEoCSJACglNZW1iZXJEYXkSDwoHdXNlcl9pZBgBIAEoCRIiCgNkYXkYAiABKAsyFS5wb2NoaWNhbC52MS5EYXlWYWx1ZSJMCg1NZW1iZXJQYXR0ZXJuEg8KB3VzZXJfaWQYASABKAkSKgoHcGF0dGVybhgCIAEoCzIZLnBvY2hpY2FsLnYxLlBhdHRlcm5WYWx1ZSLYAQoHUGF0dGVybhIMCgRuYW1lGAEgASgJEg0KBWVtb2ppGAIgASgJEg4KBnN5bWJvbBgDIAEoCRIMCgRpY29uGAQgASgJEg0KBWNvbG9yGAUgASgNEhIKBXN0YXJ0GAYgASgJSACIAQESEAoDZW5kGAcgASgJSAGIAQESFQoNY291bnRzX2FzX29mZhgIIAEoCBIVCghuZXh0X2RheRgJIAEoCUgCiAEBEhAKCGFyY2hpdmVkGAogASgIQggKBl9zdGFydEIGCgRfZW5kQgsKCV9uZXh0X2RheSJxCgxQYXR0ZXJuVmFsdWUSCgoCaWQYASABKAkSKgoHcGF0dGVybhgCIAEoCzIULnBvY2hpY2FsLnYxLlBhdHRlcm5IAIgBARIdCgNobGMYAyABKAsyEC5wb2NoaWNhbC52MS5IbGNCCgoIX3BhdHRlcm4iOgoMUGF0dGVybk9yZGVyEgsKA2lkcxgBIAMoCRIdCgNobGMYAiABKAsyEC5wb2NoaWNhbC52MS5IbGMiNwoMUGF0dGVybkVkaXRzEicKBWVkaXRzGAEgAygLMhgucG9jaGljYWwudjEuUGF0dGVybkVkaXQifgoLUGF0dGVybkVkaXQSDQoFb3BfaWQYASABKAkSLAoHcGF0dGVybhgCIAEoCzIZLnBvY2hpY2FsLnYxLlBhdHRlcm5WYWx1ZUgAEioKBW9yZGVyGAMgASgLMhkucG9jaGljYWwudjEuUGF0dGVybk9yZGVySABCBgoEa2luZCKrAQoLUmVwZWF0T3JkZXISDQoFc3RhcnQYASABKAkSEwoGYW5jaG9yGAIgASgJSACIAQESEAoIc2VxdWVuY2UYAyADKAkSFAoMaG9saWRheXNfb2ZmGAQgASgIEhoKDWhvbGlkYXlfc2hpZnQYBSABKAlIAYgBARIXCg9ob2xpZGF5X2NvdW50cnkYBiABKAlCCQoHX2FuY2hvckIQCg5faG9saWRheV9zaGlmdCJXCgxSZXBlYXRPcmRlcnMSKAoGb3JkZXJzGAEgAygLMhgucG9jaGljYWwudjEuUmVwZWF0T3JkZXISHQoDaGxjGAIgASgLMhAucG9jaGljYWwudjEuSGxjIkEKEVJlcGVhdE9yZGVyc0VkaXRzEiwKBWVkaXRzGAEgAygLMh0ucG9jaGljYWwudjEuUmVwZWF0T3JkZXJzRWRpdCJ0ChBSZXBlYXRPcmRlcnNFZGl0Eg0KBW9wX2lkGAEgASgJEikKBm9yZGVycxgCIAEoCzIZLnBvY2hpY2FsLnYxLlJlcGVhdE9yZGVycxIXCgpjbGVhcl9mcm9tGAMgASgJSACIAQFCDQoLX2NsZWFyX2Zyb20iUAoSTWVtYmVyUmVwZWF0T3JkZXJzEg8KB3VzZXJfaWQYASABKAkSKQoGb3JkZXJzGAIgASgLMhkucG9jaGljYWwudjEuUmVwZWF0T3JkZXJzIlYKDUNvd29ya2VyVmFsdWUSCgoCaWQYASABKAkSEQoEbmFtZRgCIAEoCUgAiAEBEh0KA2hsYxgDIAEoCzIQLnBvY2hpY2FsLnYxLkhsY0IHCgVfbmFtZSI7Cg1Db3dvcmtlck9yZGVyEgsKA2lkcxgBIAMoCRIdCgNobGMYAiABKAsyEC5wb2NoaWNhbC52MS5IbGMiOQoNQ293b3JrZXJFZGl0cxIoCgVlZGl0cxgBIAMoCzIZLnBvY2hpY2FsLnYxLkNvd29ya2VyRWRpdCKCAQoMQ293b3JrZXJFZGl0Eg0KBW9wX2lkGAEgASgJEi4KCGNvd29ya2VyGAIgASgLMhoucG9jaGljYWwudjEuQ293b3JrZXJWYWx1ZUgAEisKBW9yZGVyGAMgASgLMhoucG9jaGljYWwudjEuQ293b3JrZXJPcmRlckgAQgYKBGtpbmQibAoPUHJlZmVyZW5jZVZhbHVlEgsKA2tleRgBIAEoCRIdCgNobGMYAyABKAsyEC5wb2NoaWNhbC52MS5IbGMSFAoHbWVzc2FnZRgEIAEoDEgAiAEBQgoKCF9tZXNzYWdlSgQIAhADUgV2YWx1ZSI9Cg9QcmVmZXJlbmNlRWRpdHMSKgoFZWRpdHMYASADKAsyGy5wb2NoaWNhbC52MS5QcmVmZXJlbmNlRWRpdCJMCg5QcmVmZXJlbmNlRWRpdBINCgVvcF9pZBgBIAEoCRIrCgV2YWx1ZRgCIAEoCzIcLnBvY2hpY2FsLnYxLlByZWZlcmVuY2VWYWx1ZSIHCgVSZXNldCKQAwoIQ2hhdExpbmUSEQoJdGhyZWFkX2lkGAEgASgJEgsKA3NlcRgCIAEoBBIRCglhdXRob3JfaWQYAyABKAkSEgoKc2VudF9hdF9tcxgFIAEoAxINCgVvcF9pZBgIIAEoCRIsCglyZWFjdGlvbnMYCSADKAsyGS5wb2NoaWNhbC52MS5DaGF0UmVhY3Rpb24SFAoMcGlubmVkX29yZGVyGAogASgEEhAKCHJlcGx5X3RvGBIgASgEEikKB2NvbnRlbnQYFiABKAsyGC5wb2NoaWNhbC52MS5DaGF0Q29udGVudEoECAQQBUoECAYQB0oECAcQCEoECAsQDEoECAwQDUoECA0QDkoECA4QD0oECA8QEEoECBAQEUoECBEQEkoECBMQFEoECBQQFUoECBUQFlIEdGV4dFIGZWRpdGVkUgZ1bnNlbnRSBGRheXNSBHBvbGxSBXZvdGVzUgdkZWNpZGVkUgVwaG90b1IFYWxidW1SB3ByZXZpZXdSBmhpZGRlblIGbm90aWNlUgZwaG90b3MinQMKC0NoYXRDb250ZW50EicKBXdvcmRzGAEgASgLMhYucG9jaGljYWwudjEuQ2hhdFdvcmRzSAASKAoGcGhvdG9zGAIgASgLMhYucG9jaGljYWwudjEuQ2hhdEFsYnVtSAASKwoEZGF5cxgDIAEoCzIbLnBvY2hpY2FsLnYxLkNoYXRTaGFyZWREYXlzSAASJQoEcG9sbBgEIAEoCzIVLnBvY2hpY2FsLnYxLkNoYXRQb2xsSAASKQoGbm90aWNlGAUgASgLMhcucG9jaGljYWwudjEuQ2hhdE5vdGljZUgAEiwKBnVuc2VudBgGIAEoCzIaLnBvY2hpY2FsLnYxLkNoYXRUYWtlbkJhY2tIABIpCgZoaWRkZW4YByABKAsyFy5wb2NoaWNhbC52MS5DaGF0SGlkZGVuSAASKwoHc3RpY2tlchgIIAEoCzIYLnBvY2hpY2FsLnYxLkNoYXRTdGlja2VySAASLgoGc2hpZnRzGAkgASgLMhwucG9jaGljYWwudjEuQ2hhdFNoaWZ0Q2hhbmdlSABCBgoEa2luZCI8Cg9DaGF0U2hpZnRDaGFuZ2USKQoEZGF5cxgBIAMoCzIbLnBvY2hpY2FsLnYxLlNoaWZ0Q2hhbmdlRGF5ImkKDlNoaWZ0Q2hhbmdlRGF5EgwKBGRhdGUYASABKAkSJAoGYmVmb3JlGAIgASgLMhQucG9jaGljYWwudjEuUGF0dGVybhIjCgVhZnRlchgDIAEoCzIULnBvY2hpY2FsLnYxLlBhdHRlcm4iVAoJQ2hhdFdvcmRzEgwKBHRleHQYASABKAkSDgoGZWRpdGVkGAIgASgIEikKB3ByZXZpZXcYAyABKAsyGC5wb2NoaWNhbC52MS5MaW5rUHJldmlldyIzCglDaGF0QWxidW0SJgoGcGhvdG9zGAEgAygLMhYucG9jaGljYWwudjEuQ2hhdFBob3RvIh4KDkNoYXRTaGFyZWREYXlzEgwKBGRheXMYASADKAkiUAoIQ2hhdFBvbGwSDAoEZGF5cxgBIAMoCRIlCgV2b3RlcxgCIAMoCzIWLnBvY2hpY2FsLnYxLkNoYXRWb3RlcxIPCgdkZWNpZGVkGAMgASgJIg8KDUNoYXRUYWtlbkJhY2siDAoKQ2hhdEhpZGRlbiLhAgoKQ2hhdE5vdGljZRIqCgRraW5kGAEgASgOMhwucG9jaGljYWwudjEuQ2hhdE5vdGljZS5LaW5kEhIKCnN1YmplY3RfaWQYAiABKAkSDAoEbmFtZRgDIAEoCRIUCgxtYXJrX2NoYW5nZWQYBCABKAgSEgoKZW5kc19hdF9tcxgFIAEoAyLaAQoES2luZBIUChBLSU5EX1VOU1BFQ0lGSUVEEAASDwoLS0lORF9KT0lORUQQARINCglLSU5EX0xFRlQQAhIQCgxLSU5EX1JFTU9WRUQQAxIWChJLSU5EX0lOVklURV9SRU1BREUQBBIYChRLSU5EX1BST0ZJTEVfQ0hBTkdFRBAFEhwKGEtJTkRfUkVNT1ZFRF9CWV9QT0NISUNBTBAGEhAKDEtJTkRfRU5EX1NFVBAHEhQKEEtJTkRfRU5EX0NMRUFSRUQQCBISCg5LSU5EX0VORFNfU09PThAJIkoKCUNoYXRQaG90bxIKCgJpZBgBIAEoCRINCgV3aWR0aBgCIAEoDRIOCgZoZWlnaHQYAyABKA0SEgoKdGh1bWJfaGFzaBgEIAEoDCI4CgtDaGF0U3RpY2tlchIKCgJpZBgBIAEoCRINCgV3aWR0aBgCIAEoDRIOCgZoZWlnaHQYAyABKA0iKgoJQ2hhdFZvdGVzEgsKA2RheRgBIAEoCRIQCgh1c2VyX2lkcxgCIAMoCSIvCgxDaGF0UmVhY3Rpb24SDQoFZW1vamkYASABKAkSEAoIdXNlcl9pZHMYAiADKAkiRQoIUmVhZE1hcmsSDwoHdXNlcl9pZBgBIAEoCRIRCgl0aHJlYWRfaWQYAiABKAkSFQoNbGFzdF9yZWFkX3NlcRgDIAEoBCIxCglDaGF0RWRpdHMSJAoFZWRpdHMYASADKAsyFS5wb2NoaWNhbC52MS5DaGF0RWRpdCKQAwoIQ2hhdEVkaXQSDQoFb3BfaWQYASABKAkSJQoEc2VuZBgCIAEoCzIVLnBvY2hpY2FsLnYxLkNoYXRTZW5kSAASKQoGY2hhbmdlGAMgASgLMhcucG9jaGljYWwudjEuQ2hhdENoYW5nZUgAEikKBnVuc2VuZBgEIAEoCzIXLnBvY2hpY2FsLnYxLkNoYXRVbnNlbmRIABIlCgRyZWFkGAUgASgLMhUucG9jaGljYWwudjEuQ2hhdFJlYWRIABInCgVyZWFjdBgGIAEoCzIWLnBvY2hpY2FsLnYxLkNoYXRSZWFjdEgAEiMKA3BpbhgHIAEoCzIULnBvY2hpY2FsLnYxLkNoYXRQaW5IABIlCgR2b3RlGAggASgLMhUucG9jaGljYWwudjEuQ2hhdFZvdGVIABIpCgZkZWNpZGUYCSABKAsyFy5wb2NoaWNhbC52MS5DaGF0RGVjaWRlSAASKQoGcmVjYWxsGAogASgLMhcucG9jaGljYWwudjEuQ2hhdFJlY2FsbEgAQgYKBGtpbmQiQwoIQ2hhdFZvdGUSEQoJdGhyZWFkX2lkGAEgASgJEgsKA3NlcRgCIAEoBBILCgNkYXkYAyABKAkSCgoCb24YBCABKAgiOQoKQ2hhdERlY2lkZRIRCgl0aHJlYWRfaWQYASABKAkSCwoDc2VxGAIgASgEEgsKA2RheRgDIAEoCSI1CgdDaGF0UGluEhEKCXRocmVhZF9pZBgBIAEoCRILCgNzZXEYAiABKAQSCgoCb24YAyABKAgiRgoJQ2hhdFJlYWN0EhEKCXRocmVhZF9pZBgBIAEoCRILCgNzZXEYAiABKAQSDQoFZW1vamkYAyABKAkSCgoCb24YBCABKAgi4AEKCENoYXRTZW5kEhEKCXRocmVhZF9pZBgBIAEoCRItCgdjb250ZW50GAwgASgLMhwucG9jaGljYWwudjEuQ2hhdFNlbmRDb250ZW50EhAKCHJlcGx5X3RvGAcgASgEEg4KBmRldmljZRgJIAEoCUoECAIQA0oECAMQBEoECAQQBUoECAUQBkoECAYQB0oECAgQCUoECAoQC0oECAsQDFIEdGV4dFIEZGF5c1IEcG9sbFIFcGhvdG9SBWFsYnVtUgdwcmV2aWV3Ug93aXRob3V0X3ByZXZpZXdSBnBob3RvcyL3AQoPQ2hhdFNlbmRDb250ZW50EisKBXdvcmRzGAEgASgLMhoucG9jaGljYWwudjEuQ2hhdFNlbmRXb3Jkc0gAEigKBnBob3RvcxgCIAEoCzIWLnBvY2hpY2FsLnYxLkNoYXRBbGJ1bUgAEisKBGRheXMYAyABKAsyGy5wb2NoaWNhbC52MS5DaGF0U2hhcmVkRGF5c0gAEisKBHBvbGwYBCABKAsyGy5wb2NoaWNhbC52MS5DaGF0U2hhcmVkRGF5c0gAEisKB3N0aWNrZXIYBSABKAsyGC5wb2NoaWNhbC52MS5DaGF0U3RpY2tlckgAQgYKBGtpbmQiYQoNQ2hhdFNlbmRXb3JkcxIMCgR0ZXh0GAEgASgJEikKB3ByZXZpZXcYAiABKAsyGC5wb2NoaWNhbC52MS5MaW5rUHJldmlldxIXCg93aXRob3V0X3ByZXZpZXcYAyABKAgifAoKQ2hhdENoYW5nZRIRCgl0aHJlYWRfaWQYASABKAkSCwoDc2VxGAIgASgEEgwKBHRleHQYAyABKAkSFQoNa2VlcHNfcHJldmlldxgEIAEoCBIpCgdwcmV2aWV3GAUgASgLMhgucG9jaGljYWwudjEuTGlua1ByZXZpZXciLAoKQ2hhdFVuc2VuZBIRCgl0aHJlYWRfaWQYASABKAkSCwoDc2VxGAIgASgEIlYKCkNoYXRSZWNhbGwSEQoJdGhyZWFkX2lkGAEgASgJEhIKCnNlbmRfb3BfaWQYAiABKAkSEQoJcGhvdG9faWRzGAQgAygJSgQIAxAEUghwaG90b19pZCI0CghDaGF0UmVhZBIRCgl0aHJlYWRfaWQYASABKAkSFQoNbGFzdF9yZWFkX3NlcRgCIAEoBCI4Cg9DaGF0UGFnZVJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJEhIKCmJlZm9yZV9zZXEYAiABKAQikAEKCENoYXRQYWdlEhEKCXRocmVhZF9pZBgBIAEoCRISCgpiZWZvcmVfc2VxGAIgASgEEiQKBWxpbmVzGAMgAygLMhUucG9jaGljYWwudjEuQ2hhdExpbmUSEAoIYXRfc3RhcnQYBCABKAgSJQoGcXVvdGVkGAUgAygLMhUucG9jaGljYWwudjEuQ2hhdExpbmUiQgoRQ2hhdFBob3Rvc1JlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJEgsKA3NlcRgCIAEoBBINCgVhZnRlchgDIAEoCCKXAQoKQ2hhdFBob3RvcxIRCgl0aHJlYWRfaWQYASABKAkSCwoDc2VxGAIgASgEEg0KBWFmdGVyGAMgASgIEisKBnBob3RvcxgEIAMoCzIbLnBvY2hpY2FsLnYxLkNoYXRQaG90b0VudHJ5Eg4KBm9mZnNldBgFIAEoDRINCgV0b3RhbBgGIAEoDRIOCgZjdXJzb3IYByABKAQiawoOQ2hhdFBob3RvRW50cnkSCwoDc2VxGAEgASgEEhEKCWF1dGhvcl9pZBgCIAEoCRISCgpzZW50X2F0X21zGAMgASgDEiUKBXBob3RvGAQgASgLMhYucG9jaGljYWwudjEuQ2hhdFBob3RvKo4BCghEYXlGaWVsZBIZChVEQVlfRklFTERfVU5TUEVDSUZJRUQQABIVChFEQVlfRklFTERfUEFUVEVSThABEhMKD0RBWV9GSUVMRF9TVEFSVBACEhEKDURBWV9GSUVMRF9FTkQQAxISCg5EQVlfRklFTERfTk9URRAEEhQKEERBWV9GSUVMRF9QRU9QTEUQBUJpCg9hcHAucG9jaGljYWwudjFCCVN5bmNQcm90b1ABogIDUFhYqgILUG9jaGljYWwuVjHKAgtQb2NoaWNhbFxWMeICF1BvY2hpY2FsXFYxXEdQQk1ldGFkYXRh6gIMUG9jaGljYWw6OlYxYgZwcm90bzM", [file_pochical_v1_chat, file_pochical_v1_marks]);
 
 /**
  * Every binary WebSocket message from a client is one ClientFrame.
@@ -112,6 +112,16 @@ export type ClientFrame = Message<"pochical.v1.ClientFrame"> & {
      */
     value: ChatPhotosRequest;
     case: "chatPhotosRequest";
+  } | {
+    /**
+     * The owner finished entering their days, after the day edits before
+     * it in the same outbox (spec/chat.md, Shifts changed); User DO socket
+     * only.
+     *
+     * @generated from field: pochical.v1.EntryFinishedEdit entry_finished = 12;
+     */
+    value: EntryFinishedEdit;
+    case: "entryFinished";
   } | { case: undefined; value?: undefined };
 };
 
@@ -121,6 +131,58 @@ export type ClientFrame = Message<"pochical.v1.ClientFrame"> & {
  */
 export const ClientFrameSchema: GenMessage<ClientFrame> = /*@__PURE__*/
   messageDesc(file_pochical_v1_sync, 0);
+
+/**
+ * The owner finished entering their days: ポチポチ入力 closed (完了), a
+ * day's sheet closed, or another change of their days saved.
+ *
+ * @generated from message pochical.v1.EntryFinishedEdit
+ */
+export type EntryFinishedEdit = Message<"pochical.v1.EntryFinishedEdit"> & {
+  /**
+   * Unique per finish, so its acknowledgement finds it in the outbox.
+   *
+   * @generated from field: string op_id = 1;
+   */
+  opId: string;
+
+  /**
+   * @generated from field: pochical.v1.EntryFinished finished = 2;
+   */
+  finished?: EntryFinished | undefined;
+};
+
+/**
+ * Describes the message pochical.v1.EntryFinishedEdit.
+ * Use `create(EntryFinishedEditSchema)` to create a new message.
+ */
+export const EntryFinishedEditSchema: GenMessage<EntryFinishedEdit> = /*@__PURE__*/
+  messageDesc(file_pochical_v1_sync, 1);
+
+/**
+ * A finish of entering, as the User DO keeps it in its log and pushes it
+ * to the user's groups after the days before it (spec/sync-protocol.md,
+ * Group projection). The user's own devices hear of it on the User DO
+ * socket and do nothing with it.
+ *
+ * @generated from message pochical.v1.EntryFinished
+ */
+export type EntryFinished = Message<"pochical.v1.EntryFinished"> & {
+  /**
+   * The user's today as their device's clock had it, "YYYY-MM-DD": days
+   * before it are not said.
+   *
+   * @generated from field: string today = 1;
+   */
+  today: string;
+};
+
+/**
+ * Describes the message pochical.v1.EntryFinished.
+ * Use `create(EntryFinishedSchema)` to create a new message.
+ */
+export const EntryFinishedSchema: GenMessage<EntryFinished> = /*@__PURE__*/
+  messageDesc(file_pochical_v1_sync, 2);
 
 /**
  * Every binary WebSocket message from the server is one ServerFrame.
@@ -209,7 +271,7 @@ export type ServerFrame = Message<"pochical.v1.ServerFrame"> & {
  * Use `create(ServerFrameSchema)` to create a new message.
  */
 export const ServerFrameSchema: GenMessage<ServerFrame> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 1);
+  messageDesc(file_pochical_v1_sync, 3);
 
 /**
  * Someone writing in a chat, or no longer (spec/sync-protocol.md,
@@ -244,7 +306,7 @@ export type Typing = Message<"pochical.v1.Typing"> & {
  * Use `create(TypingSchema)` to create a new message.
  */
 export const TypingSchema: GenMessage<Typing> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 2);
+  messageDesc(file_pochical_v1_sync, 4);
 
 /**
  * First frame a client sends after the socket opens.
@@ -270,7 +332,7 @@ export type Hello = Message<"pochical.v1.Hello"> & {
  * Use `create(HelloSchema)` to create a new message.
  */
 export const HelloSchema: GenMessage<Hello> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 3);
+  messageDesc(file_pochical_v1_sync, 5);
 
 /**
  * Reply to Hello once the server accepts the protocol version. Every
@@ -300,7 +362,7 @@ export type Welcome = Message<"pochical.v1.Welcome"> & {
  * Use `create(WelcomeSchema)` to create a new message.
  */
 export const WelcomeSchema: GenMessage<Welcome> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 4);
+  messageDesc(file_pochical_v1_sync, 6);
 
 /**
  * @generated from message pochical.v1.Ping
@@ -317,7 +379,7 @@ export type Ping = Message<"pochical.v1.Ping"> & {
  * Use `create(PingSchema)` to create a new message.
  */
 export const PingSchema: GenMessage<Ping> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 5);
+  messageDesc(file_pochical_v1_sync, 7);
 
 /**
  * @generated from message pochical.v1.Pong
@@ -334,7 +396,7 @@ export type Pong = Message<"pochical.v1.Pong"> & {
  * Use `create(PongSchema)` to create a new message.
  */
 export const PongSchema: GenMessage<Pong> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 6);
+  messageDesc(file_pochical_v1_sync, 8);
 
 /**
  * @generated from message pochical.v1.ServerError
@@ -356,7 +418,7 @@ export type ServerError = Message<"pochical.v1.ServerError"> & {
  * Use `create(ServerErrorSchema)` to create a new message.
  */
 export const ServerErrorSchema: GenMessage<ServerError> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 7);
+  messageDesc(file_pochical_v1_sync, 9);
 
 /**
  * @generated from enum pochical.v1.ServerError.Code
@@ -397,7 +459,7 @@ export enum ServerError_Code {
  * Describes the enum pochical.v1.ServerError.Code.
  */
 export const ServerError_CodeSchema: GenEnum<ServerError_Code> = /*@__PURE__*/
-  enumDesc(file_pochical_v1_sync, 7, 0);
+  enumDesc(file_pochical_v1_sync, 9, 0);
 
 /**
  * A point on a hybrid logical clock: compared by physical_ms, then
@@ -429,7 +491,7 @@ export type Hlc = Message<"pochical.v1.Hlc"> & {
  * Use `create(HlcSchema)` to create a new message.
  */
 export const HlcSchema: GenMessage<Hlc> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 8);
+  messageDesc(file_pochical_v1_sync, 10);
 
 /**
  * One field of one day, as a device set it or as the server holds it.
@@ -470,7 +532,7 @@ export type DayValue = Message<"pochical.v1.DayValue"> & {
  * Use `create(DayValueSchema)` to create a new message.
  */
 export const DayValueSchema: GenMessage<DayValue> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 9);
+  messageDesc(file_pochical_v1_sync, 11);
 
 /**
  * Edits from the owner's outbox, in the order they were made.
@@ -489,7 +551,7 @@ export type DayEdits = Message<"pochical.v1.DayEdits"> & {
  * Use `create(DayEditsSchema)` to create a new message.
  */
 export const DayEditsSchema: GenMessage<DayEdits> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 10);
+  messageDesc(file_pochical_v1_sync, 12);
 
 /**
  * @generated from message pochical.v1.DayEdit
@@ -513,7 +575,7 @@ export type DayEdit = Message<"pochical.v1.DayEdit"> & {
  * Use `create(DayEditSchema)` to create a new message.
  */
 export const DayEditSchema: GenMessage<DayEdit> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 11);
+  messageDesc(file_pochical_v1_sync, 13);
 
 /**
  * @generated from message pochical.v1.Acked
@@ -543,7 +605,7 @@ export type Acked = Message<"pochical.v1.Acked"> & {
  * Use `create(AckedSchema)` to create a new message.
  */
 export const AckedSchema: GenMessage<Acked> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 12);
+  messageDesc(file_pochical_v1_sync, 14);
 
 /**
  * @generated from message pochical.v1.RefusedSend
@@ -565,7 +627,7 @@ export type RefusedSend = Message<"pochical.v1.RefusedSend"> & {
  * Use `create(RefusedSendSchema)` to create a new message.
  */
 export const RefusedSendSchema: GenMessage<RefusedSend> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 13);
+  messageDesc(file_pochical_v1_sync, 15);
 
 /**
  * @generated from enum pochical.v1.RefusedSend.Reason
@@ -598,7 +660,7 @@ export enum RefusedSend_Reason {
  * Describes the enum pochical.v1.RefusedSend.Reason.
  */
 export const RefusedSend_ReasonSchema: GenEnum<RefusedSend_Reason> = /*@__PURE__*/
-  enumDesc(file_pochical_v1_sync, 13, 0);
+  enumDesc(file_pochical_v1_sync, 15, 0);
 
 /**
  * @generated from message pochical.v1.Changes
@@ -615,7 +677,7 @@ export type Changes = Message<"pochical.v1.Changes"> & {
  * Use `create(ChangesSchema)` to create a new message.
  */
 export const ChangesSchema: GenMessage<Changes> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 14);
+  messageDesc(file_pochical_v1_sync, 16);
 
 /**
  * A value as the DO now holds it, at the cursor it got when it last
@@ -783,6 +845,16 @@ export type Change = Message<"pochical.v1.Change"> & {
      */
     value: PreferenceValue;
     case: "preference";
+  } | {
+    /**
+     * The user finished entering their days (spec/chat.md, Shifts
+     * changed): in the User DO's log, and pushed to their groups after the
+     * days before it.
+     *
+     * @generated from field: pochical.v1.EntryFinished entry_finished = 22;
+     */
+    value: EntryFinished;
+    case: "entryFinished";
   } | { case: undefined; value?: undefined };
 };
 
@@ -791,7 +863,7 @@ export type Change = Message<"pochical.v1.Change"> & {
  * Use `create(ChangeSchema)` to create a new message.
  */
 export const ChangeSchema: GenMessage<Change> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 15);
+  messageDesc(file_pochical_v1_sync, 17);
 
 /**
  * The user's usual name (いつもの名前), kept with the account: each group
@@ -831,7 +903,7 @@ export type Profile = Message<"pochical.v1.Profile"> & {
  * Use `create(ProfileSchema)` to create a new message.
  */
 export const ProfileSchema: GenMessage<Profile> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 16);
+  messageDesc(file_pochical_v1_sync, 18);
 
 /**
  * A chat whose notifications the user turned off, or back on: one value
@@ -863,11 +935,11 @@ export type ChatMute = Message<"pochical.v1.ChatMute"> & {
  * Use `create(ChatMuteSchema)` to create a new message.
  */
 export const ChatMuteSchema: GenMessage<ChatMute> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 17);
+  messageDesc(file_pochical_v1_sync, 19);
 
 /**
  * The user's chat notification settings for the whole account. Before
- * the user sets them, none is sent, and mentions notify.
+ * the user sets them, none is sent, and mentions and shifts changed notify.
  *
  * @generated from message pochical.v1.ChatNotifications
  */
@@ -879,6 +951,15 @@ export type ChatNotifications = Message<"pochical.v1.ChatNotifications"> & {
    * @generated from field: bool mentions_when_muted = 1;
    */
   mentionsWhenMuted: boolean;
+
+  /**
+   * シフトの変更はいつも通知: a member's shifts changed notify, and count,
+   * in a chat turned off (spec/chat.md, Shifts changed). Unset is on, as
+   * before the user sets it.
+   *
+   * @generated from field: optional bool shifts_when_muted = 2;
+   */
+  shiftsWhenMuted?: boolean | undefined;
 };
 
 /**
@@ -886,7 +967,7 @@ export type ChatNotifications = Message<"pochical.v1.ChatNotifications"> & {
  * Use `create(ChatNotificationsSchema)` to create a new message.
  */
 export const ChatNotificationsSchema: GenMessage<ChatNotifications> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 18);
+  messageDesc(file_pochical_v1_sync, 20);
 
 /**
  * Someone the user has blocked, in every group they share: one value per
@@ -913,7 +994,7 @@ export type Block = Message<"pochical.v1.Block"> & {
  * Use `create(BlockSchema)` to create a new message.
  */
 export const BlockSchema: GenMessage<Block> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 19);
+  messageDesc(file_pochical_v1_sync, 21);
 
 /**
  * How many lines of a group's chat the user has not read: others' lines
@@ -944,6 +1025,15 @@ export type UnreadCount = Message<"pochical.v1.UnreadCount"> & {
    * @generated from field: uint32 mentions = 4;
    */
   mentions: number;
+
+  /**
+   * How many of them are members' shifts changed: what counts, and
+   * notifies, in a chat turned off while シフトの変更はいつも通知 is on
+   * (spec/chat.md, Shifts changed).
+   *
+   * @generated from field: uint32 shifts = 5;
+   */
+  shifts: number;
 };
 
 /**
@@ -951,7 +1041,7 @@ export type UnreadCount = Message<"pochical.v1.UnreadCount"> & {
  * Use `create(UnreadCountSchema)` to create a new message.
  */
 export const UnreadCountSchema: GenMessage<UnreadCount> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 20);
+  messageDesc(file_pochical_v1_sync, 22);
 
 /**
  * A group the user is in, with its name and mark as their User DO last
@@ -998,7 +1088,7 @@ export type Membership = Message<"pochical.v1.Membership"> & {
  * Use `create(MembershipSchema)` to create a new message.
  */
 export const MembershipSchema: GenMessage<Membership> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 21);
+  messageDesc(file_pochical_v1_sync, 23);
 
 /**
  * The group's name, mark and end, as its members see them: one value.
@@ -1034,7 +1124,7 @@ export type GroupProfile = Message<"pochical.v1.GroupProfile"> & {
  * Use `create(GroupProfileSchema)` to create a new message.
  */
 export const GroupProfileSchema: GenMessage<GroupProfile> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 22);
+  messageDesc(file_pochical_v1_sync, 24);
 
 /**
  * Someone in the group, as they appear in it.
@@ -1124,7 +1214,7 @@ export type Member = Message<"pochical.v1.Member"> & {
  * Use `create(MemberSchema)` to create a new message.
  */
 export const MemberSchema: GenMessage<Member> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 23);
+  messageDesc(file_pochical_v1_sync, 25);
 
 /**
  * One field of a member's day, as the group sees it: pattern and times,
@@ -1149,7 +1239,7 @@ export type MemberDay = Message<"pochical.v1.MemberDay"> & {
  * Use `create(MemberDaySchema)` to create a new message.
  */
 export const MemberDaySchema: GenMessage<MemberDay> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 24);
+  messageDesc(file_pochical_v1_sync, 26);
 
 /**
  * One of a member's patterns, so the group can draw their marks.
@@ -1173,7 +1263,7 @@ export type MemberPattern = Message<"pochical.v1.MemberPattern"> & {
  * Use `create(MemberPatternSchema)` to create a new message.
  */
 export const MemberPatternSchema: GenMessage<MemberPattern> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 25);
+  messageDesc(file_pochical_v1_sync, 27);
 
 /**
  * A shift pattern, as spec/shift-patterns.md has it.
@@ -1254,7 +1344,7 @@ export type Pattern = Message<"pochical.v1.Pattern"> & {
  * Use `create(PatternSchema)` to create a new message.
  */
 export const PatternSchema: GenMessage<Pattern> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 26);
+  messageDesc(file_pochical_v1_sync, 28);
 
 /**
  * One of the owner's patterns as a device set it, whole: each is one
@@ -1286,7 +1376,7 @@ export type PatternValue = Message<"pochical.v1.PatternValue"> & {
  * Use `create(PatternValueSchema)` to create a new message.
  */
 export const PatternValueSchema: GenMessage<PatternValue> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 27);
+  messageDesc(file_pochical_v1_sync, 29);
 
 /**
  * The order the owner's patterns are shown in, ポチポチ入力's buttons: one
@@ -1311,7 +1401,7 @@ export type PatternOrder = Message<"pochical.v1.PatternOrder"> & {
  * Use `create(PatternOrderSchema)` to create a new message.
  */
 export const PatternOrderSchema: GenMessage<PatternOrder> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 28);
+  messageDesc(file_pochical_v1_sync, 30);
 
 /**
  * @generated from message pochical.v1.PatternEdits
@@ -1328,7 +1418,7 @@ export type PatternEdits = Message<"pochical.v1.PatternEdits"> & {
  * Use `create(PatternEditsSchema)` to create a new message.
  */
 export const PatternEditsSchema: GenMessage<PatternEdits> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 29);
+  messageDesc(file_pochical_v1_sync, 31);
 
 /**
  * @generated from message pochical.v1.PatternEdit
@@ -1364,7 +1454,7 @@ export type PatternEdit = Message<"pochical.v1.PatternEdit"> & {
  * Use `create(PatternEditSchema)` to create a new message.
  */
 export const PatternEditSchema: GenMessage<PatternEdit> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 30);
+  messageDesc(file_pochical_v1_sync, 32);
 
 /**
  * A repeating order of the owner's patterns (spec/shift-patterns.md,
@@ -1426,7 +1516,7 @@ export type RepeatOrder = Message<"pochical.v1.RepeatOrder"> & {
  * Use `create(RepeatOrderSchema)` to create a new message.
  */
 export const RepeatOrderSchema: GenMessage<RepeatOrder> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 31);
+  messageDesc(file_pochical_v1_sync, 33);
 
 /**
  * The owner's repeating orders as one last-writer-wins value: a timeline,
@@ -1451,7 +1541,7 @@ export type RepeatOrders = Message<"pochical.v1.RepeatOrders"> & {
  * Use `create(RepeatOrdersSchema)` to create a new message.
  */
 export const RepeatOrdersSchema: GenMessage<RepeatOrders> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 32);
+  messageDesc(file_pochical_v1_sync, 34);
 
 /**
  * @generated from message pochical.v1.RepeatOrdersEdits
@@ -1468,7 +1558,7 @@ export type RepeatOrdersEdits = Message<"pochical.v1.RepeatOrdersEdits"> & {
  * Use `create(RepeatOrdersEditsSchema)` to create a new message.
  */
 export const RepeatOrdersEditsSchema: GenMessage<RepeatOrdersEdits> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 33);
+  messageDesc(file_pochical_v1_sync, 35);
 
 /**
  * Starting an order, or correcting the one in use (spec/sync-protocol.md,
@@ -1504,7 +1594,7 @@ export type RepeatOrdersEdit = Message<"pochical.v1.RepeatOrdersEdit"> & {
  * Use `create(RepeatOrdersEditSchema)` to create a new message.
  */
 export const RepeatOrdersEditSchema: GenMessage<RepeatOrdersEdit> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 34);
+  messageDesc(file_pochical_v1_sync, 36);
 
 /**
  * A member's repeating orders, as the group sees them.
@@ -1528,7 +1618,7 @@ export type MemberRepeatOrders = Message<"pochical.v1.MemberRepeatOrders"> & {
  * Use `create(MemberRepeatOrdersSchema)` to create a new message.
  */
 export const MemberRepeatOrdersSchema: GenMessage<MemberRepeatOrders> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 35);
+  messageDesc(file_pochical_v1_sync, 37);
 
 /**
  * One of the owner's coworkers, the people they note on a day: a name
@@ -1560,7 +1650,7 @@ export type CoworkerValue = Message<"pochical.v1.CoworkerValue"> & {
  * Use `create(CoworkerValueSchema)` to create a new message.
  */
 export const CoworkerValueSchema: GenMessage<CoworkerValue> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 36);
+  messageDesc(file_pochical_v1_sync, 38);
 
 /**
  * The order the owner's coworkers are listed in: one last-writer-wins
@@ -1585,7 +1675,7 @@ export type CoworkerOrder = Message<"pochical.v1.CoworkerOrder"> & {
  * Use `create(CoworkerOrderSchema)` to create a new message.
  */
 export const CoworkerOrderSchema: GenMessage<CoworkerOrder> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 37);
+  messageDesc(file_pochical_v1_sync, 39);
 
 /**
  * @generated from message pochical.v1.CoworkerEdits
@@ -1602,7 +1692,7 @@ export type CoworkerEdits = Message<"pochical.v1.CoworkerEdits"> & {
  * Use `create(CoworkerEditsSchema)` to create a new message.
  */
 export const CoworkerEditsSchema: GenMessage<CoworkerEdits> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 38);
+  messageDesc(file_pochical_v1_sync, 40);
 
 /**
  * @generated from message pochical.v1.CoworkerEdit
@@ -1638,7 +1728,7 @@ export type CoworkerEdit = Message<"pochical.v1.CoworkerEdit"> & {
  * Use `create(CoworkerEditSchema)` to create a new message.
  */
 export const CoworkerEditSchema: GenMessage<CoworkerEdit> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 39);
+  messageDesc(file_pochical_v1_sync, 41);
 
 /**
  * One of the owner's preferences, how they like their screens: one
@@ -1676,7 +1766,7 @@ export type PreferenceValue = Message<"pochical.v1.PreferenceValue"> & {
  * Use `create(PreferenceValueSchema)` to create a new message.
  */
 export const PreferenceValueSchema: GenMessage<PreferenceValue> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 40);
+  messageDesc(file_pochical_v1_sync, 42);
 
 /**
  * @generated from message pochical.v1.PreferenceEdits
@@ -1693,7 +1783,7 @@ export type PreferenceEdits = Message<"pochical.v1.PreferenceEdits"> & {
  * Use `create(PreferenceEditsSchema)` to create a new message.
  */
 export const PreferenceEditsSchema: GenMessage<PreferenceEdits> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 41);
+  messageDesc(file_pochical_v1_sync, 43);
 
 /**
  * @generated from message pochical.v1.PreferenceEdit
@@ -1717,7 +1807,7 @@ export type PreferenceEdit = Message<"pochical.v1.PreferenceEdit"> & {
  * Use `create(PreferenceEditSchema)` to create a new message.
  */
 export const PreferenceEditSchema: GenMessage<PreferenceEdit> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 42);
+  messageDesc(file_pochical_v1_sync, 44);
 
 /**
  * @generated from message pochical.v1.Reset
@@ -1730,7 +1820,7 @@ export type Reset = Message<"pochical.v1.Reset"> & {
  * Use `create(ResetSchema)` to create a new message.
  */
 export const ResetSchema: GenMessage<Reset> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 43);
+  messageDesc(file_pochical_v1_sync, 45);
 
 /**
  * A line of a chat as the group holds it, at the cursor it got when it was
@@ -1815,7 +1905,7 @@ export type ChatLine = Message<"pochical.v1.ChatLine"> & {
  * Use `create(ChatLineSchema)` to create a new message.
  */
 export const ChatLineSchema: GenMessage<ChatLine> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 44);
+  messageDesc(file_pochical_v1_sync, 46);
 
 /**
  * What a chat line is (spec/chat.md, What a line is): one thing to the
@@ -1898,6 +1988,16 @@ export type ChatContent = Message<"pochical.v1.ChatContent"> & {
      */
     value: ChatSticker;
     case: "sticker";
+  } | {
+    /**
+     * A member's days as they changed in one go, which the Group DO writes
+     * as theirs once they finish entering (spec/chat.md, Shifts changed);
+     * 全体チャット only. No member sends one.
+     *
+     * @generated from field: pochical.v1.ChatShiftChange shifts = 9;
+     */
+    value: ChatShiftChange;
+    case: "shifts";
   } | { case: undefined; value?: undefined };
 };
 
@@ -1906,7 +2006,61 @@ export type ChatContent = Message<"pochical.v1.ChatContent"> & {
  * Use `create(ChatContentSchema)` to create a new message.
  */
 export const ChatContentSchema: GenMessage<ChatContent> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 45);
+  messageDesc(file_pochical_v1_sync, 47);
+
+/**
+ * What a member entered in one go: each day whose pattern differs from
+ * before they started, in date order.
+ *
+ * @generated from message pochical.v1.ChatShiftChange
+ */
+export type ChatShiftChange = Message<"pochical.v1.ChatShiftChange"> & {
+  /**
+   * @generated from field: repeated pochical.v1.ShiftChangeDay days = 1;
+   */
+  days: ShiftChangeDay[];
+};
+
+/**
+ * Describes the message pochical.v1.ChatShiftChange.
+ * Use `create(ChatShiftChangeSchema)` to create a new message.
+ */
+export const ChatShiftChangeSchema: GenMessage<ChatShiftChange> = /*@__PURE__*/
+  messageDesc(file_pochical_v1_sync, 48);
+
+/**
+ * @generated from message pochical.v1.ShiftChangeDay
+ */
+export type ShiftChangeDay = Message<"pochical.v1.ShiftChangeDay"> & {
+  /**
+   * "YYYY-MM-DD".
+   *
+   * @generated from field: string date = 1;
+   */
+  date: string;
+
+  /**
+   * The day's pattern as it showed, its own or its order's: before, as it
+   * was when the member began entering; after, as it was when the line was
+   * written. So a pattern renamed or deleted since leaves the line as it
+   * was said. Unset for a day with no shift.
+   *
+   * @generated from field: pochical.v1.Pattern before = 2;
+   */
+  before?: Pattern | undefined;
+
+  /**
+   * @generated from field: pochical.v1.Pattern after = 3;
+   */
+  after?: Pattern | undefined;
+};
+
+/**
+ * Describes the message pochical.v1.ShiftChangeDay.
+ * Use `create(ShiftChangeDaySchema)` to create a new message.
+ */
+export const ShiftChangeDaySchema: GenMessage<ShiftChangeDay> = /*@__PURE__*/
+  messageDesc(file_pochical_v1_sync, 49);
 
 /**
  * @generated from message pochical.v1.ChatWords
@@ -1939,7 +2093,7 @@ export type ChatWords = Message<"pochical.v1.ChatWords"> & {
  * Use `create(ChatWordsSchema)` to create a new message.
  */
 export const ChatWordsSchema: GenMessage<ChatWords> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 46);
+  messageDesc(file_pochical_v1_sync, 50);
 
 /**
  * @generated from message pochical.v1.ChatAlbum
@@ -1958,7 +2112,7 @@ export type ChatAlbum = Message<"pochical.v1.ChatAlbum"> & {
  * Use `create(ChatAlbumSchema)` to create a new message.
  */
 export const ChatAlbumSchema: GenMessage<ChatAlbum> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 47);
+  messageDesc(file_pochical_v1_sync, 51);
 
 /**
  * @generated from message pochical.v1.ChatSharedDays
@@ -1978,7 +2132,7 @@ export type ChatSharedDays = Message<"pochical.v1.ChatSharedDays"> & {
  * Use `create(ChatSharedDaysSchema)` to create a new message.
  */
 export const ChatSharedDaysSchema: GenMessage<ChatSharedDays> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 48);
+  messageDesc(file_pochical_v1_sync, 52);
 
 /**
  * @generated from message pochical.v1.ChatPoll
@@ -2011,7 +2165,7 @@ export type ChatPoll = Message<"pochical.v1.ChatPoll"> & {
  * Use `create(ChatPollSchema)` to create a new message.
  */
 export const ChatPollSchema: GenMessage<ChatPoll> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 49);
+  messageDesc(file_pochical_v1_sync, 53);
 
 /**
  * @generated from message pochical.v1.ChatTakenBack
@@ -2024,7 +2178,7 @@ export type ChatTakenBack = Message<"pochical.v1.ChatTakenBack"> & {
  * Use `create(ChatTakenBackSchema)` to create a new message.
  */
 export const ChatTakenBackSchema: GenMessage<ChatTakenBack> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 50);
+  messageDesc(file_pochical_v1_sync, 54);
 
 /**
  * @generated from message pochical.v1.ChatHidden
@@ -2037,7 +2191,7 @@ export type ChatHidden = Message<"pochical.v1.ChatHidden"> & {
  * Use `create(ChatHiddenSchema)` to create a new message.
  */
 export const ChatHiddenSchema: GenMessage<ChatHidden> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 51);
+  messageDesc(file_pochical_v1_sync, 55);
 
 /**
  * What a notice line says happened to the group, its names worded by
@@ -2087,7 +2241,7 @@ export type ChatNotice = Message<"pochical.v1.ChatNotice"> & {
  * Use `create(ChatNoticeSchema)` to create a new message.
  */
 export const ChatNoticeSchema: GenMessage<ChatNotice> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 52);
+  messageDesc(file_pochical_v1_sync, 56);
 
 /**
  * @generated from enum pochical.v1.ChatNotice.Kind
@@ -2171,7 +2325,7 @@ export enum ChatNotice_Kind {
  * Describes the enum pochical.v1.ChatNotice.Kind.
  */
 export const ChatNotice_KindSchema: GenEnum<ChatNotice_Kind> = /*@__PURE__*/
-  enumDesc(file_pochical_v1_sync, 52, 0);
+  enumDesc(file_pochical_v1_sync, 56, 0);
 
 /**
  * A photo in a chat (spec/chat.md, Photos): uploaded by its sender to the
@@ -2213,7 +2367,7 @@ export type ChatPhoto = Message<"pochical.v1.ChatPhoto"> & {
  * Use `create(ChatPhotoSchema)` to create a new message.
  */
 export const ChatPhotoSchema: GenMessage<ChatPhoto> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 53);
+  messageDesc(file_pochical_v1_sync, 57);
 
 /**
  * A sticker in a chat (spec/chat.md, Stickers): uploaded by its sender
@@ -2246,7 +2400,7 @@ export type ChatSticker = Message<"pochical.v1.ChatSticker"> & {
  * Use `create(ChatStickerSchema)` to create a new message.
  */
 export const ChatStickerSchema: GenMessage<ChatSticker> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 54);
+  messageDesc(file_pochical_v1_sync, 58);
 
 /**
  * Who can come on one of a poll's days.
@@ -2270,7 +2424,7 @@ export type ChatVotes = Message<"pochical.v1.ChatVotes"> & {
  * Use `create(ChatVotesSchema)` to create a new message.
  */
 export const ChatVotesSchema: GenMessage<ChatVotes> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 55);
+  messageDesc(file_pochical_v1_sync, 59);
 
 /**
  * One emoji on a line and the members who chose it.
@@ -2296,7 +2450,7 @@ export type ChatReaction = Message<"pochical.v1.ChatReaction"> & {
  * Use `create(ChatReactionSchema)` to create a new message.
  */
 export const ChatReactionSchema: GenMessage<ChatReaction> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 56);
+  messageDesc(file_pochical_v1_sync, 60);
 
 /**
  * How far a member has read a chat: every line up to last_read_seq.
@@ -2325,7 +2479,7 @@ export type ReadMark = Message<"pochical.v1.ReadMark"> & {
  * Use `create(ReadMarkSchema)` to create a new message.
  */
 export const ReadMarkSchema: GenMessage<ReadMark> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 57);
+  messageDesc(file_pochical_v1_sync, 61);
 
 /**
  * @generated from message pochical.v1.ChatEdits
@@ -2342,7 +2496,7 @@ export type ChatEdits = Message<"pochical.v1.ChatEdits"> & {
  * Use `create(ChatEditsSchema)` to create a new message.
  */
 export const ChatEditsSchema: GenMessage<ChatEdits> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 58);
+  messageDesc(file_pochical_v1_sync, 62);
 
 /**
  * One of a member's edits of a chat, which the group takes in the order it
@@ -2424,7 +2578,7 @@ export type ChatEdit = Message<"pochical.v1.ChatEdit"> & {
  * Use `create(ChatEditSchema)` to create a new message.
  */
 export const ChatEditSchema: GenMessage<ChatEdit> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 59);
+  messageDesc(file_pochical_v1_sync, 63);
 
 /**
  * The member can come on one of a poll's days (行ける), or takes it
@@ -2460,7 +2614,7 @@ export type ChatVote = Message<"pochical.v1.ChatVote"> & {
  * Use `create(ChatVoteSchema)` to create a new message.
  */
 export const ChatVoteSchema: GenMessage<ChatVote> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 60);
+  messageDesc(file_pochical_v1_sync, 64);
 
 /**
  * A poll settled on one of its days (日にちを決める, 決め直す), by its
@@ -2490,7 +2644,7 @@ export type ChatDecide = Message<"pochical.v1.ChatDecide"> & {
  * Use `create(ChatDecideSchema)` to create a new message.
  */
 export const ChatDecideSchema: GenMessage<ChatDecide> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 61);
+  messageDesc(file_pochical_v1_sync, 65);
 
 /**
  * A line pinned for everyone in the chat, or its pin taken off, by any
@@ -2523,7 +2677,7 @@ export type ChatPin = Message<"pochical.v1.ChatPin"> & {
  * Use `create(ChatPinSchema)` to create a new message.
  */
 export const ChatPinSchema: GenMessage<ChatPin> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 62);
+  messageDesc(file_pochical_v1_sync, 66);
 
 /**
  * The member's reaction on a line, put on or taken off: anyone's line but
@@ -2560,7 +2714,7 @@ export type ChatReact = Message<"pochical.v1.ChatReact"> & {
  * Use `create(ChatReactSchema)` to create a new message.
  */
 export const ChatReactSchema: GenMessage<ChatReact> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 63);
+  messageDesc(file_pochical_v1_sync, 67);
 
 /**
  * A new line at the end of the chat.
@@ -2605,7 +2759,7 @@ export type ChatSend = Message<"pochical.v1.ChatSend"> & {
  * Use `create(ChatSendSchema)` to create a new message.
  */
 export const ChatSendSchema: GenMessage<ChatSend> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 64);
+  messageDesc(file_pochical_v1_sync, 68);
 
 /**
  * What a member sends as a line (spec/chat.md, What a line is): one thing
@@ -2668,7 +2822,7 @@ export type ChatSendContent = Message<"pochical.v1.ChatSendContent"> & {
  * Use `create(ChatSendContentSchema)` to create a new message.
  */
 export const ChatSendContentSchema: GenMessage<ChatSendContent> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 65);
+  messageDesc(file_pochical_v1_sync, 69);
 
 /**
  * @generated from message pochical.v1.ChatSendWords
@@ -2703,7 +2857,7 @@ export type ChatSendWords = Message<"pochical.v1.ChatSendWords"> & {
  * Use `create(ChatSendWordsSchema)` to create a new message.
  */
 export const ChatSendWordsSchema: GenMessage<ChatSendWords> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 66);
+  messageDesc(file_pochical_v1_sync, 70);
 
 /**
  * New words for one of the member's own lines of words (編集).
@@ -2749,7 +2903,7 @@ export type ChatChange = Message<"pochical.v1.ChatChange"> & {
  * Use `create(ChatChangeSchema)` to create a new message.
  */
 export const ChatChangeSchema: GenMessage<ChatChange> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 67);
+  messageDesc(file_pochical_v1_sync, 71);
 
 /**
  * One of the member's own lines taken back (送信取消).
@@ -2773,7 +2927,7 @@ export type ChatUnsend = Message<"pochical.v1.ChatUnsend"> & {
  * Use `create(ChatUnsendSchema)` to create a new message.
  */
 export const ChatUnsendSchema: GenMessage<ChatUnsend> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 68);
+  messageDesc(file_pochical_v1_sync, 72);
 
 /**
  * One of the member's own lines taken back while it waited on their
@@ -2812,7 +2966,7 @@ export type ChatRecall = Message<"pochical.v1.ChatRecall"> & {
  * Use `create(ChatRecallSchema)` to create a new message.
  */
 export const ChatRecallSchema: GenMessage<ChatRecall> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 69);
+  messageDesc(file_pochical_v1_sync, 73);
 
 /**
  * The member has read the chat up to here; the group only moves a mark
@@ -2837,7 +2991,7 @@ export type ChatRead = Message<"pochical.v1.ChatRead"> & {
  * Use `create(ChatReadSchema)` to create a new message.
  */
 export const ChatReadSchema: GenMessage<ChatRead> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 70);
+  messageDesc(file_pochical_v1_sync, 74);
 
 /**
  * @generated from message pochical.v1.ChatPageRequest
@@ -2861,7 +3015,7 @@ export type ChatPageRequest = Message<"pochical.v1.ChatPageRequest"> & {
  * Use `create(ChatPageRequestSchema)` to create a new message.
  */
 export const ChatPageRequestSchema: GenMessage<ChatPageRequest> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 71);
+  messageDesc(file_pochical_v1_sync, 75);
 
 /**
  * Up to chatRules.pageSize lines of a chat before the asked one, oldest
@@ -2906,7 +3060,7 @@ export type ChatPage = Message<"pochical.v1.ChatPage"> & {
  * Use `create(ChatPageSchema)` to create a new message.
  */
 export const ChatPageSchema: GenMessage<ChatPage> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 72);
+  messageDesc(file_pochical_v1_sync, 76);
 
 /**
  * Asks for a page of a chat's photos alone, without the lines between
@@ -2940,7 +3094,7 @@ export type ChatPhotosRequest = Message<"pochical.v1.ChatPhotosRequest"> & {
  * Use `create(ChatPhotosRequestSchema)` to create a new message.
  */
 export const ChatPhotosRequestSchema: GenMessage<ChatPhotosRequest> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 73);
+  messageDesc(file_pochical_v1_sync, 77);
 
 /**
  * Up to chatRules.photoPageSize of a chat's photos nearest the asked line
@@ -3005,7 +3159,7 @@ export type ChatPhotos = Message<"pochical.v1.ChatPhotos"> & {
  * Use `create(ChatPhotosSchema)` to create a new message.
  */
 export const ChatPhotosSchema: GenMessage<ChatPhotos> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 74);
+  messageDesc(file_pochical_v1_sync, 78);
 
 /**
  * A photo of a chat and the line that sent it, one entry a photo, a
@@ -3040,7 +3194,7 @@ export type ChatPhotoEntry = Message<"pochical.v1.ChatPhotoEntry"> & {
  * Use `create(ChatPhotoEntrySchema)` to create a new message.
  */
 export const ChatPhotoEntrySchema: GenMessage<ChatPhotoEntry> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_sync, 75);
+  messageDesc(file_pochical_v1_sync, 79);
 
 /**
  * A field of a day's shift. Each is its own last-writer-wins value.

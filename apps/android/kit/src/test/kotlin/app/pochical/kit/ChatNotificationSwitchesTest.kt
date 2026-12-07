@@ -30,7 +30,7 @@ class ChatNotificationSwitchesTest {
       heard,
       user,
       sendMuted = { _, _, _ -> answer.await() },
-      sendMentionsWhenMuted = { answer.await() },
+      sendWhenMuted = { _, _ -> answer.await() },
       scope = backgroundScope,
     )
 
@@ -76,5 +76,17 @@ class ChatNotificationSwitchesTest {
     user.value = null
     user.value = "someone"
     assertTrue(switches.state.first().mentionsWhenMuted)
+  }
+
+  @Test
+  fun shiftsChangedAreSetWithTheMentionsAsShown() = runTest(UnconfinedTestDispatcher()) {
+    val sent = mutableListOf<Pair<Boolean, Boolean?>>()
+    val switches = ChatNotificationSwitches(heard, user, { _, _, _ -> }, { mentions, shifts -> sent += mentions to shifts }, backgroundScope)
+    heard.value = ChatNotificationState(mentionsWhenMuted = false)
+    switches.setShiftsWhenMuted(false)
+    assertFalse(switches.state.first().shiftsWhenMuted)
+    // The call takes メンションはいつも通知 too: sent as it shows, never turned on by it.
+    switches.setMentionsWhenMuted(true)
+    assertEquals(listOf(false to false, true to null), sent)
   }
 }

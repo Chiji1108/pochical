@@ -51,5 +51,11 @@ const val GROUP_END_NOTICE_HOURS = 36
 /** The most people one person keeps in 一緒に働く人. */
 const val COWORKERS_MAX = 100
 
+/** How many minutes after a member's last change their shifts changed are said in 全体チャット when they never finish entering. */
+const val SHIFT_CHANGE_SETTLE_MINUTES = 30
+
+/** The changed days one line of shifts changed, and its notification, name a line each; past them, ほか{n}日. */
+const val SHIFT_CHANGE_LINES = 4
+
 /** The shift buttons on one page of ポチポチ入力, in two rows of five. */
 const val PATTERNS_PER_PAGE = 10

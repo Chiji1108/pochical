@@ -1,6 +1,7 @@
 import { useContext, useState } from "react";
 
 import type { Schedule } from "../lib/design-days";
+import { dateKey } from "../lib/design-days";
 import {
   chatKey,
   chatTitle,
@@ -14,6 +15,7 @@ import {
 import type { Chat, Group, Member, Profile } from "../lib/design-group-data";
 import { sampleOthers } from "../lib/design-group-samples";
 import type { Pattern } from "../lib/design-patterns";
+import { sampleShiftNotice } from "../lib/design-shift-notice";
 import { useUser } from "../lib/design-user-store";
 import { endDay, endNotice, today } from "../lib/group-end";
 import type { InviteLook } from "./design-chat-cards";
@@ -55,7 +57,16 @@ import { Screen, ScreenScroll, SettingsLists } from "./design-ui";
 type Page =
   | { name: "hub" }
   // `from` is the chat that opened it, to go back there.
-  | { name: "shifts"; month?: Date; day?: Date; from?: string }
+  // `person`, whom 1人ずつ opens on; `changed`, the days a line of their
+  // shifts changed names, dotted (#1316).
+  | {
+      name: "shifts";
+      month?: Date;
+      day?: Date;
+      from?: string;
+      person?: string;
+      changed?: Record<string, string[]>;
+    }
   // `from` is the chat whose member picture opened it, to go back there;
   // `attach` is days brought from the shift table to share, set above
   // the composer until sent.
@@ -79,7 +90,9 @@ type Page =
   // it goes `back` there.
   | { name: "join"; back?: Page };
 
-export type GroupStart = "hub" | "shifts" | "chat" | "message";
+// `shiftChange` opens as the group chat's card of the sample's shifts
+// changed does, from シフト表で見る (lib/design-shift-notice.ts).
+export type GroupStart = "hub" | "shifts" | "chat" | "message" | "shiftChange";
 
 export function DesignGroup({
   schedule,
@@ -121,14 +134,30 @@ export function DesignGroup({
   const chats = useUser((state) => state.chats);
   const setChats = useUser((state) => state.setChats);
   const mentionsWhenMuted = useUser((state) => state.mentionsWhenMuted);
+  const shiftsWhenMuted = useUser((state) => state.shiftsWhenMuted);
   // The table layout each group was last seen in.
-  const [layouts, setLayouts] = useState<Record<string, Layout>>({});
+  const [layouts, setLayouts] = useState<Record<string, Layout>>(() =>
+    initialPage === "shiftChange"
+      ? { [sampleShiftNotice.groupId]: "person" }
+      : {}
+  );
   const [page, setPage] = useState<Page>(() => {
     if (initialPage === "chat") {
       return { chatId: groupChat, name: "chat", sharedFirst: true };
     }
     if (initialPage === "message") {
       return { chatId: groupChat, name: "chat" };
+    }
+    if (initialPage === "shiftChange") {
+      const { changes, memberId } = sampleShiftNotice;
+      const [first] = changes;
+      return {
+        changed: { [memberId]: changes.map((change) => dateKey(change.date)) },
+        from: groupChat,
+        month: new Date(first.date.getFullYear(), first.date.getMonth(), 1),
+        name: "shifts",
+        person: memberId,
+      };
     }
     return { name: initialPage };
   });
@@ -378,7 +407,12 @@ export function DesignGroup({
 
   const unreadOf = (id: string) => {
     const found = groups.find((item) => item.id === id);
-    return found ? groupUnread(chats, found, mentionsWhenMuted) : 0;
+    return found
+      ? groupUnread(chats, found, {
+          mentions: mentionsWhenMuted,
+          shifts: shiftsWhenMuted,
+        })
+      : 0;
   };
 
   if (page.name === "scan") {
@@ -429,6 +463,21 @@ export function DesignGroup({
               from: page.chatId,
               month: new Date(date.getFullYear(), date.getMonth(), 1),
               name: "shifts",
+            });
+          }}
+          onOpenShifts={(memberId, changes) => {
+            const [first] = changes;
+            setLayouts({ ...layouts, [group.id]: "person" });
+            setPage({
+              changed: {
+                [memberId]: changes.map((change) => dateKey(change.date)),
+              },
+              from: page.chatId,
+              month:
+                first &&
+                new Date(first.date.getFullYear(), first.date.getMonth(), 1),
+              name: "shifts",
+              person: memberId,
             });
           }}
           people={
@@ -523,7 +572,15 @@ export function DesignGroup({
           {page.name === "shifts" && (
             <ShiftsPage
               backLabel={page.from ? chatTitle(group, page.from) : group.name}
-              group={group}
+              chat={chatOf(group.id, groupChat)}
+              group={{
+                ...group,
+                members: group.members.map((member) => ({
+                  ...member,
+                  changed: page.changed?.[member.id],
+                })),
+              }}
+              person={page.person}
               layout={layouts[group.id] ?? defaultLayout(group.members.length)}
               day={page.day}
               month={page.month}

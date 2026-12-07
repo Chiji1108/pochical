@@ -80,6 +80,9 @@ import java.time.YearMonth
 import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import app.pochical.kit.GroupMember
+import app.pochical.rememberRead
+import app.pochical.chat.LocalChats
 
 /** How many months either side of this one the list holds, as /design's (monthSpan). */
 private const val MONTH_SPAN = 24L
@@ -148,17 +151,27 @@ private fun places(layout: ShiftsLayout, thisMonth: YearMonth, weekStart: Int): 
  * みんなのシフト (/design's ShiftsPage with its list of months): each month under its heading with its
  * みんな休み, then its days a row each (一覧) or its weeks a block each (週ごと), two years either side
  * of today. A group of up to seven opens on 一覧, which shows everyone across; a bigger one on 週ごと,
- * its 一覧 scrolling sideways. It opens on [opening], else today. A day pressed shows everyone's that
- * day in a sheet along the bottom, the table left live above it.
+ * its 一覧 scrolling sideways. It opens on [opening], else today; from a member's shifts changed, on
+ * 1人ずつ for [person] at the month of the first of the days [changed], each dotted in 1人ずつ and
+ * 一覧 until the page is left (spec/chat.md, Shifts changed). A day pressed shows everyone's that day
+ * in a sheet along the bottom, the table left live above it, each saying when their shift that day
+ * last changed.
  */
 @Composable
-fun GroupShiftsPage(groupId: String, opening: LocalDate?, onBack: () -> Unit, onShare: (LocalDate) -> Unit) {
-  GroupPage(groupId, stringResource(R.string.group_shifts), onBack) { group -> ShiftsPage(group, opening, onBack, onShare) }
+fun GroupShiftsPage(
+  groupId: String,
+  opening: LocalDate?,
+  onBack: () -> Unit,
+  onShare: (LocalDate) -> Unit,
+  person: String? = null,
+  changed: Set<LocalDate> = emptySet(),
+) {
+  GroupPage(groupId, stringResource(R.string.group_shifts), onBack) { group -> ShiftsPage(group, opening, person, changed, onBack, onShare) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ShiftsPage(group: GroupRow, opening: LocalDate?, onBack: () -> Unit, onShare: (LocalDate) -> Unit) {
+private fun ShiftsPage(group: GroupRow, opening: LocalDate?, person: String?, changed: Set<LocalDate>, onBack: () -> Unit, onShare: (LocalDate) -> Unit) {
   val colors = LocalThemeColors.current
   val today = rememberToday()
   val thisMonth = YearMonth.from(today)
@@ -178,7 +191,12 @@ private fun ShiftsPage(group: GroupRow, opening: LocalDate?, onBack: () -> Unit,
   val picked = pickedDay?.let(LocalDate::parse)
   val shown = members ?: emptyList()
   val wide = DayRowsDensity.of(shown.size) == DayRowsDensity.Scroll
-  val layout = pickedLayout ?: if (wide) ShiftsLayout.Weeks else ShiftsLayout.Days
+  val layout = pickedLayout ?: if (person != null) ShiftsLayout.Person else if (wide) ShiftsLayout.Weeks else ShiftsLayout.Days
+  // The members' shifts changed in 全体チャット, which a day's sheet says the latest of for each.
+  val chats = LocalChats.current
+  val shiftChanges = rememberRead(chats, group.id) { chats.shiftChanges(group.id) }.orEmpty()
+  // The days a member's line names, dotted as the page shows them.
+  fun changedOf(member: GroupMember): Set<LocalDate> = if (member.userId == person) changed else emptySet()
   // 一覧's columns: the viewer's own first in a big group, pinned beside the dates, as /design's.
   val tableMembers = remember(shown, meId, wide) { if (wide) shown.sortedByDescending { it.userId == meId } else shown }
   // Where each of 一覧's columns is among the members.
@@ -234,7 +252,7 @@ private fun ShiftsPage(group: GroupRow, opening: LocalDate?, onBack: () -> Unit,
     sheetPeekHeight = 0.dp,
     sheetContent = {
       Box(Modifier.onSizeChanged { sheetHeight = it.height }) {
-        sheetDay?.let { day -> DaySheetContent(day, shown, daysOf(YearMonth.from(day)), group.id, meId, onShare) }
+        sheetDay?.let { day -> DaySheetContent(day, shown, daysOf(YearMonth.from(day)), group.id, meId, shiftChanges, onShare) }
       }
     },
     topBar = {
@@ -258,6 +276,7 @@ private fun ShiftsPage(group: GroupRow, opening: LocalDate?, onBack: () -> Unit,
         today,
         country,
         picked,
+        opening = person?.let { PersonOpening(it, changed.minOrNull()?.let(YearMonth::from), changed) },
         onPick = { pickedDay = if (it == picked) null else it.toString() },
         onTogether = { togetherOf = it.toString() },
         daysOf = ::daysOf,
@@ -287,6 +306,7 @@ private fun ShiftsPage(group: GroupRow, opening: LocalDate?, onBack: () -> Unit,
                 tableColumns.map { column -> days.shifts[column][place.day] },
                 together = place.day in days.together.days,
                 picked = place.day == picked,
+                changed = tableMembers.map { place.day in changedOf(it) },
                 today = today,
                 country = country,
                 sideways = sideways,

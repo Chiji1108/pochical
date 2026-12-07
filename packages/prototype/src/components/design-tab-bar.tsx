@@ -67,7 +67,10 @@ const tabBar = {
 // changes.
 function useUnread(): Record<Tab, number> {
   const group = useUser((state) =>
-    groupsUnread(state.chats, state.groups, state.mentionsWhenMuted)
+    groupsUnread(state.chats, state.groups, {
+      mentions: state.mentionsWhenMuted,
+      shifts: state.shiftsWhenMuted,
+    })
   );
   const settings = useUser((state) => state.support.unread);
   return { calendar: 0, group, settings };

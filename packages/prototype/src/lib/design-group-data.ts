@@ -4,6 +4,7 @@ import { dateKey, timeChangeOf, timeRange } from "./design-days";
 import type { Schedule } from "./design-days";
 import type { Pattern } from "./design-patterns";
 import type { Photo } from "./design-sample-photos";
+import type { ShiftChange } from "./design-shift-notice";
 import { allOff, mayAllBeOff } from "./together";
 
 // The group screens' data: members, groups and chats as the prototype
@@ -42,6 +43,9 @@ export type Member = {
   // blank days mean something (#1314): 休み, or nothing at all; 未入力
   // without.
   blankWord?: string;
+  // Their days changed that you have not seen yet (#1316), by date key: a
+  // dot by each in 一覧 and 1人ずつ, kept as the page opened.
+  changed?: string[];
 };
 
 export type TimeChange = { early: boolean; late: boolean; time: string };
@@ -155,6 +159,9 @@ export type MessageContent =
   | { kind: "words"; text: string; edited?: boolean; link?: LinkPreview }
   | { kind: "photos"; photos: Photo[] }
   | { kind: "days"; days: Date[] }
+  // What its writer entered in one go of their shifts (#1316), said by
+  // the app as they finish: a line of theirs, to be answered as any.
+  | { kind: "shifts"; changes: ShiftChange[] }
   | {
       kind: "poll";
       days: Date[];
@@ -274,18 +281,30 @@ export function chatKey(groupId: string, chatId: string) {
   return `${groupId}:${chatId}`;
 }
 
+// What still notifies in a chat turned off: lines that mention the reader
+// while メンションはいつも通知 is on, and members' shifts changed while
+// シフトの変更はいつも通知 is (#1316).
+export type HeardWhenMuted = { mentions: boolean; shifts: boolean };
+
 // The unread lines that notify (spec/chat.md, Unread lines): all of a chat's
-// while it is on; in a chat turned off, only those that mention the
-// reader, and those only while メンションはいつも通知 is on.
-function notifyingUnread(
-  chat: Chat,
-  muted: boolean,
-  mentionsWhenMuted: boolean
-) {
+// while it is on; in a chat turned off, only those heard all the same.
+function notifyingUnread(chat: Chat, muted: boolean, heard: HeardWhenMuted) {
   if (!muted) {
     return chat.unread;
   }
-  return mentionsWhenMuted ? unreadMentions(chat) : 0;
+  return (
+    (heard.mentions ? unreadMentions(chat) : 0) +
+    (heard.shifts ? unreadShifts(chat) : 0)
+  );
+}
+
+// How many of a chat's unread lines are members' shifts changed.
+function unreadShifts(chat: Chat) {
+  return chat.unread === 0
+    ? 0
+    : chat.messages
+        .slice(-chat.unread)
+        .filter(({ content }) => content.kind === "shifts").length;
 }
 
 // How many of a chat's unread lines mention the reader.
@@ -306,14 +325,14 @@ export function unreadMentions(chat: Chat) {
 export function groupUnread(
   chats: Record<string, Chat>,
   group: Pick<Group, "id" | "mutedChats">,
-  mentionsWhenMuted: boolean
+  heard: HeardWhenMuted
 ) {
   const prefix = chatKey(group.id, "");
   let total = 0;
   for (const [key, chat] of Object.entries(chats)) {
     if (key.startsWith(prefix)) {
       const muted = isMuted(group, key.slice(prefix.length));
-      total += notifyingUnread(chat, muted, mentionsWhenMuted);
+      total += notifyingUnread(chat, muted, heard);
     }
   }
   return total;
@@ -323,11 +342,11 @@ export function groupUnread(
 export function groupsUnread(
   chats: Record<string, Chat>,
   groups: Pick<Group, "id" | "mutedChats">[],
-  mentionsWhenMuted: boolean
+  heard: HeardWhenMuted
 ) {
   let total = 0;
   for (const group of groups) {
-    total += groupUnread(chats, group, mentionsWhenMuted);
+    total += groupUnread(chats, group, heard);
   }
   return total;
 }

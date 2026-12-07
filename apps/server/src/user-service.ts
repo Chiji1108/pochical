@@ -119,10 +119,14 @@ export const registerUserService = (router: ConnectRouter): void => {
       }
       return create(SetChatMutedResponseSchema, {});
     },
-    setChatNotifications: async ({ mentionsWhenMuted }, context) => {
+    setChatNotifications: async (
+      { mentionsWhenMuted, shiftsWhenMuted },
+      context
+    ) => {
       const user = await requireUser(context);
       await env.USERS.getByName(user.id).setChatNotifications(
-        mentionsWhenMuted
+        mentionsWhenMuted,
+        shiftsWhenMuted
       );
       return create(SetChatNotificationsResponseSchema, {});
     },

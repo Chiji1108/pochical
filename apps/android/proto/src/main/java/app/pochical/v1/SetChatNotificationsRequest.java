@@ -16,6 +16,7 @@ public  final class SetChatNotificationsRequest extends
     SetChatNotificationsRequestOrBuilder {
   private SetChatNotificationsRequest() {
   }
+  private int bitField0_;
   public static final int MENTIONS_WHEN_MUTED_FIELD_NUMBER = 1;
   private boolean mentionsWhenMuted_;
   /**
@@ -40,6 +41,60 @@ public  final class SetChatNotificationsRequest extends
   private void clearMentionsWhenMuted() {
 
     mentionsWhenMuted_ = false;
+  }
+
+  public static final int SHIFTS_WHEN_MUTED_FIELD_NUMBER = 2;
+  private boolean shiftsWhenMuted_;
+  /**
+   * <pre>
+   * シフトの変更はいつも通知; unset leaves it as it is, as an app that does
+   * not know it sends.
+   * </pre>
+   *
+   * <code>optional bool shifts_when_muted = 2 [json_name = "shiftsWhenMuted"];</code>
+   * @return Whether the shiftsWhenMuted field is set.
+   */
+  @java.lang.Override
+  public boolean hasShiftsWhenMuted() {
+    return ((bitField0_ & 0x00000001) != 0);
+  }
+  /**
+   * <pre>
+   * シフトの変更はいつも通知; unset leaves it as it is, as an app that does
+   * not know it sends.
+   * </pre>
+   *
+   * <code>optional bool shifts_when_muted = 2 [json_name = "shiftsWhenMuted"];</code>
+   * @return The shiftsWhenMuted.
+   */
+  @java.lang.Override
+  public boolean getShiftsWhenMuted() {
+    return shiftsWhenMuted_;
+  }
+  /**
+   * <pre>
+   * シフトの変更はいつも通知; unset leaves it as it is, as an app that does
+   * not know it sends.
+   * </pre>
+   *
+   * <code>optional bool shifts_when_muted = 2 [json_name = "shiftsWhenMuted"];</code>
+   * @param value The shiftsWhenMuted to set.
+   */
+  private void setShiftsWhenMuted(boolean value) {
+    bitField0_ |= 0x00000001;
+    shiftsWhenMuted_ = value;
+  }
+  /**
+   * <pre>
+   * シフトの変更はいつも通知; unset leaves it as it is, as an app that does
+   * not know it sends.
+   * </pre>
+   *
+   * <code>optional bool shifts_when_muted = 2 [json_name = "shiftsWhenMuted"];</code>
+   */
+  private void clearShiftsWhenMuted() {
+    bitField0_ = (bitField0_ & ~0x00000001);
+    shiftsWhenMuted_ = false;
   }
 
   public static app.pochical.v1.SetChatNotificationsRequest parseFrom(
@@ -167,6 +222,62 @@ public  final class SetChatNotificationsRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * シフトの変更はいつも通知; unset leaves it as it is, as an app that does
+     * not know it sends.
+     * </pre>
+     *
+     * <code>optional bool shifts_when_muted = 2 [json_name = "shiftsWhenMuted"];</code>
+     * @return Whether the shiftsWhenMuted field is set.
+     */
+    @java.lang.Override
+    public boolean hasShiftsWhenMuted() {
+      return instance.hasShiftsWhenMuted();
+    }
+    /**
+     * <pre>
+     * シフトの変更はいつも通知; unset leaves it as it is, as an app that does
+     * not know it sends.
+     * </pre>
+     *
+     * <code>optional bool shifts_when_muted = 2 [json_name = "shiftsWhenMuted"];</code>
+     * @return The shiftsWhenMuted.
+     */
+    @java.lang.Override
+    public boolean getShiftsWhenMuted() {
+      return instance.getShiftsWhenMuted();
+    }
+    /**
+     * <pre>
+     * シフトの変更はいつも通知; unset leaves it as it is, as an app that does
+     * not know it sends.
+     * </pre>
+     *
+     * <code>optional bool shifts_when_muted = 2 [json_name = "shiftsWhenMuted"];</code>
+     * @param value The shiftsWhenMuted to set.
+     * @return This builder for chaining.
+     */
+    public Builder setShiftsWhenMuted(boolean value) {
+      copyOnWrite();
+      instance.setShiftsWhenMuted(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * シフトの変更はいつも通知; unset leaves it as it is, as an app that does
+     * not know it sends.
+     * </pre>
+     *
+     * <code>optional bool shifts_when_muted = 2 [json_name = "shiftsWhenMuted"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearShiftsWhenMuted() {
+      copyOnWrite();
+      instance.clearShiftsWhenMuted();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:pochical.v1.SetChatNotificationsRequest)
   }
   @java.lang.Override
@@ -183,10 +294,13 @@ public  final class SetChatNotificationsRequest extends
       }
       case BUILD_MESSAGE_INFO: {
           java.lang.Object[] objects = new java.lang.Object[] {
+            "bitField0_",
             "mentionsWhenMuted_",
+            "shiftsWhenMuted_",
           };
           java.lang.String info =
-              "\u0000\u0001\u0000\u0000\u0001\u0001\u0001\u0000\u0000\u0000\u0001\u0007";
+              "\u0000\u0002\u0000\u0001\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u0007\u0002\u1007" +
+              "\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

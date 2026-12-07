@@ -148,6 +148,12 @@ private suspend fun SyncDao.show(change: Change, floors: List<OrderFloor>) {
 }
 
 /**
+ * The outbox's key of a finish of entering, before its op_id: no value's, so a finish is never
+ * taken for one, and its own, so each is sent (`OwnEdits.finishEntering`).
+ */
+internal const val ENTRY_FINISHED = "entryFinished"
+
+/**
  * Which of the user's own values the change is of: one a day's field, a pattern, a coworker or a
  * preference, and one each for the orders. Null for what is not the user's own. Day values' keys run
  * "day/YYYY-MM-DD/field", so a day's range is a range of keys.

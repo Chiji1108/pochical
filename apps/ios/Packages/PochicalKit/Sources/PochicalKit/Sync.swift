@@ -18,11 +18,15 @@ public enum Sync {
   /// a group's end (`GroupProfile.ends_at_ms`) and the notices of it
   /// (`END_SET`, `END_CLEARED`, `ENDS_SOON`). 8: a chat line of a sticker
   /// (`ChatContent.sticker`) on the wire, read as one of a later kind
-  /// until the app draws it (#1276). 9: the sticker drawn.
+  /// until the app draws it (#1276). 9: the sticker drawn. 10 and 11: a
+  /// member's shifts changed (`ChatContent.shifts`), シフトの変更はいつも通知
+  /// (`ChatNotifications.shifts_when_muted`) and a finish of entering
+  /// (`Change.entry_finished`), 10 recorded before the unread count said
+  /// its shifts (`UnreadCount.shifts`), never shipped (#1316).
   /// `mise run sync:check` fails when `Change`'s messages in proto/ change
   /// while this stays, and its `--write` records each raise in
   /// `sync-wire.json`.
-  static let schema = 9
+  static let schema = 11
 
   /// A device that took its values under an older schema moves every
   /// cursor back to the start, its User DO's and every place's, so its
@@ -221,6 +225,13 @@ extension Pochical_V1_ClientFrame {
       edit.opID = opID
       edit.value = value
       preferenceEdits.edits.append(edit)
+    case .entryFinished(let finished):
+      // One a frame, after the edits before it in frames of their own.
+      guard kind == nil else { return false }
+      var edit = Pochical_V1_EntryFinishedEdit()
+      edit.opID = opID
+      edit.finished = finished
+      entryFinished = edit
     case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
@@ -237,6 +248,7 @@ extension Pochical_V1_ClientFrame {
     case .repeatOrdersEdits(let edits): edits.edits.count
     case .coworkerEdits(let edits): edits.edits.count
     case .preferenceEdits(let edits): edits.edits.count
+    case .entryFinished: 1
     case .hello, .ping, .chatEdits, .chatPageRequest, .chatPhotosRequest, .typing, nil: 0
     }
   }
@@ -256,7 +268,7 @@ extension Pochical_V1_Change {
     case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
-      .chatLine, .readMark, nil:
+      .chatLine, .readMark, .entryFinished, nil:
       nil
     }
   }
@@ -274,7 +286,7 @@ extension Pochical_V1_Change {
     case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
-      .chatLine, .readMark, nil:
+      .chatLine, .readMark, .entryFinished, nil:
       break
     }
   }

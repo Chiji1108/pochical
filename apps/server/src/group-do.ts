@@ -18,6 +18,7 @@ import { mentions } from "./chat-links";
 import {
   ChangeSchema,
   ChangesSchema,
+  DayField,
   ServerError_Code,
   TypingSchema,
 } from "./gen/pochical/v1/sync_pb";
@@ -109,6 +110,14 @@ import {
 import type { Alert } from "./push";
 import { overLimit } from "./rate-limits";
 import { bucketRetryWait, countFailure, retryWait } from "./retry-wait";
+import {
+  forgetKept,
+  keepBefore,
+  ordersOf,
+  shiftsDue,
+  writeSettledLines,
+  writeShiftsLine,
+} from "./shift-changes";
 import { supportPlace } from "./support-lines";
 import { relaySupport, supportPage } from "./support-place";
 import {
@@ -177,6 +186,12 @@ const END_FAILURES = "endFailures";
  * one not set up (gone as its last member's account was).
  */
 type JoinResult = "added" | "already" | "full" | "gone";
+
+/**
+ * A reader's notification of a new line, and whether it mentions them or
+ * is a member's shifts changed, which a chat turned off may give too.
+ */
+type LineAlert = { alert: Alert; mentioned: boolean; shifts?: boolean };
 
 type ProfileRow = typeof profile.$inferSelect;
 type MemberRow = typeof members.$inferSelect;
@@ -819,21 +834,30 @@ export class GroupDO extends DurableObject<Env> {
     return taken;
   }
 
+  /**
+   * A member's projected shifts gone as they leave, with the days kept
+   * for their line of shifts changed, which is never written now.
+   */
+  private forgetShifts(userId: string): void {
+    this.db.delete(memberDays).where(eq(memberDays.userId, userId)).run();
+    this.db
+      .delete(memberPatterns)
+      .where(eq(memberPatterns.userId, userId))
+      .run();
+    this.db
+      .delete(memberRepeatOrders)
+      .where(eq(memberRepeatOrders.userId, userId))
+      .run();
+    forgetKept(this.db, userId);
+  }
+
   private takeOut(userId: string, by: Leaving): boolean {
     const left = this.ctx.storage.transactionSync(() => {
       const known = this.db.select().from(members).where(inGroup(userId)).get();
       if (known === undefined) {
         return undefined;
       }
-      this.db.delete(memberDays).where(eq(memberDays.userId, userId)).run();
-      this.db
-        .delete(memberPatterns)
-        .where(eq(memberPatterns.userId, userId))
-        .run();
-      this.db
-        .delete(memberRepeatOrders)
-        .where(eq(memberRepeatOrders.userId, userId))
-        .run();
+      this.forgetShifts(userId);
       // Their sends are taken no more, so none is to be kept from coming.
       this.db.delete(chatRecalls).where(eq(chatRecalls.userId, userId)).run();
       // Nor are they owed word of an end that is theirs no more.
@@ -890,15 +914,7 @@ export class GroupDO extends DurableObject<Env> {
       if (known === undefined || known.deleted) {
         return undefined;
       }
-      this.db.delete(memberDays).where(eq(memberDays.userId, userId)).run();
-      this.db
-        .delete(memberPatterns)
-        .where(eq(memberPatterns.userId, userId))
-        .run();
-      this.db
-        .delete(memberRepeatOrders)
-        .where(eq(memberRepeatOrders.userId, userId))
-        .run();
+      this.forgetShifts(userId);
       // Their DO goes with the account: nothing is to be told it.
       this.db
         .delete(membershipOutbox)
@@ -1586,9 +1602,17 @@ export class GroupDO extends DurableObject<Env> {
    * A member's shared days and patterns, pushed by their User DO as
    * pochical.v1.Changes' bytes: each value kept when newer, at the group's
    * own cursor, and sent to everyone with the group open. Pushes from
-   * someone no longer in the group are dropped.
+   * someone no longer in the group are dropped. Unless the push is all
+   * they have (`fromStart`, as on joining), the days it changes are kept
+   * as they were first (shift-changes.ts), and its finish of entering
+   * writes what changed as their line in 全体チャット, the alarm coming
+   * in its place should none come.
    */
-  takeMemberShifts(userId: string, pushed: Uint8Array): void {
+  async takeMemberShifts(
+    userId: string,
+    pushed: Uint8Array,
+    fromStart = false
+  ): Promise<void> {
     if (!this.isMember(userId)) {
       return undefined;
     }
@@ -1597,9 +1621,15 @@ export class GroupDO extends DurableObject<Env> {
     let photosGoing = false;
     const taken = this.ctx.storage.transactionSync(() => {
       const kept: Change[] = [];
+      const said: Change[] = [];
+      // The member's orders as they were before the push, read once.
+      const orders = fromStart ? [] : ordersOf(this.db, userId);
       for (const { kind } of changes) {
         let change: Change | undefined;
         if (kind.case === "day") {
+          if (!fromStart && kind.value.field === DayField.PATTERN) {
+            keepBefore(this.db, userId, orders, kind.value.date, new Date());
+          }
           change = takeMemberDay(this.db, userId, kind.value, nextCursor);
         } else if (kind.case === "pattern") {
           change = takeMemberPattern(this.db, userId, kind.value, nextCursor);
@@ -1614,15 +1644,62 @@ export class GroupDO extends DurableObject<Env> {
           const usual = this.takeUsualProfile(userId, kind.value);
           ({ change } = usual);
           photosGoing ||= usual.photosGoing;
+        } else if (kind.case === "entryFinished" && !fromStart) {
+          change = writeShiftsLine(
+            this.db,
+            userId,
+            kind.value.today,
+            nextCursor
+          );
+          if (change) {
+            said.push(change);
+          }
         }
         if (change) {
           kept.push(change);
         }
       }
-      return kept;
+      return { kept, said };
     });
     this.sweepIf(photosGoing);
-    broadcastChanges(this.ctx, taken);
+    broadcastChanges(this.ctx, taken.kept);
+    this.ctx.waitUntil(this.tellShiftsSaid(taken.said));
+    const due = shiftsDue(this.db);
+    if (due !== undefined) {
+      await this.alarms.setBy(due);
+    }
+  }
+
+  /**
+   * Members' lines of shifts changed, just written, told to the others as
+   * any new line is: their counts, and a notification to each who has not
+   * blocked the writer, which a chat turned off gives too while shifts
+   * changed notify there.
+   */
+  private async tellShiftsSaid(said: Change[]): Promise<void> {
+    const lines = said.flatMap(({ kind }) =>
+      kind.case === "chatLine" ? [kind.value] : []
+    );
+    if (lines.length === 0) {
+      return;
+    }
+    const alertOfLine = this.alerts();
+    const readers = this.memberList().map((member) => member.userId);
+    const alerts = new Map<string, LineAlert>();
+    for (const line of lines) {
+      const blockers = blockersOf(this.db, line.authorId);
+      const alert = alertOfLine(line);
+      for (const reader of readers) {
+        if (reader !== line.authorId && !blockers.has(reader)) {
+          alerts.set(readerKey(GROUP_THREAD, reader), {
+            alert,
+            mentioned: false,
+            shifts: true,
+          });
+        }
+      }
+    }
+    await this.tellUnread(new Map([[GROUP_THREAD, new Set(readers)]]), alerts);
   }
 
   /**
@@ -1679,7 +1756,7 @@ export class GroupDO extends DurableObject<Env> {
     const reads = new Set<string>();
     // Each reader's notification of a new line, the latest of a chat's,
     // and whether it mentions them.
-    const alerts = new Map<string, { alert: Alert; mentioned: boolean }>();
+    const alerts = new Map<string, LineAlert>();
     const recount = (threadId: string, userIds: string[]): void => {
       const users = counted.get(threadId) ?? new Set<string>();
       for (const id of userIds) {
@@ -1802,18 +1879,35 @@ export class GroupDO extends DurableObject<Env> {
         ? null
         : await relaySupport(this.env, this.db, userId);
     const endDue = await this.takeEnd();
+    const settledDue = await this.saySettledShifts();
     const photosDue = await this.sweepPhotos();
     await this.deliverNews(lte(membershipOutbox.dueAt, new Date()));
     const newsDue = this.newsDue();
     const dues = [
       ...(waitMs === null ? [] : [Date.now() + waitMs]),
       ...(endDue === undefined ? [] : [endDue]),
+      ...(settledDue === undefined ? [] : [settledDue]),
       ...(photosDue === undefined ? [] : [photosDue]),
       ...(newsDue === undefined ? [] : [newsDue]),
     ];
     if (dues.length > 0) {
       await this.alarms.setBy(Math.min(...dues));
     }
+  }
+
+  /**
+   * The lines of shifts changed of members who left their entering
+   * unfinished SHIFT_CHANGE_SETTLE_MINUTES ago, written and told
+   * (spec/chat.md, Shifts changed); when the alarm is to come back for the
+   * next.
+   */
+  private async saySettledShifts(): Promise<number | undefined> {
+    const said = this.ctx.storage.transactionSync(() =>
+      writeSettledLines(this.db, Date.now(), () => this.nextCursor())
+    );
+    broadcastChanges(this.ctx, said);
+    await this.tellShiftsSaid(said);
+    return shiftsDue(this.db);
   }
 
   /** The user whose chat with Pochical's people this is, if it is one. */
@@ -1926,7 +2020,7 @@ export class GroupDO extends DurableObject<Env> {
    */
   private async tellUnread(
     counted: Map<string, Set<string>>,
-    alerts = new Map<string, { alert: Alert; mentioned: boolean }>(),
+    alerts = new Map<string, LineAlert>(),
     // Who read in which chat, by readerKey: their read mark goes
     // too, for their devices to take back what was notified.
     reads = new Set<string>()

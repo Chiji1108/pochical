@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,7 +52,14 @@ import app.pochical.calendar.holidayName
 import app.pochical.calendar.pattern
 import app.pochical.design.PochicalTextStyles
 import app.pochical.design.Radius
+import app.pochical.chat.clock
+import app.pochical.chat.dayOf
+import app.pochical.chat.dayWords
+import app.pochical.kit.ChatLine
+import app.pochical.kit.DayChanged
 import app.pochical.kit.GroupMember
+import app.pochical.kit.dayChanged
+import java.time.ZoneId
 import app.pochical.kit.PhotoShelf
 import app.pochical.kit.Together
 import app.pochical.kit.hoursText
@@ -64,7 +72,16 @@ import java.time.LocalDate
  * composer ([onShare]; spec/chat.md, Polls).
  */
 @Composable
-fun DaySheetContent(day: LocalDate, members: List<GroupMember>, days: GroupDays, groupId: String, meId: String?, onShare: (LocalDate) -> Unit) {
+fun DaySheetContent(
+  day: LocalDate,
+  members: List<GroupMember>,
+  days: GroupDays,
+  groupId: String,
+  meId: String?,
+  /** The members' shifts changed in 全体チャット, the latest first, for when each one's day last changed. */
+  shiftChanges: List<ChatLine>,
+  onShare: (LocalDate) -> Unit,
+) {
   val colors = LocalThemeColors.current
   Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
     Box(Modifier.fillMaxWidth()) {
@@ -79,8 +96,10 @@ fun DaySheetContent(day: LocalDate, members: List<GroupMember>, days: GroupDays,
     }
     members.forEachIndexed { index, member ->
       val shift = days.shifts[index][day]
+      val changed = remember(shiftChanges, member.userId, day) { dayChanged(shiftChanges, member.userId, day.toString()) }
       ListItem(
         headlineContent = { Text(member.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = changed?.let { { Text(dayChangedText(it), style = PochicalTextStyles.caption, color = colors.textTertiary) } },
         leadingContent = { MemberAvatar(member.name, member.photoId, PhotoShelf.Group(groupId), 28.dp, me = member.userId == meId) },
         trailingContent = {
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -94,6 +113,13 @@ fun DaySheetContent(day: LocalDate, members: List<GroupMember>, days: GroupDays,
       )
     }
   }
+}
+
+/** When a member's shift on a day last changed: 今日 22:00に変更（出勤から）, or 今日 22:00に入力 for a day filled. */
+@Composable
+private fun dayChangedText(changed: DayChanged): String {
+  val time = "${dayWords(dayOf(changed.atMs, ZoneId.systemDefault()))} ${clock(changed.atMs)}"
+  return changed.before?.let { stringResource(R.string.shifts_day_changed, time, it) } ?: stringResource(R.string.shifts_day_filled, time)
 }
 
 /** The pattern's hours, or the day's own with 早出 and 残業 in words. */

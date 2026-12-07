@@ -59,6 +59,8 @@ struct ChatScreen: View {
   /// A day brought from みんなのシフト, set over the composer as the chat
   /// opens.
   var sharing: Day?
+  /// A line gone to as the chat opens, from シフトの変更.
+  var at: Int64?
   /// What the chat's place says first, over its first line once the lines
   /// reach it: who the chat with Pochical's people reaches, and what does.
   var head: AnyView?
@@ -118,7 +120,7 @@ struct ChatScreen: View {
   /// of, so they are there through the push that brings it in rather than
   /// arriving, oldest first, as it ends.
   init(
-    place: ChatPlace, threadID: String, otherID: String?, sharing: Day? = nil,
+    place: ChatPlace, threadID: String, otherID: String?, sharing: Day? = nil, at: Int64? = nil,
     head: AnyView? = nil
   ) {
     self.place = place
@@ -126,6 +128,7 @@ struct ChatScreen: View {
     self.threadID = threadID
     self.otherID = otherID
     self.sharing = sharing
+    self.at = at
     let me = widgetMeID()
     _meID = State(initialValue: me)
     _feed = State(
@@ -322,6 +325,10 @@ struct ChatScreen: View {
         Button("みんなのシフト", systemImage: "calendar") {
           navigator?.open(.group(.shifts(group, day: nil)))
         }
+        Button("シフトの変更", systemImage: "calendar.badge.clock") {
+          navigator?.open(
+            .shiftChanges(ShiftChangesOfChat(group: group, names: names, faces: faces)))
+        }
       }
       Button("写真", systemImage: "photo.on.rectangle") {
         navigator?.open(
@@ -343,6 +350,8 @@ struct ChatScreen: View {
       // Opens at once on the lines the device holds, as the messaging apps
       // do; lines the group's catch-up still brings come in under them.
       await open()
+      // Then to the line asked for, as to a pinned one.
+      if let at { jump(to: at) }
     }
     // Read again for the reader the session says, should it change.
     .onChange(of: signedIn) { _, reader in
@@ -744,7 +753,7 @@ struct ChatScreen: View {
   /// a line taken back, which sits apart from the runs of messages.
   private func isMessage(_ line: ChatLineRow) -> Bool {
     switch line.content {
-    case .words, .photos, .sticker, .days, .poll, .hidden, .unknown: true
+    case .words, .photos, .sticker, .days, .poll, .shifts, .hidden, .unknown: true
     case .notice, .unsent: false
     }
   }
@@ -793,7 +802,7 @@ struct ChatScreen: View {
           .multilineTextAlignment(.center)
           .frame(maxWidth: .infinity)
           .padding(.vertical, 8)
-      case .words, .photos, .sticker, .days, .poll, .unknown:
+      case .words, .photos, .sticker, .days, .poll, .shifts, .unknown:
         if folded(line) {
           BlockedLine { shownBlocked.insert(line.seq) }
         } else {
@@ -815,7 +824,11 @@ struct ChatScreen: View {
   ) -> LineView {
     let mine = line.authorID == meID
     let table: GroupRoute? =
-      if case .days(let days) = line.content { shifts(on: days.first) } else { nil }
+      switch line.content {
+      case .days(let days): shifts(on: days.first)
+      case .shifts(let days): changed(days, of: line.authorID)
+      default: nil
+      }
     return LineView(
       lineID: line.opID, content: line.content, members: cardMembers,
       canDecide: canDecide(line),
@@ -826,6 +839,9 @@ struct ChatScreen: View {
       author: mine ? nil : memberName(line.authorID, in: names),
       menu: actions(for: line, mine: mine).map(\.title),
       writerPhoto: faces[line.authorID] ?? "",
+      writerLook: chat.writers.first { $0.userID == line.authorID }.flatMap {
+        MarkLook(style: $0.markStyle, fill: $0.markFill)
+      },
       appFace: line.authorID == Chat.pochicalMember,
       named: !ofTwo, first: startsRun, waiting: false, names: names,
       reactions: line.reactions, countedReactions: ofTwo,
@@ -865,7 +881,7 @@ struct ChatScreen: View {
       return notice.words(by: name, subject: nameOf(notice.subjectID))
     case .photos(let photos):
       words = photoWords(photos)
-    case .words, .sticker, .days, .poll, .unknown:
+    case .words, .sticker, .days, .poll, .shifts, .unknown:
       words = lineWords(line.content, nameOf: nameOf)
     }
     guard !line.folds(blocked: blocked) else { return nil }
@@ -1507,6 +1523,14 @@ struct ChatScreen: View {
     return .shifts(group, day: day)
   }
 
+  /// みんなのシフト on 1人ずつ, the writer of a line of shifts changed and
+  /// the days it names.
+  private func changed(_ days: [ShiftChangeDay], of writer: String) -> GroupRoute? {
+    guard let group = place.group, !days.isEmpty else { return nil }
+    return .shifts(
+      group, day: nil, changed: ChangedDays(userID: writer, days: Set(days.map(\.day))))
+  }
+
   /// The group's settings from 全体チャット's title, the other member's
   /// profile from a one-to-one chat's.
   private func openTitle() {
@@ -1621,7 +1645,7 @@ struct ChatScreen: View {
       // A notice takes no reply, nor a line never delivered: quoted as
       // one not held.
       return LineQuote(seq: seq, words: "以前のメッセージ")
-    case .words, .photos, .sticker, .days, .poll, .unknown:
+    case .words, .photos, .sticker, .days, .poll, .shifts, .unknown:
       if line.folds(blocked: blocked) {
         return LineQuote(seq: seq, words: "ブロック中のメンバーのメッセージ")
       }
@@ -1662,8 +1686,8 @@ struct ChatScreen: View {
     var actions = [
       MessageAction(title: "返信", systemImage: "arrowshape.turn.up.left") { reply(to: line) }
     ]
-    // Shared days, polls and stickers have no words to copy or change,
-    // nor a line of a kind the app does not know.
+    // Shared days, polls, stickers and shifts changed have no words to
+    // copy or change, nor a line of a kind the app does not know.
     var words = false
     var poll: LineContent.Poll?
     switch line.content {
@@ -1675,7 +1699,7 @@ struct ChatScreen: View {
         MessageAction(title: "保存", systemImage: "square.and.arrow.down") { save(photos) })
     case .poll(let asked):
       poll = asked
-    case .sticker, .days, .notice, .unsent, .hidden, .unknown:
+    case .sticker, .days, .shifts, .notice, .unsent, .hidden, .unknown:
       break
     }
     // Anyone's line, for everyone in the chat (spec/chat.md, Pins).

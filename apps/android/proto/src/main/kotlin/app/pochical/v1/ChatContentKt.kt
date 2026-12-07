@@ -336,6 +336,48 @@ public object ChatContentKt {
     public fun hasSticker(): kotlin.Boolean {
       return _builder.hasSticker()
     }
+
+    /**
+     * ```
+     * A member's days as they changed in one go, which the Group DO writes
+     * as theirs once they finish entering (spec/chat.md, Shifts changed);
+     * 全体チャット only. No member sends one.
+     * ```
+     *
+     * `.pochical.v1.ChatShiftChange shifts = 9 [json_name = "shifts"];`
+     */
+    public var shifts: app.pochical.v1.ChatShiftChange
+      @kotlin.jvm.JvmName("getShifts")
+        get() = _builder.shifts
+      @kotlin.jvm.JvmName("setShifts")
+        set(value) {
+        _builder.shifts = value
+      }
+    /**
+     * ```
+     * A member's days as they changed in one go, which the Group DO writes
+     * as theirs once they finish entering (spec/chat.md, Shifts changed);
+     * 全体チャット only. No member sends one.
+     * ```
+     *
+     * `.pochical.v1.ChatShiftChange shifts = 9 [json_name = "shifts"];`
+     */
+    public fun clearShifts() {
+      _builder.clearShifts()
+    }
+    /**
+     * ```
+     * A member's days as they changed in one go, which the Group DO writes
+     * as theirs once they finish entering (spec/chat.md, Shifts changed);
+     * 全体チャット only. No member sends one.
+     * ```
+     *
+     * `.pochical.v1.ChatShiftChange shifts = 9 [json_name = "shifts"];`
+     * @return Whether the shifts field is set.
+     */
+    public fun hasShifts(): kotlin.Boolean {
+      return _builder.hasShifts()
+    }
     public val kindCase: app.pochical.v1.ChatContent.KindCase
     @kotlin.jvm.JvmName("getKindCase")
       get() = _builder.kindCase
@@ -371,4 +413,7 @@ public val app.pochical.v1.ChatContentOrBuilder.hiddenOrNull: app.pochical.v1.Ch
 
 public val app.pochical.v1.ChatContentOrBuilder.stickerOrNull: app.pochical.v1.ChatSticker?
   get() = if (hasSticker()) getSticker() else null
+
+public val app.pochical.v1.ChatContentOrBuilder.shiftsOrNull: app.pochical.v1.ChatShiftChange?
+  get() = if (hasShifts()) getShifts() else null
 

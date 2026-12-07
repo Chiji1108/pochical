@@ -420,7 +420,7 @@ export function DayRow({
             {/* The whole row picks the day, as the whole column does in
                 週ごと. */}
             <button
-              aria-label={`${formatDay(date)} ${member.name}：${item?.name ?? (member.blankWord || "未入力")}${changeOn(member, date) ? `、${movesText(changeOn(member, date))}` : ""}。押すとその日のみんなの予定`}
+              aria-label={`${formatDay(date)} ${member.name}：${item?.name ?? (member.blankWord || "未入力")}${changeOn(member, date) ? `、${movesText(changeOn(member, date))}` : ""}${member.changed?.includes(dateKey(date)) === true ? "、変わった日" : ""}。押すとその日のみんなの予定`}
               aria-pressed={picked}
               className={cx(dayRows.cellButton, told.slide)}
               onClick={() => {
@@ -439,6 +439,9 @@ export function DayRow({
                   <span className={withNames ? dayRows.name : srOnly}>
                     {item.name}
                   </span>
+                  {member.changed?.includes(dateKey(date)) === true && (
+                    <span aria-hidden="true" className={changedDot} />
+                  )}
                 </span>
               ) : (
                 <span className={dayRows.empty}>
@@ -501,3 +504,13 @@ const rowsEnglishDateWidth = 56;
 const rowsMemberWidth = 76;
 
 const rowsMarkWidth = 40;
+
+// A day changed and not seen before the table opened (#1316), after the
+// shift, in the accent, as 1人ずつ dots its date.
+const changedDot = css({
+  bg: "accent.default",
+  borderRadius: "circle",
+  flexShrink: 0,
+  height: "6px",
+  width: "6px",
+});

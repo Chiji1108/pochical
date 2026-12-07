@@ -215,6 +215,9 @@ struct GroupDayRow: View, @MainActor Equatable {
   /// Today as the row is made, so a row left as it was still moves today's
   /// mark once a new day has come and the list is made again.
   var today = Day.today
+  /// The member whose shift this day a line of shifts changed named, a
+  /// dot after it in the accent.
+  var changed: String?
   let drawing: DayDrawing
 
   /// What the row shows, and how: a day the same as before is not made
@@ -222,7 +225,8 @@ struct GroupDayRow: View, @MainActor Equatable {
   /// each time. `onPick` is the page's own, the same throughout.
   static func == (a: GroupDayRow, b: GroupDayRow) -> Bool {
     a.day == b.day && a.members == b.members && a.picked == b.picked && a.onPick === b.onPick
-      && a.sideways == b.sideways && a.today == b.today && a.drawing == b.drawing
+      && a.sideways == b.sideways && a.today == b.today && a.changed == b.changed
+      && a.drawing == b.drawing
   }
 
   private var colors: ThemeColors { drawing.colors }
@@ -247,7 +251,8 @@ struct GroupDayRow: View, @MainActor Equatable {
             timeChange(start: $0.start, end: $0.end, standard: patterns[index]?.time)
           },
           names: density == .names,
-          tiled: patterns[index]?.countsAsOff == true && !together
+          tiled: patterns[index]?.countsAsOff == true && !together,
+          dotted: members[index].userID == changed
         )
         .marks(drawnAs: members[index].markLook)
         .frame(maxWidth: density.columnWidth == nil ? .infinity : nil)
@@ -326,7 +331,8 @@ struct GroupDayRow: View, @MainActor Equatable {
       // (spec/shift-patterns.md, Screen readers).
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(
-        spokenGroupDay(
+        (changed == nil ? "" : "変わった日、")
+          + spokenGroupDay(
           day, isToday: isToday, holiday: day.holidayName, together: together,
           shifts: members.indices.map { index in
             SpokenShift(
@@ -371,24 +377,27 @@ struct GroupDayRow: View, @MainActor Equatable {
     .frame(width: english ? englishDateWidth : dateWidth, alignment: .leading)
   }
 
-  private func cell(_ pattern: Pattern?, change: TimeChange?, names: Bool, tiled: Bool)
-    -> some View
-  {
-    Group {
+  /// A member's shift on the day; `dotted`, a dot after it in the accent,
+  /// as a day a line of shifts changed names (/design's changedDot).
+  private func cell(
+    _ pattern: Pattern?, change: TimeChange?, names: Bool, tiled: Bool, dotted: Bool
+  ) -> some View {
+    HStack(spacing: 4) {
       if let pattern {
-        HStack(spacing: 4) {
-          ShiftMark(pattern: pattern, size: 16, change: change)
-          if names {
-            Text(pattern.name)
-              .font(.system(size: 11))
-              .foregroundStyle(colors.textPrimary)
-              .lineLimit(1)
-          }
+        ShiftMark(pattern: pattern, size: 16, change: change)
+        if names {
+          Text(pattern.name)
+            .font(.system(size: 11))
+            .foregroundStyle(colors.textPrimary)
+            .lineLimit(1)
         }
       } else {
         Text(names ? "未入力" : "・")
           .font(.system(size: 10))
           .foregroundStyle(colors.textDisabled)
+      }
+      if dotted {
+        Circle().fill(colors.accentDefault).frame(width: 6, height: 6)
       }
     }
     .padding(.horizontal, 4)

@@ -315,6 +315,8 @@ fun CalendarScreen(
   val done = (wide || opened == null) && entering == null && !finishing && gaps.isEmpty() && offeringReminders == null
   val edits by rememberUpdatedState(dayEdits)
   LaunchedEffect(done, if (wide) opened ?: today else edits) {
+    // Entering finished, said to the groups once the days changed (spec/chat.md, Shifts changed).
+    if (done) days.finishEntering()
     // The count starts from 0 in each process, so one kept from an ended process is taken as seen.
     if (edits < reviewSeen) reviewSeen = edits
     if (!done || edits == reviewSeen || activity == null) return@LaunchedEffect

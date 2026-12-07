@@ -35,16 +35,18 @@ enum RootPage: Hashable {
   case support
   /// A chat's photos alone, from its ⋯.
   case photos(PhotosOfChat)
+  /// 全体チャット's lines of shifts changed alone, from its ⋯.
+  case shiftChanges(ShiftChangesOfChat)
   /// A page a link in another opened (PageLink), drawn by that link.
   case linked(LinkedPage)
 
   /// The chat the page is, for a chat opened again to be gone back to.
   var chat: OpenedChat? {
     switch self {
-    case .group(.chat(let group, let thread, _, _)):
+    case .group(.chat(let group, let thread, _, _, _)):
       OpenedChat(groupID: group.id, threadID: thread)
     case .support: OpenedChat(groupID: ChatPlace.supportID, threadID: groupThread)
-    case .group, .photos, .linked: nil
+    case .group, .photos, .shiftChanges, .linked: nil
     }
   }
 
@@ -56,6 +58,7 @@ enum RootPage: Hashable {
     case .group(let route): route.group?.id
     case .support: ChatPlace.supportID
     case .photos(let photos): photos.placeID
+    case .shiftChanges(let changes): changes.group.id
     case .linked: nil
     }
   }

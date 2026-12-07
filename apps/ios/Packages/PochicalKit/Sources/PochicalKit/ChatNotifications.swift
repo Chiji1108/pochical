@@ -10,12 +10,14 @@ struct ChatMuteRow: Hashable, Sendable {
   var threadID: String
 }
 
-/// メンションはいつも通知, once the user has set it.
+/// メンションはいつも通知 and シフトの変更はいつも通知, once the user has set
+/// them; the second none until set, as on.
 @Table("chatNotificationSettings")
 struct ChatNotificationSettingsRow: Hashable, Sendable {
   @Column(primaryKey: true)
   var id = 1
   var mentionsWhenMuted: Bool
+  var shiftsWhenMuted: Bool?
 }
 
 extension DatabaseMigrator {
@@ -42,6 +44,26 @@ extension DatabaseMigrator {
       .execute(db)
     }
   }
+
+  /// シフトの変更はいつも通知 beside メンションはいつも通知, none as on, and
+  /// how many of a chat's unread lines are shifts changed beside how many
+  /// mention the user (spec/chat.md, Shifts changed).
+  mutating func registerShiftsWhenMuted() {
+    registerMigration("Keep shifts changed notifying in chats turned off") { db in
+      try #sql(
+        """
+        ALTER TABLE "chatNotificationSettings" ADD COLUMN "shiftsWhenMuted" INTEGER
+        """
+      )
+      .execute(db)
+      try #sql(
+        """
+        ALTER TABLE "unreadCounts" ADD COLUMN "shifts" INTEGER NOT NULL DEFAULT 0
+        """
+      )
+      .execute(db)
+    }
+  }
 }
 
 /// A chat, by its group (or place) and thread.
@@ -56,12 +78,14 @@ public struct ChatKey: Hashable, Sendable {
 }
 
 /// The user's chat notifications: the chats turned off, and whether
-/// mentions notify in them.
+/// mentions and members' shifts changed notify in them.
 public struct ChatNotificationState: Hashable, Sendable {
   /// Each chat turned off.
   public internal(set) var muted: Set<ChatKey> = []
   /// メンションはいつも通知: on until the user turns it off.
   public var mentionsWhenMuted = true
+  /// シフトの変更はいつも通知: on until the user turns it off.
+  public var shiftsWhenMuted = true
 
   public init() {}
 
@@ -83,10 +107,13 @@ public enum ChatNotifications {
     }
   }
 
-  /// メンションはいつも通知, from the user's socket.
+  /// メンションはいつも通知 and シフトの変更はいつも通知, from the user's
+  /// socket; the second unset is on.
   static func take(_ settings: Pochical_V1_ChatNotifications, in db: Database) throws {
     try ChatNotificationSettingsRow.upsert {
-      ChatNotificationSettingsRow(mentionsWhenMuted: settings.mentionsWhenMuted)
+      ChatNotificationSettingsRow(
+        mentionsWhenMuted: settings.mentionsWhenMuted,
+        shiftsWhenMuted: settings.hasShiftsWhenMuted ? settings.shiftsWhenMuted : nil)
     }
     .execute(db)
   }
@@ -95,8 +122,9 @@ public enum ChatNotifications {
     var state = ChatNotificationState()
     state.muted = Set(
       try ChatMuteRow.fetchAll(db).map { ChatKey(groupID: $0.groupID, threadID: $0.threadID) })
-    state.mentionsWhenMuted =
-      try ChatNotificationSettingsRow.fetchOne(db)?.mentionsWhenMuted ?? true
+    let settings = try ChatNotificationSettingsRow.fetchOne(db)
+    state.mentionsWhenMuted = settings?.mentionsWhenMuted ?? true
+    state.shiftsWhenMuted = settings?.shiftsWhenMuted ?? true
     return state
   }
 
@@ -128,13 +156,27 @@ public func chatNotificationsSummary(
   return heard == groupIDs.count ? "オン" : "\(heard)グループ"
 }
 
+extension ChatNotificationState {
+  /// The note under a group chat's switch: what still notifies with it
+  /// off, none when nothing does (spec/chat.md, Notifications).
+  public var mutedNote: String? {
+    let heard = [mentionsWhenMuted ? "自分へのメンション" : nil, shiftsWhenMuted ? "シフトの変更" : nil]
+      .compactMap(\.self)
+    return heard.isEmpty ? nil : "オフにしても、\(heard.joined(separator: "と"))は通知されます。"
+  }
+}
+
 /// How many of a chat's unread lines count, as what notifies, from the
-/// count of them and of their mentions of the reader: all of them in a
-/// chat that is on; in one turned off only the mentions, and those only
-/// while mentions always notify (spec/chat.md, Unread lines).
-func notifyingCount(count: Int, mentions: Int, muted: Bool, mentionsWhenMuted: Bool) -> Int {
+/// count of them, of their mentions of the reader and of the members'
+/// shifts changed among them: all of them in a chat that is on; in one
+/// turned off only the mentions, while mentions always notify, and the
+/// shifts changed, while those always notify (spec/chat.md, Unread lines).
+func notifyingCount(
+  count: Int, mentions: Int, shifts: Int, muted: Bool, notifications: ChatNotificationState
+) -> Int {
   guard muted else { return count }
-  return mentionsWhenMuted ? mentions : 0
+  return (notifications.mentionsWhenMuted ? mentions : 0)
+    + (notifications.shiftsWhenMuted ? shifts : 0)
 }
 
 extension GroupCalls {
@@ -148,10 +190,12 @@ extension GroupCalls {
     _ = try await users.setChatMuted(request: request, headers: headers()).result.get()
   }
 
-  /// Sets メンションはいつも通知 for the account.
-  public func setMentionsWhenMuted(_ on: Bool) async throws {
+  /// Sets メンションはいつも通知 and シフトの変更はいつも通知 for the
+  /// account.
+  public func setChatNotifications(mentionsWhenMuted: Bool, shiftsWhenMuted: Bool) async throws {
     var request = Pochical_V1_SetChatNotificationsRequest()
-    request.mentionsWhenMuted = on
+    request.mentionsWhenMuted = mentionsWhenMuted
+    request.shiftsWhenMuted = shiftsWhenMuted
     _ = try await users.setChatNotifications(request: request, headers: headers())
       .result.get()
   }

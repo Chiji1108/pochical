@@ -206,6 +206,8 @@ struct RootView: View {
       SupportChatScreen()
     case .photos(let photos):
       ChatPhotosScreen(photos: photos)
+    case .shiftChanges(let changes):
+      ShiftChangesScreen(changes: changes)
     case .linked(let linked):
       LinkedPageView(page: linked)
     }

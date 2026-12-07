@@ -1,5 +1,6 @@
 package app.pochical.calendar
 
+import androidx.room3.useReaderConnection
 import app.pochical.kit.RepeatOrder
 import app.pochical.kit.ShiftTime
 import app.pochical.kit.ownCalendar
@@ -47,6 +48,25 @@ class SyncedDaysTest {
       calendar.patterns,
     )
     assertEquals(DayEntry("day"), calendar.shown(day, day)[day])
+  }
+
+  /** spec/chat.md, Shifts changed: a finish of entering goes once the days changed since the last. */
+  @Test
+  fun aFinishOfEnteringIsSentOnlyAfterTheDaysChanged() = runBlocking {
+    // The outbox's finishes, by their key (kit's OwnEdits.finishEntering).
+    suspend fun finishes() =
+      test.database.useReaderConnection { connection ->
+        connection.usePrepared("SELECT COUNT(*) FROM outbox WHERE `key` LIKE 'entryFinished/%'") { it.step(); it.getLong(0) }
+      }
+    // Its orders, set up before, finished entering as they were saved.
+    days.shownOnceWritten(day, day)
+    val before = finishes()
+    days.finishEntering()
+    days.enter(day, "night")
+    days.finishEntering()
+    days.finishEntering()
+    days.shownOnceWritten(day, day)
+    assertEquals(before + 1, finishes())
   }
 
   @Test

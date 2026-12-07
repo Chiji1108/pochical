@@ -1,9 +1,10 @@
 {
-  "about": "Which unread lines a count stands for (spec/chat.md, Unread lines): what notifies. A chat that is on counts every unread line; a chat turned off counts only its unread lines that mention the reader, and those only while メンションはいつも通知 (`mentionsWhenMuted`) is on. A group's count adds up its chats', and the グループ tab's adds up its groups'. Each chat lists its lines oldest first: `read` ones, then `unread` ones, as their words; a mention is kept as <@id>, and the reader is `me`. A line mentions the reader when the chat's words, cut as spec/vectors/chat-text.json cuts them, hold a mention of them: a link never holds one, as < ends an address. notificationsSummary (spec/chat.md, Notifications): the value 設定 › 通知 › チャット's row shows, from whether the app may notify (`allowed`) and the user's `groups`, each with whether its group chat (全体チャット) is turned off (`muted`) and whether one of its one-to-one chats is (`directMuted`, which never counts): オン while every group's chat notifies, オフ while none does or the app may not notify, else how many groups' do (Nグループ).",
+  "about": "Which unread lines a count stands for (spec/chat.md, Unread lines): what notifies. A chat that is on counts every unread line; a chat turned off counts only its unread lines that mention the reader, and those only while メンションはいつも通知 (`mentionsWhenMuted`) is on, and its unread lines of members' shifts changed, those only while シフトの変更はいつも通知 (`shiftsWhenMuted`) is on (#1316). A group's count adds up its chats', and the グループ tab's adds up its groups'. Each chat lists its lines oldest first: `read` ones, then `unread` ones, as their words, then `shifts` unread lines of members' shifts changed (none when absent); a mention is kept as <@id>, and the reader is `me`. A line mentions the reader when the chat's words, cut as spec/vectors/chat-text.json cuts them, hold a mention of them: a link never holds one, as < ends an address. notificationsSummary (spec/chat.md, Notifications): the value 設定 › 通知 › チャット's row shows, from whether the app may notify (`allowed`) and the user's `groups`, each with whether its group chat (全体チャット) is turned off (`muted`) and whether one of its one-to-one chats is (`directMuted`, which never counts): オン while every group's chat notifies, オフ while none does or the app may not notify, else how many groups' do (Nグループ).",
   "notifying": [
     {
       "name": "a chat that is on counts every unread line",
       "mentionsWhenMuted": true,
+      "shiftsWhenMuted": true,
       "groups": [
         {
           "chats": [
@@ -20,6 +21,7 @@
     {
       "name": "a chat turned off counts nothing without a mention",
       "mentionsWhenMuted": true,
+      "shiftsWhenMuted": true,
       "groups": [
         {
           "chats": [
@@ -36,6 +38,7 @@
     {
       "name": "a chat turned off counts the lines that mention the reader",
       "mentionsWhenMuted": true,
+      "shiftsWhenMuted": true,
       "groups": [
         {
           "chats": [
@@ -52,6 +55,7 @@
     {
       "name": "a mention already read does not count",
       "mentionsWhenMuted": true,
+      "shiftsWhenMuted": true,
       "groups": [
         {
           "chats": [
@@ -68,6 +72,7 @@
     {
       "name": "with メンションはいつも通知 off, a chat turned off counts nothing",
       "mentionsWhenMuted": false,
+      "shiftsWhenMuted": true,
       "groups": [
         {
           "chats": [
@@ -84,6 +89,7 @@
     {
       "name": "the tab adds up every group's chats",
       "mentionsWhenMuted": true,
+      "shiftsWhenMuted": true,
       "groups": [
         {
           "chats": [
@@ -114,6 +120,7 @@
     {
       "name": "a mention right after a link's address counts, and an @ inside an address is no mention",
       "mentionsWhenMuted": true,
+      "shiftsWhenMuted": true,
       "groups": [
         {
           "chats": [
@@ -131,6 +138,60 @@
         }
       ],
       "expected": 2
+    },
+    {
+      "name": "a chat that is on counts members' shifts changed as any line",
+      "mentionsWhenMuted": true,
+      "shiftsWhenMuted": false,
+      "groups": [
+        {
+          "chats": [
+            {
+              "muted": false,
+              "read": [],
+              "unread": ["明日ひま？"],
+              "shifts": 2
+            }
+          ]
+        }
+      ],
+      "expected": 3
+    },
+    {
+      "name": "a chat turned off counts members' shifts changed while シフトの変更はいつも通知 is on",
+      "mentionsWhenMuted": true,
+      "shiftsWhenMuted": true,
+      "groups": [
+        {
+          "chats": [
+            {
+              "muted": true,
+              "read": [],
+              "unread": ["明日ひま？", "<@me> 来れる？"],
+              "shifts": 2
+            }
+          ]
+        }
+      ],
+      "expected": 3
+    },
+    {
+      "name": "a chat turned off counts no shifts changed while シフトの変更はいつも通知 is off",
+      "mentionsWhenMuted": true,
+      "shiftsWhenMuted": false,
+      "groups": [
+        {
+          "chats": [
+            {
+              "muted": true,
+              "read": [],
+              "unread": ["<@me> 来れる？"],
+              "shifts": 2
+            }
+          ]
+        }
+      ],
+      "expected": 1
     }
   ],
   "notificationsSummary": [

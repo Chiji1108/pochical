@@ -314,7 +314,7 @@ private fun TogetherTag() {
 
 /** The date's color by the week's: Sundays and holidays in red, Saturdays in blue, as the person has them. */
 @Composable
-private fun dayTone(day: LocalDate): Color {
+internal fun dayTone(day: LocalDate): Color {
   val country = remember { holidayCountry() }
   return weekdayColor(day.weekday, holiday = day.holidayName(country) != null, LocalDeviceSettings.current.device.week, plain = LocalThemeColors.current.textPrimary)
 }

@@ -1,0 +1,437 @@
+import { SHIFT_CHANGE_SETTLE_MINUTES } from "@pochical/design/limits";
+import { runInDurableObject } from "cloudflare:test";
+import { env } from "cloudflare:workers";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { DayField } from "../src/gen/pochical/v1/sync_pb";
+import type { ChatLine } from "../src/gen/pochical/v1/sync_pb";
+import { alarmOf, runAlarm } from "./alarms";
+import { arrived, call, userIdOf } from "./helpers";
+import {
+  changesIn,
+  clock,
+  device,
+  edit,
+  pair,
+  push,
+  sendFrame,
+  syncSocket,
+  untilAcked,
+} from "./sync-helpers";
+import { membersTold } from "./telling";
+
+// A member's shifts changed, said as their line in 全体チャット
+// (spec/chat.md, Shifts changed): what differs from before they started
+// entering, from their today on, written once they finish, or by the
+// group's alarm when no finish comes.
+
+const SETTLE_MS = SHIFT_CHANGE_SETTLE_MINUTES * 60_000;
+// An APNs token as a device gives it.
+const TOKEN = "b2".repeat(32);
+
+/** A pattern as the apps make one, with its marks. */
+const shift = (name: string, emoji: string) => ({
+  emoji,
+  icon: "sun",
+  name,
+  symbol: name.slice(0, 1),
+});
+
+/**
+ * A group of two whose maker has 日勤 and 夜勤, already pushed as what
+ * they had on joining, with their own device to enter days on.
+ */
+const entering = async () => {
+  const group = await pair();
+  const phone = await device(group.maker);
+  sendFrame(phone.socket, {
+    case: "patternEdits",
+    value: {
+      edits: [
+        {
+          kind: {
+            case: "pattern",
+            value: { hlc: clock(1), id: "day", pattern: shift("日勤", "☀️") },
+          },
+          opId: "pd",
+        },
+        {
+          kind: {
+            case: "pattern",
+            value: { hlc: clock(1), id: "night", pattern: shift("夜勤", "🌙") },
+          },
+          opId: "pn",
+        },
+      ],
+    },
+  });
+  await untilAcked(phone.frames, "pn");
+  await push(group.makerId);
+  let ms = 1000;
+  /** Days entered, each a date and its pattern (undefined to clear it), pushed. */
+  const enter = async (days: [string, string | undefined][]) => {
+    ms += 1;
+    const edits = days.map(([date, pattern], at) =>
+      edit(`e${ms}-${at}`, date, DayField.PATTERN, pattern, ms)
+    );
+    sendFrame(phone.socket, { case: "dayEdits", value: { edits } });
+    await untilAcked(phone.frames, edits.at(-1)?.opId);
+    await push(group.makerId);
+    await membersTold(group.groupId);
+  };
+  /** The maker finishes entering on `today`, pushed. */
+  const finish = async (today: string) => {
+    ms += 1;
+    const opId = `f${ms}`;
+    sendFrame(phone.socket, {
+      case: "entryFinished",
+      value: { finished: { today }, opId },
+    });
+    await untilAcked(phone.frames, opId);
+    await push(group.makerId);
+    await membersTold(group.groupId);
+  };
+  /** The maker deletes one of their patterns, pushed. */
+  const forget = async (id: string) => {
+    ms += 1;
+    const opId = `d${ms}`;
+    sendFrame(phone.socket, {
+      case: "patternEdits",
+      value: {
+        edits: [
+          { kind: { case: "pattern", value: { hlc: clock(ms), id } }, opId },
+        ],
+      },
+    });
+    await untilAcked(phone.frames, opId);
+    await push(group.makerId);
+    await membersTold(group.groupId);
+  };
+  /** The maker's repeating order, a sequence from `start`, pushed. */
+  const repeat = async (sequence: string[], start: string) => {
+    ms += 1;
+    const opId = `o${ms}`;
+    sendFrame(phone.socket, {
+      case: "repeatOrdersEdits",
+      value: {
+        edits: [
+          {
+            opId,
+            orders: {
+              hlc: clock(ms),
+              orders: [{ holidayCountry: "JP", sequence, start }],
+            },
+          },
+        ],
+      },
+    });
+    await untilAcked(phone.frames, opId);
+    await push(group.makerId);
+    await membersTold(group.groupId);
+  };
+  return { ...group, enter, finish, forget, repeat };
+};
+
+/** The group's lines of shifts changed, as the guest catches up on them. */
+const shiftLines = async (
+  groupId: string,
+  guest: string
+): Promise<ChatLine[]> => {
+  const { frames } = await syncSocket(`/v1/groups/${groupId}/socket`, guest);
+  return changesIn(await frames.next()).flatMap(({ kind }) =>
+    kind.case === "chatLine" && kind.value.content?.kind.case === "shifts"
+      ? [kind.value]
+      : []
+  );
+};
+
+/** The days a line of shifts changed names, by their patterns' names. */
+const daysOf = (line: ChatLine | undefined) =>
+  line?.content?.kind.case === "shifts"
+    ? line.content.kind.value.days.map(({ date, before, after }) => ({
+        after: after?.name,
+        before: before?.name,
+        date,
+      }))
+    : [];
+
+/** The days the group keeps for its members' lines still to come. */
+const keptDays = async (groupId: string): Promise<number> =>
+  await runInDurableObject(
+    env.GROUPS.getByName(groupId),
+    (_, state) =>
+      state.storage.sql.exec("select * from shift_change_before").toArray()
+        .length
+  );
+
+/** What reached APNs, as each request's body. */
+const apnsBodies = () => {
+  const bodies: unknown[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    bodies.push(await new Request(input, init).json());
+    return new Response(null, { status: 200 });
+  });
+  return bodies;
+};
+
+describe("a member's shifts changed", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("are said as their line once they finish, what changed from before they began", async () => {
+    const { groupId, guest, makerId, enter, finish } = await entering();
+    await call(
+      "UserService/RegisterPushToken",
+      { platform: "PUSH_PLATFORM_APNS", sandbox: true, token: TOKEN },
+      guest
+    );
+    const bodies = apnsBodies();
+    await enter([
+      ["2099-01-20", "day"],
+      ["2099-02-03", "day"],
+    ]);
+    // Nothing is said while they are still entering.
+    await expect(shiftLines(groupId, guest)).resolves.toHaveLength(0);
+    await finish("2099-01-01");
+
+    await enter([
+      ["2099-01-20", "night"],
+      ["2099-02-03", undefined],
+    ]);
+    await enter([["2099-02-05", "day"]]);
+    await finish("2099-01-01");
+
+    const lines = await shiftLines(groupId, guest);
+    expect(
+      lines.map((line) => ({ authorId: line.authorId, days: daysOf(line) }))
+    ).toStrictEqual([
+      {
+        authorId: makerId,
+        days: [
+          { after: "日勤", before: undefined, date: "2099-01-20" },
+          { after: "日勤", before: undefined, date: "2099-02-03" },
+        ],
+      },
+      {
+        authorId: makerId,
+        days: [
+          { after: "夜勤", before: "日勤", date: "2099-01-20" },
+          { after: undefined, before: "日勤", date: "2099-02-03" },
+          { after: "日勤", before: undefined, date: "2099-02-05" },
+        ],
+      },
+    ]);
+    await expect(keptDays(groupId)).resolves.toBe(0);
+
+    // Notified as the app words them: the months filled, then each day
+    // that had a shift with its shift before and after, and how many more.
+    await arrived(bodies, 2);
+    expect(bodies).toMatchObject([
+      {
+        aps: {
+          alert: {
+            "loc-args": ["さくら", "2099-01", "2099-02"],
+            "loc-key": "CHAT_GROUP_SHIFTS",
+          },
+          badge: 1,
+        },
+      },
+      {
+        aps: {
+          alert: {
+            "loc-args": [
+              "さくら",
+              "2099-01-20",
+              "日勤",
+              "夜勤",
+              "2099-02-03",
+              "日勤",
+              "",
+              "1",
+            ],
+            "loc-key": "CHAT_GROUP_SHIFTS",
+          },
+          badge: 2,
+        },
+      },
+    ]);
+  });
+
+  it("say nothing for days changed and changed back", async () => {
+    const { groupId, guest, enter, finish } = await entering();
+    await enter([["2099-01-20", "day"]]);
+    await finish("2099-01-01");
+    await enter([["2099-01-20", "night"]]);
+    await enter([["2099-01-20", "day"]]);
+    await finish("2099-01-01");
+
+    await expect(shiftLines(groupId, guest)).resolves.toHaveLength(1);
+    await expect(keptDays(groupId)).resolves.toBe(0);
+  });
+
+  it("name a day's shift before as it was, its pattern deleted since", async () => {
+    const { groupId, guest, enter, finish, forget } = await entering();
+    await enter([["2099-01-20", "night"]]);
+    await finish("2099-01-01");
+    await enter([["2099-01-20", "day"]]);
+    await forget("night");
+    await finish("2099-01-01");
+
+    const lines = await shiftLines(groupId, guest);
+    expect(lines.map(daysOf).at(-1)).toStrictEqual([
+      { after: "日勤", before: "夜勤", date: "2099-01-20" },
+    ]);
+  });
+
+  it("compare the shift a day shows, its order's where it has none of its own", async () => {
+    const { groupId, guest, enter, finish, repeat } = await entering();
+    await repeat(["day"], "2099-01-01");
+    // The order's days themselves are not said.
+    await expect(shiftLines(groupId, guest)).resolves.toHaveLength(0);
+    await enter([["2099-01-20", "night"]]);
+    await finish("2099-01-01");
+    // Given back to the order.
+    await enter([["2099-01-20", undefined]]);
+    await finish("2099-01-01");
+
+    const lines = await shiftLines(groupId, guest);
+    expect(lines.map(daysOf)).toStrictEqual([
+      [{ after: "夜勤", before: "日勤", date: "2099-01-20" }],
+      [{ after: "日勤", before: "夜勤", date: "2099-01-20" }],
+    ]);
+  });
+
+  it("leave out the days before their today", async () => {
+    const { groupId, guest, enter, finish } = await entering();
+    await enter([
+      ["2099-01-05", "day"],
+      ["2099-01-20", "night"],
+    ]);
+    await finish("2099-01-10");
+
+    const [line] = await shiftLines(groupId, guest);
+    expect(daysOf(line)).toStrictEqual([
+      { after: "夜勤", before: undefined, date: "2099-01-20" },
+    ]);
+  });
+
+  it("are said by the group's alarm when no finish comes", async () => {
+    const { groupId, guest, enter } = await entering();
+    const group = env.GROUPS.getByName(groupId);
+    const before = Date.now();
+    await enter([["2099-01-20", "day"]]);
+    // Due SHIFT_CHANGE_SETTLE_MINUTES after the push.
+    const due = await alarmOf(group);
+    expect(due).toBeGreaterThanOrEqual(before + SETTLE_MS);
+    expect(due).toBeLessThanOrEqual(Date.now() + SETTLE_MS);
+    await runAlarm(group);
+    await expect(shiftLines(groupId, guest)).resolves.toHaveLength(0);
+
+    // That long after the push, as if the time had come.
+    await runInDurableObject(group, (_, state) => {
+      state.storage.sql.exec(
+        "update shift_change_before set pushed_at = pushed_at - ?",
+        SETTLE_MS
+      );
+    });
+    await runAlarm(group);
+    await membersTold(groupId);
+    const [line] = await shiftLines(groupId, guest);
+    expect(daysOf(line)).toStrictEqual([
+      { after: "日勤", before: undefined, date: "2099-01-20" },
+    ]);
+    await expect(keptDays(groupId)).resolves.toBe(0);
+  });
+
+  it("are not said of what a member has as they join", async () => {
+    const { groupId, guest, maker, makerId } = await pair();
+    const phone = await device(maker);
+    sendFrame(phone.socket, {
+      case: "dayEdits",
+      value: {
+        edits: [edit("d", "2099-01-20", DayField.PATTERN, "day", 1000)],
+      },
+    });
+    sendFrame(phone.socket, {
+      case: "entryFinished",
+      value: { finished: { today: "2099-01-01" }, opId: "f" },
+    });
+    await untilAcked(phone.frames, "f");
+    await push(makerId);
+
+    await expect(shiftLines(groupId, guest)).resolves.toHaveLength(0);
+    await expect(keptDays(groupId)).resolves.toBe(0);
+  });
+
+  it("are not kept for a member who left", async () => {
+    const { groupId, maker, enter } = await entering();
+    await enter([["2099-01-20", "day"]]);
+    await expect(keptDays(groupId)).resolves.toBe(1);
+    await call("GroupService/LeaveGroup", { groupId }, maker);
+    await expect(keptDays(groupId)).resolves.toBe(0);
+  });
+
+  it("notify and count in a chat turned off only while シフトの変更はいつも通知 is on", async () => {
+    const { groupId, guest, enter, finish } = await entering();
+    await call(
+      "UserService/RegisterPushToken",
+      { platform: "PUSH_PLATFORM_APNS", sandbox: true, token: TOKEN },
+      guest
+    );
+    await call(
+      "UserService/SetChatMuted",
+      { groupId, muted: true, threadId: "group" },
+      guest
+    );
+    const bodies = apnsBodies();
+    await enter([["2099-01-20", "day"]]);
+    await finish("2099-01-01");
+    // Unset, it is on: notified, and counted in the badge.
+    await arrived(bodies, 1);
+    expect(bodies[0]).toMatchObject({
+      aps: { alert: { "loc-key": "CHAT_GROUP_SHIFTS" }, badge: 1 },
+    });
+
+    await call(
+      "UserService/SetChatNotifications",
+      { mentionsWhenMuted: true, shiftsWhenMuted: false },
+      guest
+    );
+    // An app that does not know it leaves it as it is.
+    await call(
+      "UserService/SetChatNotifications",
+      { mentionsWhenMuted: true },
+      guest
+    );
+    await enter([["2099-01-21", "night"]]);
+    await finish("2099-01-01");
+    await expect(shiftLines(groupId, guest)).resolves.toHaveLength(2);
+    expect(bodies).toHaveLength(1);
+
+    const phone = await device(guest);
+    const caughtUp = changesIn(await phone.frames.next());
+    // シフトの変更はいつも通知 off, and the two lines unread, which the
+    // switch alone keeps from counting in the chat turned off.
+    expect(
+      caughtUp.filter(
+        ({ kind }) =>
+          kind.case === "chatNotifications" || kind.case === "unreadCount"
+      )
+    ).toMatchObject([
+      {
+        kind: { value: { mentionsWhenMuted: true, shiftsWhenMuted: false } },
+      },
+      { kind: { value: { count: 2, mentions: 0 } } },
+    ]);
+    await expect(
+      runInDurableObject(
+        env.USERS.getByName(await userIdOf(guest)),
+        (_, state) =>
+          state.storage.sql
+            .exec<{ shifts: number }>("select shifts from unread_counts")
+            .one()
+      )
+    ).resolves.toStrictEqual({ shifts: 2 });
+  });
+});

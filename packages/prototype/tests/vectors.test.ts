@@ -33,6 +33,7 @@ import reconnect from "../../../spec/vectors/reconnect.json";
 import reminders from "../../../spec/vectors/reminders.json";
 import repeat from "../../../spec/vectors/repeat.json";
 import review from "../../../spec/vectors/review.json";
+import shiftChanges from "../../../spec/vectors/shift-changes.json";
 import stylePreview from "../../../spec/vectors/style-preview.json";
 import text from "../../../spec/vectors/text.json";
 import thumbHashes from "../../../spec/vectors/thumbhash.json";
@@ -166,6 +167,7 @@ import {
   reminderName,
 } from "../src/lib/design-reminders";
 import type { Reminder } from "../src/lib/design-reminders";
+import { shiftChangeLines } from "../src/lib/design-shift-notice";
 import {
   columnHours,
   widgetEntry,
@@ -973,10 +975,27 @@ describe("spec/vectors/own-days.json", () => {
   }
 });
 
+describe("spec/vectors/shift-changes.json", () => {
+  for (const { name, days, what, lines } of shiftChanges.said) {
+    test(name, () => {
+      expect(
+        shiftChangeLines(
+          days.map((day) => ({
+            after: "after" in day ? day.after : undefined,
+            before: "before" in day ? day.before : undefined,
+            date: new Date(`${day.date}T00:00`),
+          }))
+        )
+      ).toEqual({ lines, what });
+    });
+  }
+});
+
 describe("spec/vectors/unread.json", () => {
   for (const {
     name,
     mentionsWhenMuted,
+    shiftsWhenMuted,
     groups,
     expected,
   } of unread.notifying) {
@@ -990,20 +1009,36 @@ describe("spec/vectors/unread.json", () => {
           if (chat.muted) {
             mutedChats.push(chatId);
           }
+          const shifts: number = "shifts" in chat ? Number(chat.shifts) : 0;
+          const contents: MessageContent[] = [
+            ...[...chat.read, ...chat.unread].map((said): MessageContent => ({
+              kind: "words",
+              text: said,
+            })),
+            ...Array.from({ length: shifts }, (): MessageContent => ({
+              changes: [],
+              kind: "shifts",
+            })),
+          ];
           chats[chatKey(id, chatId)] = {
-            messages: [...chat.read, ...chat.unread].map((words, index) => ({
-              content: { kind: "words", text: words },
+            messages: contents.map((content, index) => ({
+              content,
               from: "yuki",
               id: `line-${index}`,
               time: "10:00",
               when: "今日",
             })),
-            unread: chat.unread.length,
+            unread: chat.unread.length + shifts,
           };
         }
         return { id, mutedChats };
       });
-      expect(groupsUnread(chats, summaries, mentionsWhenMuted)).toBe(expected);
+      expect(
+        groupsUnread(chats, summaries, {
+          mentions: mentionsWhenMuted,
+          shifts: shiftsWhenMuted,
+        })
+      ).toBe(expected);
     });
   }
 

@@ -61,9 +61,16 @@ import kotlinx.coroutines.launch
 private const val PERSON_SPAN = 24
 
 /**
+ * Whom 1人ずつ opens on, from a member's shifts changed: [person], at [month], the days [changed]
+ * dotted while they are shown (spec/chat.md, Shifts changed).
+ */
+data class PersonOpening(val person: String, val month: YearMonth?, val changed: Set<LocalDate>)
+
+/**
  * 1人ずつ (/design's PeoplePicker and PersonPager): one member at a time, picked from a row of people,
  * their month in the same kind of calendar as the viewer's own, swiped a month at a time under the
  * weekdays, in their own shape. A day the viewer is off too is framed; the month's みんな休み is under it.
+ * Opened from a member's shifts changed ([opening]), it starts on them and dots the days changed.
  */
 @Composable
 fun GroupPersonView(
@@ -77,19 +84,21 @@ fun GroupPersonView(
   onTogether: (YearMonth) -> Unit,
   daysOf: (YearMonth) -> GroupDays,
   modifier: Modifier = Modifier,
+  opening: PersonOpening? = null,
 ) {
   val colors = LocalThemeColors.current
   val settings = LocalDeviceSettings.current
   val bothOffWord = stringResource(R.string.person_both_off_short)
   val thisMonth = YearMonth.from(today)
   // Whom it shows, until picked the first who is not the viewer; kept as the activity is made anew.
-  var personId by rememberSaveable { mutableStateOf<String?>(null) }
+  var personId by rememberSaveable { mutableStateOf(opening?.person) }
   val person = members.firstOrNull { it.userId == personId } ?: members.firstOrNull { it.userId != meId } ?: members.firstOrNull() ?: return
   val personIndex = members.indexOf(person)
   val meIndex = members.indexOfFirst { it.userId == meId }
   fun pageOf(target: YearMonth) = (PERSON_SPAN + ChronoUnit.MONTHS.between(thisMonth, target).toInt()).coerceIn(0, PERSON_SPAN * 2)
   // On the picked day's month, as the list goes to the picked day.
-  val pages = rememberPagerState(initialPage = pageOf(picked?.let(YearMonth::from) ?: thisMonth)) { PERSON_SPAN * 2 + 1 }
+  val pages = rememberPagerState(initialPage = pageOf(picked?.let(YearMonth::from) ?: opening?.month ?: thisMonth)) { PERSON_SPAN * 2 + 1 }
+  val changed = opening?.changed?.takeIf { opening.person == person.userId }.orEmpty()
   val scope = rememberCoroutineScope()
   var choosingMonth by rememberSaveable { mutableStateOf(false) }
   fun monthAt(page: Int): YearMonth = thisMonth.plusMonths((page - PERSON_SPAN).toLong())
@@ -155,6 +164,7 @@ fun GroupPersonView(
                 outside = outside,
                 isToday = day == today,
                 isSelected = day == picked,
+                changed = !outside && day in changed,
               ),
               height = DAY_FULL_HEIGHT,
               colorsHoliday = settings.device.week.holiday,
@@ -168,6 +178,9 @@ fun GroupPersonView(
           }
         }
       }
+    }
+    if (changed.isNotEmpty()) {
+      Text(stringResource(R.string.shifts_changed_days_note), Modifier.padding(horizontal = 20.dp), style = PochicalTextStyles.footnote, color = colors.textTertiary)
     }
     if (person.userId != meId && meIndex >= 0) {
       Text(stringResource(R.string.person_both_off), Modifier.padding(horizontal = 20.dp), style = PochicalTextStyles.footnote, color = colors.textTertiary)

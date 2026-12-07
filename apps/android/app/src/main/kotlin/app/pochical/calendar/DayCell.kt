@@ -44,6 +44,7 @@ import app.pochical.kit.timeChange
 import app.pochical.mark
 import app.pochical.markSize
 import java.time.LocalDate
+import androidx.compose.ui.draw.drawWithContent
 
 /** Its height as /design's and iOS's, and the room its date and mark take in a taller day. */
 val DAY_FULL_HEIGHT = 64.dp
@@ -81,6 +82,8 @@ data class DayLook(
   val offShown: OffShown = OffShown.Hidden,
   /** Dated with its month, 11/1, as a シフトの期間's page dates the 1st of a month inside it. */
   val withMonth: Boolean = false,
+  /** Changed by a member's line of shifts changed: a dot by its date, in the accent (spec/chat.md, Shifts changed). */
+  val changed: Boolean = false,
 )
 
 /**
@@ -189,7 +192,7 @@ fun DayCell(
             look.holiday != null && colorsHoliday -> colors.calendarHoliday
             else -> colors.textPrimary
           },
-        modifier = Modifier.padding(horizontal = 3.dp),
+        modifier = Modifier.padding(horizontal = 3.dp).then(if (look.changed) Modifier.changedDot(colors.accentDefault) else Modifier),
       )
     }
     // A preview shows whatever the look: it is what would be filled.
@@ -232,6 +235,13 @@ fun DayCell(
   }
 }
 
+/** A dot after the date, at its top, clear of the corners 早出 and 残業 take on the mark. */
+private fun Modifier.changedDot(color: androidx.compose.ui.graphics.Color): Modifier = drawWithContent {
+  drawContent()
+  val radius = 3.dp.toPx()
+  drawCircle(color, radius, androidx.compose.ui.geometry.Offset(size.width, radius))
+}
+
 /** What a screen reader hears: the date, a holiday, the shift and its moved hours, and a memo. */
 @Composable
 private fun description(look: DayLook): String = buildList {
@@ -250,4 +260,5 @@ private fun description(look: DayLook): String = buildList {
     add("${if (moves.isEmpty()) stringResource(R.string.day_hours_moved) else moves.joinToString("・")} $hours")
   }
   if (!look.note.isNullOrEmpty()) add(stringResource(R.string.day_has_memo))
+  if (look.changed) add(stringResource(R.string.shifts_changed_day))
 }.joinToString("、")

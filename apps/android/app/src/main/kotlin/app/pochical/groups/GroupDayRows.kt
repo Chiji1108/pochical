@@ -46,6 +46,8 @@ import app.pochical.kit.GroupMember
 import app.pochical.kit.PhotoShelf
 import app.pochical.kit.weekday
 import java.time.LocalDate
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
 
 /** How much of a member fits across 一覧 (/design's densityOf): names up to four people, marks alone up to seven; more scroll sideways. */
 enum class DayRowsDensity {
@@ -145,9 +147,13 @@ fun GroupDayRow(
   sideways: ScrollState?,
   onPick: ((LocalDate) -> Unit)?,
   modifier: Modifier = Modifier,
+  /** Each member's day changed by a line of their shifts changed, dotted after its shift (spec/chat.md, Shifts changed). */
+  changed: List<Boolean> = emptyList(),
 ) {
   val colors = LocalThemeColors.current
   val density = DayRowsDensity.of(members.size)
+  val changedWord = stringResource(R.string.shifts_changed_day)
+  fun changedAt(index: Int) = changed.getOrElse(index) { false }
   val words = shiftWords()
   val togetherWord = stringResource(R.string.together_day)
   val todayWord = stringResource(R.string.today)
@@ -164,7 +170,9 @@ fun GroupDayRow(
           spokenGroupDay(
             day.spokenText(todayWord.takeIf { isToday }, day.holidayName(country)),
             togetherWord.takeIf { together },
-            members.mapIndexed { index, member -> spokenShift(member.name, shifts[index]?.pattern?.name, shifts[index]?.change, words) },
+            members.mapIndexed { index, member ->
+              spokenShift(member.name, shifts[index]?.pattern?.name, shifts[index]?.change, words) + if (changedAt(index)) "、$changedWord" else ""
+            },
           )
         selected = picked
       },
@@ -173,12 +181,12 @@ fun GroupDayRow(
     Box(Modifier.width(TODAY_BAR).fillMaxHeight().then(if (isToday) Modifier.background(colors.accentDefault) else Modifier))
     DateLabel(day, isToday, country)
     if (sideways != null) {
-      if (members.isNotEmpty()) Cell(members[0], shifts[0], density, together, Modifier.width(density.columnWidth!!))
+      if (members.isNotEmpty()) Cell(members[0], shifts[0], density, together, changedAt(0), Modifier.width(density.columnWidth!!))
       Row(Modifier.weight(1f).sideways(sideways, LocalThemeColors.current.separator)) {
-        members.drop(1).forEachIndexed { index, member -> Cell(member, shifts[index + 1], density, together, Modifier.width(density.columnWidth!!)) }
+        members.drop(1).forEachIndexed { index, member -> Cell(member, shifts[index + 1], density, together, changedAt(index + 1), Modifier.width(density.columnWidth!!)) }
       }
     } else {
-      members.forEachIndexed { index, member -> Cell(member, shifts[index], density, together, Modifier.column(this, density)) }
+      members.forEachIndexed { index, member -> Cell(member, shifts[index], density, together, changedAt(index), Modifier.column(this, density)) }
     }
   }
   HorizontalDivider(color = colors.separator)
@@ -197,7 +205,7 @@ private fun DateLabel(day: LocalDate, isToday: Boolean, country: String) {
 }
 
 @Composable
-private fun Cell(member: GroupMember, shift: MemberShift?, density: DayRowsDensity, together: Boolean, modifier: Modifier) {
+private fun Cell(member: GroupMember, shift: MemberShift?, density: DayRowsDensity, together: Boolean, changed: Boolean, modifier: Modifier) {
   val colors = LocalThemeColors.current
   val tiled = shift?.pattern?.countsAsOff == true && !together
   Row(
@@ -208,8 +216,10 @@ private fun Cell(member: GroupMember, shift: MemberShift?, density: DayRowsDensi
     if (shift != null) {
       MemberMark(member, shift, 16.dp)
       if (density == DayRowsDensity.Names) {
-        Text(shift.pattern.name, fontSize = 11.sp, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(shift.pattern.name, Modifier.weight(1f, fill = false), fontSize = 11.sp, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
       }
+      // A day changed, after the shift, as 1人ずつ dots its date.
+      if (changed) Box(Modifier.size(6.dp).background(colors.accentDefault, CircleShape))
     } else {
       Text(if (density == DayRowsDensity.Names) stringResource(R.string.day_unentered) else "・", fontSize = 10.sp, color = colors.textDisabled)
     }

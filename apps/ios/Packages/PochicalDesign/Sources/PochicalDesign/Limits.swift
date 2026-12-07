@@ -49,5 +49,11 @@ public let groupEndNoticeHours = 36
 /// The most people one person keeps in 一緒に働く人.
 public let coworkersMax = 100
 
+/// How many minutes after a member's last change their shifts changed are said in 全体チャット when they never finish entering.
+public let shiftChangeSettleMinutes = 30
+
+/// The changed days one line of shifts changed, and its notification, name a line each; past them, ほか{n}日.
+public let shiftChangeLines = 4
+
 /// The shift buttons on one page of ポチポチ入力, in two rows of five.
 public let patternsPerPage = 10

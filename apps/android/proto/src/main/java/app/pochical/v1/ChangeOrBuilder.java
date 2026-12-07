@@ -338,5 +338,28 @@ public interface ChangeOrBuilder extends
    */
   app.pochical.v1.PreferenceValue getPreference();
 
+  /**
+   * <pre>
+   * The user finished entering their days (spec/chat.md, Shifts
+   * changed): in the User DO's log, and pushed to their groups after the
+   * days before it.
+   * </pre>
+   *
+   * <code>.pochical.v1.EntryFinished entry_finished = 22 [json_name = "entryFinished"];</code>
+   * @return Whether the entryFinished field is set.
+   */
+  boolean hasEntryFinished();
+  /**
+   * <pre>
+   * The user finished entering their days (spec/chat.md, Shifts
+   * changed): in the User DO's log, and pushed to their groups after the
+   * days before it.
+   * </pre>
+   *
+   * <code>.pochical.v1.EntryFinished entry_finished = 22 [json_name = "entryFinished"];</code>
+   * @return The entryFinished.
+   */
+  app.pochical.v1.EntryFinished getEntryFinished();
+
   public app.pochical.v1.Change.KindCase getKindCase();
 }
