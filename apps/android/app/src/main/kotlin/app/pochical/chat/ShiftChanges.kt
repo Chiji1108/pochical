@@ -159,9 +159,9 @@ private fun ChangedDay(day: ShiftChangeDay, look: app.pochical.kit.Look, unenter
   val date = runCatching { LocalDate.parse(day.date) }.getOrNull() ?: return
   val tone = dayTone(date)
   Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-    Row(Modifier.widthIn(min = 56.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-      Text(date.slashText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = tone, maxLines = 1)
-      Text(weekdayName(date.weekday, english), fontSize = 10.sp, color = tone, maxLines = 1)
+    Row(Modifier.widthIn(min = 56.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+      Text(date.slashText, Modifier.alignByBaseline(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = tone, maxLines = 1)
+      Text(weekdayName(date.weekday, english), Modifier.alignByBaseline(), fontSize = 10.sp, color = tone, maxLines = 1)
     }
     Text("${day.before.name} →", fontSize = 13.sp, color = colors.textTertiary, maxLines = 1)
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
