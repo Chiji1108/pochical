@@ -6,7 +6,8 @@ import SwiftUINavigation
 
 // The chats' notifications (spec/chat.md, Notifications; /design's
 // ChatNotificationsPage): each group chat's switch, the one-to-one chats
-// turned off, メンションはいつも通知, and whom the user has blocked.
+// turned off, what notifies in a chat turned off all the same (メンション
+// and シフトの変更), and whom the user has blocked.
 
 /// 設定 › 通知 › チャット.
 struct ChatNotificationsPage: View {
@@ -43,8 +44,8 @@ struct ChatNotificationsPage: View {
       } header: {
         Text("全体チャット")
       } footer: {
-        if notifications.mentionsWhenMuted {
-          Text("オフにしても、自分へのメンションは通知されます。")
+        if let note = notifications.mutedNote {
+          Text(note)
         }
       }
       .settingsRows()
@@ -70,8 +71,24 @@ struct ChatNotificationsPage: View {
       }
       .settingsRows()
 
-      Section("メンション") {
-        MentionsToggle(on: notifications.mentionsWhenMuted)
+      // One switch each for every chat: wanting a group quiet even when it
+      // calls the user, or its shifts unheard while its talk is heard, is
+      // rare (spec/chat.md, Notifications).
+      Section("通知をオフにしたチャットでも") {
+        ServerToggle(on: notifications.mentionsWhenMuted) {
+          Text("メンションはいつも通知")
+          Text("自分へのメンション")
+        } send: { on in
+          try await groupCalls.setChatNotifications(
+            mentionsWhenMuted: on, shiftsWhenMuted: notifications.shiftsWhenMuted)
+        }
+        ServerToggle(on: notifications.shiftsWhenMuted) {
+          Text("シフトの変更はいつも通知")
+          Text("メンバーがシフトの入力を終えたとき")
+        } send: { on in
+          try await groupCalls.setChatNotifications(
+            mentionsWhenMuted: notifications.mentionsWhenMuted, shiftsWhenMuted: on)
+        }
       }
       .settingsRows()
 
@@ -177,21 +194,6 @@ struct ChatNotificationToggle<Content: View>: View {
       }
     } send: { on in
       try await groupCalls.setChatMuted(threadID, in: groupID, muted: !on)
-    }
-  }
-}
-
-/// メンションはいつも通知, for the whole account.
-private struct MentionsToggle: View {
-  @Environment(\.groupCalls) private var groupCalls
-  let on: Bool
-
-  var body: some View {
-    ServerToggle(on: on) {
-      Text("メンションはいつも通知")
-      Text("通知をオフにしたチャットでも")
-    } send: { on in
-      try await groupCalls.setMentionsWhenMuted(on)
     }
   }
 }

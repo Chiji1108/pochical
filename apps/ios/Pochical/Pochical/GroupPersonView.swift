@@ -17,18 +17,35 @@ struct GroupPersonView: View {
   let groupID: String
   /// The viewer among the members, once known.
   let meID: String?
+  /// The days a line of shifts changed names, dotted on its writer's
+  /// month, which it opens on.
+  let changed: ChangedDays?
   @Binding var picked: Day?
   let onTogether: (TogetherList) -> Void
   /// Whom it shows, until picked the first who is not the viewer.
   @State private var personID: String?
   /// The month shown, from the swiped pages.
-  @State private var month: Day? = Day.today.firstOfMonth
+  @State private var month: Day?
   /// What a tap on a day does, for every day of the pages.
   @State private var pickDay = Handler<Day>()
   /// Where the pages are as a finger moves them, for the month's name.
   @State private var position = PagerPosition(pages: span)
 
   private static let span = 24
+
+  init(
+    members: [GroupMember], groupID: String, meID: String?, changed: ChangedDays? = nil,
+    picked: Binding<Day?>, onTogether: @escaping (TogetherList) -> Void
+  ) {
+    self.members = members
+    self.groupID = groupID
+    self.meID = meID
+    self.changed = changed
+    _picked = picked
+    self.onTogether = onTogether
+    _personID = State(initialValue: changed?.userID)
+    _month = State(initialValue: (changed?.first ?? Day.today).firstOfMonth)
+  }
 
   var body: some View {
     let person =
@@ -67,10 +84,13 @@ struct GroupPersonView: View {
       }
       .padding(.horizontal, 16)
       if let person, person.userID != meID, me != nil {
-        Text("薄い枠の日は、自分も休みの日です。")
-          .font(.footnote)
-          .foregroundStyle(colors.textTertiary)
-          .padding(.horizontal, 20)
+        Text(
+          (changed?.userID == person.userID ? "点のついた日は、変わった日です。" : "")
+            + "薄い枠の日は、自分も休みの日です。"
+        )
+        .font(.footnote)
+        .foregroundStyle(colors.textTertiary)
+        .padding(.horizontal, 20)
       }
       together(in: shown)
         .padding(.horizontal, 16)
@@ -147,6 +167,7 @@ struct GroupPersonView: View {
               isToday: day == Day.today,
               isHoliday: day.holidayName != nil,
               colorsHoliday: settings.device.week.holiday, isSelected: day == picked,
+              changed: !outside && changed?.dotted(day, of: person.userID) == true,
               onSelect: outside ? nil : pickDay
             )
             .overlay {

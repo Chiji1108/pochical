@@ -16,7 +16,7 @@ func daysSummary(_ days: [Day]) -> String {
 
 /// A line in a line of words: its photos as 📷 写真, or 📷 写真3枚 for
 /// several; a sticker as スタンプ; its days as daysSummary, a poll as
-/// pollSummary; its words with their mentions as names; what a line of a
+/// pollSummary, shifts changed as shiftsSummary; its words with their mentions as names; what a line of a
 /// kind the app does not know says in its place; nothing for what is not
 /// a message.
 func lineWords(_ content: LineContent, nameOf: (String) -> String) -> String {
@@ -26,6 +26,7 @@ func lineWords(_ content: LineContent, nameOf: (String) -> String) -> String {
   case .sticker: "スタンプ"
   case .days(let days): daysSummary(days)
   case .poll(let poll): pollSummary(poll.days, decided: poll.decided)
+  case .shifts(let days): shiftsSummary(days)
   case .unknown: LineContent.unknownWords
   case .notice, .unsent, .hidden: ""
   }
@@ -33,7 +34,7 @@ func lineWords(_ content: LineContent, nameOf: (String) -> String) -> String {
 
 /// The date's color by the week's: Sundays and holidays in red, Saturdays
 /// in blue, as the person has them.
-private func dateTone(_ day: Day, week: DeviceSettings.Week, colors: ThemeColors) -> Color {
+func dateTone(_ day: Day, week: DeviceSettings.Week, colors: ThemeColors) -> Color {
   colors.color(week.tone(day.weekday, holiday: day.holidayName != nil), plain: colors.textPrimary)
 }
 

@@ -14,6 +14,10 @@ public enum LineContent: Hashable, Sendable {
   /// The days it shares with everyone's shifts, in order.
   case days([Day])
   case poll(Poll)
+  /// A member's days as they changed in one go, in date order, which the
+  /// group writes as theirs once they finish entering (spec/chat.md,
+  /// Shifts changed).
+  case shifts([ShiftChangeDay])
   /// A line from the app in 全体チャット (spec/chat.md, Notices).
   case notice(LineNotice)
   /// Taken back by its writer (送信取消): nothing of it is left.
@@ -60,7 +64,7 @@ public enum LineContent: Hashable, Sendable {
   }
 
   public enum Kind: String, Codable, Sendable, QueryBindable {
-    case words, photos, sticker, days, poll, notice, unsent, hidden, unknown
+    case words, photos, sticker, days, poll, shifts, notice, unsent, hidden, unknown
   }
 
   public var kind: Kind {
@@ -70,6 +74,7 @@ public enum LineContent: Hashable, Sendable {
     case .sticker: .sticker
     case .days: .days
     case .poll: .poll
+    case .shifts: .shifts
     case .notice: .notice
     case .unsent: .unsent
     case .hidden: .hidden
@@ -94,7 +99,7 @@ public enum LineContent: Hashable, Sendable {
     switch self {
     case .photos(let photos): photos.map(\.id)
     case .sticker(let sticker): [sticker.id]
-    case .words, .days, .poll, .notice, .unsent, .hidden, .unknown: []
+    case .words, .days, .poll, .shifts, .notice, .unsent, .hidden, .unknown: []
     }
   }
 
@@ -109,7 +114,7 @@ public enum LineContent: Hashable, Sendable {
     switch self {
     case .days(let days): days
     case .poll(let poll): poll.days
-    case .words, .photos, .sticker, .notice, .unsent, .hidden, .unknown: []
+    case .words, .photos, .sticker, .shifts, .notice, .unsent, .hidden, .unknown: []
     }
   }
 
@@ -134,6 +139,7 @@ public enum LineContent: Hashable, Sendable {
             Day(votes.day).map { DayVotes(day: $0, userIDs: votes.userIds) }
           },
           decided: Day(poll.decided)))
+    case .shifts(let shifts): self = .shifts(shifts.days.compactMap(ShiftChangeDay.init))
     case .notice(let notice): self = LineNotice(notice).map(LineContent.notice) ?? .hidden
     case .unsent: self = .unsent
     case .hidden: self = .hidden
@@ -169,7 +175,7 @@ extension Pochical_V1_ChatSendContent {
 /// Kept as JSON with its `kind`, the rest of a kind beside it.
 extension LineContent: Codable {
   private enum Key: String, CodingKey {
-    case kind, photos, sticker, days, notice
+    case kind, photos, sticker, days, shifts, notice
   }
 
   public init(from decoder: any Decoder) throws {
@@ -180,6 +186,7 @@ extension LineContent: Codable {
     case .sticker: self = .sticker(try container.decode(LineSticker.self, forKey: .sticker))
     case .days: self = .days(try container.decode([Day].self, forKey: .days))
     case .poll: self = .poll(try Poll(from: decoder))
+    case .shifts: self = .shifts(try container.decode([ShiftChangeDay].self, forKey: .shifts))
     case .notice: self = .notice(try container.decode(LineNotice.self, forKey: .notice))
     case .unsent: self = .unsent
     case .hidden: self = .hidden
@@ -196,6 +203,7 @@ extension LineContent: Codable {
     case .sticker(let sticker): try container.encode(sticker, forKey: .sticker)
     case .days(let days): try container.encode(days, forKey: .days)
     case .poll(let poll): try poll.encode(to: encoder)
+    case .shifts(let days): try container.encode(days, forKey: .shifts)
     case .notice(let notice): try container.encode(notice, forKey: .notice)
     case .unsent, .hidden, .unknown: break
     }

@@ -35,6 +35,9 @@ struct DayCell: View {
   /// Dated with its month, 11/1: the 1st where a シフトの期間's page turns
   /// the month (spec/calendar.md, The shift period).
   var withMonth = false
+  /// Named by a line of shifts changed: a dot by its date in the accent,
+  /// as a new item's (/design's changedDot).
+  var changed = false
   /// Picks the day: to enter while entering, else to open.
   var onSelect: Handler<Day>?
 
@@ -141,6 +144,14 @@ struct DayCell: View {
             .offset(y: -1)
         }
       }
+      .overlay(alignment: .topTrailing) {
+        if changed {
+          Circle()
+            .fill(colors.accentDefault)
+            .frame(width: 6, height: 6)
+            .offset(x: 8)
+        }
+      }
       .frame(height: Self.dateLine)
   }
 
@@ -189,6 +200,9 @@ struct DayCell: View {
     }
     if note?.isEmpty == false {
       parts.append("メモあり")
+    }
+    if changed {
+      parts.append("変わった日")
     }
     return parts.joined(separator: "、")
   }

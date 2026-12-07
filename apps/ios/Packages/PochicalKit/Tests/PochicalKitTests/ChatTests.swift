@@ -457,7 +457,7 @@ func aLinesContentFromTheWire(_ vector: ChatVectors.Content) throws {
   switch content {
   case .words(let words): #expect(words.text == vector.expected.words)
   case .unknown: #expect(LineContent.unknownWords == vector.expected.words)
-  case .photos, .sticker, .days, .poll, .notice, .unsent, .hidden:
+  case .photos, .sticker, .days, .poll, .shifts, .notice, .unsent, .hidden:
     #expect(vector.expected.words == nil)
   }
 }
@@ -787,10 +787,13 @@ struct UnreadVectors: Decodable, Sendable {
 
 @Test(arguments: try vectors("unread", as: UnreadVectors.self).notifying)
 func unreadThatNotifies(_ vector: UnreadVectors.Notifying) {
+  var notifications = ChatNotificationState()
+  notifications.mentionsWhenMuted = vector.mentionsWhenMuted
   let total = vector.groups.flatMap(\.chats).reduce(0) { total, chat in
     total
       + notifyingUnread(
-        chat.unread, muted: chat.muted, mentionsWhenMuted: vector.mentionsWhenMuted, me: "me")
+        chat.unread.map { .words(LineContent.Words(text: $0)) }, muted: chat.muted,
+        notifications: notifications, me: "me")
   }
   #expect(total == vector.expected)
 }
