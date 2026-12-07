@@ -369,6 +369,9 @@ private func sample(
 /// start or join one (/design's GroupRail).
 private struct GroupRail: View {
   @Environment(\.themeColors) private var colors
+  /// How far down the screen the navigation bar's top is: the rail's
+  /// ground starts there, beside the open group's heading.
+  @Environment(\.barTop) private var navigationBarTop
   let groups: [GroupRow]
   let openID: String
   let unread: [String: Int]
@@ -447,13 +450,18 @@ private struct GroupRail: View {
     // The last of many groups can rise clear of the fade.
     .contentMargins(.bottom, barTop + Self.fade, for: .scrollContent)
     .frame(width: Self.width)
-    .background(
-      colors.fillQuaternary,
-      in: UnevenRoundedRectangle(topTrailingRadius: Radius.xl)
-    )
+    // Its ground alone runs up into the bar's band, beside the heading,
+    // as the rail stood there before its marks moved under the bar
+    // (#1281); on an iPad's window, under the window's controls too.
+    .background {
+      UnevenRoundedRectangle(topTrailingRadius: Radius.xl)
+        .fill(colors.fillQuaternary)
+        .padding(.top, navigationBarTop)
+        .ignoresSafeArea(.container, edges: .top)
+    }
     // Runs on to the screen's foot like the page beside it, fading out
     // just over the tab bar with what scrolls in it, as Discord's rail
-    // does over its own panel.
+    // does over its own panel. Up into the bar's band with its ground.
     .mask {
       GeometryReader { proxy in
         let height = max(proxy.size.height, 1)
@@ -463,6 +471,7 @@ private struct GroupRail: View {
             .init(color: .clear, location: max(0, (height - barTop) / height)),
           ], startPoint: .top, endPoint: .bottom)
       }
+      .ignoresSafeArea(.container, edges: .top)
     }
     .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { barTop = $0 }
     .ignoresSafeArea(edges: .bottom)
