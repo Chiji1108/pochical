@@ -45,13 +45,20 @@ extension DatabaseMigrator {
     }
   }
 
-  /// シフトの変更はいつも通知 beside メンションはいつも通知 (spec/chat.md,
-  /// Shifts changed), none as on.
+  /// シフトの変更はいつも通知 beside メンションはいつも通知, none as on, and
+  /// how many of a chat's unread lines are shifts changed beside how many
+  /// mention the user (spec/chat.md, Shifts changed).
   mutating func registerShiftsWhenMuted() {
     registerMigration("Keep shifts changed notifying in chats turned off") { db in
       try #sql(
         """
         ALTER TABLE "chatNotificationSettings" ADD COLUMN "shiftsWhenMuted" INTEGER
+        """
+      )
+      .execute(db)
+      try #sql(
+        """
+        ALTER TABLE "unreadCounts" ADD COLUMN "shifts" INTEGER NOT NULL DEFAULT 0
         """
       )
       .execute(db)

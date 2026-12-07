@@ -117,31 +117,32 @@ public struct ShiftChangeWords: Hashable, Sendable {
   }
 
   /// The words of a notification's arguments after its writer's name, as
-  /// the server sends them (spec/sync-protocol.md, Push): "months" and the
-  /// months filled when no day had a shift; else "days", then each day it
+  /// the server sends them (spec/sync-protocol.md, Push): the months
+  /// filled, "YYYY-MM" each, when no day had a shift; else each day it
   /// names as its date, "YYYY-MM-DD", and the names of its shift before
-  /// and after ("" for none), and last how many more days the line has.
-  /// None for arguments of another layout.
+  /// and after ("" for none), then how many more days the line has. None
+  /// for arguments of another layout.
   ///
   /// The layout is the server's (`apps/server`, CHAT_GROUP_SHIFTS) and the
   /// two must say the same.
   public init?(pushed args: some Collection<String>) {
     let args = Array(args)
-    switch args.first {
-    case "months" where args.count == 2:
-      self.init(what: Self.entered(months: args[1]), lines: [])
-    case "days" where args.count >= 2 && (args.count - 2) % 3 == 0:
-      guard let rest = Int(args[args.count - 1]) else { return nil }
-      let named = stride(from: 1, to: args.count - 1, by: 3).compactMap { at in
-        Day(args[at]).map { day in
-          (day: day, before: Optional(args[at + 1]).filter { !$0.isEmpty },
-            after: Optional(args[at + 2]).filter { !$0.isEmpty })
-        }
-      }
-      self.init(changed: named, rest: rest)
-    default:
-      return nil
+    if !args.isEmpty, args.allSatisfy({ $0.count == 7 }) {
+      let months = args.compactMap { Day("\($0)-01")?.monthText }
+      guard months.count == args.count else { return nil }
+      self.init(what: Self.entered(months: months.joined(separator: "・")), lines: [])
+      return
     }
+    guard args.count >= 4, (args.count - 1) % 3 == 0, let rest = Int(args[args.count - 1])
+    else { return nil }
+    var named: [(day: Day, before: String?, after: String?)] = []
+    for at in stride(from: 0, to: args.count - 1, by: 3) {
+      guard let day = Day(args[at]) else { return nil }
+      named.append(
+        (day, Optional(args[at + 1]).filter { !$0.isEmpty },
+          Optional(args[at + 2]).filter { !$0.isEmpty }))
+    }
+    self.init(changed: named, rest: rest)
   }
 }
 

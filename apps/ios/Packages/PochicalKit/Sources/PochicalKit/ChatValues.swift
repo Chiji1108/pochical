@@ -204,6 +204,8 @@ struct UnreadCountRow: Hashable, Sendable {
   var count: Int
   /// How many of them mention the user.
   var mentions = 0
+  /// How many of them are members' shifts changed.
+  var shifts = 0
 }
 
 extension DatabaseMigrator {
@@ -354,7 +356,7 @@ public enum Chats {
   static func take(_ unread: Pochical_V1_UnreadCount, in db: Database) throws {
     let row = UnreadCountRow(
       groupID: unread.groupID, threadID: unread.threadID, count: Int(unread.count),
-      mentions: Int(unread.mentions))
+      mentions: Int(unread.mentions), shifts: Int(unread.shifts))
     try UnreadCountRow.where { $0.groupID.eq(row.groupID) && $0.threadID.eq(row.threadID) }
       .delete().execute(db)
     try UnreadCountRow.insert { row }.execute(db)
@@ -1074,11 +1076,9 @@ extension Chats {
     let muted = notifications.isMuted(threadID, in: groupID)
     guard ownRead > 0 else {
       let row = try countRow(of: threadID, in: groupID, db: db)
-      // The group's count says how many mention the reader, not how many
-      // are shifts changed (`UnreadCount`, #1316).
       return notifyingCount(
-        count: row?.count ?? 0, mentions: row?.mentions ?? 0, shifts: 0, muted: muted,
-        notifications: notifications)
+        count: row?.count ?? 0, mentions: row?.mentions ?? 0, shifts: row?.shifts ?? 0,
+        muted: muted, notifications: notifications)
     }
     let lines = try unreadLines(of: threadID, in: groupID, me: me, ownRead: ownRead, db: db)
     return notifyingUnread(lines, muted: muted, notifications: notifications, me: me)
