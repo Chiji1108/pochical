@@ -18,10 +18,7 @@ struct ScanScreen: View {
   /// Called with the invitation read.
   let onInvite: (OpenedInvite) -> Void
   @State private var photo: PhotosPickerItem?
-  @State private var problem: String?
-  /// Problems told so far, so only the last one's goes once its moment
-  /// has passed.
-  @State private var problems = 0
+  @State private var problem = Notice()
   /// Whether the camera may be used, known once the person has answered:
   /// the camera starts only then, or it would run without its picture.
   @State private var camera = AVCaptureDevice.authorizationStatus(for: .video)
@@ -44,7 +41,7 @@ struct ScanScreen: View {
           Text("QRコードで参加").font(.headline)
           Spacer()
         }
-        if let problem {
+        if let problem = problem.words {
           Label(problem, systemImage: "exclamationmark.circle")
             .font(.subheadline)
             .padding(.horizontal, 16)
@@ -106,16 +103,8 @@ struct ScanScreen: View {
   }
 
   private func show(_ text: String) {
-    problems += 1
-    let told = problems
-    withAnimation { problem = text }
+    problem.say(text)
     AccessibilityNotification.Announcement(text).post()
-    Task { @MainActor in
-      try? await Task.sleep(for: .seconds(2.5))
-      if problems == told {
-        withAnimation { problem = nil }
-      }
-    }
   }
 }
 

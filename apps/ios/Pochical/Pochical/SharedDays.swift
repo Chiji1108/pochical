@@ -309,10 +309,7 @@ struct ShareDaysSheet: View {
   let onSend: ([Day]) -> Bool
   @State private var month = Day.today.firstOfMonth
   @State private var picked: [Day] = []
-  @State private var notice: String?
-  /// How many notices have been said, so only the latest one's time takes
-  /// it away.
-  @State private var notices = 0
+  @State private var notice = Notice()
 
   /// How far ahead the days everyone is off are offered.
   private static var suggestionDays: Int { 45 }
@@ -346,8 +343,8 @@ struct ShareDaysSheet: View {
         }
       }
       .overlay(alignment: .top) {
-        if let notice {
-          NoticeCapsule(words: notice)
+        if let words = notice.words {
+          NoticeCapsule(words: words)
             .comesAsNotice()
         }
       }
@@ -488,61 +485,11 @@ struct ShareDaysSheet: View {
     if let at = picked.firstIndex(of: day) {
       picked.remove(at: at)
     } else if picked.count >= sharedDaysMax {
-      say("一度に送れるのは\(sharedDaysMax)日までです")
+      notice.say("一度に送れるのは\(sharedDaysMax)日までです")
     } else {
       picked.append(day)
       picked.sort()
     }
   }
 
-  private func say(_ words: String) {
-    notices += 1
-    let said = notices
-    withAnimation { notice = words }
-    Task { @MainActor in
-      try? await Task.sleep(for: .seconds(2.5))
-      if notices == said {
-        withAnimation { notice = nil }
-      }
-    }
-  }
-}
-
-/// A notice over the screen for a moment, as a toast is.
-struct NoticeCapsule: View {
-  @Environment(\.themeColors) private var colors
-  let words: String
-
-  var body: some View {
-    Text(words)
-      .font(.footnote)
-      .foregroundStyle(colors.inverseText)
-      .padding(.horizontal, 16)
-      .padding(.vertical, 10)
-      .background(colors.inverseBackground, in: Capsule())
-      .padding(.top, 8)
-      .padding(.horizontal, 16)
-      .accessibilityAddTraits(.isStaticText)
-      // Said as it comes, as VoiceOver would not read it otherwise.
-      .onChange(of: words, initial: true) {
-        AccessibilityNotification.Announcement(words).post()
-      }
-  }
-}
-
-/// A notice coming down from the top and fading, as it goes; fading
-/// alone with motion reduced.
-private struct ComesAsNotice: ViewModifier {
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-  func body(content: Content) -> some View {
-    content.transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
-  }
-}
-
-extension View {
-  /// Comes and goes as a notice over the screen does (ComesAsNotice).
-  func comesAsNotice() -> some View {
-    modifier(ComesAsNotice())
-  }
 }

@@ -144,12 +144,9 @@ struct ChatScreen: View {
   /// menu is open.
   @State private var marks = LineMarks()
   /// What a pin did, said for a moment over the lines.
-  @State private var notice = ChatNotice()
+  @State private var notice = Notice()
   /// Saves and copies done, each felt as it is (spec/haptics.md).
   @State private var done = 0
-  /// How many notices have been said, so only the latest one's time
-  /// takes it away.
-  @State private var notices = 0
   @Environment(\.openInvite) private var openInvite
   /// The line whose ほかの絵文字 is open.
   @State private var reactingTo: ChatLineRow?
@@ -247,7 +244,7 @@ struct ChatScreen: View {
     // marked. A photo opened large stands over it, taking the drop itself;
     // a chat that takes no more lines takes none.
     .onDrop(of: otherLeft == nil ? [.image] : [], isTargeted: $dropping) { items in
-      PastedImages(items).map { draft.take($0, say: say, send: sendSticker) } ?? false
+      PastedImages(items).map { draft.take($0, say: notice.say, send: sendSticker) } ?? false
     }
     .overlay {
       if dropping {
@@ -578,7 +575,7 @@ struct ChatScreen: View {
         keepDraft: { keepDraft() },
         onShareDays: place.rules.days ? { pickingDays = .share } : nil,
         onPollDays: otherID == nil && place.rules.polls ? { pickingDays = .poll } : nil,
-        say: say)
+        say: notice.say)
     }
   }
 
@@ -1474,9 +1471,9 @@ struct ChatScreen: View {
       if saved == photos.count {
         sayDone("写真を保存しました")
       } else if saved == 0 {
-        say("保存できませんでした")
+        notice.say("保存できませんでした")
       } else {
-        say("一部の写真を保存できませんでした")
+        notice.say("一部の写真を保存できませんでした")
       }
     }
   }
@@ -1486,13 +1483,13 @@ struct ChatScreen: View {
     if let question = blockAfterReport(target, blocked: blocked) {
       blockQuestion = question
     } else {
-      say("通報しました")
+      notice.say("通報しました")
     }
   }
 
   /// Blocks or unblocks someone, and says so.
   private func setBlocked(_ question: BlockQuestion) {
-    answer(question, calls: groupCalls, say: SayAction(say: say))
+    answer(question, calls: groupCalls, say: SayAction(say: notice.say))
   }
 
   private var isMuted: Bool {
@@ -1558,9 +1555,9 @@ struct ChatScreen: View {
     Task {
       do {
         try await groupCalls.setChatMuted(threadID, in: place.id, muted: muted)
-        say(muted ? "通知をオフにしました" : "通知をオンにしました")
+        notice.say(muted ? "通知をオフにしました" : "通知をオンにしました")
       } catch {
-        say("できませんでした。通信できるところでもう一度どうぞ")
+        notice.say("できませんでした。通信できるところでもう一度どうぞ")
       }
     }
   }
@@ -1579,7 +1576,7 @@ struct ChatScreen: View {
     decide.seq = UInt64(line.seq)
     decide.day = day.key
     guard keep(.decide(decide)) else { return }
-    say("\(day.fullText)に決めました")
+    notice.say("\(day.fullText)に決めました")
   }
 
   /// The composer's send: a word still being converted goes too,
@@ -1744,7 +1741,7 @@ struct ChatScreen: View {
     pin.seq = UInt64(seq)
     pin.on = on
     guard keep(.pin(pin)) else { return }
-    say(
+    notice.say(
       dropped != nil
         ? "ピン留めは\(Chat.maxPins)件までです。いちばん古いものを外しました"
         : on ? "ピン留めしました" : "ピン留めを外しました")
@@ -1754,20 +1751,7 @@ struct ChatScreen: View {
   /// happens out of sight, in Photos or on the clipboard.
   private func sayDone(_ words: String) {
     done += 1
-    say(words)
-  }
-
-  /// Says `words` over the lines for a moment, as a toast does.
-  private func say(_ words: String) {
-    notices += 1
-    let said = notices
-    notice.words = words
-    Task { @MainActor in
-      try? await Task.sleep(for: .seconds(2.5))
-      if notices == said {
-        notice.words = nil
-      }
-    }
+    notice.say(words)
   }
 
   /// Goes to a pinned line: closes the list and asks for earlier lines
