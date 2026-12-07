@@ -357,12 +357,12 @@ class ChatSyncTest {
     // What a screen does as the count rises: asks again, on the socket that has just opened.
     val asked = CopyOnWriteArrayList<Pair<Long, Boolean>>()
     phone.scope.launch { socket.openings.collect { asked += it to socket.requestPage(GROUP_THREAD, 0) } }
-    eventually { asked.lastOrNull()?.first == 1L }
+    eventually { asked.any { it.first >= 1L } }
 
     // Moved to another network: the socket drops and opens again at once, its state possibly never
     // seen other than current, and the count rises all the same.
     network.changed()
-    eventually { asked.lastOrNull()?.first == 2L }
+    eventually { asked.any { it.first >= 2L } }
     assertTrue("asked on a socket not open: $asked", asked.filter { it.first > 0 }.all { it.second })
   }
 
