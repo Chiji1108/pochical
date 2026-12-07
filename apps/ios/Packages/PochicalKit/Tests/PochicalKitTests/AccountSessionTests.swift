@@ -246,6 +246,25 @@ private final class FakeAccountServer: AccountServer {
   #expect(made.session.userID == "anon-1")
 }
 
+/// Gone to the background meanwhile, the device waits for the front again.
+@MainActor @Test func aSignInThatFailsInTheBackgroundWaitsForTheFront() async throws {
+  let made = try await Made()
+  let gate = made.server.hold("signInAnonymously")
+  made.server.refusingOnce.withLock { _ = $0.insert("signInAnonymously") }
+  made.session.cameToFront()
+  made.session.cameToFront()
+  await made.session.wentToBack()
+  gate.open()
+  #expect(await eventually { made.server.refusingOnce.withLock { $0.isEmpty } })
+  try await Task.sleep(for: .milliseconds(100))
+  #expect(made.session.phase == .starting)
+  #expect(made.server.made.withLock { $0 } == 0)
+
+  made.session.cameToFront()
+  #expect(await eventually { made.session.phase == .signedIn })
+  #expect(made.session.userID == "anon-1")
+}
+
 /// An anonymous user's token is their only key, so what the app cannot
 /// read is never taken for no session and signed in over: the person is
 /// asked, and starting afresh forgets it unread.
