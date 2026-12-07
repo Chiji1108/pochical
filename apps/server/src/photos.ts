@@ -114,7 +114,9 @@ const uploadOf = async (
   request: Request,
   photoId: string
 ): Promise<{ bytes: Uint8Array; type: string } | Response> => {
-  if (!isId(photoId)) {
+  // The id ends the photo's key, which its small version extends past a
+  // slash: an id holding one (a path's `%2F`, decoded) would be another's.
+  if (!isId(photoId) || photoId.includes("/")) {
     return new Response("Not a photo id", { status: 400 });
   }
   const declared = Number(request.headers.get("Content-Length") ?? 0);

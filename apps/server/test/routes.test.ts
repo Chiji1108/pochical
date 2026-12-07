@@ -92,6 +92,42 @@ describe("the entry's routes", () => {
     );
   });
 
+  it("refuses an upload whose id, decoded from its path, holds a slash", async () => {
+    const member = await memberOf("routes-slash");
+    // A JPEG's first bytes, so only the id is wrong.
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
+    const answers = await Promise.all(
+      [
+        `/v1/groups/routes-slash/photos/${PHOTO_ID}%2Fsmall`,
+        `/v1/me/photos/${PHOTO_ID}%2Fsmall`,
+        `/v1/support/photos/${PHOTO_ID}%2Fsmall`,
+      ].map(async (path) => {
+        const response = await exports.default.fetch(`${ORIGIN}${path}`, {
+          body: jpeg,
+          headers: { Authorization: `Bearer ${member}` },
+          method: "PUT",
+        });
+        return { status: response.status, text: await response.text() };
+      })
+    );
+    expect(answers).toStrictEqual(
+      answers.map(() => ({ status: 400, text: "Not a photo id" }))
+    );
+  });
+
+  it("answers HEAD as it answers GET, without the body", async () => {
+    const member = await memberOf("routes-head");
+    await expect(
+      answersOf([
+        [`/v1/groups/routes-head/photos/${PHOTO_ID}`, "GET", member],
+        [`/v1/groups/routes-head/photos/${PHOTO_ID}`, "HEAD", member],
+      ])
+    ).resolves.toStrictEqual([
+      { status: 404, text: "No such photo" },
+      { status: 404, text: "" },
+    ]);
+  });
+
   it("shows a group's mark to anyone, signed in or not", async () => {
     await expect(
       answerOf(`/v1/invites/no-such-code/mark/${PHOTO_ID}`)
