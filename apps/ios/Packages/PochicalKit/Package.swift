@@ -23,7 +23,7 @@ let package = Package(
     // libwebp, for writing a sticker as WebP, which iOS does not write.
     .package(url: "https://github.com/SDWebImage/libwebp-Xcode.git", exact: "1.6.0"),
     // The app's image pipeline, whose caches keep each group's photos apart.
-    .package(url: "https://github.com/kean/Nuke", exact: "13.2.3"),
+    .package(url: "https://github.com/kean/Nuke", exact: "14.0.0"),
   ],
   targets: [
     .target(
