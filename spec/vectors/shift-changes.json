@@ -1,5 +1,5 @@
 {
-  "about": "A member's line of shifts changed (spec/chat.md, Shifts changed), the same on the server and every app. `days` are the line's days as the group writes them, in date order, each its date and its shift's name before and after, none where the day had no shift. `args` are what the server's notification says of it after its writer (CHAT_GROUP_SHIFTS, spec/sync-protocol.md, Push): with no day that had a shift before, the months filled, \"YYYY-MM\" each, in order; else the first SHIFT_CHANGE_LINES days that had one, each its date and its shift's name before and after (\"\" for a day emptied), then how many more days the line has. `what` and `lines` are what the apps say of it, from its days and from those arguments alike: シフトを変更しました, or {months}のシフトを入力しました when no day had a shift before; and a line for each day named, 未入力 for a day emptied, then ほか{n}日 for the rest, none for days only filled. dayChanged: what a day's sheet in the shift table says of a member's day (spec/chat.md, Shifts changed: A day's sheet), from 全体チャット's `lines` of shifts changed the device holds, in any order, each its `seq`, its writer, when it was written (`sentAtMs`) and its days: for each of its `cases`, the latest by seq of the member's lines that names the day, when it was written and the day's shift before (none for a day filled); null when none of theirs names it. pages: how シフトの変更 pages back through the group's lines of shifts changed (spec/sync-protocol.md, Chat), its `steps` one after another from the list just opened, none asked: `seen` the list's end came into sight, `gone` it went out of sight, `page` a ChatShifts came, answering `before` (its before_seq) with its oldest line `first` (none with no lines) and `atStart`, `dropped` the socket dropped or the ask could not be sent, so what was asked is asked again. After each, `asks` is the before_seq the list asks for now (0 for the latest), or null for none: one page is asked at a time, only while the end is in sight and the pages have not reached the start, each before the oldest line the pages brought; a page that answers no ask outstanding is let be.",
+  "about": "A member's line of shifts changed (spec/chat.md, Shifts changed), the same on the server and every app. `days` are the line's days as the group writes them, in date order, each its date and its shift's name before and after, none where the day had no shift. `args` are what the server's notification says of it after its writer (CHAT_GROUP_SHIFTS, spec/sync-protocol.md, Push): with no day that had a shift before, the months filled, \"YYYY-MM\" each, in order; else the first SHIFT_CHANGE_LINES days that had one, each its date and its shift's name before and after (\"\" for a day emptied), then how many more days the line has. `what` and `lines` are what the apps say of it, from its days and from those arguments alike: シフトを変更しました, or {months}のシフトを入力しました when no day had a shift before; and a line for each day named, 未入力 for a day emptied, then ほか{n}日 for the rest, none for days only filled. dayChanged: what a day's sheet in the shift table says of a member's day (spec/chat.md, Shifts changed: A day's sheet), from 全体チャット's `lines` of shifts changed the device holds, in any order, each its `seq`, its writer, when it was written (`sentAtMs`) and its days: for each of its `cases`, the latest by seq of the member's lines that names the day, when it was written and the day's shift before (none for a day filled); null when none of theirs names it. pages: how シフトの変更 pages back through the group's lines of shifts changed (spec/sync-protocol.md, Chat), its `steps` one after another from the list just opened, none asked: `opened` nothing more, `seen` the list's end came into sight, `gone` it went out of sight, `page` a ChatShifts came, answering `before` (its before_seq) with its oldest line `first` (none with no lines) and `atStart`, `dropped` the socket dropped, so what was asked is asked again, and `unasked` the ask for `before` could not be sent, so it is asked again if it is still the one outstanding. After each, `asks` is the before_seq the list asks for now (0 for the latest), or null for none: one page is asked at a time, the latest as the list opens and each after it only while the end is in sight, until the pages reach the start, each before the oldest line the pages brought; a page that answers no ask outstanding is let be.",
   "said": [
     {
       "name": "days only filled say their months",
@@ -194,6 +194,26 @@
   },
   "pages": [
     {
+      "name": "the latest asked as the list opens, the end in sight or not",
+      "steps": [
+        {
+          "do": "opened",
+          "asks": 0
+        },
+        {
+          "do": "page",
+          "before": 0,
+          "first": 300,
+          "atStart": false,
+          "asks": null
+        },
+        {
+          "do": "seen",
+          "asks": 300
+        }
+      ]
+    },
+    {
       "name": "page back while the end is in sight, until the start",
       "steps": [
         {
@@ -316,6 +336,37 @@
           "first": null,
           "atStart": true,
           "asks": null
+        }
+      ]
+    },
+    {
+      "name": "an ask not sent is asked again only while it is the one outstanding",
+      "steps": [
+        {
+          "do": "seen",
+          "asks": 0
+        },
+        {
+          "do": "unasked",
+          "before": 0,
+          "asks": 0
+        },
+        {
+          "do": "page",
+          "before": 0,
+          "first": 40,
+          "atStart": false,
+          "asks": 40
+        },
+        {
+          "do": "unasked",
+          "before": 0,
+          "asks": null
+        },
+        {
+          "do": "unasked",
+          "before": 40,
+          "asks": 40
         }
       ]
     }

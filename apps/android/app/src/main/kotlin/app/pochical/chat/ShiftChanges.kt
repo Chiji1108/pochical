@@ -198,7 +198,7 @@ fun ShiftChangesPage(groupId: String, onBack: () -> Unit, onOpen: (seq: Long) ->
   val havingOne = remember(lines, members) { members.filter { member -> lines.orEmpty().any { it.authorId == member.userId } } }
   val shown = lines.orEmpty().filter { pickedId == null || it.authorId == pickedId }
   val zone = remember { ZoneId.systemDefault() }
-  // The group's pages of them, from the latest, into the device's lines (ShiftChangesPaging).
+  // The group's pages of them into the device's lines, the latest as it opens (ShiftChangesPaging).
   HoldSocket(groupId)
   val account = LocalAccount.current
   val socket by remember(account, groupId) { account.chatSocket(groupId) }.collectAsStateWithLifecycle(null)
@@ -276,7 +276,7 @@ fun ShiftChangesPage(groupId: String, onBack: () -> Unit, onOpen: (seq: Long) ->
 /** The page the list wants now, asked once until it comes. */
 private fun ShiftChangesPaging.askOn(socket: ChatSocket) {
   val before = ask() ?: return
-  if (!socket.requestShifts(before)) dropped()
+  if (!socket.requestShifts(before)) unasked(before)
 }
 
 /** The list's end, while the group has more: Material's spinner, telling [inSight] while it is drawn. */

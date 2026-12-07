@@ -103,8 +103,9 @@ data class ShiftChangesPage(val before: Long, val first: Long?, val atStart: Boo
 
 /**
  * How シフトの変更 pages back through the group's lines of shifts changed (spec/sync-protocol.md,
- * Chat; spec/vectors/shift-changes.json, pages): one page at a time, while the list's end is in
- * sight, each before the oldest line the pages brought, until they reach the start. The lines
+ * Chat; spec/vectors/shift-changes.json, pages): one page at a time, the latest as the list opens
+ * and each after it while the list's end is in sight, before the oldest line the pages brought,
+ * until they reach the start. The lines
  * themselves go into the database, where the list reads them.
  */
 class ShiftChangesPaging {
@@ -121,9 +122,12 @@ class ShiftChangesPaging {
   /** The page asked for and not come yet. */
   private var asked: Long? = null
 
-  /** The page to ask for now, noted as asked; null while one is on its way, the end is out of sight or the pages reach the start. */
+  /** The latest page came. */
+  private var came = false
+
+  /** The page to ask for now, noted as asked; null while one is on its way, the end is out of sight after the latest came, or the pages reach the start. */
   fun ask(): Long? {
-    if (!inSight || atStart || asked != null) return null
+    if ((!inSight && came) || atStart || asked != null) return null
     asked = from
     return from
   }
@@ -132,12 +136,18 @@ class ShiftChangesPaging {
   fun take(page: ShiftChangesPage) {
     if (page.before != asked) return
     asked = null
+    came = true
     from = page.first ?: from
     atStart = page.atStart
   }
 
-  /** The socket dropped, or the ask could not be sent: it is asked again. */
+  /** The socket dropped: what was asked is asked again. */
   fun dropped() {
     asked = null
+  }
+
+  /** The ask for the page before [before] could not be sent: asked again while it is still the one on its way. */
+  fun unasked(before: Long) {
+    if (asked == before) asked = null
   }
 }

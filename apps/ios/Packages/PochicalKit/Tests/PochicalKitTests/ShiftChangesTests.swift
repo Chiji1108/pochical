@@ -275,12 +275,14 @@ func shiftChangesPageBackAsTheVectorsSay(_ vector: ShiftChangeVectors.Pages) {
   var paging = ShiftChangesPaging()
   for (index, step) in vector.steps.enumerated() {
     switch step.do {
+    case "opened": break
     case "seen": paging.inSight = true
     case "gone": paging.inSight = false
     case "page":
       paging.take(
         ShiftChangesPage(before: step.before ?? 0, first: step.first, atStart: step.atStart ?? false))
     case "dropped": paging.dropped()
+    case "unasked": paging.unasked(step.before ?? 0)
     default: Issue.record("an unknown step \(step.do)")
     }
     #expect(paging.ask() == step.asks, "step \(index): \(step.do)")

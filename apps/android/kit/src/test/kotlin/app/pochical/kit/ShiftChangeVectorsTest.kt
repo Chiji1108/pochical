@@ -101,10 +101,12 @@ class ShiftChangeVectorsTest {
       val paging = ShiftChangesPaging()
       for ((index, step) in vector.steps.withIndex()) {
         when (step.`do`) {
+          "opened" -> {}
           "seen" -> paging.inSight = true
           "gone" -> paging.inSight = false
           "page" -> paging.take(ShiftChangesPage(step.before ?: 0, step.first, step.atStart ?: false))
           "dropped" -> paging.dropped()
+          "unasked" -> paging.unasked(step.before ?: 0)
           else -> error("an unknown step ${step.`do`}")
         }
         assertEquals("${vector.name}, step $index: ${step.`do`}", step.asks, paging.ask())

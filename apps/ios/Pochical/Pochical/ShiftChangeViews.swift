@@ -111,8 +111,8 @@ struct ShiftChangesOfChat: Hashable {
 /// they were written as the chat parts its days; a row each as the chats
 /// are listed, opening the chat on its line. Chips over them pick one
 /// member's, as 1人ずつ picks whom it shows. The group's pages of them
-/// come into the device's lines from the latest, the page before asked
-/// for as the list's end comes into sight (ShiftChangesPaging).
+/// come into the device's lines, the latest as it opens and the page
+/// before as the list's end comes into sight (ShiftChangesPaging).
 struct ShiftChangesScreen: View {
   @Environment(\.themeColors) private var colors
   @Environment(\.rootNavigator) private var navigator
@@ -207,7 +207,7 @@ struct ShiftChangesScreen: View {
   private func ask() {
     guard let before = paging.ask() else { return }
     Task {
-      if await !client.requestShifts(before: before) { paging.dropped() }
+      if await !client.requestShifts(before: before) { paging.unasked(before) }
     }
   }
 

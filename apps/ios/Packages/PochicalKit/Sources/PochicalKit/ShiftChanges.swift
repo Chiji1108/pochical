@@ -238,8 +238,9 @@ public struct ShiftChangesPage: Sendable, Equatable {
 
 /// How シフトの変更 pages back through the group's lines of shifts changed
 /// (spec/sync-protocol.md, Chat; spec/vectors/shift-changes.json, pages):
-/// one page at a time, while the list's end is in sight, each before the
-/// oldest line the pages brought, until they reach the start. The lines
+/// one page at a time, the latest as the list opens and each after it
+/// while the list's end is in sight, before the oldest line the pages
+/// brought, until they reach the start. The lines
 /// themselves go into the database, where the list reads them.
 public struct ShiftChangesPaging: Sendable, Equatable {
   /// The list's end is in sight.
@@ -251,13 +252,16 @@ public struct ShiftChangesPaging: Sendable, Equatable {
   private var from: Int64 = 0
   /// The page asked for and not come yet.
   private var asked: Int64?
+  /// The latest page came.
+  private var came = false
 
   public init() {}
 
   /// The page to ask for now, noted as asked; none while one is on its
-  /// way, the end is out of sight or the pages reach the start.
+  /// way, the end is out of sight after the latest came, or the pages
+  /// reach the start.
   public mutating func ask() -> Int64? {
-    guard inSight, !atStart, asked == nil else { return nil }
+    guard inSight || !came, !atStart, asked == nil else { return nil }
     asked = from
     return from
   }
@@ -266,13 +270,20 @@ public struct ShiftChangesPaging: Sendable, Equatable {
   public mutating func take(_ page: ShiftChangesPage) {
     guard page.before == asked else { return }
     asked = nil
+    came = true
     from = page.first ?? from
     atStart = page.atStart
   }
 
-  /// The socket dropped, or the ask could not be sent: it is asked again.
+  /// The socket dropped: what was asked is asked again.
   public mutating func dropped() {
     asked = nil
+  }
+
+  /// The ask for the page before `before` could not be sent: asked again
+  /// while it is still the one on its way.
+  public mutating func unasked(_ before: Int64) {
+    if asked == before { asked = nil }
   }
 }
 
