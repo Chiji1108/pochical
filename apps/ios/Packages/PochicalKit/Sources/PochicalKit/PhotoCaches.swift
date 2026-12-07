@@ -9,7 +9,7 @@ import Synchronization
 /// let go first. What a request of a shelf's draws or fetches (its
 /// `ImageRequest.shelf`) is kept as that shelf's, so a group left lets go
 /// of its own alone (`forget(_:)`) and the other groups' stay.
-public final class PhotoCaches: ImagePipeline.Delegate {
+public final class PhotoCaches: Sendable {
   /// Everything drawn.
   public let memory: ImageCache
   /// The photos as fetched, each file named by its key (`filename(for:)`),
@@ -39,21 +39,15 @@ public final class PhotoCaches: ImagePipeline.Delegate {
     }
   }
 
-  public func imageCache(for request: ImageRequest, pipeline: ImagePipeline)
-    -> (any ImageCaching)?
-  {
-    request.shelf.map(images(of:)) ?? memory
-  }
-
   /// Lets go of everything `shelf`'s requests drew and fetched, as its
-  /// group is left or ends. It waits on the disk, so off the main thread
-  /// and any actor.
-  public func forget(_ shelf: PhotoShelf) {
+  /// group is left or ends: done once it returns. It waits on the disk, so
+  /// off the main thread and any actor.
+  @concurrent public func forget(_ shelf: PhotoShelf) async {
     let images = shelves.withLock { $0.removeValue(forKey: shelf) }
     images?.removeAll()
     guard let disk else { return }
     // Writes still on their way are on the disk first, to be found there.
-    disk.flush()
+    await disk.flush()
     let prefix = Self.filename(for: "\(shelf.key)/") ?? ""
     let files =
       (try? FileManager.default.contentsOfDirectory(
@@ -77,6 +71,16 @@ public final class PhotoCaches: ImagePipeline.Delegate {
   /// is hidden (DataCache's own file begins with a dot).
   static func filename(for key: String) -> String? {
     key.isEmpty ? nil : key.addingPercentEncoding(withAllowedCharacters: .alphanumerics)
+  }
+}
+
+// In an extension, so a method of the delegate's that no longer matches its
+// requirement is said by the compiler rather than never called.
+extension PhotoCaches: ImagePipeline.Delegate {
+  public func imageCache(for request: ImageRequest, pipeline: ImagePipeline)
+    -> (any ImageCaching)?
+  {
+    request.shelf.map(images(of:)) ?? memory
   }
 }
 
