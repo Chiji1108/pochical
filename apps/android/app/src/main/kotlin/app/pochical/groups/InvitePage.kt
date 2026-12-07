@@ -111,7 +111,7 @@ fun InvitePage(
   // In a window as short as a phone on its side, the code is smaller, so that 招待リンクを送る shows
   // under it (spec/calendar.md, In a short window).
   val qrSide =
-    if (currentWindowAdaptiveInfoV2().windowSizeClass.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)) QR_SIDE else SHORT_QR_SIDE
+    if (currentWindowAdaptiveInfoV2().windowSizeClass.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)) Metrics.qrCode else Metrics.qrCodeShort
   val qr by produceState<Bitmap?>(null, link) { value = link?.let { withContext(Dispatchers.Default) { qrCode(it) } } }
 
   suspend fun load(remake: Boolean) {
@@ -153,7 +153,7 @@ fun InvitePage(
       ) {
         // As wide as the full code whatever its size, and as tall as もう一度確認する needs, so the
         // retry is never squeezed into a short window's smaller code.
-        Box(Modifier.width(QR_SIDE).heightIn(min = qrSide), contentAlignment = Alignment.Center) {
+        Box(Modifier.width(Metrics.qrCode).heightIn(min = qrSide), contentAlignment = Alignment.Center) {
           val shownQr = qr.takeUnless { remaking }
           when {
             shownQr != null -> {
@@ -289,12 +289,3 @@ fun qrCode(link: String): Bitmap {
 
 private const val MODULE = 16
 
-/** The QR code's side on the page, as /design's InvitePage draws it. */
-private val QR_SIDE = 200.dp
-
-/**
- * The QR code's side in a window of Material's compact height (under 480dp), a phone on its side:
- * small enough that the code's card and 招待リンクを送る fill no more than the first screenful a
- * phone's bars leave there at the system's text size, and still read at once by a phone held to it.
- */
-private val SHORT_QR_SIDE = 88.dp
