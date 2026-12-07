@@ -1,4 +1,5 @@
 import Nuke
+import NukeUI
 import Photos
 import PochicalDesign
 import PochicalKit
@@ -34,7 +35,7 @@ struct ChatPhotoImage: View {
   /// The corners of a sticker's grey while it comes, where its line or
   /// quote rounds a photo; a photo's own are its container's.
   var corner: CGFloat = 0
-  @State private var image: UIImage?
+  @State private var image: ImageContainer?
   @State private var inSight = false
   /// It could not be fetched, so nothing is said to be on its way.
   @State private var failed = false
@@ -45,10 +46,10 @@ struct ChatPhotoImage: View {
 
   var body: some View {
     let request = ChatPhotoLoading.request(
-      photo, in: shelf, pixels: pixels, calls: groupCalls, held: held ?? false)
+      photo, in: shelf, pixels: readAt, calls: groupCalls, held: held ?? false)
     let wanted = !measuring && (!whileInSight || inSight)
     // Out of sight, nothing is held, not even what memory keeps.
-    let kept = wanted ? image ?? ChatPhotoLoading.pipeline.cache[request]?.image : nil
+    let kept = wanted ? image ?? ChatPhotoLoading.pipeline.cache[request] : nil
     let blur = ChatPhotoLoading.blur(of: photo, in: shelf)
     ZStack {
       if let blur {
@@ -62,15 +63,12 @@ struct ChatPhotoImage: View {
         PhotoComing(breathing: !failed && wanted)
           .clipShape(RoundedRectangle(cornerRadius: corner))
       }
-      if let kept, sticker == .moving {
-        MovingSticker(
-          still: kept,
-          whole: ChatPhotoLoading.request(
-            photo, in: shelf, pixels: nil, calls: groupCalls, held: held ?? false)
-        )
-        .transition(.opacity)
+      if let kept, sticker == .moving, let animation = kept.animation {
+        MovingSticker(still: kept.image, animation: animation, pixels: pixels)
+          .id(ObjectIdentifier(animation))
+          .transition(.opacity)
       } else if let kept {
-        Image(uiImage: kept)
+        Image(uiImage: kept.image)
           .resizable()
           .aspectRatio(contentMode: sticker == nil ? .fill : .fit)
           .transition(.opacity)
@@ -79,7 +77,7 @@ struct ChatPhotoImage: View {
       }
     }
     .onScrollVisibilityChange(threshold: 0) { inSight = $0 }
-    .task(id: PhotoLoad(id: photo.id, pixels: pixels, wanted: wanted, tries: tries)) {
+    .task(id: PhotoLoad(id: photo.id, pixels: readAt, wanted: wanted, tries: tries)) {
       guard wanted else {
         image = nil
         return
@@ -87,17 +85,18 @@ struct ChatPhotoImage: View {
       let held = held ?? (ChatPhotos.heldFile(photo.id, in: shelf) != nil)
       self.held = held
       let request = ChatPhotoLoading.request(
-        photo, in: shelf, pixels: pixels, calls: groupCalls, held: held)
+        photo, in: shelf, pixels: readAt, calls: groupCalls, held: held)
       // Held here too, so a photo the memory lets go while the line shows
       // is not lost from it.
-      if let kept = ChatPhotoLoading.pipeline.cache[request]?.image {
+      if let kept = ChatPhotoLoading.pipeline.cache[request] {
         image = kept
         return
       }
       // Fetched again, it is on its way again.
       failed = false
       do {
-        let fetched = try await ChatPhotoLoading.pipeline.image(for: request)
+        let fetched = try await ChatPhotoLoading.pipeline.imageTask(with: request).response
+          .container
         // Over its blur it comes in, as the chat apps fade a photo in over
         // its placeholder; over grey it shows at once.
         withAnimation(
@@ -117,10 +116,18 @@ struct ChatPhotoImage: View {
     return CGFloat(photo.width) / CGFloat(photo.height)
   }
 
-  /// The longer side, in pixels, the photo is read at to fill the size it
-  /// shows; nil for a photo sent without its size, fetched whole.
+  /// The longer side, in pixels, the photo is drawn at to fill the size it
+  /// shows; nil for a photo sent without its size.
   private var pixels: Int? {
     ChatPhotoLoading.pixels(of: photo, shown: shown, scale: displayScale)
+  }
+
+  /// The longer side, in pixels, the photo is read at: as it is drawn,
+  /// but a moving sticker, read whole for its frames to be found (a
+  /// smaller read is a still), each frame then drawn at `pixels`
+  /// (MovingSticker); nil, whole.
+  private var readAt: Int? {
+    sticker == .moving ? nil : pixels
   }
 }
 
@@ -182,59 +189,34 @@ enum StickerLook {
   case moving, still
 }
 
-/// A sticker's frames, played over its first (`still`) as ImageIO reads
-/// them one by one from its bytes (`whole`), looping for ever whatever
-/// its file says, as one played once would be missed (spec/chat.md, Stickers);
-/// still while motion is reduced (Reduced motion).
+/// A moving sticker's frames, played by Nuke over its first (`still`),
+/// looping for ever whatever its file says, as one played once would be
+/// missed, each frame read at `pixels` on its longer side (spec/chat.md,
+/// Stickers). Still at its first frame while the system says animated
+/// images are not to play by themselves or motion is reduced, and while
+/// off the screen, as AnimatedImage keeps them (Reduced motion).
 private struct MovingSticker: View {
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   let still: UIImage
-  let whole: ImageRequest
-  @State private var player = StickerPlayer()
+  let animation: AnimatedImageSource
+  let pixels: Int?
+  /// Its own, for its loops; made once it shows, as a player joins the
+  /// frames shared by all of the animation's from the start.
+  @State private var player: AnimatedImagePlayer?
 
   var body: some View {
-    Image(uiImage: player.frame.map { UIImage(cgImage: $0) } ?? still)
-      .resizable()
-      .aspectRatio(contentMode: .fit)
-      .task(id: reduceMotion) {
-        guard !reduceMotion, let data = try? await ChatPhotoLoading.pipeline.data(for: whole).0
-        else {
-          player.stop()
-          return
+    if let player {
+      AnimatedImage(player: player, poster: still).resizable()
+    } else {
+      Image(uiImage: still)
+        .resizable()
+        .aspectRatio(contentMode: .fit)
+        .onAppear {
+          var options = AnimatedImagePlayer.Options()
+          options.loopCount = .infinite
+          options.maxPixelSize = pixels.map(CGFloat.init)
+          player = AnimatedImagePlayer(animation: animation, options: options)
         }
-        player.play(data)
-      }
-      .onDisappear { player.stop() }
-  }
-}
-
-/// Plays a moving image's frames as ImageIO reads them, one at a time
-/// (`CGAnimateImageDataWithBlock`), so only the frame showing is held, not
-/// the whole of them drawn.
-@MainActor @Observable private final class StickerPlayer {
-  private(set) var frame: CGImage?
-  /// The playing now, which the frames of an earlier one are not.
-  @ObservationIgnored private var playing: UUID?
-
-  func play(_ data: Data) {
-    let playing = UUID()
-    self.playing = playing
-    let forEver = [kCGImageAnimationLoopCount: kCFNumberPositiveInfinity] as CFDictionary
-    CGAnimateImageDataWithBlock(data as CFData, forEver) { [weak self] _, frame, stop in
-      // ImageIO hands each frame over on the main queue.
-      MainActor.assumeIsolated {
-        guard let self, self.playing == playing else {
-          stop.pointee = true
-          return
-        }
-        self.frame = frame
-      }
     }
-  }
-
-  func stop() {
-    playing = nil
-    frame = nil
   }
 }
 

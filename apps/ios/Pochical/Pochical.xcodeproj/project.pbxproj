@@ -17,6 +17,7 @@
 		C6C3CD0330740000000C5B81 /* Pow in Frameworks */ = {isa = PBXBuildFile; productRef = C6C3CD0230740000000C5B81 /* Pow */; };
 		C6C3CF0330740000000C5B81 /* LicenseList in Frameworks */ = {isa = PBXBuildFile; productRef = C6C3CF0230740000000C5B81 /* LicenseList */; };
 		C6C3CB0330740000000C5B81 /* Nuke in Frameworks */ = {isa = PBXBuildFile; productRef = C6C3CB0230740000000C5B81 /* Nuke */; };
+		C6C3CB1330740000000C5B81 /* NukeUI in Frameworks */ = {isa = PBXBuildFile; productRef = C6C3CB1230740000000C5B81 /* NukeUI */; };
 		C6C3CC0330740000000C5B81 /* SwiftUINavigation in Frameworks */ = {isa = PBXBuildFile; productRef = C6C3CC0230740000000C5B81 /* SwiftUINavigation */; };
 		C6C3CE0330740000000C5B81 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = C6C3CE0230740000000C5B81 /* GoogleSignIn */; };
 		C6C383423073460000C0C5B8 /* PochicalKit in Frameworks */ = {isa = PBXBuildFile; productRef = C6C383413073460000C0C5B8 /* PochicalKit */; };
@@ -191,6 +192,7 @@
 				C6C3CD0330740000000C5B81 /* Pow in Frameworks */,
 				C6C3CF0330740000000C5B81 /* LicenseList in Frameworks */,
 				C6C3CB0330740000000C5B81 /* Nuke in Frameworks */,
+				C6C3CB1330740000000C5B81 /* NukeUI in Frameworks */,
 				C6C3CC0330740000000C5B81 /* SwiftUINavigation in Frameworks */,
 				C6C3CE0330740000000C5B81 /* GoogleSignIn in Frameworks */,
 				C6C3832A307345A800C0C5B8 /* PochicalDesign in Frameworks */,
@@ -291,6 +293,7 @@
 				C6C3CD0230740000000C5B81 /* Pow */,
 				C6C3CF0230740000000C5B81 /* LicenseList */,
 				C6C3CB0230740000000C5B81 /* Nuke */,
+				C6C3CB1230740000000C5B81 /* NukeUI */,
 				C6C3CC0230740000000C5B81 /* SwiftUINavigation */,
 				C6C3CE0230740000000C5B81 /* GoogleSignIn */,
 			);
@@ -1073,6 +1076,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = C6C3CB0130740000000C5B81 /* XCRemoteSwiftPackageReference "Nuke" */;
 			productName = Nuke;
+		};
+		C6C3CB1230740000000C5B81 /* NukeUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C6C3CB0130740000000C5B81 /* XCRemoteSwiftPackageReference "Nuke" */;
+			productName = NukeUI;
 		};
 		C6C3CC0230740000000C5B81 /* SwiftUINavigation */ = {
 			isa = XCSwiftPackageProductDependency;

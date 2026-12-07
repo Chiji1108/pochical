@@ -22,6 +22,12 @@
 //
 //   pnpm exec tsx tools/chat-try/index.ts <invite code> --photos <dir> [--album] [--face <jpeg>]
 //
+// With `--sticker <file>` it sends that GIF or WebP as a sticker's line
+// instead, as Android sends a moving one as the keyboard gave it
+// (spec/chat.md, Stickers), its size read from the file.
+//
+//   pnpm exec tsx tools/chat-try/index.ts <invite code> --sticker <gif|webp> [--face <jpeg>]
+//
 // With `--react <emoji> --to <words>` it sends no lines: it puts that
 // reaction on the latest line of exactly those words instead, as another
 // member reacting while the chat is open.
@@ -60,20 +66,23 @@ const valueOf = (flag: string): string | undefined => {
 };
 const every = Number(valueOf("--every") ?? 0);
 const photoDir = valueOf("--photos");
+const stickerFile = valueOf("--sticker");
 const face = valueOf("--face");
 const reaction = valueOf("--react");
 const reactTo = valueOf("--to");
 const [code, countArg] = args.filter(
   (_, index) =>
-    !["--every", "--photos", "--face", "--react", "--to"].some((flag) => {
-      const at = args.indexOf(flag);
-      return at !== -1 && (index === at || index === at + 1);
-    })
+    !["--every", "--photos", "--sticker", "--face", "--react", "--to"].some(
+      (flag) => {
+        const at = args.indexOf(flag);
+        return at !== -1 && (index === at || index === at + 1);
+      }
+    )
 );
 const count = countArg === undefined ? DEFAULT_COUNT : Number(countArg);
 if (code === undefined || !Number.isInteger(count) || count < 1) {
   fail(
-    "pnpm exec tsx tools/chat-try/index.ts <invite code> [count] [--every <ms>] [--rich] [--photos <dir> [--album]] [--face <jpeg>]"
+    "pnpm exec tsx tools/chat-try/index.ts <invite code> [count] [--every <ms>] [--rich] [--photos <dir> [--album]] [--sticker <gif|webp>] [--face <jpeg>]"
   );
 }
 
@@ -93,7 +102,10 @@ type Photo = {
   width: number;
 };
 
-type Sending = { photos: Photo[]; files: string[] } | { text: string };
+type Sending =
+  | { photos: Photo[]; files: string[] }
+  | { sticker: Photo; files: string[] }
+  | { text: string };
 
 // Each send by its op_id: what it was, to name it if refused.
 const sent = new Map<string, string>();
@@ -115,10 +127,12 @@ const send = (socket: SyncSocket, lines: Sending[]): void => {
               kind:
                 "text" in line
                   ? { case: "words" as const, value: { text: line.text } }
-                  : {
-                      case: "photos" as const,
-                      value: { photos: line.photos },
-                    },
+                  : "sticker" in line
+                    ? { case: "sticker" as const, value: line.sticker }
+                    : {
+                        case: "photos" as const,
+                        value: { photos: line.photos },
+                      },
             },
             threadId: GROUP_THREAD,
           },
@@ -163,6 +177,23 @@ const readPhoto = async (file: string): Promise<Jpeg> => {
     );
   }
   return jpeg;
+};
+
+// A GIF's or an extended WebP's (every moving one is) size, from its
+// header.
+const stickerSize = (bytes: Uint8Array): { height: number; width: number } => {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const text = (at: number, length: number) =>
+    String.fromCodePoint(...bytes.subarray(at, at + length));
+  if (text(0, 3) === "GIF") {
+    return { height: view.getUint16(8, true), width: view.getUint16(6, true) };
+  }
+  if (text(0, 4) === "RIFF" && text(8, 8) === "WEBPVP8X") {
+    const uint24 = (at: number) =>
+      view.getUint16(at, true) + (view.getUint8(at + 2) << 16);
+    return { height: uint24(27) + 1, width: uint24(24) + 1 };
+  }
+  return fail("--sticker: not a GIF or an extended WebP");
 };
 
 // One JPEG uploaded to the group's photos, as a line carries it.
@@ -290,14 +321,27 @@ const photoLines: Sending[] = album
       },
     ]
   : uploaded.map(({ file, photo }) => ({ files: [file], photos: [photo] }));
+const stickerLines: Sending[] =
+  stickerFile === undefined
+    ? []
+    : await (async () => {
+        const file = await readJpeg(stickerFile);
+        const sticker = {
+          id: await upload(devServer, file, groupId, token),
+          ...stickerSize(file.bytes),
+        };
+        return [{ files: [stickerFile], sticker }];
+      })();
 const sendings: Sending[] =
-  photoDir === undefined
-    ? Array.from({ length: count }, (_, index) => ({
-        text: rich
-          ? (lines[index % lines.length] ?? "")
-          : `テスト ${index + 1}`,
-      }))
-    : photoLines;
+  stickerFile !== undefined
+    ? stickerLines
+    : photoDir === undefined
+      ? Array.from({ length: count }, (_, index) => ({
+          text: rich
+            ? (lines[index % lines.length] ?? "")
+            : `テスト ${index + 1}`,
+        }))
+      : photoLines;
 if (every > 0) {
   for (const sending of sendings) {
     send(socket, [sending]);
