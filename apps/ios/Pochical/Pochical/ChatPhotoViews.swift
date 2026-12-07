@@ -65,7 +65,8 @@ struct ChatPhotoImage: View {
       }
       if let kept, sticker == .moving, let animation = kept.animation {
         MovingSticker(still: kept.image, animation: animation, pixels: pixels)
-          .id(ObjectIdentifier(animation))
+          // A player of its own for each animation and size.
+          .id(StickerPlay(animation: ObjectIdentifier(animation), pixels: pixels))
           .transition(.opacity)
       } else if let kept {
         Image(uiImage: kept.image)
@@ -218,6 +219,11 @@ private struct MovingSticker: View {
         }
     }
   }
+}
+
+private struct StickerPlay: Hashable {
+  let animation: ObjectIdentifier
+  let pixels: Int?
 }
 
 private struct PhotoLoad: Equatable {

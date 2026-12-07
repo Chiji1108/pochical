@@ -215,6 +215,10 @@ const jpegsIn = async (dir: string): Promise<string[]> => {
     .map((file) => path.join(dir, file));
 };
 
+if (stickerFile !== undefined && photoDir !== undefined) {
+  fail("--sticker and --photos: one or the other");
+}
+
 const files = photoDir === undefined ? [] : await jpegsIn(photoDir);
 if (album && files.length > chatRules.photosPerSend) {
   fail(
@@ -326,9 +330,18 @@ const stickerLines: Sending[] =
     ? []
     : await (async () => {
         const file = await readJpeg(stickerFile);
+        const size = stickerSize(file.bytes);
+        if (
+          Math.max(size.height, size.width) > chatRules.stickerMaxEdge ||
+          file.bytes.length > chatRules.stickerMaxBytes
+        ) {
+          fail(
+            `${stickerFile}: ${size.width}×${size.height}, ${file.bytes.length} bytes, past chatRules.stickerMaxEdge (${chatRules.stickerMaxEdge}px) or stickerMaxBytes (${chatRules.stickerMaxBytes})`
+          );
+        }
         const sticker = {
           id: await upload(devServer, file, groupId, token),
-          ...stickerSize(file.bytes),
+          ...size,
         };
         return [{ files: [stickerFile], sticker }];
       })();
