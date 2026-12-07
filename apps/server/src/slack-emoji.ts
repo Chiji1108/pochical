@@ -16,8 +16,7 @@ const FIRST_MODIFIER = 0x1_f3_fb;
 
 /**
  * An emoji fully qualified: a character that is text by default, which
- * emojibase's hexcodes and a toned emoji leave without its variation
- * selector, given it.
+ * emojibase's hexcodes leave without its variation selector, given it.
  */
 const qualified = (emoji: string): string =>
   RGI_EMOJI.test(emoji) ? emoji : `${emoji}\u{FE0F}`;
@@ -37,7 +36,13 @@ type Names = {
 
 let names: Names | undefined;
 
-/** Every emoji by each of its names, and its first name by the emoji. */
+/**
+ * An emoji with no variation selector, by which one is known however
+ * qualified it is written, toned or not.
+ */
+const bare = (emoji: string): string => emoji.replaceAll("\u{FE0F}", "");
+
+/** Every emoji by each of its names, and its first name by the bare emoji. */
 const namesOf = (): Names => {
   if (names === undefined) {
     const emojiByName = new Map<string, string>();
@@ -50,7 +55,7 @@ const namesOf = (): Names => {
       }
       const [first] = all;
       if (first !== undefined) {
-        nameByEmoji.set(emoji, first);
+        nameByEmoji.set(bare(emoji), first);
       }
     }
     names = { emojiByName, nameByEmoji };
@@ -93,15 +98,20 @@ export const emojiOfSlackName = (name: string): string | undefined => {
  * no name for, or one in two tones.
  */
 export const slackNameOf = (emoji: string): string | undefined => {
-  const { nameByEmoji } = namesOf();
-  const plain = nameByEmoji.get(qualified(emoji));
+  const { emojiByName, nameByEmoji } = namesOf();
+  const plain = nameByEmoji.get(bare(emoji));
   if (plain !== undefined) {
     return plain;
   }
   const [modifier, ...others] = new Set(emoji.match(SKIN_TONES));
-  const base = qualified(emoji.replaceAll(SKIN_TONES, ""));
-  const name = nameByEmoji.get(base);
-  if (modifier === undefined || others.length > 0 || name === undefined) {
+  const name = nameByEmoji.get(bare(emoji.replaceAll(SKIN_TONES, "")));
+  const base = name === undefined ? undefined : emojiByName.get(name);
+  if (
+    modifier === undefined ||
+    others.length > 0 ||
+    name === undefined ||
+    base === undefined
+  ) {
     return undefined;
   }
   const tone = (modifier.codePointAt(0) ?? 0) - FIRST_MODIFIER + FIRST_TONE;

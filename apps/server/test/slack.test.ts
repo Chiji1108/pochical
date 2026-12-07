@@ -1,6 +1,8 @@
 import { chatRules } from "@pochical/design/chat";
+import { isEmoji } from "@pochical/design/text";
 import { createScheduledController, runInDurableObject } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
+import slackNames from "emojibase-data/en/shortcodes/iamcal.json";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import worker from "../src/index";
@@ -13,13 +15,17 @@ import {
 import { emojiOfSlackName, slackNameOf } from "../src/slack-emoji";
 import { supportPlace } from "../src/support-lines";
 import { alarmOf, alarmsSettled, runAlarm } from "./alarms";
-import { arrived, call, ORIGIN, signInAnonymously, until } from "./helpers";
+import {
+  arrived,
+  call,
+  isRecord,
+  ORIGIN,
+  signInAnonymously,
+  until,
+} from "./helpers";
 import { relayed, sendFrame, supportChat, untilAcked } from "./sync-helpers";
 
 const SECRET = "slack-signing-secret";
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
 
 // Each message Slack posts gets its own time, across the tests too.
 let posts = 0;
@@ -424,7 +430,9 @@ describe("an emoji's Slack name", () => {
       undefined,
     ]);
     expect(
-      ["👍", "❤️", "❤", "👍🏼", "☝🏻", "👨🏿‍⚕️", "🧑🏻‍🤝‍🧑🏿", "🫩"].map(slackNameOf)
+      ["👍", "❤️", "❤", "👍🏼", "☝🏻", "👨🏿‍⚕️", "🏋🏻‍♀️", "❤‍🔥", "🧑🏻‍🤝‍🧑🏿", "🫩"].map(
+        slackNameOf
+      )
     ).toStrictEqual([
       "+1",
       "heart",
@@ -432,9 +440,36 @@ describe("an emoji's Slack name", () => {
       "+1::skin-tone-3",
       "point_up::skin-tone-2",
       "male-doctor::skin-tone-6",
+      "woman-lifting-weights::skin-tone-2",
+      "heart_on_fire",
       undefined,
       "face_with_bags_under_eyes",
     ]);
+  });
+});
+
+describe("every emoji with a Slack name", () => {
+  it("comes back to it from the app, in each skin tone it takes", () => {
+    const names = Object.values(slackNames).flat();
+    const tones = [2, 3, 4, 5, 6];
+    const emoji = names.flatMap((name) => {
+      const plain = emojiOfSlackName(name);
+      return [
+        plain,
+        ...tones
+          .map((tone) => emojiOfSlackName(`${name}::skin-tone-${tone}`))
+          .filter((toned) => toned !== plain),
+      ];
+    });
+    // Every one the app takes as a reaction: not a skin tone alone.
+    const lost = emoji.filter(
+      (each) =>
+        each === undefined ||
+        (isEmoji(each) && emojiOfSlackName(slackNameOf(each) ?? "") !== each)
+    );
+    expect(lost).toStrictEqual([]);
+    // The tones are those of one person, which Slack names.
+    expect(emoji.length).toBeGreaterThan(names.length + 5 * 300);
   });
 });
 

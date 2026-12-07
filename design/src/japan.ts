@@ -4,8 +4,7 @@
 /** Japan's time zone. */
 export const JAPAN_TIME_ZONE = "Asia/Tokyo";
 
-// en-CA writes a date as "YYYY-MM-DD".
-const japanDayFormat = new Intl.DateTimeFormat("en-CA", {
+const japanDayFormat = new Intl.DateTimeFormat("en-US", {
   day: "2-digit",
   month: "2-digit",
   timeZone: JAPAN_TIME_ZONE,
@@ -13,5 +12,10 @@ const japanDayFormat = new Intl.DateTimeFormat("en-CA", {
 });
 
 /** The day in Japan of a moment, "YYYY-MM-DD". */
-export const japanDay = (at: Date | number): string =>
-  japanDayFormat.format(at);
+export const japanDay = (at: Date | number): string => {
+  // Its parts, as a locale's pattern for a whole date may change with ICU.
+  const part = (type: Intl.DateTimeFormatPartTypes): string =>
+    japanDayFormat.formatToParts(at).find((each) => each.type === type)
+      ?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+};

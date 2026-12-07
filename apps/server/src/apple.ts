@@ -12,6 +12,7 @@ import { decodeJwt } from "jose";
 import * as z from "zod";
 
 import { signJwt } from "./jwt";
+import { maybe } from "./schema";
 
 const APPLE = "https://appleid.apple.com";
 
@@ -48,9 +49,9 @@ const callApple = async (
  * ID token is of.
  */
 const ExchangedSchema = z.object({
-  access_token: z.string().optional().catch(undefined),
+  access_token: maybe(z.string()),
   id_token: z.string(),
-  refresh_token: z.string().optional().catch(undefined),
+  refresh_token: maybe(z.string()),
 });
 
 /** Who an ID token is of: its `sub`, if it reads. */

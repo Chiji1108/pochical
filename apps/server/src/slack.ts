@@ -665,7 +665,7 @@ const SHARE_WAIT_MS = 1000;
 
 /** Where a file is shared, by channel: each message it is in. */
 const SharesSchema = maybe(
-  z.record(z.string(), listOf(z.object({ ts: maybeString })))
+  z.record(z.string(), listOf(z.object({ ts: maybeString })).catch([]))
 );
 
 /** What files.info says of where a file is shared. */
@@ -933,6 +933,11 @@ export const tellStaffOfReaction = async (
   on: boolean,
   notice?: string
 ): Promise<string | undefined> => {
+  // A notice said it, whether or not Slack has a name for it now.
+  if (!on && notice !== undefined) {
+    await slackCall(env, "chat.delete", { ts: notice });
+    return undefined;
+  }
   const name = slackNameOf(emoji);
   if (name !== undefined) {
     await slackCall(env, on ? "reactions.add" : "reactions.remove", {
@@ -942,9 +947,6 @@ export const tellStaffOfReaction = async (
     return undefined;
   }
   if (!on) {
-    if (notice !== undefined) {
-      await slackCall(env, "chat.delete", { ts: notice });
-    }
     return undefined;
   }
   const thread = await threadOf(env, line.userId);

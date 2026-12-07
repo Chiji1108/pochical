@@ -52,10 +52,11 @@ export const USER_SUSPENDED = "USER_SUSPENDED";
 /** The code linking a user linked already is answered with (400). */
 export const ALREADY_LINKED = "ALREADY_LINKED";
 
-/** A body with no ID token, or with one sent with its nonce. */
-const NoncedSchema = z
-  .object({ idToken: z.object({ nonce: z.string().min(1) }).optional() })
-  .nullish();
+/** The ID token a body sends, if it is one that sends one. */
+const SentSchema = z.object({ idToken: z.unknown().optional() }).catch({});
+
+/** An ID token as it is sent with the nonce the app asked with. */
+const NoncedSchema = z.object({ nonce: z.string().min(1) }).optional();
 
 /**
  * Refuses a provider's ID token sent without the nonce the app asked
@@ -67,7 +68,8 @@ const requireNonce = createAuthMiddleware(async (ctx) => {
   if (ctx.path !== "/link-social" && ctx.path !== "/sign-in/social") {
     return;
   }
-  if (!NoncedSchema.safeParse(ctx.body).success) {
+  const { idToken } = SentSchema.parse(ctx.body);
+  if (!NoncedSchema.safeParse(idToken).success) {
     throw new APIError("BAD_REQUEST", {
       code: "NONCE_REQUIRED",
       message: "An ID token comes with its nonce",

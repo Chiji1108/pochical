@@ -10,7 +10,7 @@ import { signJwt } from "./jwt";
 import type { Alert, Outcome, Push, Recipient } from "./push";
 import { postPush, refusal } from "./push-refusal";
 import type { Device } from "./push-tokens";
-import { jsonOf } from "./schema";
+import { jsonOf, listOf, maybe } from "./schema";
 
 /** What the access token may do: send through FCM, nothing else. */
 const SCOPE = "https://www.googleapis.com/auth/firebase.messaging";
@@ -179,21 +179,13 @@ type Refusal = { reason: string; fields: string[] };
  */
 const FcmErrorSchema = z.object({
   error: z.object({
-    details: z
-      .array(
-        z
-          .object({
-            errorCode: z.string().optional().catch(undefined),
-            fieldViolations: z
-              .array(
-                z.object({ field: z.string() }).optional().catch(undefined)
-              )
-              .catch([]),
-          })
-          .catch({ fieldViolations: [] })
-      )
-      .catch([]),
-    status: z.string().optional().catch(undefined),
+    details: listOf(
+      z.object({
+        errorCode: maybe(z.string()),
+        fieldViolations: listOf(z.object({ field: z.string() })).catch([]),
+      })
+    ).catch([]),
+    status: maybe(z.string()),
   }),
 });
 
@@ -209,9 +201,7 @@ const refusalOf = (body: string): Refusal => {
     const { details, status } = parsed.data.error;
     const code = details.find(({ errorCode }) => errorCode !== undefined);
     const fields = details.flatMap(({ fieldViolations }) =>
-      fieldViolations.flatMap((violation) =>
-        violation === undefined ? [] : [violation.field]
-      )
+      fieldViolations.map(({ field }) => field)
     );
     const reason = code?.errorCode ?? status;
     if (reason !== undefined) {

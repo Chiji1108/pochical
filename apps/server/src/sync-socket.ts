@@ -25,6 +25,7 @@ import type {
   Typing,
 } from "./gen/pochical/v1/sync_pb";
 import { MIN_PROTOCOL_VERSION } from "./protocol";
+import { maybe } from "./schema";
 
 // The sync sockets User DOs and Group DOs share (spec/sync-protocol.md):
 // accepting one for a signed-in user, the handshake and keepalive, and
@@ -42,7 +43,7 @@ export const SESSION_HEADER = "X-Pochical-Session";
 /** Per-socket state that survives hibernation. */
 const SocketAttachmentSchema = z.object({
   // Set once Hello is accepted.
-  protocolVersion: z.number().optional().catch(undefined),
+  protocolVersion: maybe(z.number()),
   // The session it was opened with, so ending the session closes it.
   sessionId: z.string(),
   userId: z.string(),
