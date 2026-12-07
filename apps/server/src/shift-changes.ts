@@ -1,4 +1,5 @@
 import { fromJsonString } from "@bufbuild/protobuf";
+import { japanDay } from "@pochical/design/japan";
 import { SHIFT_CHANGE_SETTLE_MINUTES } from "@pochical/design/limits";
 import { shownShiftOn } from "@pochical/design/orders";
 import type { DayOrder } from "@pochical/design/orders";
@@ -28,14 +29,6 @@ import {
 // no finish comes, writes what differs from the days then.
 
 const SETTLE_MS = SHIFT_CHANGE_SETTLE_MINUTES * 60_000;
-
-/** A day of the app's own time zone, "YYYY-MM-DD", as its holidays are Japan's. */
-const dayInJapan = new Intl.DateTimeFormat("en-CA", {
-  day: "2-digit",
-  month: "2-digit",
-  timeZone: "Asia/Tokyo",
-  year: "numeric",
-});
 
 /** The member's own pattern of a day, as member_days keeps it. */
 const ownPattern = (
@@ -325,7 +318,7 @@ export const writeSettledLines = (
       const change = writeShiftsLine(
         db,
         userId,
-        dayInJapan.format(pushedAt),
+        japanDay(pushedAt),
         nextCursor
       );
       return change === undefined ? [] : [change];
