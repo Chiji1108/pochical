@@ -1,6 +1,7 @@
 import PochicalDesign
 import PochicalKit
 import SQLiteData
+import Sharing
 import SwiftUI
 import UserNotifications
 
@@ -24,8 +25,8 @@ struct RootView: View {
   /// The group open in グループ, this window's own, starting on the one
   /// picked last, which is kept as it changes, so the app opens on it again
   /// however it was closed (spec/shift-patterns.md).
-  @State private var openGroupID = UserDefaults.standard.string(forKey: Self.openGroupKey)
-  private static let openGroupKey = "openGroup"
+  @State private var openGroupID = Shared(.openGroup).wrappedValue
+  @Shared(.openGroup) private var lastOpenGroupID
   /// The tab shown, and the pages over it.
   @State private var navigator = RootNavigator()
   /// A group just made, whose メンバーを招待 takes the place of グループを作る
@@ -90,7 +91,7 @@ struct RootView: View {
     // or a tab switch takes away.
     .onChange(of: openPlaceID, initial: true) { _, placeID in openPlace.want(placeID) }
     .onChange(of: openGroupID) { _, id in
-      UserDefaults.standard.set(id, forKey: Self.openGroupKey)
+      $lastOpenGroupID.withLock { $0 = id }
     }
     .environment(\.openInvite, OpenInviteAction { code in invite = OpenedInvite(code: code) })
     .environment(\.say, SayAction(say: notice.say))

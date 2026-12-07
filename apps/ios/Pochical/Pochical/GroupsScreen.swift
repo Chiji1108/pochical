@@ -1,6 +1,7 @@
 import PochicalDesign
 import PochicalKit
 import SQLiteData
+import Sharing
 import SwiftUI
 import Synchronization
 
@@ -650,7 +651,7 @@ struct GroupMembersRequest: FetchKeyRequest, Hashable {
   func fetch(_ db: Database) throws -> [GroupMember] {
     #if DEBUG
       // As slow as a busy database, for the UI tests (POC-162).
-      let late = UserDefaults.standard.integer(forKey: "membersReadLate")
+      @Shared(.appStorage("membersReadLate")) var late = 0
       if late > 0 { Thread.sleep(forTimeInterval: Double(late) / 1000) }
     #endif
     return try GroupSync.members(of: groupID, from: from, through: through, in: db)

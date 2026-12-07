@@ -7,7 +7,7 @@ extension XCUIApplication {
   /// Launches as someone past はじめの設定, with `arguments` besides
   /// (`-sample` for the sample month).
   @MainActor func launchPastFirstRun(_ arguments: [String] = []) {
-    launchArguments += ["-firstRunDone", "YES"] + arguments
+    launchArguments += ["-firstRunDone", "<true/>"] + arguments
     launch()
   }
 

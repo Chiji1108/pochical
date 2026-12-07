@@ -792,7 +792,7 @@ final class StoreScreenshotTests: XCTestCase {
   /// The app past はじめの設定 with the sample month, its tabs shown, and
   /// its offer of reminders already answered.
   @MainActor private func launch() {
-    app.launchPastFirstRun(["-sample", "-reminderOffered", "YES"])
+    app.launchPastFirstRun(["-sample", "-reminderOffered", "<true/>"])
     XCTAssertTrue(app.tab("カレンダー").waitForExistence(timeout: 15), "the tabs show")
   }
 }
