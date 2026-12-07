@@ -31,6 +31,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { parseArgs } from "node:util";
 
 import { chatRules } from "@pochical/design/chat";
 
@@ -50,26 +51,30 @@ import type { SyncSocket } from "../group-client";
 
 const DEFAULT_COUNT = 10;
 
-const flags = new Set(["--rich", "--album"]);
-const args = process.argv.slice(2).filter((arg) => !flags.has(arg));
-const rich = process.argv.includes("--rich");
-const album = process.argv.includes("--album");
-const valueOf = (flag: string): string | undefined => {
-  const at = args.indexOf(flag);
-  return at === -1 ? undefined : args[at + 1];
-};
-const every = Number(valueOf("--every") ?? 0);
-const photoDir = valueOf("--photos");
-const face = valueOf("--face");
-const reaction = valueOf("--react");
-const reactTo = valueOf("--to");
-const [code, countArg] = args.filter(
-  (_, index) =>
-    !["--every", "--photos", "--face", "--react", "--to"].some((flag) => {
-      const at = args.indexOf(flag);
-      return at !== -1 && (index === at || index === at + 1);
-    })
-);
+const {
+  positionals: [code, countArg],
+  values: {
+    album,
+    every: everyArg,
+    face,
+    photos: photoDir,
+    react: reaction,
+    rich,
+    to: reactTo,
+  },
+} = parseArgs({
+  allowPositionals: true,
+  options: {
+    album: { default: false, type: "boolean" },
+    every: { default: "0", type: "string" },
+    face: { type: "string" },
+    photos: { type: "string" },
+    react: { type: "string" },
+    rich: { default: false, type: "boolean" },
+    to: { type: "string" },
+  },
+});
+const every = Number(everyArg);
 const count = countArg === undefined ? DEFAULT_COUNT : Number(countArg);
 if (code === undefined || !Number.isInteger(count) || count < 1) {
   fail(

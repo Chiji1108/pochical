@@ -1,6 +1,7 @@
 import PochicalDesign
 import PochicalKit
 import SQLiteData
+import Sharing
 import SwiftUI
 
 // はじめの設定 (/design's DesignOnboarding; spec/shift-patterns.md, The
@@ -20,16 +21,12 @@ private struct HasPatternsRequest: FetchKeyRequest, Hashable {
 /// did not know the session, the device holds nothing and starts as a new
 /// one does.
 enum FirstRun {
-  static let doneKey = "firstRunDone"
-  /// The account was just deleted: said over the welcome, as the page it
-  /// was deleted from is gone by then.
-  static let deletedKey = "accountDeleted"
-
   /// Kept at once, so the app ending before anything is said still starts
-  /// over with はじめの設定.
+  /// over with はじめの設定. The account just deleted is said over the
+  /// welcome, as the page it was deleted from is gone by then.
   static func again(afterDeleting deleted: Bool = false) {
-    UserDefaults.standard.set(deleted, forKey: deletedKey)
-    UserDefaults.standard.set(false, forKey: doneKey)
+    Shared(.accountDeleted).withLock { $0 = deleted }
+    Shared(.firstRunDone).withLock { $0 = false }
   }
 }
 
@@ -42,7 +39,7 @@ enum FirstRun {
 /// which is said instead.
 struct AppRoot: View {
   @Environment(\.themeColors) private var colors
-  @AppStorage(FirstRun.doneKey) private var done = false
+  @Shared(.firstRunDone) private var done
   @Environment(OpenPlaceSocket.self) private var openPlace
   @Environment(AccountSession.self) private var session
   @Fetch private var hasPatterns: Bool
@@ -79,7 +76,7 @@ struct AppRoot: View {
     }
     .background(WindowTint(color: colors.accentDefault))
     .onChange(of: hasPatterns, initial: true) { _, has in
-      if has { done = true }
+      if has { $done.withLock { $0 = true } }
     }
     // RootView holds the open place's socket; はじめの設定 replacing it
     // (after signing out or deleting the account) lets go of it here, as
@@ -128,7 +125,7 @@ struct Onboarding: View {
   @Environment(Settings.self) private var settings
   @State private var path: [OnboardingStep] = []
   /// Starting over after deleting the account, which is said first.
-  @AppStorage(FirstRun.deletedKey) private var deleted = false
+  @Shared(.accountDeleted) private var deleted
 
   var body: some View {
     NavigationStack(path: $path) {
@@ -140,7 +137,7 @@ struct Onboarding: View {
       // Each step within the readable width, as on a phone.
       .readableWidth()
       .toolbarVisibility(.hidden, for: .navigationBar)
-      .alert("アカウントを削除しました", isPresented: $deleted) {
+      .alert("アカウントを削除しました", isPresented: Binding($deleted)) {
         Button("OK", role: .cancel) {}
       }
       .navigationDestination(for: OnboardingStep.self) { step in

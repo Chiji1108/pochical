@@ -154,7 +154,7 @@ final class ShiftsRotationTests: XCTestCase {
   func test8OpensOnTodaysWeek() throws {
     continueAfterFailure = true
     for open in 1...20 {
-      launch(["-membersReadLate", "\(open * 100)"])
+      launch(["-membersReadLate", "<integer>\(open * 100)</integer>"])
       openHub()
       let shifts = app.buttons["月で見る"]
       XCTAssertTrue(shifts.waitForExistence(timeout: 15), "the group's hub shows")
