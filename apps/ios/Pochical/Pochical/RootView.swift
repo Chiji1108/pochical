@@ -38,8 +38,7 @@ struct RootView: View {
   /// one cover cannot come up while another is going.
   @State private var scanned: OpenedInvite?
   /// Said over the tabs for a moment, as a toast is.
-  @State private var notice: String?
-  @State private var notices = 0
+  @State private var notice = Notice()
 
   /// The place whose socket is held (spec/sync-protocol.md, Sockets): that
   /// of the top page of a place over the tabs, else the open group's while
@@ -94,7 +93,7 @@ struct RootView: View {
       UserDefaults.standard.set(id, forKey: Self.openGroupKey)
     }
     .environment(\.openInvite, OpenInviteAction { code in invite = OpenedInvite(code: code) })
-    .environment(\.say, SayAction(say: say))
+    .environment(\.say, SayAction(say: notice.say))
     // The app icon's badge follows what is read here too, as the
     // notifications set it from the server.
     .onChange(of: unread.values.reduce(0, +), initial: true) { _, total in
@@ -160,12 +159,12 @@ struct RootView: View {
         open(groupID)
       } onAlreadyIn: { details in
         open(details.groupID)
-        say("「\(details.name)」にはもう参加しています")
+        notice.say("「\(details.name)」にはもう参加しています")
       }
     }
     .overlay(alignment: .top) {
-      if let notice {
-        NoticeCapsule(words: notice)
+      if let words = notice.words {
+        NoticeCapsule(words: words)
           .comesAsNotice()
       }
     }
@@ -235,7 +234,7 @@ struct RootView: View {
         .environment(\.meID, meID)
         .environment(\.rootNavigator, navigator)
         .environment(\.openInvite, OpenInviteAction { code in invite = OpenedInvite(code: code) })
-        .environment(\.say, SayAction(say: say)))
+        .environment(\.say, SayAction(say: notice.say)))
   }
 
   /// A group a widget opened, and the groups there are to show it in.
@@ -285,18 +284,6 @@ struct RootView: View {
     openGroupID = groupID
     invite = nil
     navigator.show([], over: .groups)
-  }
-
-  private func say(_ words: String) {
-    notices += 1
-    let said = notices
-    withAnimation { notice = words }
-    Task { @MainActor in
-      try? await Task.sleep(for: .seconds(2.5))
-      if notices == said {
-        withAnimation { notice = nil }
-      }
-    }
   }
 }
 

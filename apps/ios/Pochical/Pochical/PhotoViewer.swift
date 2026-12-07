@@ -284,7 +284,8 @@ final class PhotoViewerController: UIViewController, UIPageViewControllerDataSou
   private var chrome: [UIView] = []
   private var chromeHidden = false
   private let notice: UIHostingController<ViewerNotice>
-  private let noticeWords = NoticeWords()
+  /// What a save or a share did, said for a moment.
+  private let said = Notice()
   private let saved = UINotificationFeedbackGenerator()
 
   /// How far a pull down closes it, with motion reduced (the zoom's own
@@ -307,7 +308,7 @@ final class PhotoViewerController: UIViewController, UIPageViewControllerDataSou
     zooms = source != nil
     self.onShow = onShow
     self.onSave = onSave
-    notice = UIHostingController(rootView: ViewerNotice(words: noticeWords, colors: colors))
+    notice = UIHostingController(rootView: ViewerNotice(notice: said, colors: colors))
     super.init(nibName: nil, bundle: nil)
     if let start = run.photos.first(where: { $0.key == run.shown }) {
       pages.setViewControllers([page(start)], direction: .forward, animated: false)
@@ -618,9 +619,9 @@ final class PhotoViewerController: UIViewController, UIPageViewControllerDataSou
     Task {
       if await onSave(photo) {
         saved.notificationOccurred(.success)
-        say("写真を保存しました")
+        said.say("写真を保存しました")
       } else {
-        say("保存できませんでした")
+        said.say("保存できませんでした")
       }
     }
   }
@@ -630,22 +631,12 @@ final class PhotoViewerController: UIViewController, UIPageViewControllerDataSou
     guard let shown else { return }
     Task {
       guard let image = await shown.wholeImage() else {
-        say("共有できませんでした")
+        said.say("共有できませんでした")
         return
       }
       let sheet = UIActivityViewController(activityItems: [image], applicationActivities: nil)
       sheet.popoverPresentationController?.sourceItem = shareButton
       present(sheet, animated: true)
-    }
-  }
-
-  private func say(_ words: String) {
-    withAnimation { noticeWords.words = words }
-    Task {
-      try? await Task.sleep(for: .seconds(2.5))
-      if noticeWords.words == words {
-        withAnimation { noticeWords.words = nil }
-      }
     }
   }
 
@@ -968,20 +959,16 @@ private nonisolated struct DraggedPhoto: Transferable {
   }
 }
 
-@MainActor @Observable private final class NoticeWords {
-  var words: String?
-}
-
 /// What a save or a share did, said over the photo as the screen under it
 /// is covered.
 private struct ViewerNotice: View {
-  let words: NoticeWords
+  let notice: Notice
   let colors: ThemeColors
 
   var body: some View {
     // As wide as the screen, the words in its middle.
     ZStack {
-      if let words = words.words {
+      if let words = notice.words {
         NoticeCapsule(words: words)
           .comesAsNotice()
       }
