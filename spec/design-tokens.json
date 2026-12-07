@@ -3256,6 +3256,8 @@
     "sizes": {
       "action": 40,
       "control": 52,
+      "qrCode": 200,
+      "qrCodeShort": 88,
       "signIn": 50,
       "touch": 44
     },

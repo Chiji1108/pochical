@@ -246,10 +246,7 @@ public func widgetWithoutWholeHours(_ words: String) -> String {
 /// The clock time on a day, in the device's time zone.
 func clock(_ day: Day, _ time: String, calendar: Calendar) -> Date {
   let parts = time.split(separator: ":").compactMap { Int($0) }
-  var components = DateComponents(year: day.year, month: day.month, day: day.day)
-  components.hour = parts.first ?? 0
-  components.minute = parts.dropFirst().first ?? 0
-  return calendar.date(from: components) ?? .distantPast
+  return day.date(at: (parts.first ?? 0) * 60 + (parts.dropFirst().first ?? 0), in: calendar)
 }
 
 /// A working day's shift as a stretch of the clock; none for a day off or

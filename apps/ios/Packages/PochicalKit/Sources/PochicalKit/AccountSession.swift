@@ -142,6 +142,9 @@ import SQLiteData
   @ObservationIgnored private let shared: UserDefaults?
   @ObservationIgnored private var inFront = false
   @ObservationIgnored private var signingIn: Task<Void, Never>?
+  /// A sign-in was asked for again while `signingIn` was under way: should
+  /// that one fail, this is the try the failure waits for.
+  @ObservationIgnored private var signInAskedAgain = false
   /// The stretch whose claim on the database is done.
   @ObservationIgnored private var claimedIn: Int?
   /// The places' sockets closing as the server did not know the session.
@@ -694,20 +697,32 @@ import SQLiteData
   }
 
   /// Signs in anonymously, once at a time, while the device has no session.
+  /// One that fails is tried again the next time it is asked for: at once
+  /// when that was while it was under way and the app is still in front
+  /// (spec/sync-protocol.md, Signing in).
   private func signInAnew() {
-    guard signingIn == nil else { return }
+    guard signingIn == nil else {
+      signInAskedAgain = true
+      return
+    }
+    signInAskedAgain = false
     signingIn = Task {
       defer { signingIn = nil }
-      do {
-        let session = try await established()
-        guard case .starting = state else { return }
-        resume(session)
-      } catch is UnreadableSession {
-        // A Keychain reached since the launch, holding what the app does not read.
-        guard case .starting = state else { return }
-        state = .unreadable
-      } catch {
-        Logger.account.error("Signing in failed: \(error)")
+      while true {
+        do {
+          let session = try await established()
+          guard case .starting = state else { return }
+          return resume(session)
+        } catch is UnreadableSession {
+          // A Keychain reached since the launch, holding what the app does not read.
+          guard case .starting = state else { return }
+          state = .unreadable
+          return
+        } catch {
+          Logger.account.error("Signing in failed: \(error)")
+          guard signInAskedAgain, inFront, case .starting = state else { return }
+          signInAskedAgain = false
+        }
       }
     }
   }
