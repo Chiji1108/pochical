@@ -2,7 +2,7 @@ import { fromJsonString } from "@bufbuild/protobuf";
 import { SHIFT_CHANGE_SETTLE_MINUTES } from "@pochical/design/limits";
 import { shownShiftOn } from "@pochical/design/orders";
 import type { DayOrder } from "@pochical/design/orders";
-import { and, eq } from "drizzle-orm";
+import { and, eq, max } from "drizzle-orm";
 import type { DrizzleSqliteDODatabase } from "drizzle-orm/durable-sqlite";
 
 import type { KeptShiftDay } from "./chat-content";
@@ -278,36 +278,25 @@ export const writeShiftsLine = (
 const keptBy = (
   db: DrizzleSqliteDODatabase
 ): { pushedAt: Date; userId: string }[] => {
-  const latest = new Map<string, number>();
-  for (const { pushedAt, userId } of [
-    ...db
-      .select({
-        pushedAt: shiftChangeBefore.pushedAt,
-        userId: shiftChangeBefore.userId,
-      })
-      .from(shiftChangeBefore)
-      .all(),
-    ...db
-      .select({
-        pushedAt: shiftChangeBeforePatterns.pushedAt,
-        userId: shiftChangeBeforePatterns.userId,
-      })
-      .from(shiftChangeBeforePatterns)
-      .all(),
-    ...db
-      .select({
-        pushedAt: shiftChangeBeforeOrders.pushedAt,
-        userId: shiftChangeBeforeOrders.userId,
-      })
-      .from(shiftChangeBeforeOrders)
-      .all(),
+  const latest = new Map<string, Date>();
+  for (const table of [
+    shiftChangeBefore,
+    shiftChangeBeforePatterns,
+    shiftChangeBeforeOrders,
   ]) {
-    latest.set(userId, Math.max(latest.get(userId) ?? 0, pushedAt.getTime()));
+    const rows = db
+      .select({ pushedAt: max(table.pushedAt), userId: table.userId })
+      .from(table)
+      .groupBy(table.userId)
+      .all();
+    for (const { pushedAt, userId } of rows) {
+      const before = latest.get(userId);
+      if (pushedAt !== null && (before === undefined || pushedAt > before)) {
+        latest.set(userId, pushedAt);
+      }
+    }
   }
-  return [...latest].map(([userId, ms]) => ({
-    pushedAt: new Date(ms),
-    userId,
-  }));
+  return [...latest].map(([userId, pushedAt]) => ({ pushedAt, userId }));
 };
 
 /**

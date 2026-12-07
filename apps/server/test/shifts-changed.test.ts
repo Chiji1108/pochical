@@ -400,6 +400,24 @@ describe("a member's shifts changed", () => {
     await expect(kept(groupId)).resolves.toBe(0);
   });
 
+  it("name a day's shift before as it was before the push, the day changed again after a rename", async () => {
+    const { groupId, guest, enter, finish, pushed, putPattern } =
+      await entering();
+    await enter([["2099-01-20", "day"]]);
+    await finish("2099-01-01");
+    // Pushed as the pattern, then the day's latest value alone.
+    await enter([["2099-01-20", "night"]], true);
+    await putPattern("day", shift("日勤A", "☀️"), true);
+    await enter([["2099-01-20", undefined]], true);
+    await pushed();
+    await finish("2099-01-01");
+
+    const lines = await shiftLines(groupId, guest);
+    expect(lines.map(daysOf).at(-1)).toStrictEqual([
+      { after: undefined, before: "日勤", date: "2099-01-20" },
+    ]);
+  });
+
   it("compare a day with its order as it was when they began, the order changed while entering", async () => {
     const { groupId, guest, enter, finish, pushed, repeat } = await entering();
     await repeat(["day"], "2099-01-01");
@@ -421,8 +439,12 @@ describe("a member's shifts changed", () => {
     const group = env.GROUPS.getByName(groupId);
     await enter([["2099-01-20", "day"]]);
     await finish("2099-01-01");
+    const before = Date.now();
     await putPattern("day", shift("日勤A", "☀️"));
-    await expect(alarmOf(group)).resolves.not.toBeNull();
+    // Due SHIFT_CHANGE_SETTLE_MINUTES after the push.
+    await expect(alarmOf(group)).resolves.toBeGreaterThanOrEqual(
+      before + SETTLE_MS
+    );
     await settled(group);
     await enter([["2099-01-20", "night"]]);
     await finish("2099-01-01");
