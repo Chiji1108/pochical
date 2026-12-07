@@ -228,4 +228,25 @@ describe("rate limits", () => {
       429,
     ]);
   });
+
+  it("says why it holds a sign-in back, as JSON", async () => {
+    const refused = await inOneLimitWindow(async (round) => {
+      const address = `198.51.100.${round + 101}`;
+      let last: Response | undefined;
+      for (let attempt = 0; attempt < 21; attempt += 1) {
+        // oxlint-disable-next-line no-await-in-loop -- counted in order
+        last = await signInFrom(address);
+      }
+      return {
+        body: await last?.json(),
+        status: last?.status,
+        type: last?.headers.get("Content-Type"),
+      };
+    });
+    expect(refused).toStrictEqual({
+      body: { code: "TOO_MANY_REQUESTS", message: "Try again in a minute" },
+      status: 429,
+      type: "application/json",
+    });
+  });
 });

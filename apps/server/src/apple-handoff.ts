@@ -24,9 +24,7 @@ import { overLimit } from "./rate-limits";
 import { jsonOf } from "./schema";
 import { getAuth } from "./session";
 
-const APPLE_AUTHORIZE_PATH = "/apple/authorize";
-const APPLE_CALLBACK_PATH = "/apple/callback";
-const APPLE_REDEEM_PATH = "/apple/redeem";
+export const APPLE_CALLBACK_PATH = "/apple/callback";
 
 /** Where Apple's answer goes on to, in the app's own scheme. */
 const APP_RETURN = "pochical://apple-sign-in";
@@ -75,7 +73,7 @@ const toApp = (params: Record<string, string>): Response =>
  * for the email (linking needs it) with the app's nonce hash and its
  * challenge as the state, for Apple to post its answer back here.
  */
-const authorize = async (url: URL, env: Env): Promise<Response> => {
+export const authorize = async (url: URL, env: Env): Promise<Response> => {
   const challenge = url.searchParams.get("challenge") ?? "";
   const nonce = url.searchParams.get("nonce") ?? "";
   if (!CHALLENGE.test(challenge) || !NONCE_HASH.test(nonce)) {
@@ -102,7 +100,10 @@ const authorize = async (url: URL, env: Env): Promise<Response> => {
  * app with the state; or what went wrong, the person cancelling apart.
  * The ID token is checked where it is used, as one from iOS is.
  */
-const answered = async (request: Request, env: Env): Promise<Response> => {
+export const answered = async (
+  request: Request,
+  env: Env
+): Promise<Response> => {
   const form = await request.formData();
   const field = (name: string): string => {
     const value = form.get(name);
@@ -149,7 +150,7 @@ const refused = (): Response =>
  * not the verifier is the one it was asked with, so it cannot be guessed
  * at; one unknown, used or expired is refused alike.
  */
-const redeem = async (request: Request): Promise<Response> => {
+export const redeem = async (request: Request): Promise<Response> => {
   const body = RedeemSchema.safeParse(
     await request.json().catch(() => null)
   ).data;
@@ -171,24 +172,6 @@ const redeem = async (request: Request): Promise<Response> => {
     authorizationCode: handoff.authorizationCode,
     idToken: handoff.idToken,
   });
-};
-
-/** The handoff's own paths; undefined for any other request. */
-export const appleHandoff = async (
-  request: Request,
-  env: Env,
-  url: URL
-): Promise<Response | undefined> => {
-  if (url.pathname === APPLE_AUTHORIZE_PATH && request.method === "GET") {
-    return await authorize(url, env);
-  }
-  if (url.pathname === APPLE_CALLBACK_PATH && request.method === "POST") {
-    return await answered(request, env);
-  }
-  if (url.pathname === APPLE_REDEEM_PATH && request.method === "POST") {
-    return await redeem(request);
-  }
-  return undefined;
 };
 
 /**
