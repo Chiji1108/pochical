@@ -52,6 +52,8 @@ private final class FakeAccountServer: AccountServer {
   let asked = Mutex(Asked())
   let made = Mutex(0)
   let refusing = Mutex<Set<String>>([])
+  /// Each call named here is refused the next time only.
+  let refusingOnce = Mutex<Set<String>>([])
   /// The provider GetMe says the user is linked to.
   let linkedTo = Mutex<LinkedAccount.Provider?>(.apple)
   /// How deleting the account fails, when it does.
@@ -70,6 +72,7 @@ private final class FakeAccountServer: AccountServer {
   private func reach(_ call: String) async throws {
     if let gate = gates.withLock({ $0[call] }) { await gate.wait() }
     if refusing.withLock({ $0.contains(call) }) { throw Refused() }
+    if refusingOnce.withLock({ $0.remove(call) != nil }) { throw Refused() }
   }
 
   func signInAnonymously() async throws -> StoredSession {
@@ -225,6 +228,22 @@ private final class FakeAccountServer: AccountServer {
   #expect(try made.keychain.kept() == StoredSession(token: "anon-token-1", userID: "anon-1"))
   #expect(await eventually { made.socketTokens == ["anon-token-1"] })
   #expect(made.owner == "anon-1")
+}
+
+/// Coming to the front while a sign-in is under way is the next time a
+/// sign-in that fails waits for: it is tried again as soon as it is over
+/// (#1322).
+@MainActor @Test func aSignInThatFailsAfterTheAppCameToFrontAgainIsTriedAgainAtOnce()
+  async throws
+{
+  let made = try await Made()
+  let gate = made.server.hold("signInAnonymously")
+  made.server.refusingOnce.withLock { _ = $0.insert("signInAnonymously") }
+  made.session.cameToFront()
+  made.session.cameToFront()
+  gate.open()
+  #expect(await eventually { made.session.phase == .signedIn })
+  #expect(made.session.userID == "anon-1")
 }
 
 /// An anonymous user's token is their only key, so what the app cannot
