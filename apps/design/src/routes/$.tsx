@@ -23,12 +23,10 @@ import { docs, source } from "../lib/source";
 // contents.
 const loadPage = createServerFn({ method: "GET" })
   .validator((input: unknown) => {
-    if (
-      !(
-        Array.isArray(input) &&
-        input.every((slug): slug is string => typeof slug === "string")
-      )
-    ) {
+    if (!(
+      Array.isArray(input) &&
+      input.every((slug): slug is string => typeof slug === "string")
+    )) {
       throw new TypeError("A document is asked for by its slugs");
     }
     return input;

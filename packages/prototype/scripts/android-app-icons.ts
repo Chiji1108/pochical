@@ -107,6 +107,12 @@ await Promise.all(
   })
 );
 
+// Play takes a 32-bit PNG, and cuts the corners itself.
+const playIcon = await sharp(await paint(moss, PLAY_SIZE))
+  .ensureAlpha()
+  .png({ compressionLevel: 9 })
+  .toBuffer();
+
 await mkdir(`${RES}mipmap-anydpi/`, { recursive: true });
 await mkdir(`${RES}values/`, { recursive: true });
 await Promise.all([
@@ -130,14 +136,7 @@ ${GENERATED}
 </resources>
 `
   ),
-  // Play takes a 32-bit PNG, and cuts the corners itself.
-  writeFile(
-    `${MAIN}ic_launcher-playstore.png`,
-    await sharp(await paint(moss, PLAY_SIZE))
-      .ensureAlpha()
-      .png({ compressionLevel: 9 })
-      .toBuffer()
-  ),
+  writeFile(`${MAIN}ic_launcher-playstore.png`, playIcon),
 ]);
 
 // 次の休み's peeking dog (app-icon.ts's peekingPoodle), as ios-app-icons.ts
