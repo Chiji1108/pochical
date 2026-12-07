@@ -3,8 +3,10 @@ package app.pochical.calendar
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isRoot
@@ -41,7 +43,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp")
 class CalendarKeysTest {
-  @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+  // In the input mode a hardware keyboard puts the window in, as the keys below come from one: the
+  // rule starts in touch mode otherwise, where nothing is focusable but text fields.
+  @get:Rule val compose = createAndroidComposeRule<ComponentActivity>(ComposeUiTestConfig(inputMode = InputMode.Keyboard))
 
   private val today = LocalDate.now()
   private val month = YearMonth.from(today)

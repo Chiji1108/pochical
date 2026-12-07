@@ -6,6 +6,7 @@ plugins {
 android {
   namespace = "app.pochical.design"
   compileSdk = libs.versions.compileSdk.get().toInt()
+  compileSdkMinor = libs.versions.compileSdkMinor.get().toInt()
   defaultConfig {
     minSdk = libs.versions.minSdk.get().toInt()
   }
