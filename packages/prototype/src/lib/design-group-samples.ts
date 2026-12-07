@@ -14,6 +14,7 @@ import type {
 import { presetList } from "./design-patterns";
 import type { Photo } from "./design-sample-photos";
 import { sampleRosterPhoto } from "./design-sample-photos";
+import { sampleShiftNotice } from "./design-shift-notice";
 import { designToday } from "./design-today";
 import { drawings } from "./drawings";
 import { STORE_SCENE } from "./store-scene";
@@ -404,6 +405,34 @@ const picsumPhotos = (photos: [number, number, number][]): Photo[] =>
 export const sampleChats: Record<string, Chat> = {
   "family:group": {
     messages: [
+      // お母さん entering October yesterday, a line of shifts changed
+      // that only fills days (#1316).
+      {
+        content: {
+          changes: [1, 2, 3, 4, 5, 6].map((day, index) => ({
+            after: ["休み", "パート", "休み", "休み", "パート", "休み"][index],
+            date: new Date(2026, 9, day),
+          })),
+          kind: "shifts",
+        },
+        from: "mother",
+        id: "f0s",
+        time: "19:10",
+        when: "昨日",
+      },
+      // ゆうき taking a day of October off this morning.
+      {
+        content: {
+          changes: [
+            { after: "休み", before: "出勤", date: new Date(2026, 9, 3) },
+          ],
+          kind: "shifts",
+        },
+        from: "yuki",
+        id: "f1s",
+        time: "9:15",
+        when: "今日",
+      },
       // An invitation whose link was remade since, so it no longer works.
       {
         content: {
@@ -547,8 +576,16 @@ export const sampleChats: Record<string, Chat> = {
         time: "10:24",
         when: "今日",
       },
+      // Her shifts changed tonight, as she pressed 完了 (#1316).
+      {
+        content: { changes: sampleShiftNotice.changes, kind: "shifts" },
+        from: "yuki",
+        id: "f11",
+        time: "22:00",
+        when: "今日",
+      },
     ],
-    unread: 4,
+    unread: 5,
   },
   "family:yuki": {
     messages: [

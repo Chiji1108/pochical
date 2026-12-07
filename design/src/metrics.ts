@@ -39,6 +39,12 @@ export const sizes = {
   action: 40,
   // A button's height.
   control: 52,
+  // メンバーを招待's QR code, and its side in a short window (a phone on
+  // its side), small enough to leave 招待リンクを送る on the first
+  // screenful and still read at once by a phone held to it
+  // (spec/calendar.md, In a short window).
+  qrCode: 200,
+  qrCodeShort: 88,
   // A way in's button (Sign in with Apple, Google), as Apple's draws it.
   signIn: 50,
   // The least a tap target takes, as iOS's 44pt.

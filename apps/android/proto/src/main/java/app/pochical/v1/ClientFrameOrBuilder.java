@@ -209,5 +209,49 @@ public interface ClientFrameOrBuilder extends
    */
   app.pochical.v1.ChatPhotosRequest getChatPhotosRequest();
 
+  /**
+   * <pre>
+   * The owner finished entering their days, after the day edits before
+   * it in the same outbox (spec/chat.md, Shifts changed); User DO socket
+   * only.
+   * </pre>
+   *
+   * <code>.pochical.v1.EntryFinishedEdit entry_finished = 12 [json_name = "entryFinished"];</code>
+   * @return Whether the entryFinished field is set.
+   */
+  boolean hasEntryFinished();
+  /**
+   * <pre>
+   * The owner finished entering their days, after the day edits before
+   * it in the same outbox (spec/chat.md, Shifts changed); User DO socket
+   * only.
+   * </pre>
+   *
+   * <code>.pochical.v1.EntryFinishedEdit entry_finished = 12 [json_name = "entryFinished"];</code>
+   * @return The entryFinished.
+   */
+  app.pochical.v1.EntryFinishedEdit getEntryFinished();
+
+  /**
+   * <pre>
+   * Asks for a page of 全体チャット's lines of shifts changed alone;
+   * Group DO socket only.
+   * </pre>
+   *
+   * <code>.pochical.v1.ChatShiftsRequest chat_shifts_request = 13 [json_name = "chatShiftsRequest"];</code>
+   * @return Whether the chatShiftsRequest field is set.
+   */
+  boolean hasChatShiftsRequest();
+  /**
+   * <pre>
+   * Asks for a page of 全体チャット's lines of shifts changed alone;
+   * Group DO socket only.
+   * </pre>
+   *
+   * <code>.pochical.v1.ChatShiftsRequest chat_shifts_request = 13 [json_name = "chatShiftsRequest"];</code>
+   * @return The chatShiftsRequest.
+   */
+  app.pochical.v1.ChatShiftsRequest getChatShiftsRequest();
+
   public app.pochical.v1.ClientFrame.KindCase getKindCase();
 }

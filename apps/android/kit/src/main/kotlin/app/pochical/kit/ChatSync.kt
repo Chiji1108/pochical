@@ -7,6 +7,7 @@ import app.pochical.v1.Change.KindCase
 import app.pochical.v1.ChatContent
 import app.pochical.v1.ChatEdit
 import app.pochical.v1.ChatPage
+import app.pochical.v1.ChatShifts
 import app.pochical.v1.ClientFrame
 import app.pochical.v1.chatEdits
 import app.pochical.v1.clientFrame
@@ -51,6 +52,11 @@ internal suspend fun SyncDao.take(page: ChatPage, groupId: String) {
   for (line in page.quotedList + page.linesList) take(line, groupId)
 }
 
+/** A page of 全体チャット's lines of shifts changed, answering シフトの変更's request, kept with the chat's other lines as the lines quotes answer are. */
+internal suspend fun SyncDao.take(page: ChatShifts, groupId: String) {
+  for (line in page.linesList) take(line, groupId)
+}
+
 /** A Reset of the group: its lines and read marks come again; the outbox and drafts stay. */
 internal suspend fun SyncDao.resetChats(groupId: String) {
   deleteChatLines(groupId)
@@ -69,14 +75,18 @@ internal suspend fun SyncDao.takeUserChat(change: Change): Boolean {
   when (change.kindCase) {
     KindCase.UNREAD_COUNT -> {
       val unread = change.unreadCount
-      upsert(UnreadCountRow(unread.groupId, unread.threadId, unread.count, unread.mentions))
+      upsert(UnreadCountRow(unread.groupId, unread.threadId, unread.count, unread.mentions, unread.shifts))
     }
     KindCase.BLOCK -> if (change.block.on) upsert(BlockRow(change.block.userId)) else deleteBlock(change.block.userId)
     KindCase.CHAT_MUTE -> {
       val mute = change.chatMute
       if (mute.muted) upsert(ChatMuteRow(mute.groupId, mute.threadId)) else deleteChatMute(mute.groupId, mute.threadId)
     }
-    KindCase.CHAT_NOTIFICATIONS -> upsert(ChatNotificationSettingsRow(mentionsWhenMuted = change.chatNotifications.mentionsWhenMuted))
+    KindCase.CHAT_NOTIFICATIONS -> {
+      val settings = change.chatNotifications
+      // シフトの変更はいつも通知 unset is on, as before the user sets it.
+      upsert(ChatNotificationSettingsRow(mentionsWhenMuted = settings.mentionsWhenMuted, shiftsWhenMuted = !settings.hasShiftsWhenMuted() || settings.shiftsWhenMuted))
+    }
     else -> return false
   }
   return true

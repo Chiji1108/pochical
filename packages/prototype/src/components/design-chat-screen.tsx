@@ -4,6 +4,7 @@ import { cx } from "@pochical/styled-system/css";
 import {
   Bell,
   BellOff,
+  CalendarClock,
   CalendarDays,
   ChevronDown,
   Ellipsis,
@@ -36,6 +37,7 @@ import type {
   Member,
   Message,
 } from "../lib/design-group-data";
+import type { ShiftChange } from "../lib/design-shift-notice";
 import { useUser } from "../lib/design-user-store";
 import { LinkMenu, openLink } from "./design-chat-actions";
 import type { LinkMenuAt } from "./design-chat-actions";
@@ -61,6 +63,7 @@ import { LineFrame, MutedMark } from "./design-chat-parts";
 import { ChatPhotoList } from "./design-chat-photo-list";
 import { PinBar } from "./design-chat-pins";
 import { DecidePollSheet } from "./design-chat-poll";
+import { ChatShiftList } from "./design-chat-shift-list";
 import { chatAvatarSize, chatStyle } from "./design-chat-style";
 import { EmojiPickerSheet } from "./design-emoji-picker";
 import { Avatar, badge, photoPicker } from "./design-group-parts";
@@ -135,6 +138,7 @@ export type ChatScreenProps = {
   // Who a shared day shows: everyone, or the two people in a direct chat.
   people?: Member[];
   onOpenDay?: (date: Date) => void;
+  onOpenShifts?: (memberId: string, changes: ShiftChange[]) => void;
   // Opens a member's profile from their picture.
   onMember?: (member: Member) => void;
   // The other member of a one-to-one chat, once they have left the
@@ -214,6 +218,7 @@ export function ChatScreen({
   onShifts,
   people = members,
   onOpenDay = noDay,
+  onOpenShifts,
   onMember,
   gone,
   attach,
@@ -408,6 +413,8 @@ export function ChatScreen({
   // 写真 from ⋯: the chat's photos alone, over the chat, which keeps
   // where it was and what is being written under it.
   const [listingPhotos, setListingPhotos] = useState(false);
+  // The group chat's shifts changed alone (#1316).
+  const [listingShifts, setListingShifts] = useState(false);
   const replying = byId(composer.replyTo);
   const decidingContent = byId(deciding)?.content;
   const decidingPoll =
@@ -425,6 +432,7 @@ export function ChatScreen({
     onLinkMenu: setLinkMenu,
     onMember,
     onOpenDay,
+    onOpenShifts,
     openUrl,
     people,
     // Not a blocked member's folded away, nor one of yours still going up.
@@ -437,7 +445,7 @@ export function ChatScreen({
   };
   return (
     <>
-      <Screen hidden={listingPhotos}>
+      <Screen hidden={listingPhotos || listingShifts}>
         <header className={chatStyle.header}>
           <BackButton onClick={onBack}>{backLabel}</BackButton>
           {/* The group's name, and under it how many are in it, as
@@ -483,6 +491,18 @@ export function ChatScreen({
                 value="shifts"
               >
                 みんなのシフト
+              </MenuItem>
+            )}
+            {/* Only the group chat has the members' shifts changed. */}
+            {isGroup && onOpenShifts && (
+              <MenuItem
+                icon={<CalendarClock aria-hidden="true" size={18} />}
+                onSelect={() => {
+                  setListingShifts(true);
+                }}
+                value="shift-changes"
+              >
+                シフトの変更
               </MenuItem>
             )}
             <MenuItem
@@ -792,6 +812,20 @@ export function ChatScreen({
           />
         )}
       </Screen>
+      {listingShifts && (
+        <ChatShiftList
+          backLabel={title}
+          members={members}
+          messages={chat.messages}
+          onBack={() => {
+            setListingShifts(false);
+          }}
+          onJump={(id) => {
+            setListingShifts(false);
+            jumpTo(id);
+          }}
+        />
+      )}
       {listingPhotos && (
         <ChatPhotoList
           backLabel={title}

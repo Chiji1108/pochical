@@ -158,10 +158,10 @@ private fun PollRow(day: LocalDate, poll: ChatPoll, decided: LocalDate?, togethe
     horizontalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     Column(Modifier.width(64.dp).semantics(mergeDescendants = true) { contentDescription = day.fullText }) {
-      Row(verticalAlignment = Alignment.Bottom) {
+      Row {
         val tone = weekdayColor(day.weekday, holiday = day.holidayName(country) != null, week, plain = colors.textPrimary)
-        Text(day.slashText, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = tone)
-        Text(weekdayName(day.weekday, english = false), style = MaterialTheme.typography.labelSmall, color = tone, modifier = Modifier.padding(start = 2.dp))
+        Text(day.slashText, Modifier.alignByBaseline(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = tone)
+        Text(weekdayName(day.weekday, english = false), style = MaterialTheme.typography.labelSmall, color = tone, modifier = Modifier.alignByBaseline().padding(start = 2.dp))
       }
       if (together) Text(stringResource(R.string.chat_poll_together), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = colors.accentDefault)
     }

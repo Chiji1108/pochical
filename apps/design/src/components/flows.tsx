@@ -27,6 +27,10 @@ import {
   defaultReminders,
   notificationText,
 } from "@pochical/prototype/lib/design-reminders";
+import {
+  sampleShiftNotice,
+  shiftNoticeText,
+} from "@pochical/prototype/lib/design-shift-notice";
 import { designToday } from "@pochical/prototype/lib/design-today";
 import { parseDesignVariants } from "@pochical/prototype/lib/design-variants";
 
@@ -245,7 +249,11 @@ const reminderShift = {
   pattern: presetBook[reminderEntry.shift] ?? presetPatterns.day,
 };
 const chatAt = new Date(2026, 8, 24, 10, 20);
-const latest = sampleChats[chatKey("family", groupChat)]?.messages.at(-1);
+// The latest words, past ゆうき's shifts changed tonight, which have a
+// notification of their own (ShiftChangeTap).
+const latest = sampleChats[chatKey("family", groupChat)]?.messages.findLast(
+  (message) => message.content.kind === "words"
+);
 const chatLine = `${
   sampleOthers("family").find((member) => member.id === latest?.from)?.name ??
   ""
@@ -279,6 +287,41 @@ export function ChatTap() {
         groupPage="message"
         label="全体チャット"
         note="いちばん新しいメッセージで開く。個人チャットならそのチャット"
+        tab="group"
+      />
+    </FrameRow>
+  );
+}
+
+// As ゆうき presses 完了 in ポチポチ入力, everything entered gathered.
+const shiftChangeAt = new Date(2026, 8, 24, 22, 0);
+const shiftChange = shiftNoticeText(
+  "家族",
+  sampleOthers(sampleShiftNotice.groupId).find(
+    (member) => member.id === sampleShiftNotice.memberId
+  )?.name ?? "",
+  sampleShiftNotice.changes
+);
+
+export function ShiftChangeTap() {
+  return (
+    <FrameRow>
+      <Frame
+        label="シフトの変更"
+        note="入力を終えて完了を押したら、まとめて1通"
+      >
+        <LockScreen when={shiftChangeAt} {...shiftChange} />
+      </Frame>
+      <CalendarFrame
+        groupPage="message"
+        label="全体チャット"
+        note="変えた人の発言として、カードで並ぶ。返信もできる"
+        tab="group"
+      />
+      <CalendarFrame
+        groupPage="shiftChange"
+        label="1人ずつ"
+        note="カードの「シフト表で見る」で、変えた人のその月。変わった日に点"
         tab="group"
       />
     </FrameRow>

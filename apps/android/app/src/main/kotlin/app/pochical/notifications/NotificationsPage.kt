@@ -108,7 +108,8 @@ fun ChatNotificationsRow(open: (RootPage) -> Unit) {
 /**
  * 設定 › 通知 › チャット (spec/chat.md, Notifications; /design's and iOS's ChatNotificationsPage): the
  * card that asks for notifications while the app may not show them; each group's chat's switch;
- * the one-to-one chats turned off as the page opened, to turn back on; メンションはいつも通知; whom the
+ * the one-to-one chats turned off as the page opened, to turn back on; what a chat turned off still
+ * notifies (メンションはいつも通知, シフトの変更はいつも通知); whom the
  * user has blocked, to unblock; and the system's settings, where Android keeps each channel's sound
  * and look.
  */
@@ -138,7 +139,7 @@ fun ChatNotificationsPage(onBack: () -> Unit) {
       item {
         SettingsSection(
           stringResource(R.string.notifications_group_chats),
-          footnote = stringResource(R.string.notifications_group_chats_note).takeIf { read?.mentionsWhenMuted == true },
+          footnote = read?.let { mutedNote(it) },
         ) {
           for (group in if (read == null) emptyList() else groups) {
             row {
@@ -165,7 +166,9 @@ fun ChatNotificationsPage(onBack: () -> Unit) {
         }
       }
       item {
-        SettingsSection(stringResource(R.string.notifications_mentions)) {
+        // One switch each for every chat: wanting a group quiet even when it calls you, or its
+        // shifts unheard while its talk is heard, is rare (spec/chat.md, Notifications).
+        SettingsSection(stringResource(R.string.notifications_when_muted)) {
           if (read != null) {
             row {
               SwitchRow(
@@ -173,6 +176,14 @@ fun ChatNotificationsPage(onBack: () -> Unit) {
                 headline = stringResource(R.string.notifications_mentions_always),
                 supporting = stringResource(R.string.notifications_mentions_always_about),
                 icon = R.drawable.ic_mark_chat_unread,
+              )
+            }
+            row {
+              SwitchRow(
+                switches.shifts(notifications),
+                headline = stringResource(R.string.notifications_shifts_always),
+                supporting = stringResource(R.string.notifications_shifts_always_about),
+                icon = R.drawable.ic_event,
               )
             }
           }
@@ -198,7 +209,7 @@ fun ChatNotificationsPage(onBack: () -> Unit) {
 
 /**
  * A group's own 通知 (spec/chat.md, Notifications; iOS's GroupSettingsPage): the same switch as the
- * group's on 設定 › 通知 › チャット, and the note that mentions still notify while that is so. A change
+ * group's on 設定 › 通知 › チャット, and the note saying what still notifies while it is off. A change
  * the server does not keep is said in [snackbar].
  */
 @Composable
@@ -208,11 +219,24 @@ fun GroupChatNotifications(groupId: String, snackbar: SnackbarHostState) {
   val switches = rememberChatSwitches(snackbar)
   SettingsSection(
     stringResource(R.string.settings_notifications),
-    footnote = stringResource(R.string.notifications_group_chats_note).takeIf { read.mentionsWhenMuted },
+    footnote = mutedNote(read),
   ) {
     row { SwitchRow(switches.chat(read, groupId, GROUP_THREAD), headline = stringResource(R.string.group_chat_notifications), icon = R.drawable.ic_notifications) }
   }
 }
+
+/**
+ * What a group chat turned off still notifies, said under its switch: a line that mentions the
+ * reader and a member's shifts changed, each while its いつも通知 is on; null when neither is.
+ */
+@Composable
+private fun mutedNote(state: ChatNotificationState): String? =
+  when {
+    state.mentionsWhenMuted && state.shiftsWhenMuted -> stringResource(R.string.notifications_group_chats_note)
+    state.mentionsWhenMuted -> stringResource(R.string.notifications_group_chats_note_mentions)
+    state.shiftsWhenMuted -> stringResource(R.string.notifications_group_chats_note_shifts)
+    else -> null
+  }
 
 /** A switch as shown, and what turning it does. */
 private class ChatSwitch(val on: Boolean, val turn: (Boolean) -> Unit)
@@ -228,6 +252,9 @@ private class ChatSwitches(private val switching: ChatSwitching, private val don
 
   /** メンションはいつも通知's switch. */
   fun mentions(state: ChatNotificationState) = ChatSwitch(state.mentionsWhenMuted) { on -> switching.setMentionsWhenMuted(on, done) }
+
+  /** シフトの変更はいつも通知's switch. */
+  fun shifts(state: ChatNotificationState) = ChatSwitch(state.shiftsWhenMuted) { on -> switching.setShiftsWhenMuted(on, done) }
 }
 
 @Composable

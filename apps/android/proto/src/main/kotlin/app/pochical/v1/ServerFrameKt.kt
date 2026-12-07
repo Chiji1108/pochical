@@ -332,6 +332,45 @@ public object ServerFrameKt {
     public fun hasChatPhotos(): kotlin.Boolean {
       return _builder.hasChatPhotos()
     }
+
+    /**
+     * ```
+     * A page of 全体チャット's lines of shifts changed, answering a
+     * ChatShiftsRequest.
+     * ```
+     *
+     * `.pochical.v1.ChatShifts chat_shifts = 11 [json_name = "chatShifts"];`
+     */
+    public var chatShifts: app.pochical.v1.ChatShifts
+      @kotlin.jvm.JvmName("getChatShifts")
+        get() = _builder.chatShifts
+      @kotlin.jvm.JvmName("setChatShifts")
+        set(value) {
+        _builder.chatShifts = value
+      }
+    /**
+     * ```
+     * A page of 全体チャット's lines of shifts changed, answering a
+     * ChatShiftsRequest.
+     * ```
+     *
+     * `.pochical.v1.ChatShifts chat_shifts = 11 [json_name = "chatShifts"];`
+     */
+    public fun clearChatShifts() {
+      _builder.clearChatShifts()
+    }
+    /**
+     * ```
+     * A page of 全体チャット's lines of shifts changed, answering a
+     * ChatShiftsRequest.
+     * ```
+     *
+     * `.pochical.v1.ChatShifts chat_shifts = 11 [json_name = "chatShifts"];`
+     * @return Whether the chatShifts field is set.
+     */
+    public fun hasChatShifts(): kotlin.Boolean {
+      return _builder.hasChatShifts()
+    }
     public val kindCase: app.pochical.v1.ServerFrame.KindCase
     @kotlin.jvm.JvmName("getKindCase")
       get() = _builder.kindCase
@@ -370,4 +409,7 @@ public val app.pochical.v1.ServerFrameOrBuilder.typingOrNull: app.pochical.v1.Ty
 
 public val app.pochical.v1.ServerFrameOrBuilder.chatPhotosOrNull: app.pochical.v1.ChatPhotos?
   get() = if (hasChatPhotos()) getChatPhotos() else null
+
+public val app.pochical.v1.ServerFrameOrBuilder.chatShiftsOrNull: app.pochical.v1.ChatShifts?
+  get() = if (hasChatShifts()) getChatShifts() else null
 

@@ -195,3 +195,23 @@ func widgetNowCounts(_ vector: WidgetVectors.NowCase) {
   #expect(entry.offs.next == nil)
   #expect(entry.offs.none == .notEntered)
 }
+
+/// いまのシフト on a device that counts its years by another calendar
+/// (the Japanese eras, the Buddhist) finds the shift on now, as one by the
+/// Gregorian calendar does: the days are Gregorian whatever the device's.
+@Test(arguments: [Calendar.Identifier.japanese, .buddhist, .republicOfChina])
+func widgetNowFindsTheShiftInAnyCalendar(_ identifier: Calendar.Identifier) {
+  var device = Calendar(identifier: identifier)
+  device.timeZone = gmt.timeZone
+  let monday = Day(year: 2026, month: 9, day: 21)
+  let dayShift = pattern("day", time: ShiftTime(start: "09:00", end: "18:00"))
+  let now = widgetNow(
+    at: clock(monday, "10:00", calendar: gmt), today: monday, calendar: device
+  ) {
+    WidgetDay(
+      monday.adding(days: $0), entry: DayEntry(shift: "day"), pattern: dayShift, noted: false,
+      week: week, holiday: false)
+  }
+  #expect(now.on?.start == clock(monday, "09:00", calendar: gmt))
+  #expect(now.on?.end == clock(monday, "18:00", calendar: gmt))
+}

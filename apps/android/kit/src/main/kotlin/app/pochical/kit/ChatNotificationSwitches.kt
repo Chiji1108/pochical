@@ -23,15 +23,27 @@ class ChatNotificationSwitches(
   /** The user the device is signed in as: what one asked is not laid over another's. */
   user: Flow<String?>,
   private val sendMuted: suspend (groupId: String, threadId: String, muted: Boolean) -> Unit,
-  private val sendMentionsWhenMuted: suspend (on: Boolean) -> Unit,
+  /**
+   * Sends メンションはいつも通知 and シフトの変更はいつも通知, the latter left as it is with null, as the
+   * call takes them together (`SetChatNotifications`).
+   */
+  private val sendWhenMuted: suspend (mentions: Boolean, shifts: Boolean?) -> Unit,
   private val scope: CoroutineScope,
 ) {
   /** The changes asked for and not heard yet. */
-  private data class Asked(val muted: Map<ChatKey, Boolean> = emptyMap(), val mentionsWhenMuted: Boolean? = null) {
+  private data class Asked(
+    val muted: Map<ChatKey, Boolean> = emptyMap(),
+    val mentionsWhenMuted: Boolean? = null,
+    val shiftsWhenMuted: Boolean? = null,
+  ) {
     /** What is left asked once the device heard [now] after [was]: a switch heard to change is the server's again. */
     fun heard(was: ChatNotificationState, now: ChatNotificationState): Asked {
       val changed = (was.muted - now.muted) + (now.muted - was.muted)
-      return Asked(muted - changed, mentionsWhenMuted.takeIf { was.mentionsWhenMuted == now.mentionsWhenMuted })
+      return Asked(
+        muted - changed,
+        mentionsWhenMuted.takeIf { was.mentionsWhenMuted == now.mentionsWhenMuted },
+        shiftsWhenMuted.takeIf { was.shiftsWhenMuted == now.shiftsWhenMuted },
+      )
     }
 
     /** [heard] with what is asked over it. */
@@ -39,6 +51,7 @@ class ChatNotificationSwitches(
       ChatNotificationState(
         muted = heard.muted - muted.filterValues { !it }.keys + muted.filterValues { it }.keys,
         mentionsWhenMuted = mentionsWhenMuted ?: heard.mentionsWhenMuted,
+        shiftsWhenMuted = shiftsWhenMuted ?: heard.shiftsWhenMuted,
       )
   }
 
@@ -72,7 +85,17 @@ class ChatNotificationSwitches(
   /** Sets メンションはいつも通知, as [setMuted] turns a chat. */
   fun setMentionsWhenMuted(on: Boolean, done: (kept: Boolean) -> Unit = {}) {
     ask { it.copy(mentionsWhenMuted = on) }
-    send({ sendMentionsWhenMuted(on) }, done) { ask { if (it.mentionsWhenMuted == on) it.copy(mentionsWhenMuted = null) else it } }
+    send({ sendWhenMuted(on, null) }, done) { ask { if (it.mentionsWhenMuted == on) it.copy(mentionsWhenMuted = null) else it } }
+  }
+
+  /**
+   * Sets シフトの変更はいつも通知, as [setMuted] turns a chat: sent with メンションはいつも通知 as the switches
+   * show it, which the call cannot leave out.
+   */
+  fun setShiftsWhenMuted(on: Boolean, done: (kept: Boolean) -> Unit = {}) {
+    val mentions = switches.value.let { it.asked.mentionsWhenMuted ?: it.heard?.mentionsWhenMuted ?: true }
+    ask { it.copy(shiftsWhenMuted = on) }
+    send({ sendWhenMuted(mentions, on) }, done) { ask { if (it.shiftsWhenMuted == on) it.copy(shiftsWhenMuted = null) else it } }
   }
 
   private fun send(call: suspend () -> Unit, done: (Boolean) -> Unit, refused: () -> Unit) {

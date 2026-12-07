@@ -92,7 +92,7 @@ class PochicalKit(context: Context) {
       combine(database.values().chatMutes(), database.values().chatNotificationSettings(), ChatNotificationState::of),
       account.state.map { (it as? AccountState.SignedIn)?.userId },
       groups::setChatMuted,
-      groups::setMentionsWhenMuted,
+      groups::setWhenMuted,
       CoroutineScope(SupervisorJob() + Dispatchers.Default),
     )
 

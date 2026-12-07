@@ -1488,6 +1488,8 @@ object Metrics {
   const val DAY_PROPORTION = 1.341317365269461f
   val action = 40.dp
   val control = 52.dp
+  val qrCode = 200.dp
+  val qrCodeShort = 88.dp
   val signIn = 50.dp
   val touch = 44.dp
   const val HOVER_OPACITY = 0.12f

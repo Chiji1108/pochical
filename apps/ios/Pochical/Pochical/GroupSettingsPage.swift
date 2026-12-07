@@ -92,8 +92,8 @@ struct GroupSettingsPage: View {
       } header: {
         Text("通知")
       } footer: {
-        if notifications.mentionsWhenMuted {
-          Text("オフにしても、自分へのメンションは通知されます。")
+        if let note = notifications.mutedNote {
+          Text(note)
         }
       }
       .settingsRows()

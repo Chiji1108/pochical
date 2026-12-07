@@ -108,6 +108,13 @@ export function PageHeader({
   );
 }
 
+/** A part of a page: its heading over what it holds. */
+export const section = css({
+  display: "flex",
+  flexDirection: "column",
+  gap: "3",
+});
+
 /** A section's heading inside a page. */
 export const sectionTitle = css({
   fontSize: "md",

@@ -976,6 +976,21 @@ const REASON_WORDS: Record<string, string> = {
 /** The most of each reported line's words a report shows. */
 const REPORT_LINE_LENGTH = 200;
 
+/**
+ * A reported line of shifts changed, as its days: 🗓️ and each its date
+ * and shift before and after (未入力 for none).
+ */
+const shiftWords = (days: unknown[]): string =>
+  toSlackText(
+    `🗓️ ${days
+      .filter(isRecord)
+      .map(
+        ({ date, before, after }) =>
+          `${stringOf(date) ?? ""} ${stringOf(before) ?? "未入力"}→${stringOf(after) ?? "未入力"}`
+      )
+      .join("、")}`.slice(0, REPORT_LINE_LENGTH)
+  );
+
 /** A line around a reported one, as a report's context keeps it. */
 const reportLineOf = (row: unknown): string | undefined => {
   if (!isRecord(row)) {
@@ -994,6 +1009,8 @@ const reportLineOf = (row: unknown): string | undefined => {
     words = photoWords(row.photos.length);
   } else if (Array.isArray(row.days) && row.days.length > 0 && words === "") {
     words = "📅 日にち";
+  } else if (Array.isArray(row.shifts)) {
+    words = shiftWords(row.shifts);
   }
   const mark = row.reported === true ? "▶" : "・";
   return `${mark} ${toSlackText(stringOf(row.name) ?? "メンバー")}：${words}`;

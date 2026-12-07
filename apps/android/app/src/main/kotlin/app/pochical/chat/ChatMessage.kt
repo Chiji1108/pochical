@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -99,6 +100,7 @@ import app.pochical.kit.LineContent
 import app.pochical.kit.LineReaction
 import app.pochical.kit.PhotoShelf
 import app.pochical.kit.WaitingLine
+import app.pochical.kit.shiftChangeSaid
 import app.pochical.kit.textParts
 import app.pochical.v1.LinkPreview
 import java.time.LocalDate
@@ -221,6 +223,8 @@ class MessageHandlers(
   val invite: @Composable (code: String) -> InviteAnswer? = { null },
   /** シフト表で見る: the group's shifts, from a line's first shared day. */
   val openShifts: (LocalDate) -> Unit = {},
+  /** シフト表で見る under a member's shifts changed: their month in 1人ずつ, the days it names dotted. */
+  val openShiftChanges: (writerId: String, shifts: LineContent.Shifts) -> Unit = { _, _ -> },
   /** Whose shifts a card of days shows, over every day the chat's lines share: everyone in the group, or the two of a one-to-one chat. */
   val dayMembers: List<GroupMember> = emptyList(),
   /** 送信をやめる: the member's line of photos or sticker [opId] stops going up, not sent. */
@@ -301,7 +305,7 @@ fun Message(look: MessageLook, handlers: MessageHandlers, modifier: Modifier = M
       null
     }
   // シフト表で見る comes last, after the writer's profile (spec/chat.md, Screen readers).
-  val (shifts, parts) = look.parts.partition { it is DaysPart }
+  val (shifts, parts) = look.parts.partition { it is DaysPart || it is ShiftsPart }
   val actions =
     (items.map { item -> CustomAccessibilityAction(item.label) { item.run(); true } } +
         parts.flatMap { it.actions(partLine) } +
@@ -433,6 +437,14 @@ fun Message(look: MessageLook, handlers: MessageHandlers, modifier: Modifier = M
             Text(stringResource(R.string.chat_see_shifts), style = MaterialTheme.typography.labelMedium)
           }
         }
+        // The writer's month, the days the line names dotted (spec/chat.md, Shifts changed).
+        val changed = look.content as? LineContent.Shifts
+        val changer = if (look.mine) handlers.me else look.writer?.userId
+        if (changed != null && look.seq != null && changer != null) {
+          TextButton(onClick = { handlers.openShiftChanges(changer, changed) }, Modifier.clearAndSetSemantics {}) {
+            Text(stringResource(R.string.chat_see_shifts), style = MaterialTheme.typography.labelMedium)
+          }
+        }
         if (look.waiting?.failed == true) {
           Text(stringResource(R.string.chat_not_sent), style = MaterialTheme.typography.labelSmall, color = colors.dangerDefault)
         }
@@ -464,11 +476,13 @@ private fun LineBody(look: MessageLook, handlers: MessageHandlers, live: Boolean
   val photos = look.content as? LineContent.Photos
   val sticker = look.content as? LineContent.Sticker
   val shared = look.content as? LineContent.Days
+  val shifts = look.content as? LineContent.Shifts
   val words = look.content as? LineContent.Words
   val emoji = remember(words?.text) { words?.let { largeEmojiCount(it.text) } ?: 0 }
   when {
     poll != null -> PollCard(poll, handlers, look.seq.takeIf { live }, live)
     shared != null -> SharedDaysBody(shared, look, handlers)
+    shifts != null -> ShiftsBody(shifts, look, handlers)
     photos != null -> PhotoBody(look, photos, handlers, live, onQuote)
     sticker != null -> StickerBody(look, sticker, handlers, live, onQuote)
     look.content == LineContent.Unknown -> StandIn(look, handlers, onQuote)
@@ -833,6 +847,12 @@ fun messageLook(
 @Composable
 private fun saidWords(content: LineContent, nameOf: (String) -> String): String =
   when {
+    // What its writer did and each day it names, as the card shows them.
+    content is LineContent.Shifts -> {
+      val resources = LocalResources.current
+      val said = remember(content) { shiftChangeSaid(content.change) }
+      (listOf(shiftChangeWhat(resources, said)) + shiftChangeDayLines(resources, said)).joinToString("、")
+    }
     content !is LineContent.Photos -> lineWords(content, nameOf)
     content.photos.size > 1 -> stringResource(R.string.chat_photo_count, content.photos.size)
     else -> photoWords(content.photos.single())
@@ -888,8 +908,10 @@ private fun partsOf(content: LineContent, quote: LineQuote?, reactions: Reaction
   val photos = (content as? LineContent.Photos)?.let { PhotosPart(it.photos.size, waiting) } ?: (content as? LineContent.Sticker)?.let { StickerPart(waiting) }
   // シフト表で見る for a line sent, as its link under the card offers.
   val days = (content as? LineContent.Days)?.days?.firstOrNull()?.takeIf { waiting == null }?.let { DaysPart(LocalDate.parse(it)) }
+  val shifts = (content as? LineContent.Shifts)?.let(::ShiftsPart)
   return listOfNotNull(
     days,
+    shifts,
     photos,
     poll,
     reactions,
@@ -924,6 +946,17 @@ private fun SharedDaysBody(shared: LineContent.Days, look: MessageLook, handlers
     handlers.groupId,
     Modifier.alpha(if (look.waiting != null) WAITING_ALPHA else 1f)
       .litWhenGoneTo(handlers.lit?.takeIf { it.seq == look.seq && look.seq != null }, RoundedCornerShape(Radius.lg), handlers.reducedMotion, handlers.litShown),
+  )
+}
+
+/** A member's shifts changed as their card, in their own shape, lit as it is gone to. */
+@Composable
+private fun ShiftsBody(shifts: LineContent.Shifts, look: MessageLook, handlers: MessageHandlers) {
+  val writer = if (look.mine) handlers.me?.let(handlers.writers::get) else look.writer
+  ShiftChangeCard(
+    shifts,
+    writer,
+    Modifier.litWhenGoneTo(handlers.lit?.takeIf { it.seq == look.seq && look.seq != null }, RoundedCornerShape(Radius.lg), handlers.reducedMotion, handlers.litShown),
   )
 }
 

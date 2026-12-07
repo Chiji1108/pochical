@@ -156,6 +156,57 @@ export const memberRepeatOrders = sqliteTable(
   (table) => [uniqueIndex("member_repeat_orders_cursor").on(table.cursor)]
 );
 
+// Each member's days as they were before the first push since their last
+// line of shifts changed (spec/chat.md, Shifts changed): the day's
+// projected pattern then (member_days' value, none for a day not
+// entered), kept until their finish of entering, or the alarm in its
+// place, compares them with the days now and writes the line. Each row
+// of a member has when their latest push came, for that alarm.
+export const shiftChangeBefore = sqliteTable(
+  "shift_change_before",
+  {
+    date: text().notNull(),
+    // The day's pattern id then, and the pattern as it was, pochical.v1.
+    // Pattern's JSON: none for a day with no shift or of a pattern gone.
+    pattern: text(),
+    patternData: text("pattern_data"),
+    pushedAt: integer("pushed_at", { mode: "timestamp_ms" }).notNull(),
+    userId: text("user_id").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.date] })]
+);
+
+// Each member's patterns as they were before the first push since their
+// last line of shifts changed that changed them, as pochical.v1.Pattern's
+// JSON (none for one made since), so a day kept later in the same
+// entering names its shift as it was when they began (spec/chat.md,
+// Shifts changed); kept and let go with their days, the latest push's
+// time with them.
+export const shiftChangeBeforePatterns = sqliteTable(
+  "shift_change_before_patterns",
+  {
+    data: text(),
+    patternId: text("pattern_id").notNull(),
+    pushedAt: integer("pushed_at", { mode: "timestamp_ms" }).notNull(),
+    userId: text("user_id").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.patternId] })]
+);
+
+// Each member's repeating orders as they were before the first push since
+// their last line of shifts changed that changed them, as
+// pochical.v1.RepeatOrders' JSON (none for no orders), so a day kept
+// later in the same entering is worked out as it showed when they began;
+// kept and let go with their days, the latest push's time with them.
+export const shiftChangeBeforeOrders = sqliteTable(
+  "shift_change_before_orders",
+  {
+    data: text(),
+    pushedAt: integer("pushed_at", { mode: "timestamp_ms" }).notNull(),
+    userId: text("user_id").primaryKey(),
+  }
+);
+
 // The lines of the group's chats (spec/sync-protocol.md, Chat): each at
 // its place in its chat (seq, from 1) and at the cursor it got when it was
 // written (created_cursor) and last changed (cursor). A line taken back
@@ -192,6 +243,10 @@ export const chatLines = sqliteTable(
     index("chat_lines_photos")
       .on(table.threadId, table.seq)
       .where(sql`${table.content} ->> '$.kind' = 'photos'`),
+    // 全体チャット's lines of shifts changed alone, paged for シフトの変更.
+    index("chat_lines_shifts")
+      .on(table.threadId, table.seq)
+      .where(sql`${table.content} ->> '$.kind' = 'shifts'`),
     // Each kind with what it holds; a notice or a line taken back answers
     // none and is pinned nowhere. Its columns are named bare, as drizzle-kit
     // names them by the table it makes in place of this one.
@@ -204,6 +259,7 @@ export const chatLines = sqliteTable(
         WHEN 'sticker' THEN json_type(content, '$.sticker') = 'object'
         WHEN 'days' THEN json_array_length(content, '$.days') > 0
         WHEN 'poll' THEN json_array_length(content, '$.days') > 0
+        WHEN 'shifts' THEN json_array_length(content, '$.days') > 0
         WHEN 'notice' THEN json_type(content, '$.notice') = 'object'
           AND reply_to IS NULL AND pinned_at IS NULL
         WHEN 'unsent' THEN reply_to IS NULL AND pinned_at IS NULL

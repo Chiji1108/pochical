@@ -138,9 +138,22 @@ public nonisolated struct Pochical_V1_SetChatNotificationsRequest: Sendable {
 
   public var mentionsWhenMuted: Bool = false
 
+  /// シフトの変更はいつも通知; unset leaves it as it is, as an app that does
+  /// not know it sends.
+  public var shiftsWhenMuted: Bool {
+    get {_shiftsWhenMuted ?? false}
+    set {_shiftsWhenMuted = newValue}
+  }
+  /// Returns true if `shiftsWhenMuted` has been explicitly set.
+  public var hasShiftsWhenMuted: Bool {self._shiftsWhenMuted != nil}
+  /// Clears the value of `shiftsWhenMuted`. Subsequent reads from it will return its default value.
+  public mutating func clearShiftsWhenMuted() {self._shiftsWhenMuted = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
+
+  fileprivate var _shiftsWhenMuted: Bool? = nil
 }
 
 public nonisolated struct Pochical_V1_SetChatNotificationsResponse: Sendable {
@@ -507,7 +520,7 @@ nonisolated extension Pochical_V1_SetChatMutedResponse: SwiftProtobuf.Message, S
 
 nonisolated extension Pochical_V1_SetChatNotificationsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SetChatNotificationsRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}mentions_when_muted\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}mentions_when_muted\0\u{3}shifts_when_muted\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -516,20 +529,29 @@ nonisolated extension Pochical_V1_SetChatNotificationsRequest: SwiftProtobuf.Mes
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularBoolField(value: &self.mentionsWhenMuted) }()
+      case 2: try { try decoder.decodeSingularBoolField(value: &self._shiftsWhenMuted) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if self.mentionsWhenMuted != false {
       try visitor.visitSingularBoolField(value: self.mentionsWhenMuted, fieldNumber: 1)
     }
+    try { if let v = self._shiftsWhenMuted {
+      try visitor.visitSingularBoolField(value: v, fieldNumber: 2)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Pochical_V1_SetChatNotificationsRequest, rhs: Pochical_V1_SetChatNotificationsRequest) -> Bool {
     if lhs.mentionsWhenMuted != rhs.mentionsWhenMuted {return false}
+    if lhs._shiftsWhenMuted != rhs._shiftsWhenMuted {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

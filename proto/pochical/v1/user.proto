@@ -95,6 +95,9 @@ message SetChatMutedResponse {}
 
 message SetChatNotificationsRequest {
   bool mentions_when_muted = 1;
+  // シフトの変更はいつも通知; unset leaves it as it is, as an app that does
+  // not know it sends.
+  optional bool shifts_when_muted = 2;
 }
 
 message SetChatNotificationsResponse {}

@@ -20,6 +20,17 @@ export type KeptSticker = {
   width: number;
 };
 
+/**
+ * A day of a member's shifts changed, as a line keeps it: its pattern
+ * before and after, each pochical.v1.Pattern's JSON as the member's was
+ * when the line was written, none for a day not entered.
+ */
+export type KeptShiftDay = {
+  date: string;
+  before: string | null;
+  after: string | null;
+};
+
 /** What happened to the group, as a notice line keeps it. */
 export type Notice = {
   kind:
@@ -50,13 +61,20 @@ export type LineContent =
   | { kind: "sticker"; sticker: KeptSticker }
   | { kind: "days"; days: string[] }
   | { kind: "poll"; days: string[]; decided: string | null }
+  | { kind: "shifts"; days: KeptShiftDay[] }
   | { kind: "notice"; notice: Notice }
   | { kind: "unsent" };
 
 export type LineKind = LineContent["kind"];
 
-/** What a member sends: neither a notice nor a line taken back. */
-export type SentContent = Exclude<LineContent, { kind: "notice" | "unsent" }>;
+/**
+ * What a member sends: neither a notice, a line taken back, nor their
+ * shifts changed, which the group writes.
+ */
+export type SentContent = Exclude<
+  LineContent,
+  { kind: "notice" | "unsent" | "shifts" }
+>;
 
 /**
  * What the line carries of the group's photos, each uploaded as a photo
@@ -74,6 +92,7 @@ export const photosOf = (content: LineContent): KeptPhoto[] => {
     case "words":
     case "days":
     case "poll":
+    case "shifts":
     case "notice":
     case "unsent": {
       return [];

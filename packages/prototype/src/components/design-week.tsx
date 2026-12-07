@@ -1,6 +1,5 @@
+import { fallbackHolidayCountry, holidays } from "@pochical/design/holidays";
 import { createContext, useContext } from "react";
-
-import { fallbackHolidayCountry, holidays } from "../lib/holiday-names";
 
 // 週の始まり and 色をつける日 from settings. They are the viewer's own and
 // shape every calendar and group view on their screen; members never see

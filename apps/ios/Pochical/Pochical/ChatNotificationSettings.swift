@@ -6,7 +6,8 @@ import SwiftUINavigation
 
 // The chats' notifications (spec/chat.md, Notifications; /design's
 // ChatNotificationsPage): each group chat's switch, the one-to-one chats
-// turned off, メンションはいつも通知, and whom the user has blocked.
+// turned off, what notifies in a chat turned off all the same (メンション
+// and シフトの変更), and whom the user has blocked.
 
 /// 設定 › 通知 › チャット.
 struct ChatNotificationsPage: View {
@@ -22,6 +23,10 @@ struct ChatNotificationsPage: View {
   @State private var directOff: [ChatKey]?
   @State private var unblocking: Person?
   @State private var failed = false
+  /// Each of the two switches as last turned here, until the server says
+  /// so: one request sets both, so each sends the other as it shows.
+  @State private var mentionsTurned: Bool?
+  @State private var shiftsTurned: Bool?
 
   var body: some View {
     List {
@@ -43,8 +48,8 @@ struct ChatNotificationsPage: View {
       } header: {
         Text("全体チャット")
       } footer: {
-        if notifications.mentionsWhenMuted {
-          Text("オフにしても、自分へのメンションは通知されます。")
+        if let note = notifications.mutedNote {
+          Text(note)
         }
       }
       .settingsRows()
@@ -70,10 +75,29 @@ struct ChatNotificationsPage: View {
       }
       .settingsRows()
 
-      Section("メンション") {
-        MentionsToggle(on: notifications.mentionsWhenMuted)
+      // One switch each for every chat: wanting a group quiet even when it
+      // calls the user, or its shifts unheard while its talk is heard, is
+      // rare (spec/chat.md, Notifications).
+      Section("通知をオフにしたチャットでも") {
+        ServerToggle(on: notifications.mentionsWhenMuted) {
+          Text("メンションはいつも通知")
+          Text("自分へのメンション")
+        } turning: { mentionsTurned = $0 } send: { on in
+          try await groupCalls.setChatNotifications(
+            mentionsWhenMuted: on, shiftsWhenMuted: shiftsTurned ?? notifications.shiftsWhenMuted)
+        }
+        ServerToggle(on: notifications.shiftsWhenMuted) {
+          Text("シフトの変更はいつも通知")
+          Text("メンバーがシフトの入力を終えたとき")
+        } turning: { shiftsTurned = $0 } send: { on in
+          try await groupCalls.setChatNotifications(
+            mentionsWhenMuted: mentionsTurned ?? notifications.mentionsWhenMuted,
+            shiftsWhenMuted: on)
+        }
       }
       .settingsRows()
+      .onChange(of: notifications.mentionsWhenMuted) { mentionsTurned = nil }
+      .onChange(of: notifications.shiftsWhenMuted) { shiftsTurned = nil }
 
       if !blocked.isEmpty {
         Section("ブロック中のメンバー") {
@@ -172,26 +196,11 @@ struct ChatNotificationToggle<Content: View>: View {
 
   var body: some View {
     ServerToggle(on: !muted, label: label) { on in
-      if on, asks {
+      if on == true, asks {
         Notifications.shared.askOnce()
       }
     } send: { on in
       try await groupCalls.setChatMuted(threadID, in: groupID, muted: !on)
-    }
-  }
-}
-
-/// メンションはいつも通知, for the whole account.
-private struct MentionsToggle: View {
-  @Environment(\.groupCalls) private var groupCalls
-  let on: Bool
-
-  var body: some View {
-    ServerToggle(on: on) {
-      Text("メンションはいつも通知")
-      Text("通知をオフにしたチャットでも")
-    } send: { on in
-      try await groupCalls.setMentionsWhenMuted(on)
     }
   }
 }
@@ -202,8 +211,9 @@ private struct ServerToggle<Content: View>: View {
   /// As the user's devices last heard.
   let on: Bool
   @ViewBuilder let label: () -> Content
-  /// Done as it is turned, before the server is told.
-  var turning: (Bool) -> Void = { _ in }
+  /// Done as it is turned, before the server is told, and with none
+  /// when the server could not be told.
+  var turning: (Bool?) -> Void = { _ in }
   let send: (Bool) async throws -> Void
   /// On or off as turned, until the server has said so.
   @State private var turned: Bool?
@@ -229,6 +239,7 @@ private struct ServerToggle<Content: View>: View {
         try await send(value)
       } catch {
         turned = nil
+        turning(nil)
         ReviewPrompt.troubled = true
         failed = true
       }

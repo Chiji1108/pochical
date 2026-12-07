@@ -226,6 +226,9 @@ struct LineView: View {
   var menu: [String] = []
   /// The writer's photo, one of the group's; empty for none.
   var writerPhoto = ""
+  /// The shape the writer draws their marks in, for a card of their
+  /// shifts changed; none before it is known.
+  var writerLook: MarkLook?
   /// The writer's face is the app's icon, with no profile behind it: an
   /// answer of Pochical's people's.
   var appFace = false
@@ -388,8 +391,9 @@ struct LineView: View {
   /// while its menu is open, where nothing on it is done.
   var bubble: LineBody {
     LineBody(
-      content: content, members: members, names: names, meID: meID, canDecide: canDecide,
-      up: up, lineID: lineID, quote: quote, shelf: shelf, mine: mine, first: first,
+      content: content, members: members, writerLook: writerLook, names: names, meID: meID,
+      canDecide: canDecide, up: up, lineID: lineID, quote: quote, shelf: shelf, mine: mine,
+      first: first,
       waiting: waiting && !failed, nameOf: nameOf, unfolded: unfolded)
   }
 
@@ -411,7 +415,7 @@ struct LineView: View {
   private var carded: Bool {
     switch content {
     case .days, .poll: true
-    case .words, .photos, .sticker, .notice, .unsent, .hidden, .unknown: false
+    case .words, .photos, .sticker, .shifts, .notice, .unsent, .hidden, .unknown: false
     }
   }
 
@@ -451,6 +455,9 @@ struct LineView: View {
       if let preview = words.preview, !preview.title.isEmpty {
         parts.append("リンク「\(preview.title)」")
       }
+    case .shifts(let days):
+      let words = ShiftChangeWords(days)
+      parts.append(([words.what] + words.lines).joined(separator: "、"))
     case .sticker, .days, .poll, .notice, .unsent, .hidden, .unknown:
       parts.append(lineWords(content, nameOf: nameOf))
     }
@@ -529,7 +536,7 @@ struct LineView: View {
       // Emoji drawn large stand without a bubble.
       case .words(let words): quote != nil || words.preview != nil || drawing.largeEmoji == 0
       case .photos, .sticker: quote != nil
-      case .days, .poll, .notice, .unsent, .hidden, .unknown: false
+      case .days, .poll, .shifts, .notice, .unsent, .hidden, .unknown: false
       }
     return bubbled
       ? AnyShape(BubbleShape(mine: mine, first: first))
@@ -644,6 +651,9 @@ struct LineBody: View {
   /// What its words take to draw, when kept.
   var drawing: LineDrawing?
   let members: [GroupMember]
+  /// The shape the writer draws their marks in, for a card of their
+  /// shifts changed.
+  var writerLook: MarkLook?
   /// For a poll's card: the group's names as it shows them now, the
   /// reader, and whether they may settle it.
   var names: [String: String] = [:]
@@ -705,6 +715,9 @@ struct LineBody: View {
     case .days(let days):
       DayCard(days: days, members: members)
         .dimmedWhileWaiting(waiting, in: RoundedRectangle(cornerRadius: Radius.lg))
+    case .shifts(let days):
+      ShiftChangeCard(days: days)
+        .marks(drawnAs: writerLook)
     case .unknown:
       // What it says in its place, not in a bubble: these are not its
       // writer's words. The line it answers shows over them all the same.

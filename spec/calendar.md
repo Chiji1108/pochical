@@ -93,7 +93,7 @@ A window narrower than a phone, an iPad's or an Android split screen's or free-f
 
 ## In a short window
 
-A window of Material's compact height (under 480dp), a phone on its side above all, keeps the page's first screenful for what the page is for. メンバーを招待 draws its QR code at 88dp in place of 200 there, so the code's card and 招待リンクを送る fill no more than the first screenful a phone's bars leave on its side, at the system's text size; larger text scrolls to the button. A phone reads a code that size held to the screen at once (#1179). This is Android's for now: iOS keeps the code at 200pt on an iPhone on its side until #1297.
+A short window, a phone on its side above all, keeps the page's first screenful for what the page is for: on Android a window of Material's compact height (under 480dp), on iOS one whose vertical size class is compact (an iPhone on its side; an iPad's window keeps a regular one however short it is made, and its code at full size). メンバーを招待 draws its QR code at `sizes.qrCodeShort` in place of `sizes.qrCode` there, so the code's card and 招待リンクを送る fill no more than the first screenful a phone's bars leave on its side, at the system's text size; larger text scrolls to the button. A phone reads a code that size held to the screen at once (#1179, #1297).
 
 ## Saving a month as a picture
 

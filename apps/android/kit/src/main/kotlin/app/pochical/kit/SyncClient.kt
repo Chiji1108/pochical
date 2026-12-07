@@ -11,6 +11,7 @@ import app.pochical.v1.Typing
 import app.pochical.v1.chatEdits
 import app.pochical.v1.chatPageRequest
 import app.pochical.v1.chatPhotosRequest
+import app.pochical.v1.chatShiftsRequest
 import app.pochical.v1.clientFrame
 import app.pochical.v1.hello
 import app.pochical.v1.ping
@@ -125,6 +126,12 @@ class SyncClient internal constructor(
 
   private val mutablePhotoPages = MutableSharedFlow<ChatPhotosPage>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
   override val photoPages: SharedFlow<ChatPhotosPage> = mutablePhotoPages.asSharedFlow()
+
+  private val mutableShiftPages = MutableSharedFlow<ShiftChangesPage>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+  override val shiftPages: SharedFlow<ShiftChangesPage> = mutableShiftPages.asSharedFlow()
+
+  private val mutableOpenings = MutableStateFlow(0L)
+  override val openings: StateFlow<Long> = mutableOpenings.asStateFlow()
 
   /** The socket past its Welcome, null while there is none: what is asked now goes on it. */
   @Volatile private var welcomed: WebSocket? = null
@@ -309,6 +316,7 @@ class SyncClient internal constructor(
         socket.send(clientFrame { ping = ping { nonce = catchUpNonce } })
         log("Welcome at cursor ${frame.welcome.cursor}")
         welcomed = socket
+        mutableOpenings.value += 1
         if (place != null) {
           launch {
             try {
@@ -406,6 +414,11 @@ class SyncClient internal constructor(
       ServerFrame.KindCase.CHAT_PAGE -> if (place != null) takeInto(place) { take(frame.chatPage, place) }
       ServerFrame.KindCase.TYPING -> mutableTyping.tryEmit(frame.typing)
       ServerFrame.KindCase.CHAT_PHOTOS -> mutablePhotoPages.tryEmit(ChatPhotosPage.of(frame.chatPhotos))
+      ServerFrame.KindCase.CHAT_SHIFTS ->
+        if (place != null) {
+          takeInto(place) { take(frame.chatShifts, place) }
+          mutableShiftPages.tryEmit(ShiftChangesPage.of(frame.chatShifts))
+        }
       ServerFrame.KindCase.PONG ->
         if (frame.pong.nonce == catchUpNonce) {
           // A group a Reset's catch-up did not mention at all (the User DO restored from an older
@@ -548,6 +561,9 @@ class SyncClient internal constructor(
   override fun requestPhotos(threadId: String, seq: Long, after: Boolean): Boolean =
     welcomed?.send(clientFrame { chatPhotosRequest = chatPhotosRequest { this.threadId = threadId; this.seq = seq; this.after = after } }) ?: false
 
+  override fun requestShifts(beforeSeq: Long): Boolean =
+    welcomed?.send(clientFrame { chatShiftsRequest = chatShiftsRequest { this.beforeSeq = beforeSeq } }) ?: false
+
   override fun requestPage(threadId: String, beforeSeq: Long): Boolean =
     welcomed?.send(clientFrame { chatPageRequest = chatPageRequest { this.threadId = threadId; this.beforeSeq = beforeSeq } }) ?: false
 
@@ -657,13 +673,21 @@ interface ChatSocket {
   /** Where the socket is, for the chat's title to say 接続中… or 更新中… while it is not current. */
   val state: StateFlow<SocketState>
 
+  /**
+   * How many times the socket has opened (been Welcomed), rising as each opens, once what is asked
+   * goes on it: what was asked before may have gone with the socket before it, so a screen asks it
+   * again as this rises. A count, as a state flow keeps only its latest value and a socket dropped
+   * and opened again at once may never show [state] other than [SocketState.Current].
+   */
+  val openings: StateFlow<Long>
+
   /** Others writing in the group's chats, or no longer, as it comes; never kept. */
   val typing: SharedFlow<Typing>
 
   /**
    * Asks the group for a page of a chat's lines before [beforeSeq] (the latest with 0) when the
    * socket is open; the page comes into the database. False when it could not be asked, to ask
-   * again once it is open.
+   * again as [openings] rises.
    */
   fun requestPage(threadId: String, beforeSeq: Long): Boolean
 
@@ -676,6 +700,16 @@ interface ChatSocket {
 
   /** The pages of a chat's photos as they come, never kept (spec/sync-protocol.md, Chat). */
   val photoPages: SharedFlow<ChatPhotosPage>
+
+  /**
+   * Asks the group for a page of 全体チャット's lines of shifts changed before [beforeSeq] (the latest
+   * with 0) when the socket is open; the lines come into the database and the page to [shiftPages].
+   * False when it could not be asked.
+   */
+  fun requestShifts(beforeSeq: Long): Boolean
+
+  /** The pages of 全体チャット's lines of shifts changed as they come, once their lines are in the database. */
+  val shiftPages: SharedFlow<ShiftChangesPage>
 
   /** Says the member is writing in a chat, or stopped, when the socket is open; nothing waits, as typing is only now. */
   fun sendTyping(threadId: String, on: Boolean)

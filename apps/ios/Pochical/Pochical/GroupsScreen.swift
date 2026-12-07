@@ -172,10 +172,11 @@ struct GroupPage: View {
       NewGroupPage(onMade: onMade)
     case .invite(let group):
       InvitePage(group: live(group))
-    case .shifts(let group, let day):
-      GroupShiftsPage(group: live(group), day: day)
-    case .chat(let group, let thread, let other, let sharing):
-      ChatScreen(place: .group(live(group)), threadID: thread, otherID: other, sharing: sharing)
+    case .shifts(let group, let day, let changed):
+      GroupShiftsPage(group: live(group), day: day, changed: changed)
+    case .chat(let group, let thread, let other, let sharing, let at):
+      ChatScreen(
+        place: .group(live(group)), threadID: thread, otherID: other, sharing: sharing, at: at)
     case .settings(let group):
       GroupSettingsPage(group: live(group)) {
         navigator?.open(.group(.invite(group)))
@@ -193,18 +194,21 @@ struct GroupPage: View {
 enum GroupRoute: Hashable {
   case newGroup
   case invite(GroupRow)
-  /// Everyone's shifts by the month, on a day when one is given.
-  case shifts(GroupRow, day: Day?)
+  /// Everyone's shifts by the month, on a day when one is given, or on
+  /// 1人ずつ with the days a line of shifts changed names.
+  case shifts(GroupRow, day: Day?, changed: ChangedDays? = nil)
   case settings(GroupRow)
   /// One of the group's chats: 全体チャット, or a one-to-one chat with the
-  /// member `with`; `sharing`, a day brought from みんなのシフト to share.
-  case chat(GroupRow, thread: String, with: String?, sharing: Day? = nil)
+  /// member `with`; `sharing`, a day brought from みんなのシフト to share;
+  /// `at`, a line to go to, from シフトの変更.
+  case chat(GroupRow, thread: String, with: String?, sharing: Day? = nil, at: Int64? = nil)
 
   /// The group the page is of; none for a new one.
   var group: GroupRow? {
     switch self {
     case .newGroup: nil
-    case .invite(let group), .shifts(let group, _), .settings(let group), .chat(let group, _, _, _):
+    case .invite(let group), .shifts(let group, _, _), .settings(let group),
+      .chat(let group, _, _, _, _):
       group
     }
   }

@@ -21,10 +21,11 @@ import { drizzle } from "drizzle-orm/durable-sqlite";
 import type { DrizzleSqliteDODatabase } from "drizzle-orm/durable-sqlite";
 import { migrate } from "drizzle-orm/durable-sqlite/migrator";
 
+import type { OwnNumbers } from "./admin-numbers";
 import { Alarm } from "./alarm";
 import { deleteOrphans } from "./bucket-audit";
 import type { Orphan, OwnerCleanup } from "./bucket-audit";
-import { hasKey, SHARED_DAY_FIELDS } from "./day-values";
+import { hasKey, isDate, SHARED_DAY_FIELDS } from "./day-values";
 import {
   ChangesSchema,
   DayField,
@@ -34,6 +35,7 @@ import type {
   Change,
   CoworkerEdits,
   DayEdits,
+  EntryFinishedEdit,
   Hlc,
   PatternEdits,
   PreferenceEdits,
@@ -100,6 +102,7 @@ import {
   chatMutes,
   chatNotified,
   chatSettings,
+  entryFinished,
   profile,
   pushRetries,
   unreadCounts,
@@ -117,10 +120,19 @@ import {
   blockChange,
   chatMuteChange,
   chatSettingsChange,
+  entryFinishedChange,
   notifyingCount,
+  ordersOfRow,
   profileChange,
   unreadCountChange,
 } from "./user-do-values";
+
+/** A day with a shift entered: not one cleared, or with only times or a memo. */
+const SHIFT_ENTERED = and(
+  eq(dayFields.field, DayField.PATTERN),
+  isNotNull(dayFields.value),
+  ne(dayFields.value, "")
+);
 
 /** The count a `select({ n: rowCount() })` gives. */
 const counted = (rows: { n: number }[]): number => rows[0]?.n ?? 0;
@@ -167,8 +179,11 @@ export type MembershipNews = {
 
 type MembershipRow = typeof memberships.$inferSelect;
 
-/** A chat's unread lines for the user, and how many mention them. */
-export type Unread = { count: number; mentions: number };
+/**
+ * A chat's unread lines for the user, how many mention them, and how many
+ * are a member's shifts changed.
+ */
+export type Unread = { count: number; mentions: number; shifts: number };
 
 /** One kind of value the user owns, as UserDO.logs lists them. */
 type SyncedLog = {
@@ -433,13 +448,7 @@ export class UserDO extends DurableObject<Env> {
       this.db
         .select({ n: rowCount() })
         .from(dayFields)
-        .where(
-          and(
-            eq(dayFields.field, DayField.PATTERN),
-            isNotNull(dayFields.value),
-            ne(dayFields.value, "")
-          )
-        )
+        .where(SHIFT_ENTERED)
         .all()
     );
     const named = counted(
@@ -557,8 +566,14 @@ export class UserDO extends DurableObject<Env> {
     unread: Unread,
     groupCursor: number,
     // A new line to tell the user's devices of, with the count, whether
-    // it mentions the user, and whether the group owes it until taken.
-    line?: { alert: Alert; mentioned: boolean; owed?: boolean },
+    // it mentions the user or is a member's shifts changed, and whether
+    // the group owes it until taken.
+    line?: {
+      alert: Alert;
+      mentioned: boolean;
+      shifts?: boolean;
+      owed?: boolean;
+    },
     // Where the user's read mark in the chat is, when they read.
     read?: number
   ): Promise<boolean> {
@@ -567,7 +582,7 @@ export class UserDO extends DurableObject<Env> {
     }
     this.storeUnread(groupId, threadId, unread, groupCursor);
     const pushes = await Promise.allSettled([
-      line !== undefined && this.notifies(groupId, threadId, line.mentioned)
+      line !== undefined && this.notifies(groupId, threadId, line)
         ? this.notify(line.alert)
         : undefined,
       read === undefined ? undefined : this.withdraw(groupId, threadId, read),
@@ -644,12 +659,13 @@ export class UserDO extends DurableObject<Env> {
   /**
    * Whether a new line in a chat notifies (spec/chat.md, Notifications):
    * in a group the user is in, a chat that is on, or one turned off when
-   * the line mentions them and mentions notify.
+   * the line mentions them and mentions notify, or is a member's shifts
+   * changed and those notify.
    */
   private notifies(
     groupId: string,
     threadId: string,
-    mentioned: boolean
+    { mentioned, shifts = false }: { mentioned: boolean; shifts?: boolean }
   ): boolean {
     // Any of the user's places: their groups, and their chat with
     // Pochical's people, whose answers notify as any line does.
@@ -658,9 +674,9 @@ export class UserDO extends DurableObject<Env> {
     }
     return (
       notifyingCount(
-        { count: 1, mentions: mentioned ? 1 : 0 },
+        { count: 1, mentions: mentioned ? 1 : 0, shifts: shifts ? 1 : 0 },
         this.isMuted(groupId, threadId),
-        this.mentionsWhenMuted()
+        this.whenMuted()
       ) > 0
     );
   }
@@ -677,14 +693,16 @@ export class UserDO extends DurableObject<Env> {
     );
   }
 
-  /** メンションはいつも通知: on until the user turns it off. */
-  private mentionsWhenMuted(): boolean {
-    return (
-      this.db
-        .select({ on: chatSettings.mentionsWhenMuted })
-        .from(chatSettings)
-        .get()?.on ?? true
-    );
+  /**
+   * What notifies in a chat turned off: メンションはいつも通知 and
+   * シフトの変更はいつも通知, each on until the user turns it off.
+   */
+  private whenMuted(): { mentions: boolean; shifts: boolean } {
+    const set = this.db.select().from(chatSettings).get();
+    return {
+      mentions: set?.mentionsWhenMuted ?? true,
+      shifts: set?.shiftsWhenMuted ?? true,
+    };
   }
 
   /**
@@ -717,15 +735,27 @@ export class UserDO extends DurableObject<Env> {
     return true;
   }
 
-  /** Sets メンションはいつも通知, sent to the user's devices. */
-  setChatNotifications(mentionsWhenMuted: boolean): void {
+  /**
+   * Sets メンションはいつも通知 and シフトの変更はいつも通知, sent to the
+   * user's devices; the latter left as it is when not given, as an app
+   * that does not know it sets the former.
+   */
+  setChatNotifications(
+    mentionsWhenMuted: boolean,
+    shiftsWhenMuted?: boolean
+  ): void {
     const changed = this.ctx.storage.transactionSync(() => {
-      const row = { cursor: this.nextCursor(), id: 1, mentionsWhenMuted };
+      const row = {
+        cursor: this.nextCursor(),
+        id: 1,
+        mentionsWhenMuted,
+        shiftsWhenMuted,
+      };
       return this.db
         .insert(chatSettings)
         .values(row)
         .onConflictDoUpdate({
-          set: { cursor: row.cursor, mentionsWhenMuted },
+          set: { cursor: row.cursor, mentionsWhenMuted, shiftsWhenMuted },
           target: chatSettings.id,
         })
         .returning()
@@ -760,6 +790,36 @@ export class UserDO extends DurableObject<Env> {
         name: row.name,
       }));
     return { groups, name: this.profileOf().name };
+  }
+
+  /**
+   * What the admin site's 数字 counts of the user (spec/admin.md, 数字):
+   * the groups they are in now, the months a day of theirs has a shift
+   * entered in, and the days their repeating orders give shifts on.
+   */
+  adminNumbers(): OwnNumbers {
+    const groupIds = this.db
+      .select({ groupId: memberships.groupId })
+      .from(memberships)
+      .where(isNull(memberships.leftAt))
+      .all()
+      .map((row) => row.groupId);
+    const months = this.db
+      .selectDistinct({ month: sql<string>`substr(${dayFields.date}, 1, 7)` })
+      .from(dayFields)
+      .where(SHIFT_ENTERED)
+      .all()
+      .map((row) => row.month);
+    const order = this.db.select().from(repeatOrders).get();
+    const orders = order === undefined ? [] : ordersOfRow(order).orders;
+    // Each order runs up to the start of the one after it; one with an
+    // empty sequence ends the repeating, and gives no shifts.
+    const repeats = orders.flatMap(({ sequence, start }, index) =>
+      sequence.length === 0
+        ? []
+        : [{ before: orders[index + 1]?.start ?? null, from: start }]
+    );
+    return { groupIds, months, repeats };
   }
 
   /** The usual name and photo, each empty before the user sets them. */
@@ -1120,13 +1180,13 @@ export class UserDO extends DurableObject<Env> {
         .all()
         .map(({ groupId, threadId }) => `${groupId}\n${threadId}`)
     );
-    const mentionsWhenMuted = this.mentionsWhenMuted();
+    const whenMuted = this.whenMuted();
     let total = 0;
     for (const row of this.db.select().from(unreadCounts).all()) {
       total += notifyingCount(
         row,
         muted.has(`${row.groupId}\n${row.threadId}`),
-        mentionsWhenMuted
+        whenMuted
       );
     }
     return total;
@@ -1135,7 +1195,7 @@ export class UserDO extends DurableObject<Env> {
   private storeUnread(
     groupId: string,
     threadId: string,
-    { count, mentions }: Unread,
+    { count, mentions, shifts }: Unread,
     groupCursor: number
   ): void {
     const changed = this.ctx.storage.transactionSync(() => {
@@ -1147,6 +1207,7 @@ export class UserDO extends DurableObject<Env> {
           count: unreadCounts.count,
           groupCursor: unreadCounts.groupCursor,
           mentions: unreadCounts.mentions,
+          shifts: unreadCounts.shifts,
         })
         .from(unreadCounts)
         .where(
@@ -1162,7 +1223,11 @@ export class UserDO extends DurableObject<Env> {
       }
       // The same count, newer: kept as newer, so an older one arriving
       // after it changes nothing, but the devices hear nothing.
-      if (stored?.count === count && stored.mentions === mentions) {
+      if (
+        stored?.count === count &&
+        stored.mentions === mentions &&
+        stored.shifts === shifts
+      ) {
         this.db
           .update(unreadCounts)
           .set({ groupCursor })
@@ -1181,13 +1246,14 @@ export class UserDO extends DurableObject<Env> {
         groupCursor,
         groupId,
         mentions,
+        shifts,
         threadId,
       };
       return this.db
         .insert(unreadCounts)
         .values(row)
         .onConflictDoUpdate({
-          set: { count, cursor: row.cursor, groupCursor, mentions },
+          set: { count, cursor: row.cursor, groupCursor, mentions, shifts },
           target: [unreadCounts.groupId, unreadCounts.threadId],
         })
         .returning()
@@ -1234,7 +1300,12 @@ export class UserDO extends DurableObject<Env> {
     for (const { groupId, pushedCursor } of groups) {
       try {
         // oxlint-disable-next-line no-await-in-loop -- one group at a time
-        await this.pushTo(groupId, userId, this.sharedAfter(pushedCursor));
+        await this.pushTo(
+          groupId,
+          userId,
+          this.sharedAfter(pushedCursor),
+          pushedCursor === 0
+        );
       } catch (error) {
         console.error({
           error: errorFields(error),
@@ -1440,6 +1511,17 @@ export class UserDO extends DurableObject<Env> {
         // The groups show it unless the user gave one a name of its own.
         shared: true,
       },
+      {
+        after: (cursor) =>
+          db
+            .select()
+            .from(entryFinished)
+            .where(gt(entryFinished.cursor, cursor))
+            .all()
+            .map(entryFinishedChange),
+        // The groups say what the days before it changed.
+        shared: true,
+      },
     ];
   }
 
@@ -1488,10 +1570,16 @@ export class UserDO extends DurableObject<Env> {
     );
   }
 
+  /**
+   * `changes` pushed to the group in order; `fromStart` when they are all
+   * the user has, as on joining, which the group takes as what they have
+   * rather than what they changed (spec/chat.md, Shifts changed).
+   */
   private async pushTo(
     groupId: string,
     userId: string,
-    changes: Change[]
+    changes: Change[],
+    fromStart: boolean
   ): Promise<void> {
     const group = this.env.GROUPS.getByName(groupId);
     // The usual photo goes into the group's photos before the group hears
@@ -1510,7 +1598,7 @@ export class UserDO extends DurableObject<Env> {
         })
       );
       // oxlint-disable-next-line no-await-in-loop -- in order, to one group
-      await group.takeMemberShifts(userId, pushed);
+      await group.takeMemberShifts(userId, pushed, fromStart);
     }
   }
 
@@ -1526,6 +1614,9 @@ export class UserDO extends DurableObject<Env> {
       },
       dayEdits: (socket, edits) => {
         this.takeDayEdits(socket, edits);
+      },
+      entryFinished: (socket, edit) => {
+        this.takeEntryFinished(socket, edit);
       },
       patternEdits: (socket, edits) => {
         this.takePatternEdits(socket, edits);
@@ -1661,6 +1752,37 @@ export class UserDO extends DurableObject<Env> {
           return applyCoworkerOrder(this.db, kind.value, nextCursor);
         }
         return undefined;
+      }
+    );
+  }
+
+  /**
+   * The owner finished entering their days (spec/chat.md, Shifts changed):
+   * kept at the next cursor, after the day edits before it in the same
+   * outbox, and pushed to their groups after them. One whose today is no
+   * day is only acknowledged.
+   */
+  private takeEntryFinished(ws: WebSocket, edit: EntryFinishedEdit): void {
+    this.takeEdits(
+      ws,
+      [edit],
+      () => undefined,
+      ({ finished }, nextCursor) => {
+        if (finished === undefined || !isDate(finished.today)) {
+          return undefined;
+        }
+        const row = { cursor: nextCursor(), id: 1, today: finished.today };
+        return entryFinishedChange(
+          this.db
+            .insert(entryFinished)
+            .values(row)
+            .onConflictDoUpdate({
+              set: { cursor: row.cursor, today: row.today },
+              target: entryFinished.id,
+            })
+            .returning()
+            .get()
+        );
       }
     );
   }

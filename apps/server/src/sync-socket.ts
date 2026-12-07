@@ -13,9 +13,11 @@ import type {
   ChatEdits,
   ChatPageRequest,
   ChatPhotosRequest,
+  ChatShiftsRequest,
   ClientFrame,
   CoworkerEdits,
   DayEdits,
+  EntryFinishedEdit,
   PatternEdits,
   PreferenceEdits,
   RepeatOrdersEdits,
@@ -50,6 +52,7 @@ type ServerFrameKind = MessageInitShape<typeof ServerFrameSchema>["kind"];
 // The frames of the owner's edits of what they own, by their kind.
 type EditFrames = {
   dayEdits: DayEdits;
+  entryFinished: EntryFinishedEdit;
   patternEdits: PatternEdits;
   repeatOrdersEdits: RepeatOrdersEdits;
   coworkerEdits: CoworkerEdits;
@@ -61,20 +64,22 @@ type EditHandlers = {
   [Kind in keyof EditFrames]?: (ws: WebSocket, edits: EditFrames[Kind]) => void;
 };
 
+// The frames a member sends a Group DO alone, by their kind.
+type ChatFrames = {
+  chatEdits: ChatEdits;
+  chatPageRequest: ChatPageRequest;
+  chatPhotosRequest: ChatPhotosRequest;
+  chatShiftsRequest: ChatShiftsRequest;
+  typing: Typing;
+};
+
 /** What a Group DO does with a member's chat frames. */
 type ChatHandlers = {
-  chatEdits?: (ws: WebSocket, userId: string, edits: ChatEdits) => void;
-  chatPageRequest?: (
+  [Kind in keyof ChatFrames]?: (
     ws: WebSocket,
     userId: string,
-    request: ChatPageRequest
+    frame: ChatFrames[Kind]
   ) => void;
-  chatPhotosRequest?: (
-    ws: WebSocket,
-    userId: string,
-    request: ChatPhotosRequest
-  ) => void;
-  typing?: (ws: WebSocket, userId: string, typing: Typing) => void;
 };
 
 /** What a DO does with a socket once it is past the handshake. */
@@ -379,6 +384,21 @@ const handleEdits = <Kind extends keyof EditFrames>(
   }
 };
 
+/** A member's chat frame, for a Group DO's socket alone. */
+const handleChat = <Kind extends keyof ChatFrames>(
+  ws: WebSocket,
+  userId: string,
+  { case: kind, value }: { case: Kind; value: ChatFrames[Kind] },
+  handlers: ChatHandlers
+): void => {
+  const handle = handlers[kind];
+  if (handle) {
+    handle(ws, userId, value);
+  } else {
+    rejectAndClose(ws, ServerError_Code.BAD_FRAME, GROUP_SOCKET_ONLY);
+  }
+};
+
 /**
  * A client's frame and its socket's state, when the frame decodes and the
  * socket's user may still use it; else none, the socket closed.
@@ -432,6 +452,7 @@ export const handleSyncMessage = (
       return;
     }
     case "dayEdits":
+    case "entryFinished":
     case "patternEdits":
     case "repeatOrdersEdits":
     case "coworkerEdits":
@@ -439,36 +460,12 @@ export const handleSyncMessage = (
       handleEdits(ws, kind, handlers);
       return;
     }
-    case "chatEdits": {
-      if (handlers.chatEdits) {
-        handlers.chatEdits(ws, attachment.userId, kind.value);
-      } else {
-        rejectAndClose(ws, ServerError_Code.BAD_FRAME, GROUP_SOCKET_ONLY);
-      }
-      return;
-    }
-    case "chatPageRequest": {
-      if (handlers.chatPageRequest) {
-        handlers.chatPageRequest(ws, attachment.userId, kind.value);
-      } else {
-        rejectAndClose(ws, ServerError_Code.BAD_FRAME, GROUP_SOCKET_ONLY);
-      }
-      return;
-    }
-    case "chatPhotosRequest": {
-      if (handlers.chatPhotosRequest) {
-        handlers.chatPhotosRequest(ws, attachment.userId, kind.value);
-      } else {
-        rejectAndClose(ws, ServerError_Code.BAD_FRAME, GROUP_SOCKET_ONLY);
-      }
-      return;
-    }
+    case "chatEdits":
+    case "chatPageRequest":
+    case "chatPhotosRequest":
+    case "chatShiftsRequest":
     case "typing": {
-      if (handlers.typing) {
-        handlers.typing(ws, attachment.userId, kind.value);
-      } else {
-        rejectAndClose(ws, ServerError_Code.BAD_FRAME, GROUP_SOCKET_ONLY);
-      }
+      handleChat(ws, attachment.userId, kind, handlers);
       return;
     }
     // A frame kind from a newer client decodes as undefined.

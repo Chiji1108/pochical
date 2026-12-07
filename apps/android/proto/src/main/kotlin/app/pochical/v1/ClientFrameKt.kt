@@ -413,6 +413,87 @@ public object ClientFrameKt {
     public fun hasChatPhotosRequest(): kotlin.Boolean {
       return _builder.hasChatPhotosRequest()
     }
+
+    /**
+     * ```
+     * The owner finished entering their days, after the day edits before
+     * it in the same outbox (spec/chat.md, Shifts changed); User DO socket
+     * only.
+     * ```
+     *
+     * `.pochical.v1.EntryFinishedEdit entry_finished = 12 [json_name = "entryFinished"];`
+     */
+    public var entryFinished: app.pochical.v1.EntryFinishedEdit
+      @kotlin.jvm.JvmName("getEntryFinished")
+        get() = _builder.entryFinished
+      @kotlin.jvm.JvmName("setEntryFinished")
+        set(value) {
+        _builder.entryFinished = value
+      }
+    /**
+     * ```
+     * The owner finished entering their days, after the day edits before
+     * it in the same outbox (spec/chat.md, Shifts changed); User DO socket
+     * only.
+     * ```
+     *
+     * `.pochical.v1.EntryFinishedEdit entry_finished = 12 [json_name = "entryFinished"];`
+     */
+    public fun clearEntryFinished() {
+      _builder.clearEntryFinished()
+    }
+    /**
+     * ```
+     * The owner finished entering their days, after the day edits before
+     * it in the same outbox (spec/chat.md, Shifts changed); User DO socket
+     * only.
+     * ```
+     *
+     * `.pochical.v1.EntryFinishedEdit entry_finished = 12 [json_name = "entryFinished"];`
+     * @return Whether the entryFinished field is set.
+     */
+    public fun hasEntryFinished(): kotlin.Boolean {
+      return _builder.hasEntryFinished()
+    }
+
+    /**
+     * ```
+     * Asks for a page of 全体チャット's lines of shifts changed alone;
+     * Group DO socket only.
+     * ```
+     *
+     * `.pochical.v1.ChatShiftsRequest chat_shifts_request = 13 [json_name = "chatShiftsRequest"];`
+     */
+    public var chatShiftsRequest: app.pochical.v1.ChatShiftsRequest
+      @kotlin.jvm.JvmName("getChatShiftsRequest")
+        get() = _builder.chatShiftsRequest
+      @kotlin.jvm.JvmName("setChatShiftsRequest")
+        set(value) {
+        _builder.chatShiftsRequest = value
+      }
+    /**
+     * ```
+     * Asks for a page of 全体チャット's lines of shifts changed alone;
+     * Group DO socket only.
+     * ```
+     *
+     * `.pochical.v1.ChatShiftsRequest chat_shifts_request = 13 [json_name = "chatShiftsRequest"];`
+     */
+    public fun clearChatShiftsRequest() {
+      _builder.clearChatShiftsRequest()
+    }
+    /**
+     * ```
+     * Asks for a page of 全体チャット's lines of shifts changed alone;
+     * Group DO socket only.
+     * ```
+     *
+     * `.pochical.v1.ChatShiftsRequest chat_shifts_request = 13 [json_name = "chatShiftsRequest"];`
+     * @return Whether the chatShiftsRequest field is set.
+     */
+    public fun hasChatShiftsRequest(): kotlin.Boolean {
+      return _builder.hasChatShiftsRequest()
+    }
     public val kindCase: app.pochical.v1.ClientFrame.KindCase
     @kotlin.jvm.JvmName("getKindCase")
       get() = _builder.kindCase
@@ -457,4 +538,10 @@ public val app.pochical.v1.ClientFrameOrBuilder.preferenceEditsOrNull: app.pochi
 
 public val app.pochical.v1.ClientFrameOrBuilder.chatPhotosRequestOrNull: app.pochical.v1.ChatPhotosRequest?
   get() = if (hasChatPhotosRequest()) getChatPhotosRequest() else null
+
+public val app.pochical.v1.ClientFrameOrBuilder.entryFinishedOrNull: app.pochical.v1.EntryFinishedEdit?
+  get() = if (hasEntryFinished()) getEntryFinished() else null
+
+public val app.pochical.v1.ClientFrameOrBuilder.chatShiftsRequestOrNull: app.pochical.v1.ChatShiftsRequest?
+  get() = if (hasChatShiftsRequest()) getChatShiftsRequest() else null
 

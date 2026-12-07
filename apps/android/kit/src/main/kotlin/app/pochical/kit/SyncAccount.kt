@@ -208,6 +208,12 @@ class SyncAccount internal constructor(
   /** The groups whose chat outbox has edits still to send. */
   private var chatWaiting = emptySet<String>()
   private var signingIn: Job? = null
+  /**
+   * A sign-in was asked for again while [signingIn] was under way (the app came back to the
+   * foreground, or an outbox waits to be sent): should that one fail, it is the try the failure
+   * waits for, begun as soon as it is over.
+   */
+  private var signInAskedAgain = false
   private var closingUser: Job? = null
   private var deletingLeftBehind: Job? = null
   /** A new session the store could not keep yet; only [signIn], one at a time, reads and writes it. */
@@ -658,8 +664,8 @@ class SyncAccount internal constructor(
         signingIn = null
         val outcome = command.outcome
         when {
-          // Cancelled: begun again should the app have come back meanwhile.
-          outcome == null -> if (foreground || sending > 0) startSigningIn()
+          // Cancelled, or failed after it was asked for again: begun again should the app still want it.
+          outcome == null || (outcome == SignInOutcome.Failed && signInAskedAgain) -> if (foreground || sending > 0) startSigningIn()
           state.value != AccountState.SigningIn -> return
           else -> signedIn(outcome)
         }
@@ -915,10 +921,16 @@ class SyncAccount internal constructor(
    * handed over once its job is over however it ended, cancelled too, even before it began. One
    * cancelled is over only once the user it made is kept ([newSession]), so the next starts from it.
    * One that failed with any exception is [SignInOutcome.Failed], never the app's crash: as iOS's
-   * AccountSession, the device logs it and stays signing in until the app comes to the foreground.
+   * AccountSession, the device logs it and stays signing in until a sign-in is asked for again: the
+   * app coming to the foreground, the time it came while the one that failed was under way among them.
    */
   private fun startSigningIn() {
-    if (signingIn != null || state.value != AccountState.SigningIn) return
+    if (state.value != AccountState.SigningIn) return
+    if (signingIn != null) {
+      signInAskedAgain = true
+      return
+    }
+    signInAskedAgain = false
     var outcome: SignInOutcome? = null
     val job = scope.launch(SIGN_IN) {
       outcome =

@@ -683,6 +683,48 @@ public object ChangeKt {
     public fun hasPreference(): kotlin.Boolean {
       return _builder.hasPreference()
     }
+
+    /**
+     * ```
+     * The user finished entering their days (spec/chat.md, Shifts
+     * changed): in the User DO's log, and pushed to their groups after the
+     * days before it.
+     * ```
+     *
+     * `.pochical.v1.EntryFinished entry_finished = 22 [json_name = "entryFinished"];`
+     */
+    public var entryFinished: app.pochical.v1.EntryFinished
+      @kotlin.jvm.JvmName("getEntryFinished")
+        get() = _builder.entryFinished
+      @kotlin.jvm.JvmName("setEntryFinished")
+        set(value) {
+        _builder.entryFinished = value
+      }
+    /**
+     * ```
+     * The user finished entering their days (spec/chat.md, Shifts
+     * changed): in the User DO's log, and pushed to their groups after the
+     * days before it.
+     * ```
+     *
+     * `.pochical.v1.EntryFinished entry_finished = 22 [json_name = "entryFinished"];`
+     */
+    public fun clearEntryFinished() {
+      _builder.clearEntryFinished()
+    }
+    /**
+     * ```
+     * The user finished entering their days (spec/chat.md, Shifts
+     * changed): in the User DO's log, and pushed to their groups after the
+     * days before it.
+     * ```
+     *
+     * `.pochical.v1.EntryFinished entry_finished = 22 [json_name = "entryFinished"];`
+     * @return Whether the entryFinished field is set.
+     */
+    public fun hasEntryFinished(): kotlin.Boolean {
+      return _builder.hasEntryFinished()
+    }
     public val kindCase: app.pochical.v1.Change.KindCase
     @kotlin.jvm.JvmName("getKindCase")
       get() = _builder.kindCase
@@ -754,4 +796,7 @@ public val app.pochical.v1.ChangeOrBuilder.profileOrNull: app.pochical.v1.Profil
 
 public val app.pochical.v1.ChangeOrBuilder.preferenceOrNull: app.pochical.v1.PreferenceValue?
   get() = if (hasPreference()) getPreference() else null
+
+public val app.pochical.v1.ChangeOrBuilder.entryFinishedOrNull: app.pochical.v1.EntryFinished?
+  get() = if (hasEntryFinished()) getEntryFinished() else null
 

@@ -41,6 +41,9 @@ export type OwnData = {
   // Whether a line that mentions them notifies even in a chat turned off.
   // The server decides what to push, so it is the account's, not a phone's.
   mentionsWhenMuted: boolean;
+  // シフトの変更はいつも通知: a member's shifts changed, their line in the
+  // group chat, notifies even with the chat turned off (#1316).
+  shiftsWhenMuted: boolean;
   // Members they blocked, by account: across every group they share.
   blocked: string[];
   // Their chat with the people who make Pochical.
@@ -65,6 +68,7 @@ export type UserState = OwnData &
     setProfile: Setter<Profile>;
     setCoworkers: Setter<Coworker[]>;
     setMentionsWhenMuted: Setter<boolean>;
+    setShiftsWhenMuted: Setter<boolean>;
     setBlocked: Setter<string[]>;
     setSupport: Setter<Chat>;
     setGroups: Setter<GroupSummary[]>;
@@ -113,6 +117,7 @@ export function createUserStore(initial: Partial<OwnData & GroupData> = {}) {
       coworkers: sampleCoworkers,
       groups: sampleGroups(),
       mentionsWhenMuted: true,
+      shiftsWhenMuted: true,
       patterns: presetList(patternSets[4]),
       profile: sampleProfile,
       rules: [],
@@ -124,6 +129,7 @@ export function createUserStore(initial: Partial<OwnData & GroupData> = {}) {
       setCoworkers: setter("coworkers"),
       setGroups: setter("groups"),
       setMentionsWhenMuted: setter("mentionsWhenMuted"),
+      setShiftsWhenMuted: setter("shiftsWhenMuted"),
       setPatterns: setter("patterns", (patterns) =>
         fitsPatternOrder(patterns.map(({ id }) => id))
       ),

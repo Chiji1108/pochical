@@ -18,7 +18,7 @@ import {
   sameMonth,
   togetherIn,
 } from "../lib/design-group-data";
-import type { Group, Member, TimeChange } from "../lib/design-group-data";
+import type { Chat, Group, Member, TimeChange } from "../lib/design-group-data";
 import { designMonth, designToday } from "../lib/design-today";
 import { Tag } from "./design-choices";
 import { Avatar, MemberMark } from "./design-group-parts";
@@ -54,11 +54,19 @@ export function ShiftsPage({
   day,
   month: initialMonth,
   layout,
+  person: initialPerson,
+  chat,
   onLayout: setLayout,
   onBack,
   onShareDay,
 }: {
   group: Group;
+  // Whom 1人ずつ opens on: the member whose changes opened the page
+  // (#1316).
+  person?: string;
+  // The group chat, whose lines of shifts changed say when a picked day
+  // last changed.
+  chat?: Chat;
   backLabel: string;
   // A day to open picked, from 次のみんな休み.
   day?: Date;
@@ -72,7 +80,9 @@ export function ShiftsPage({
   const [month, setMonth] = useState(initialMonth ?? designMonth);
   // Whom 1人ずつ shows; chosen above the month, like a filter.
   const [personId, setPersonId] = useState(
-    group.members.find((member) => !member.me)?.id ?? group.members[0].id
+    initialPerson ??
+      group.members.find((member) => !member.me)?.id ??
+      group.members[0].id
   );
   // Whose marks the legend sheet shows; kept while it closes.
   const [legendOf, setLegendOf] = useState(personId);
@@ -120,6 +130,7 @@ export function ShiftsPage({
         picked={picked}
       />
       <PickedDaySheet
+        chat={chat}
         date={picked}
         members={group.members}
         onClose={() => {
@@ -304,10 +315,12 @@ function inSight(element: HTMLElement) {
 function PickedDaySheet({
   date: picked,
   members,
+  chat,
   onClose,
   onShare,
 }: {
   date?: Date;
+  chat?: Chat;
   members: Member[];
   onClose: () => void;
   // Sends the day, everyone's shifts on it, to the group chat.
@@ -370,6 +383,7 @@ function PickedDaySheet({
             const item = patternOn(member, date);
             return (
               <ListRow
+                detail={chat && dayChangeText(chat, member, date)}
                 key={member.id}
                 label={member.name}
                 truncate
@@ -486,4 +500,25 @@ function DaySheetTime({
     );
   }
   return time ? <small className={shiftsPage.sheetTime}>{time}</small> : null;
+}
+
+// When a member's shift on a day last changed, and from what, as their
+// latest line of shifts changed in the group chat says it (#1316).
+function dayChangeText(chat: Chat, member: Member, date: Date) {
+  const key = dateKey(date);
+  for (const message of chat.messages.toReversed()) {
+    if (message.from !== member.id || message.content.kind !== "shifts") {
+      continue;
+    }
+    const change = message.content.changes.find(
+      (item) => dateKey(item.date) === key
+    );
+    if (change) {
+      const when = [message.when, message.time].filter(Boolean).join(" ");
+      return change.before === undefined
+        ? `${when}に入力`
+        : `${when}に変更（${change.before}から）`;
+    }
+  }
+  return undefined;
 }

@@ -13,7 +13,7 @@ public inline fun chatNotifications(block: app.pochical.v1.ChatNotificationsKt.D
 /**
  * ```
  * The user's chat notification settings for the whole account. Before
- * the user sets them, none is sent, and mentions notify.
+ * the user sets them, none is sent, and mentions and shifts changed notify.
  * ```
  *
  * Protobuf type `pochical.v1.ChatNotifications`
@@ -59,6 +59,48 @@ public object ChatNotificationsKt {
      */
     public fun clearMentionsWhenMuted() {
       _builder.clearMentionsWhenMuted()
+    }
+
+    /**
+     * ```
+     * シフトの変更はいつも通知: a member's shifts changed notify, and count,
+     * in a chat turned off (spec/chat.md, Shifts changed). Unset is on, as
+     * before the user sets it.
+     * ```
+     *
+     * `optional bool shifts_when_muted = 2 [json_name = "shiftsWhenMuted"];`
+     */
+    public var shiftsWhenMuted: kotlin.Boolean
+      @kotlin.jvm.JvmName("getShiftsWhenMuted")
+        get() = _builder.shiftsWhenMuted
+      @kotlin.jvm.JvmName("setShiftsWhenMuted")
+        set(value) {
+        _builder.shiftsWhenMuted = value
+      }
+    /**
+     * ```
+     * シフトの変更はいつも通知: a member's shifts changed notify, and count,
+     * in a chat turned off (spec/chat.md, Shifts changed). Unset is on, as
+     * before the user sets it.
+     * ```
+     *
+     * `optional bool shifts_when_muted = 2 [json_name = "shiftsWhenMuted"];`
+     */
+    public fun clearShiftsWhenMuted() {
+      _builder.clearShiftsWhenMuted()
+    }
+    /**
+     * ```
+     * シフトの変更はいつも通知: a member's shifts changed notify, and count,
+     * in a chat turned off (spec/chat.md, Shifts changed). Unset is on, as
+     * before the user sets it.
+     * ```
+     *
+     * `optional bool shifts_when_muted = 2 [json_name = "shiftsWhenMuted"];`
+     * @return Whether the shiftsWhenMuted field is set.
+     */
+    public fun hasShiftsWhenMuted(): kotlin.Boolean {
+      return _builder.hasShiftsWhenMuted()
     }
   }
 }

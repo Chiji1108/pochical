@@ -32,6 +32,7 @@ import app.pochical.calendar.LocalOwnDays
 import app.pochical.calendar.ShiftChoicePage
 import app.pochical.chat.ChatPage
 import app.pochical.chat.ChatPhotosPage
+import app.pochical.chat.ShiftChangesPage
 import app.pochical.design.Chat
 import app.pochical.groups.GroupButtons
 import app.pochical.groups.GroupEditPage
@@ -177,15 +178,25 @@ private fun Page(route: RootRoute, navigator: RootNavigator) {
       GroupShiftsPage(
         route.groupId,
         route.date?.let(LocalDate::parse),
+        person = route.person,
+        changed = route.changed.map(LocalDate::parse).toSet(),
         onBack = navigation::back,
         onShare = { day -> navigation.openChat(RootPage.Chat(route.groupId, GROUP_THREAD, sharing = day.toString())) },
       )
     }
     is RootPage.Chat -> {
       val navigation = rememberPageNavigation(navigator)
-      ChatPage(route.groupId, route.threadId, onBack = navigation::back, open = navigation::open, sharing = route.sharing?.let(LocalDate::parse))
+      ChatPage(route.groupId, route.threadId, onBack = navigation::back, open = navigation::open, sharing = route.sharing?.let(LocalDate::parse), line = route.line)
     }
     is RootPage.ChatPhotos -> ChatPhotosPage(route.groupId, route.threadId, onBack = rememberPageNavigation(navigator)::back)
+    is RootPage.ShiftChanges -> {
+      val navigation = rememberPageNavigation(navigator)
+      // A row goes back to the chat under it, opened on its line.
+      ShiftChangesPage(route.groupId, onBack = navigation::back) { seq ->
+        navigation.back()
+        navigation.openChat(RootPage.Chat(route.groupId, GROUP_THREAD, line = seq))
+      }
+    }
     is RootPage.GroupEdit -> GroupEditPage(route.groupId, onBack = rememberPageNavigation(navigator)::back)
     is RootPage.GroupEnd -> GroupEndPage(route.groupId, onBack = rememberPageNavigation(navigator)::back)
     is RootPage.GroupProfile -> GroupProfilePage(route.groupId, onBack = rememberPageNavigation(navigator)::back)

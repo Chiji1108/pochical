@@ -203,12 +203,16 @@ fun ChatPage(
   open: (RootPage) -> Unit,
   /** A day brought from みんなのシフト to share (全体チャットで共有), set over the composer once as the chat opens. */
   sharing: LocalDate? = null,
+  /** The line to go to once the chat has opened, from シフトの変更. */
+  line: Long? = null,
 ) {
   HoldSocket(groupId)
   // Its lines are not notified while the person sees them come here.
   ShowingChat(groupId, threadId)
   val onPhotos = { open(RootPage.ChatPhotos(groupId, threadId)) }
-  val onShifts = { open(RootPage.GroupShifts(groupId, null)) }.takeIf { threadId == GROUP_THREAD && groupId != Chat.supportPlace }
+  val groupChat = threadId == GROUP_THREAD && groupId != Chat.supportPlace
+  val onShifts = { open(RootPage.GroupShifts(groupId, null)) }.takeIf { groupChat }
+  val onShiftChanges = { open(RootPage.ShiftChanges(groupId)) }.takeIf { groupChat }
   val chats = LocalChats.current
   val account = LocalAccount.current
   val values = LocalValues.current
@@ -255,7 +259,7 @@ fun ChatPage(
   val snackbar = remember { SnackbarHostState() }
   val scope = rememberCoroutineScope()
   val say = remember(snackbar, scope) { { said: String -> scope.launch { snackbar.showSnackbar(said) }; Unit } }
-  val chat = state ?: return ChatScaffold(groupId, threadId, support, members, groups, socket, onBack, onPhotos, onShifts, say, onTitle = null) {}
+  val chat = state ?: return ChatScaffold(groupId, threadId, support, members, groups, socket, onBack, onPhotos, onShifts, onShiftChanges, say, onTitle = null) {}
 
   val blockedIds = remember(blocked) { blocked.map { it.userId }.toSet() }
   // Blocked members' lines in the place's own chat, folded but those shown this once, by seq.
@@ -323,6 +327,13 @@ fun ChatPage(
     following = following && !list.canScrollBackward
     placed = true
   }
+  // The line it was opened to go to, once, as it is placed.
+  var wentToLine by rememberSaveable { mutableStateOf(false) }
+  LaunchedEffect(placed) {
+    if (!placed || line == null || wentToLine) return@LaunchedEffect
+    wentToLine = true
+    jumping = line
+  }
   // Where the lines rest, and whether the person left the foot or came back to it.
   LaunchedEffect(list) {
     snapshotFlow { list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset }.collect { (index, offset) ->
@@ -374,13 +385,15 @@ fun ChatPage(
     if (placed && touched && nearTop && chat.heldBefore > 0) from = maxOf(first.seq - Chat.pageSize, chat.heldFrom ?: 1)
   }
   val current = socket?.state?.collectAsStateWithLifecycle()?.value == SocketState.Current
-  LaunchedEffect(opened, socket, current, chat.heldFrom, chat.heldBefore < Chat.pageSize) {
+  // Pages asked again each time the socket opens, as one asked may have gone with the socket before it.
+  val openings = socket?.openings?.collectAsStateWithLifecycle()?.value
+  LaunchedEffect(opened, socket, current, openings, chat.heldFrom, chat.heldBefore < Chat.pageSize) {
     val held = chat.heldFrom ?: return@LaunchedEffect
     if (opened && current && chat.heldBefore < Chat.pageSize && held > 1) socket?.requestPage(threadId, held)
   }
   // Later lines: while the lines laid out stop short of the latest held, the page after them as their foot nears.
   val nearFoot by remember { derivedStateOf { list.nearEnd(top = false) } }
-  LaunchedEffect(socket, current, nearFoot, chat.atEnd, chat.lines.lastOrNull()?.seq) {
+  LaunchedEffect(socket, current, openings, nearFoot, chat.atEnd, chat.lines.lastOrNull()?.seq) {
     val last = chat.lines.lastOrNull() ?: return@LaunchedEffect
     if (current && nearFoot && !chat.atEnd) socket?.requestPage(threadId, pageAfter(last.seq))
   }
@@ -454,7 +467,7 @@ fun ChatPage(
   // own, a line stands at the foot of nothing). Then it glides there, lines changing on the way
   // leaving the glide be, and lights once there (spec/chat.md, Replies; Pins).
   var lit by remember { mutableStateOf<Lit?>(null) }
-  LaunchedEffect(jumping, items, placed, chat.heldBefore, current) {
+  LaunchedEffect(jumping, items, placed, chat.heldBefore, current, openings) {
     val seq = jumping ?: return@LaunchedEffect
     if (!placed) return@LaunchedEffect
     val laidOut = items.indexOfLine(seq) >= 0
@@ -640,6 +653,7 @@ fun ChatPage(
       voters = { day, people -> listing = day to people },
       groupId = groupId,
       openShifts = { day -> open(RootPage.GroupShifts(groupId, day.toString())) },
+      openShiftChanges = { writer, shifts -> open(RootPage.GroupShifts(groupId, person = writer, changed = shifts.change.daysList.map { it.date })) },
       // Asked as a card shows, and again as the socket catches up after it could not be.
       invite = { code ->
         LaunchedEffect(code, current) { if (current) invites.ask(code, groupCalls::invite) }
@@ -688,7 +702,7 @@ fun ChatPage(
   val intake = rememberChatIntake(composer, groupId, threadId, onSay = sayOver, onSent = toFoot, onNotKept = { notKept = true })
   PhotoZoomLayout(viewing, reducedMotion, shownOf = OpenPhotos::shownPhoto, places = {
     // While a line's menu is open, a screen reader goes into it alone, as iOS makes it modal.
-    ChatScaffold(groupId, threadId, support, members, groups, socket, onBack, onPhotos, onShifts, say, onTitle, if (menu.open != null) Modifier.clearAndSetSemantics {} else Modifier) {
+    ChatScaffold(groupId, threadId, support, members, groups, socket, onBack, onPhotos, onShifts, onShiftChanges, say, onTitle, if (menu.open != null) Modifier.clearAndSetSemantics {} else Modifier) {
       // What is pasted, given by the keyboard or dropped anywhere on the chat comes to its composer.
       // Not while a photo is open over it, which takes nothing dropped on it.
       Box(Modifier.fillMaxSize().then(if (viewing == null) Modifier.contentReceiver(intake) else Modifier)) {
@@ -869,6 +883,8 @@ private fun ChatScaffold(
   onPhotos: () -> Unit,
   /** みんなのシフト in its ⋯, for the group's own chat; null in any other. */
   onShifts: (() -> Unit)?,
+  /** シフトの変更 in its ⋯, after みんなのシフト, for the group's own chat; null in any other. */
+  onShiftChanges: (() -> Unit)?,
   /** Says what its ⋯ did, over the chat. */
   say: (String) -> Unit,
   /** A tap on the title: what the chat is of; null while it opens nothing. */
@@ -922,6 +938,7 @@ private fun ChatScaffold(
             val label = stringResource(R.string.chat_more)
             Tip(label) { IconButton(onClick = { more = true }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_more_vert), label) } }
             val shifts = stringResource(R.string.group_shifts)
+            val changes = stringResource(R.string.shifts_list_title)
             val photos = stringResource(R.string.chat_photos_title)
             val mute = stringResource(if (muted == true) R.string.chat_unmute else R.string.chat_mute)
             GroupedMenu(
@@ -930,6 +947,7 @@ private fun ChatScaffold(
               listOfNotNull(
                 // The group's own chat: everyone's shifts first, as the chat is the group's.
                 onShifts?.let { LineMenuItem(shifts, R.drawable.ic_calendar, run = it) },
+                onShiftChanges?.let { LineMenuItem(changes, R.drawable.ic_event, run = it) },
                 LineMenuItem(photos, R.drawable.ic_photo_library, run = onPhotos),
                 muted?.let { LineMenuItem(mute, if (it) R.drawable.ic_notifications else R.drawable.ic_notifications_off, startsGroup = true) { setMuted(!it) } },
               ),

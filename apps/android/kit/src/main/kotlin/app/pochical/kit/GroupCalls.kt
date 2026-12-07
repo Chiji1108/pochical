@@ -330,9 +330,20 @@ class GroupCalls internal constructor(
       .answer()
   }
 
-  /** Sets メンションはいつも通知 for the account, heard of as a ChatNotifications change. */
-  suspend fun setMentionsWhenMuted(on: Boolean) = call { headers ->
-    users.setChatNotifications(setChatNotificationsRequest { mentionsWhenMuted = on }, headers).answer()
+  /**
+   * Sets メンションはいつも通知 for the account, and シフトの変更はいつも通知 unless [shifts] is null, which
+   * leaves it as it is; heard of as a ChatNotifications change.
+   */
+  suspend fun setWhenMuted(mentions: Boolean, shifts: Boolean?) = call { headers ->
+    users
+      .setChatNotifications(
+        setChatNotificationsRequest {
+          mentionsWhenMuted = mentions
+          shifts?.let { shiftsWhenMuted = it }
+        },
+        headers,
+      )
+      .answer()
   }
 
   /** The group's live invitation code. */

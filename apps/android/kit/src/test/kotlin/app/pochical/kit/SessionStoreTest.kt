@@ -1,5 +1,6 @@
 package app.pochical.kit
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -11,7 +12,8 @@ import org.junit.Test
 /**
  * Bytes kept in memory, as Block Store keeps them; [reachable] false as without Play services,
  * [writable] false for a store that went out of reach between a read and a write, and [failure]
- * what a read throws that the store did not foresee.
+ * what a read throws that the store did not foresee. A read answers once [answer] is complete,
+ * reachable or not as the store was when it was asked.
  */
 internal class MemoryBytes : KeptBytes {
   @Volatile var bytes: ByteArray? = null
@@ -20,11 +22,14 @@ internal class MemoryBytes : KeptBytes {
   @Volatile var failure: Exception? = null
   /** How many reads were asked for. */
   val reads = java.util.concurrent.atomic.AtomicInteger()
+  @Volatile var answer: CompletableDeferred<Unit>? = null
 
   override suspend fun read(): ByteArray? {
     reads.incrementAndGet()
+    val reachableAsked = reachable
+    answer?.await()
     failure?.let { throw it }
-    if (!reachable) throw StoreUnreachable(IllegalStateException("Play services unavailable"))
+    if (!reachableAsked) throw StoreUnreachable(IllegalStateException("Play services unavailable"))
     return bytes
   }
 

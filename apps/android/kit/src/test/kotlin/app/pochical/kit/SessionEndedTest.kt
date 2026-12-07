@@ -2,6 +2,7 @@ package app.pochical.kit
 
 import app.pochical.v1.DayField
 import app.pochical.v1.SignInProvider
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelChildren
@@ -180,22 +181,23 @@ class SessionEndedTest {
   fun aStoreOutOfReachIsWaitedForAndNeverOffersToStartAfresh() = runBlocking<Unit> {
     // Counted before the device starts again, as its sign-in reads the store once and may be done by then.
     var reads = 0
+    val answer = CompletableDeferred<Unit>()
     val (phone, again) = startedAgain {
       it.kept.reachable = false
+      it.kept.answer = answer
       reads = it.kept.reads.get()
     }
     eventually { phone.kept.reads.get() > reads }
 
     again.startAfresh()
-    // Commands are taken in order: the socket closing for this one says the one before was taken.
-    again.background()
-    withTimeout(10_000) { again.userSocket.first { it == SocketState.Closed } }
-
-    assertEquals(AccountState.SigningIn, again.state.value)
-    assertEquals("残す", phone.note("2026-10-04"))
     phone.kept.reachable = true
+    // Back in the foreground before the store answers it is out of reach: commands are taken in
+    // order, so this is taken while that sign-in is under way, and its failure tries again at once.
     again.foreground()
+    answer.complete(Unit)
+
     withTimeout(10_000) { again.state.first { it == AccountState.SignedIn("user-1", linked = null) } }
+    assertEquals("残す", phone.note("2026-10-04"))
     assertEquals(1, server.signIns.get())
   }
 
