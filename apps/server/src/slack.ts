@@ -976,7 +976,6 @@ const REASON_WORDS: Record<string, string> = {
 /** The most of each reported line's words a report shows. */
 const REPORT_LINE_LENGTH = 200;
 
-/** A line around a reported one, as a report's context keeps it. */
 /**
  * A reported line of shifts changed, as its days: 🗓️ and each its date
  * and shift before and after (未入力 for none).
@@ -992,6 +991,7 @@ const shiftWords = (days: unknown[]): string =>
       .join("、")}`.slice(0, REPORT_LINE_LENGTH)
   );
 
+/** A line around a reported one, as a report's context keeps it. */
 const reportLineOf = (row: unknown): string | undefined => {
   if (!isRecord(row)) {
     return undefined;

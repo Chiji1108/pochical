@@ -2,7 +2,7 @@ import { fromJsonString } from "@bufbuild/protobuf";
 import { SHIFT_CHANGE_SETTLE_MINUTES } from "@pochical/design/limits";
 import { shownShiftOn } from "@pochical/design/orders";
 import type { DayOrder } from "@pochical/design/orders";
-import { and, eq, max } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { DrizzleSqliteDODatabase } from "drizzle-orm/durable-sqlite";
 
 import type { KeptShiftDay } from "./chat-content";
@@ -15,12 +15,15 @@ import {
   memberPatterns,
   memberRepeatOrders,
   shiftChangeBefore,
+  shiftChangeBeforeOrders,
+  shiftChangeBeforePatterns,
 } from "./group-do-schema";
 
 // A member's shifts changed, said as their line in 全体チャット
 // (spec/chat.md, Shifts changed; spec/sync-protocol.md, Group
 // projection): the group keeps each day's pattern as it was before the
-// first push since the member's last such line, and once they finish
+// first push since the member's last such line, worked out by their
+// patterns and orders as they were then too, and once they finish
 // entering, or SHIFT_CHANGE_SETTLE_MINUTES after their latest push when
 // no finish comes, writes what differs from the days then.
 
@@ -33,8 +36,6 @@ const dayInJapan = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Tokyo",
   year: "numeric",
 });
-
-const ofMember = (userId: string) => eq(shiftChangeBefore.userId, userId);
 
 /** The member's own pattern of a day, as member_days keeps it. */
 const ownPattern = (
@@ -54,84 +55,177 @@ const ownPattern = (
     )
     .get()?.value ?? undefined;
 
-/** The member's repeating orders, as the group keeps them. */
-export const ordersOf = (
+/** A member's pattern as the group keeps it now, its JSON; none for one gone. */
+const patternNow = (
+  db: DrizzleSqliteDODatabase,
+  userId: string,
+  id: string
+): string | undefined =>
+  db
+    .select({ data: memberPatterns.data })
+    .from(memberPatterns)
+    .where(
+      and(eq(memberPatterns.userId, userId), eq(memberPatterns.patternId, id))
+    )
+    .get()?.data ?? undefined;
+
+/** The member's repeating orders as the group keeps them now, their JSON. */
+const ordersNow = (
   db: DrizzleSqliteDODatabase,
   userId: string
-): DayOrder[] => {
-  const data = db
+): string | undefined =>
+  db
     .select({ data: memberRepeatOrders.data })
     .from(memberRepeatOrders)
     .where(eq(memberRepeatOrders.userId, userId))
     .get()?.data;
-  return data === undefined
+
+/** What a member's days are worked out by: their orders and patterns. */
+type Shapes = {
+  orders: readonly DayOrder[];
+  /** A pattern's JSON; none for one not there. */
+  pattern: (id: string) => string | undefined;
+};
+
+const ordersFrom = (data: string | null | undefined): DayOrder[] =>
+  data === null || data === undefined
     ? []
     : fromJsonString(RepeatOrdersSchema, data).orders;
+
+/** The member's orders and patterns as they are now. */
+const shapesNow = (db: DrizzleSqliteDODatabase, userId: string): Shapes => ({
+  orders: ordersFrom(ordersNow(db, userId)),
+  pattern: (id) => patternNow(db, userId, id),
+});
+
+/**
+ * The member's orders and patterns as they were when they began entering:
+ * those kept as a push changed them, the rest as they are now.
+ */
+const shapesBefore = (db: DrizzleSqliteDODatabase, userId: string): Shapes => {
+  const orders = db
+    .select({ data: shiftChangeBeforeOrders.data })
+    .from(shiftChangeBeforeOrders)
+    .where(eq(shiftChangeBeforeOrders.userId, userId))
+    .get();
+  return {
+    orders: ordersFrom(
+      orders === undefined ? ordersNow(db, userId) : orders.data
+    ),
+    pattern: (id) => {
+      const kept = db
+        .select({ data: shiftChangeBeforePatterns.data })
+        .from(shiftChangeBeforePatterns)
+        .where(
+          and(
+            eq(shiftChangeBeforePatterns.userId, userId),
+            eq(shiftChangeBeforePatterns.patternId, id)
+          )
+        )
+        .get();
+      return kept === undefined
+        ? patternNow(db, userId, id)
+        : (kept.data ?? undefined);
+    },
+  };
 };
 
 /**
- * The pattern a member's day shows, its own else its orders', as a line
- * keeps it: its id and pochical.v1.Pattern's JSON as it is now; none for a
+ * The pattern a member's day shows by `shapes`, its own else its orders',
+ * as a line keeps it: its id and pochical.v1.Pattern's JSON; none for a
  * day with no shift, cleared or not entered with no order, or of a
  * pattern deleted.
  */
 const shownPattern = (
   db: DrizzleSqliteDODatabase,
   userId: string,
-  orders: readonly DayOrder[],
+  { orders, pattern }: Shapes,
   date: string
 ): { id: string; data: string } | undefined => {
-  const dataOf = (id: string) =>
-    db
-      .select({ data: memberPatterns.data })
-      .from(memberPatterns)
-      .where(
-        and(eq(memberPatterns.userId, userId), eq(memberPatterns.patternId, id))
-      )
-      .get()?.data ?? undefined;
   const id = shownShiftOn(
     ownPattern(db, userId, date),
     orders,
-    (pattern) => dataOf(pattern) !== undefined,
+    (shift) => pattern(shift) !== undefined,
     date
   );
-  const data = id === undefined ? undefined : dataOf(id);
+  const data = id === undefined ? undefined : pattern(id);
   return id === undefined || data === undefined ? undefined : { data, id };
 };
 
 /**
- * Keeps a day's pattern as it is before a member's push takes its pattern,
- * the pattern itself as it is then, unless kept already since their last
- * line, and notes the push's time on the day, the latest of their days'
- * being when the alarm in place of a finish counts from.
+ * Keeps what a member's pushed change is about to change as it was when
+ * they began entering, unless kept already since their last line: a
+ * day's pattern as the day shows it, by their orders and patterns as they
+ * were then, a pattern, or their orders. Notes the push's time on it, the
+ * latest of theirs being when the alarm in place of a finish counts from.
  */
 export const keepBefore = (
   db: DrizzleSqliteDODatabase,
   userId: string,
-  orders: readonly DayOrder[],
-  date: string,
+  kind: Change["kind"],
   now: Date
 ): void => {
-  const pattern = shownPattern(db, userId, orders, date);
-  db.insert(shiftChangeBefore)
-    .values({
-      date,
-      pattern: pattern?.id ?? null,
-      patternData: pattern?.data ?? null,
-      pushedAt: now,
-      userId,
-    })
-    .onConflictDoUpdate({
-      set: { pushedAt: now },
-      target: [shiftChangeBefore.userId, shiftChangeBefore.date],
-    })
+  if (kind.case === "day" && kind.value.field === DayField.PATTERN) {
+    const { date } = kind.value;
+    const pattern = shownPattern(db, userId, shapesBefore(db, userId), date);
+    db.insert(shiftChangeBefore)
+      .values({
+        date,
+        pattern: pattern?.id ?? null,
+        patternData: pattern?.data ?? null,
+        pushedAt: now,
+        userId,
+      })
+      .onConflictDoUpdate({
+        set: { pushedAt: now },
+        target: [shiftChangeBefore.userId, shiftChangeBefore.date],
+      })
+      .run();
+  } else if (kind.case === "pattern") {
+    const patternId = kind.value.id;
+    db.insert(shiftChangeBeforePatterns)
+      .values({
+        data: patternNow(db, userId, patternId) ?? null,
+        patternId,
+        pushedAt: now,
+        userId,
+      })
+      .onConflictDoUpdate({
+        set: { pushedAt: now },
+        target: [
+          shiftChangeBeforePatterns.userId,
+          shiftChangeBeforePatterns.patternId,
+        ],
+      })
+      .run();
+  } else if (kind.case === "repeatOrders") {
+    db.insert(shiftChangeBeforeOrders)
+      .values({ data: ordersNow(db, userId) ?? null, pushedAt: now, userId })
+      .onConflictDoUpdate({
+        set: { pushedAt: now },
+        target: shiftChangeBeforeOrders.userId,
+      })
+      .run();
+  }
+};
+
+/** What is kept of the member, let go. */
+const letGo = (db: DrizzleSqliteDODatabase, userId: string): void => {
+  db.delete(shiftChangeBefore)
+    .where(eq(shiftChangeBefore.userId, userId))
+    .run();
+  db.delete(shiftChangeBeforePatterns)
+    .where(eq(shiftChangeBeforePatterns.userId, userId))
+    .run();
+  db.delete(shiftChangeBeforeOrders)
+    .where(eq(shiftChangeBeforeOrders.userId, userId))
     .run();
 };
 
 /**
  * The member's kept days compared with the days now, from their `today`
  * on, written as their line of shifts changed at the next cursor when
- * any differs; the kept days let go either way. The line's change, or
+ * any differs; what is kept let go either way. The line's change, or
  * none.
  */
 export const writeShiftsLine = (
@@ -143,17 +237,17 @@ export const writeShiftsLine = (
   const kept = db
     .select()
     .from(shiftChangeBefore)
-    .where(ofMember(userId))
+    .where(eq(shiftChangeBefore.userId, userId))
     .orderBy(shiftChangeBefore.date)
     .all();
-  db.delete(shiftChangeBefore).where(ofMember(userId)).run();
-  const orders = ordersOf(db, userId);
+  letGo(db, userId);
+  const now = shapesNow(db, userId);
   const days: KeptShiftDay[] = kept.flatMap(
     ({ date, pattern, patternData }) => {
       if (date < today) {
         return [];
       }
-      const after = shownPattern(db, userId, orders, date);
+      const after = shownPattern(db, userId, now, date);
       return pattern === (after?.id ?? null)
         ? []
         : [{ after: after?.data ?? null, before: patternData, date }];
@@ -180,24 +274,46 @@ export const writeShiftsLine = (
   return chatLineChanges(db, [row])[0];
 };
 
-/** Each member with days kept, and when their latest push came. */
-const keptBy = (db: DrizzleSqliteDODatabase) =>
-  db
-    .select({
-      pushedAt: max(shiftChangeBefore.pushedAt),
-      userId: shiftChangeBefore.userId,
-    })
-    .from(shiftChangeBefore)
-    .groupBy(shiftChangeBefore.userId)
-    .all()
-    .flatMap(({ pushedAt, userId }) =>
-      pushedAt === null ? [] : [{ pushedAt, userId }]
-    );
+/** Each member with anything kept, and when their latest push came. */
+const keptBy = (
+  db: DrizzleSqliteDODatabase
+): { pushedAt: Date; userId: string }[] => {
+  const latest = new Map<string, number>();
+  for (const { pushedAt, userId } of [
+    ...db
+      .select({
+        pushedAt: shiftChangeBefore.pushedAt,
+        userId: shiftChangeBefore.userId,
+      })
+      .from(shiftChangeBefore)
+      .all(),
+    ...db
+      .select({
+        pushedAt: shiftChangeBeforePatterns.pushedAt,
+        userId: shiftChangeBeforePatterns.userId,
+      })
+      .from(shiftChangeBeforePatterns)
+      .all(),
+    ...db
+      .select({
+        pushedAt: shiftChangeBeforeOrders.pushedAt,
+        userId: shiftChangeBeforeOrders.userId,
+      })
+      .from(shiftChangeBeforeOrders)
+      .all(),
+  ]) {
+    latest.set(userId, Math.max(latest.get(userId) ?? 0, pushedAt.getTime()));
+  }
+  return [...latest].map(([userId, ms]) => ({
+    pushedAt: new Date(ms),
+    userId,
+  }));
+};
 
 /**
  * When the alarm is next to write a member's line in place of a finish:
  * SHIFT_CHANGE_SETTLE_MINUTES after the latest push of whoever's comes
- * first; none with no days kept.
+ * first; none with nothing kept.
  */
 export const shiftsDue = (db: DrizzleSqliteDODatabase): number | undefined => {
   const dues = keptBy(db).map(({ pushedAt }) => pushedAt.getTime() + SETTLE_MS);
@@ -226,10 +342,5 @@ export const writeSettledLines = (
       return change === undefined ? [] : [change];
     });
 
-/** The member's days kept, let go as they leave. */
-export const forgetKept = (
-  db: DrizzleSqliteDODatabase,
-  userId: string
-): void => {
-  db.delete(shiftChangeBefore).where(ofMember(userId)).run();
-};
+/** What is kept of the member, let go as they leave. */
+export const forgetKept = letGo;

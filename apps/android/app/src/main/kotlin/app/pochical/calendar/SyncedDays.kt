@@ -118,7 +118,7 @@ class SyncedDays(
   /** Says the person finished entering, on their device's today, when they changed their days since the last time. */
   private suspend fun finish() {
     if (!unfinished) return
-    edits.finishEntering(LocalDate.now())
+    edits.finishEntering()
     unfinished = false
   }
 

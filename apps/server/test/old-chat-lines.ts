@@ -67,9 +67,11 @@ export const chatLinesBefore = (
   sql.exec(OLD_CHAT_REACTIONS);
   // What the later migrations added elsewhere goes too, to be added again:
   // the group's end (0042), who is owed word of it (0043), the end each
-  // member was last told of (0045) and the days kept for members' shifts
-  // changed (0046).
+  // member was last told of (0045), the days kept for members' shifts
+  // changed (0046) and the patterns and orders kept with them (0048).
   sql.exec("DROP TABLE shift_change_before");
+  sql.exec("DROP TABLE shift_change_before_patterns");
+  sql.exec("DROP TABLE shift_change_before_orders");
   sql.exec("DROP TABLE end_notice_outbox");
   sql.exec("ALTER TABLE members DROP COLUMN told_ends_at");
   sql.exec("ALTER TABLE profile DROP COLUMN end_notice_at");

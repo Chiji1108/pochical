@@ -68,16 +68,25 @@ const entering = async () => {
   await untilAcked(phone.frames, "pn");
   await push(group.makerId);
   let ms = 1000;
-  /** Days entered, each a date and its pattern (undefined to clear it), pushed. */
-  const enter = async (days: [string, string | undefined][]) => {
+  /** What the maker's device has taken, pushed to the group. */
+  const pushed = async () => {
+    await push(group.makerId);
+    await membersTold(group.groupId);
+  };
+  /**
+   * Days entered, each a date and its pattern (undefined to clear it),
+   * pushed unless `held` for one push with what comes after.
+   */
+  const enter = async (days: [string, string | undefined][], held = false) => {
     ms += 1;
     const edits = days.map(([date, pattern], at) =>
       edit(`e${ms}-${at}`, date, DayField.PATTERN, pattern, ms)
     );
     sendFrame(phone.socket, { case: "dayEdits", value: { edits } });
     await untilAcked(phone.frames, edits.at(-1)?.opId);
-    await push(group.makerId);
-    await membersTold(group.groupId);
+    if (!held) {
+      await pushed();
+    }
   };
   /** The maker finishes entering on `today`, pushed. */
   const finish = async (today: string) => {
@@ -88,24 +97,38 @@ const entering = async () => {
       value: { finished: { today }, opId },
     });
     await untilAcked(phone.frames, opId);
-    await push(group.makerId);
-    await membersTold(group.groupId);
+    await pushed();
   };
-  /** The maker deletes one of their patterns, pushed. */
-  const forget = async (id: string) => {
+  /**
+   * The maker changes one of their patterns to `pattern`, or deletes it
+   * with none, pushed unless `held`.
+   */
+  const putPattern = async (
+    id: string,
+    pattern?: ReturnType<typeof shift>,
+    held = false
+  ) => {
     ms += 1;
-    const opId = `d${ms}`;
+    const opId = `p${ms}`;
     sendFrame(phone.socket, {
       case: "patternEdits",
       value: {
         edits: [
-          { kind: { case: "pattern", value: { hlc: clock(ms), id } }, opId },
+          {
+            kind: { case: "pattern", value: { hlc: clock(ms), id, pattern } },
+            opId,
+          },
         ],
       },
     });
     await untilAcked(phone.frames, opId);
-    await push(group.makerId);
-    await membersTold(group.groupId);
+    if (!held) {
+      await pushed();
+    }
+  };
+  /** The maker deletes one of their patterns, pushed. */
+  const forget = async (id: string) => {
+    await putPattern(id);
   };
   /** The maker's repeating order, a sequence from `start`, pushed. */
   const repeat = async (sequence: string[], start: string) => {
@@ -126,10 +149,9 @@ const entering = async () => {
       },
     });
     await untilAcked(phone.frames, opId);
-    await push(group.makerId);
-    await membersTold(group.groupId);
+    await pushed();
   };
-  return { ...group, enter, finish, forget, repeat };
+  return { ...group, enter, finish, forget, pushed, putPattern, repeat };
 };
 
 /** The group's lines of shifts changed, as the guest catches up on them. */
@@ -155,14 +177,41 @@ const daysOf = (line: ChatLine | undefined) =>
       }))
     : [];
 
-/** The days the group keeps for its members' lines still to come. */
-const keptDays = async (groupId: string): Promise<number> =>
-  await runInDurableObject(
-    env.GROUPS.getByName(groupId),
-    (_, state) =>
-      state.storage.sql.exec("select * from shift_change_before").toArray()
-        .length
+/** The tables of what the group keeps for its members' lines to come. */
+const keptTables = (sql: SqlStorage): string[] =>
+  sql
+    .exec<{ name: string }>(
+      "select name from sqlite_master where type = 'table' and name like 'shift_change_before%'"
+    )
+    .toArray()
+    .map(({ name }) => name);
+
+/** What the group keeps for its members' lines still to come: rows, all told. */
+const kept = async (groupId: string): Promise<number> =>
+  await runInDurableObject(env.GROUPS.getByName(groupId), (_, state) =>
+    keptTables(state.storage.sql).reduce(
+      (rows, table) =>
+        rows +
+        state.storage.sql.exec(`select * from ${table}`).toArray().length,
+      0
+    )
   );
+
+/**
+ * The group's alarm run as if SHIFT_CHANGE_SETTLE_MINUTES had passed since
+ * its members' latest pushes.
+ */
+const settled = async (group: DurableObjectStub) => {
+  await runInDurableObject(group, (_, state) => {
+    for (const table of keptTables(state.storage.sql)) {
+      state.storage.sql.exec(
+        `update ${table} set pushed_at = pushed_at - ?`,
+        SETTLE_MS
+      );
+    }
+  });
+  await runAlarm(group);
+};
 
 /** What reached APNs, as each request's body. */
 const apnsBodies = () => {
@@ -222,7 +271,7 @@ describe("a member's shifts changed", () => {
         ],
       },
     ]);
-    await expect(keptDays(groupId)).resolves.toBe(0);
+    await expect(kept(groupId)).resolves.toBe(0);
 
     // Notified as the app words them: the months filled, then each day
     // that had a shift with its shift before and after, and how many more.
@@ -267,7 +316,7 @@ describe("a member's shifts changed", () => {
     await finish("2099-01-01");
 
     await expect(shiftLines(groupId, guest)).resolves.toHaveLength(1);
-    await expect(keptDays(groupId)).resolves.toBe(0);
+    await expect(kept(groupId)).resolves.toBe(0);
   });
 
   it("come alone as pages for シフトの変更, the lines between them left out", async () => {
@@ -311,9 +360,85 @@ describe("a member's shifts changed", () => {
     ]);
   });
 
+  it("name a day's shift before as it was when they began, its pattern renamed in the same push", async () => {
+    const { groupId, guest, enter, finish, pushed, putPattern } =
+      await entering();
+    await enter([["2099-01-20", "day"]]);
+    await finish("2099-01-01");
+    await putPattern("day", shift("日勤A", "☀️"), true);
+    await enter([["2099-01-20", "night"]], true);
+    await pushed();
+    await finish("2099-01-01");
+
+    const lines = await shiftLines(groupId, guest);
+    expect(lines.map(daysOf).at(-1)).toStrictEqual([
+      { after: "夜勤", before: "日勤", date: "2099-01-20" },
+    ]);
+  });
+
+  it("name a day's shift before as it was when they began, its pattern renamed or deleted by an earlier push", async () => {
+    const { groupId, guest, enter, finish, forget, putPattern } =
+      await entering();
+    await enter([
+      ["2099-01-20", "day"],
+      ["2099-01-21", "night"],
+    ]);
+    await finish("2099-01-01");
+    await putPattern("day", shift("日勤A", "☀️"));
+    await forget("night");
+    await enter([
+      ["2099-01-20", undefined],
+      ["2099-01-21", "day"],
+    ]);
+    await finish("2099-01-01");
+
+    const lines = await shiftLines(groupId, guest);
+    expect(lines.map(daysOf).at(-1)).toStrictEqual([
+      { after: undefined, before: "日勤", date: "2099-01-20" },
+      { after: "日勤A", before: "夜勤", date: "2099-01-21" },
+    ]);
+    await expect(kept(groupId)).resolves.toBe(0);
+  });
+
+  it("compare a day with its order as it was when they began, the order changed while entering", async () => {
+    const { groupId, guest, enter, finish, pushed, repeat } = await entering();
+    await repeat(["day"], "2099-01-01");
+    await finish("2099-01-01");
+    // An app that does not finish as its orders are saved.
+    await repeat(["night"], "2099-01-01");
+    await enter([["2099-01-20", "night"]], true);
+    await pushed();
+    await finish("2099-01-01");
+
+    const lines = await shiftLines(groupId, guest);
+    expect(lines.map(daysOf)).toStrictEqual([
+      [{ after: "夜勤", before: "日勤", date: "2099-01-20" }],
+    ]);
+  });
+
+  it("are said by the alarm when only patterns changed, so the next entering begins afresh", async () => {
+    const { groupId, guest, enter, finish, putPattern } = await entering();
+    const group = env.GROUPS.getByName(groupId);
+    await enter([["2099-01-20", "day"]]);
+    await finish("2099-01-01");
+    await putPattern("day", shift("日勤A", "☀️"));
+    await expect(alarmOf(group)).resolves.not.toBeNull();
+    await settled(group);
+    await enter([["2099-01-20", "night"]]);
+    await finish("2099-01-01");
+
+    const lines = await shiftLines(groupId, guest);
+    expect(lines.map(daysOf).at(-1)).toStrictEqual([
+      { after: "夜勤", before: "日勤A", date: "2099-01-20" },
+    ]);
+    await expect(kept(groupId)).resolves.toBe(0);
+  });
+
   it("compare the shift a day shows, its order's where it has none of its own", async () => {
     const { groupId, guest, enter, finish, repeat } = await entering();
+    // Saved whole, which finishes entering as the apps do.
     await repeat(["day"], "2099-01-01");
+    await finish("2099-01-01");
     // The order's days themselves are not said.
     await expect(shiftLines(groupId, guest)).resolves.toHaveLength(0);
     await enter([["2099-01-20", "night"]]);
@@ -356,19 +481,13 @@ describe("a member's shifts changed", () => {
     await expect(shiftLines(groupId, guest)).resolves.toHaveLength(0);
 
     // That long after the push, as if the time had come.
-    await runInDurableObject(group, (_, state) => {
-      state.storage.sql.exec(
-        "update shift_change_before set pushed_at = pushed_at - ?",
-        SETTLE_MS
-      );
-    });
-    await runAlarm(group);
+    await settled(group);
     await membersTold(groupId);
     const [line] = await shiftLines(groupId, guest);
     expect(daysOf(line)).toStrictEqual([
       { after: "日勤", before: undefined, date: "2099-01-20" },
     ]);
-    await expect(keptDays(groupId)).resolves.toBe(0);
+    await expect(kept(groupId)).resolves.toBe(0);
   });
 
   it("are not said of what a member has as they join", async () => {
@@ -388,15 +507,15 @@ describe("a member's shifts changed", () => {
     await push(makerId);
 
     await expect(shiftLines(groupId, guest)).resolves.toHaveLength(0);
-    await expect(keptDays(groupId)).resolves.toBe(0);
+    await expect(kept(groupId)).resolves.toBe(0);
   });
 
   it("are not kept for a member who left", async () => {
     const { groupId, maker, enter } = await entering();
     await enter([["2099-01-20", "day"]]);
-    await expect(keptDays(groupId)).resolves.toBe(1);
+    await expect(kept(groupId)).resolves.toBe(1);
     await call("GroupService/LeaveGroup", { groupId }, maker);
-    await expect(keptDays(groupId)).resolves.toBe(0);
+    await expect(kept(groupId)).resolves.toBe(0);
   });
 
   it("notify and count in a chat turned off only while シフトの変更はいつも通知 is on", async () => {
