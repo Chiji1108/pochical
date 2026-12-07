@@ -385,13 +385,15 @@ fun ChatPage(
     if (placed && touched && nearTop && chat.heldBefore > 0) from = maxOf(first.seq - Chat.pageSize, chat.heldFrom ?: 1)
   }
   val current = socket?.state?.collectAsStateWithLifecycle()?.value == SocketState.Current
-  LaunchedEffect(opened, socket, current, chat.heldFrom, chat.heldBefore < Chat.pageSize) {
+  // Pages asked again each time the socket opens, as one asked may have gone with the socket before it.
+  val openings = socket?.openings?.collectAsStateWithLifecycle()?.value
+  LaunchedEffect(opened, socket, current, openings, chat.heldFrom, chat.heldBefore < Chat.pageSize) {
     val held = chat.heldFrom ?: return@LaunchedEffect
     if (opened && current && chat.heldBefore < Chat.pageSize && held > 1) socket?.requestPage(threadId, held)
   }
   // Later lines: while the lines laid out stop short of the latest held, the page after them as their foot nears.
   val nearFoot by remember { derivedStateOf { list.nearEnd(top = false) } }
-  LaunchedEffect(socket, current, nearFoot, chat.atEnd, chat.lines.lastOrNull()?.seq) {
+  LaunchedEffect(socket, current, openings, nearFoot, chat.atEnd, chat.lines.lastOrNull()?.seq) {
     val last = chat.lines.lastOrNull() ?: return@LaunchedEffect
     if (current && nearFoot && !chat.atEnd) socket?.requestPage(threadId, pageAfter(last.seq))
   }
@@ -465,7 +467,7 @@ fun ChatPage(
   // own, a line stands at the foot of nothing). Then it glides there, lines changing on the way
   // leaving the glide be, and lights once there (spec/chat.md, Replies; Pins).
   var lit by remember { mutableStateOf<Lit?>(null) }
-  LaunchedEffect(jumping, items, placed, chat.heldBefore, current) {
+  LaunchedEffect(jumping, items, placed, chat.heldBefore, current, openings) {
     val seq = jumping ?: return@LaunchedEffect
     if (!placed) return@LaunchedEffect
     val laidOut = items.indexOfLine(seq) >= 0

@@ -130,6 +130,9 @@ class SyncClient internal constructor(
   private val mutableShiftPages = MutableSharedFlow<ShiftChangesPage>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
   override val shiftPages: SharedFlow<ShiftChangesPage> = mutableShiftPages.asSharedFlow()
 
+  private val mutableOpenings = MutableStateFlow(0L)
+  override val openings: StateFlow<Long> = mutableOpenings.asStateFlow()
+
   /** The socket past its Welcome, null while there is none: what is asked now goes on it. */
   @Volatile private var welcomed: WebSocket? = null
 
@@ -313,6 +316,7 @@ class SyncClient internal constructor(
         socket.send(clientFrame { ping = ping { nonce = catchUpNonce } })
         log("Welcome at cursor ${frame.welcome.cursor}")
         welcomed = socket
+        mutableOpenings.value += 1
         if (place != null) {
           launch {
             try {
@@ -669,13 +673,21 @@ interface ChatSocket {
   /** Where the socket is, for the chat's title to say 接続中… or 更新中… while it is not current. */
   val state: StateFlow<SocketState>
 
+  /**
+   * How many times the socket has opened (been Welcomed), rising as each opens, once what is asked
+   * goes on it: what was asked before may have gone with the socket before it, so a screen asks it
+   * again as this rises. A count, as a state flow keeps only its latest value and a socket dropped
+   * and opened again at once may never show [state] other than [SocketState.Current].
+   */
+  val openings: StateFlow<Long>
+
   /** Others writing in the group's chats, or no longer, as it comes; never kept. */
   val typing: SharedFlow<Typing>
 
   /**
    * Asks the group for a page of a chat's lines before [beforeSeq] (the latest with 0) when the
    * socket is open; the page comes into the database. False when it could not be asked, to ask
-   * again once it is open.
+   * again as [openings] rises.
    */
   fun requestPage(threadId: String, beforeSeq: Long): Boolean
 
