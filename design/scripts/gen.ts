@@ -768,7 +768,7 @@ const outputs = {
   [`${KOTLIN_DIR}/FaceDrawings.kt`]: kotlinFile(kotlinDrawings()),
   ...kotlinDrawingResources("apps/android/design/src/main/res/raw", HEADER),
   "packages/prototype/src/lib/drawings.ts": webDrawings(HEADER),
-  "packages/prototype/src/lib/holiday-names.ts": webHolidays(HEADER),
+  "design/src/holidays.ts": webHolidays(HEADER),
   "packages/prototype/src/lib/notices.ts": webNotices(HEADER),
   ...sharedOutputs,
   [`${SWIFT_DIR}/Chat.swift`]: swiftFile(

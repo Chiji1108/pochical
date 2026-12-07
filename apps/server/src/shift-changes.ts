@@ -1,16 +1,19 @@
-import { dayRules } from "@pochical/design/days";
+import { fromJsonString } from "@bufbuild/protobuf";
 import { SHIFT_CHANGE_SETTLE_MINUTES } from "@pochical/design/limits";
+import { shownShiftOn } from "@pochical/design/orders";
+import type { DayOrder } from "@pochical/design/orders";
 import { and, eq, max } from "drizzle-orm";
 import type { DrizzleSqliteDODatabase } from "drizzle-orm/durable-sqlite";
 
 import type { KeptShiftDay } from "./chat-content";
-import { DayField } from "./gen/pochical/v1/sync_pb";
+import { DayField, RepeatOrdersSchema } from "./gen/pochical/v1/sync_pb";
 import type { Change } from "./gen/pochical/v1/sync_pb";
 import { chatHead, chatLineChanges, GROUP_THREAD } from "./group-chat";
 import {
   chatLines,
   memberDays,
   memberPatterns,
+  memberRepeatOrders,
   shiftChangeBefore,
 } from "./group-do-schema";
 
@@ -33,12 +36,12 @@ const dayInJapan = new Intl.DateTimeFormat("en-CA", {
 
 const ofMember = (userId: string) => eq(shiftChangeBefore.userId, userId);
 
-/** The member's projected pattern of a day, as member_days keeps it. */
-const projectedPattern = (
+/** The member's own pattern of a day, as member_days keeps it. */
+const ownPattern = (
   db: DrizzleSqliteDODatabase,
   userId: string,
   date: string
-): string | null =>
+): string | undefined =>
   db
     .select({ value: memberDays.value })
     .from(memberDays)
@@ -49,29 +52,47 @@ const projectedPattern = (
         eq(memberDays.field, DayField.PATTERN)
       )
     )
-    .get()?.value ?? null;
+    .get()?.value ?? undefined;
+
+/** The member's repeating orders, as the group keeps them. */
+const ordersOf = (db: DrizzleSqliteDODatabase, userId: string): DayOrder[] => {
+  const data = db
+    .select({ data: memberRepeatOrders.data })
+    .from(memberRepeatOrders)
+    .where(eq(memberRepeatOrders.userId, userId))
+    .get()?.data;
+  return data === undefined
+    ? []
+    : fromJsonString(RepeatOrdersSchema, data).orders;
+};
 
 /**
- * One of the member's patterns as a line keeps it, pochical.v1.Pattern's
- * JSON as it is now; none for a day with no shift, not entered, or of a
+ * The pattern a member's day shows, its own else its orders', as a line
+ * keeps it: its id and pochical.v1.Pattern's JSON as it is now; none for a
+ * day with no shift, cleared or not entered with no order, or of a
  * pattern deleted.
  */
-const patternNow = (
+const shownPattern = (
   db: DrizzleSqliteDODatabase,
   userId: string,
-  id: string | null
+  date: string
 ): { id: string; data: string } | undefined => {
-  if (id === null || id === dayRules.noShift) {
-    return undefined;
-  }
-  const data = db
-    .select({ data: memberPatterns.data })
-    .from(memberPatterns)
-    .where(
-      and(eq(memberPatterns.userId, userId), eq(memberPatterns.patternId, id))
-    )
-    .get()?.data;
-  return data === null || data === undefined ? undefined : { data, id };
+  const dataOf = (id: string) =>
+    db
+      .select({ data: memberPatterns.data })
+      .from(memberPatterns)
+      .where(
+        and(eq(memberPatterns.userId, userId), eq(memberPatterns.patternId, id))
+      )
+      .get()?.data ?? undefined;
+  const id = shownShiftOn(
+    ownPattern(db, userId, date),
+    ordersOf(db, userId),
+    (pattern) => dataOf(pattern) !== undefined,
+    date
+  );
+  const data = id === undefined ? undefined : dataOf(id);
+  return id === undefined || data === undefined ? undefined : { data, id };
 };
 
 /**
@@ -86,7 +107,7 @@ export const keepBefore = (
   date: string,
   now: Date
 ): void => {
-  const pattern = patternNow(db, userId, projectedPattern(db, userId, date));
+  const pattern = shownPattern(db, userId, date);
   db.insert(shiftChangeBefore)
     .values({
       date,
@@ -126,7 +147,7 @@ export const writeShiftsLine = (
       if (date < today) {
         return [];
       }
-      const after = patternNow(db, userId, projectedPattern(db, userId, date));
+      const after = shownPattern(db, userId, date);
       return pattern === (after?.id ?? null)
         ? []
         : [{ after: after?.data ?? null, before: patternData, date }];

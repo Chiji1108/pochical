@@ -107,7 +107,29 @@ const entering = async () => {
     await push(group.makerId);
     await membersTold(group.groupId);
   };
-  return { ...group, enter, finish, forget };
+  /** The maker's repeating order, a sequence from `start`, pushed. */
+  const repeat = async (sequence: string[], start: string) => {
+    ms += 1;
+    const opId = `o${ms}`;
+    sendFrame(phone.socket, {
+      case: "repeatOrdersEdits",
+      value: {
+        edits: [
+          {
+            opId,
+            orders: {
+              hlc: clock(ms),
+              orders: [{ holidayCountry: "JP", sequence, start }],
+            },
+          },
+        ],
+      },
+    });
+    await untilAcked(phone.frames, opId);
+    await push(group.makerId);
+    await membersTold(group.groupId);
+  };
+  return { ...group, enter, finish, forget, repeat };
 };
 
 /** The group's lines of shifts changed, as the guest catches up on them. */
@@ -259,6 +281,24 @@ describe("a member's shifts changed", () => {
     const lines = await shiftLines(groupId, guest);
     expect(lines.map(daysOf).at(-1)).toStrictEqual([
       { after: "日勤", before: "夜勤", date: "2099-01-20" },
+    ]);
+  });
+
+  it("compare the shift a day shows, its order's where it has none of its own", async () => {
+    const { groupId, guest, enter, finish, repeat } = await entering();
+    await repeat(["day"], "2099-01-01");
+    // The order's days themselves are not said.
+    await expect(shiftLines(groupId, guest)).resolves.toHaveLength(0);
+    await enter([["2099-01-20", "night"]]);
+    await finish("2099-01-01");
+    // Given back to the order.
+    await enter([["2099-01-20", undefined]]);
+    await finish("2099-01-01");
+
+    const lines = await shiftLines(groupId, guest);
+    expect(lines.map(daysOf)).toStrictEqual([
+      [{ after: "夜勤", before: "日勤", date: "2099-01-20" }],
+      [{ after: "日勤", before: "夜勤", date: "2099-01-20" }],
     ]);
   });
 
