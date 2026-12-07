@@ -11,9 +11,9 @@ export type MarkIconPath = { d: string; opacity?: number };
 const PACKAGE = import.meta.resolve("@phosphor-icons/react");
 
 function pathOf(node: unknown, where: string): MarkIconPath {
-  if (
-    !(isValidElement<Record<string, unknown>>(node) && node.type === "path")
-  ) {
+  if (!(
+    isValidElement<Record<string, unknown>>(node) && node.type === "path"
+  )) {
     throw new Error(`${where} draws something other than paths`);
   }
   const { d, opacity } = node.props;

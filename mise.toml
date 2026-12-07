@@ -266,4 +266,3 @@ run = "node tools/layout-diff/index.ts --pages demo"
 [tasks."api:try"]
 description = "Try the server's groups and invitations by hand: create [name] [emoji] | join | preview | remake | cleanup [--local]"
 run = "pnpm exec tsx tools/api-try/index.ts"
-
