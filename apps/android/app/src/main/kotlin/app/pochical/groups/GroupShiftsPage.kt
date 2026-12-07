@@ -435,11 +435,12 @@ private fun MonthHeading(month: YearMonth, thisMonth: YearMonth, layout: ShiftsL
     Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = if (layout == ShiftsLayout.Weeks) 12.dp else 36.dp, bottom = if (layout == ShiftsLayout.Weeks) 6.dp else 12.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-      Text(name, Modifier.semantics { heading() }, style = PochicalTextStyles.headline.copy(fontSize = PochicalTextStyles.headline.fontSize * 1.18f), fontWeight = FontWeight.Bold)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+      Text(name, Modifier.alignByBaseline().semantics { heading() }, style = PochicalTextStyles.headline.copy(fontSize = PochicalTextStyles.headline.fontSize * 1.18f), fontWeight = FontWeight.Bold)
       if (together != null && together.days.isEmpty()) {
         Text(
           stringResource(if (together.unsure) R.string.together_unsure else R.string.together_none),
+          Modifier.alignByBaseline(),
           style = PochicalTextStyles.subheadline,
           color = colors.textTertiary,
         )

@@ -176,6 +176,37 @@ export const shiftChangeBefore = sqliteTable(
   (table) => [primaryKey({ columns: [table.userId, table.date] })]
 );
 
+// Each member's patterns as they were before the first push since their
+// last line of shifts changed that changed them, as pochical.v1.Pattern's
+// JSON (none for one made since), so a day kept later in the same
+// entering names its shift as it was when they began (spec/chat.md,
+// Shifts changed); kept and let go with their days, the latest push's
+// time with them.
+export const shiftChangeBeforePatterns = sqliteTable(
+  "shift_change_before_patterns",
+  {
+    data: text(),
+    patternId: text("pattern_id").notNull(),
+    pushedAt: integer("pushed_at", { mode: "timestamp_ms" }).notNull(),
+    userId: text("user_id").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.patternId] })]
+);
+
+// Each member's repeating orders as they were before the first push since
+// their last line of shifts changed that changed them, as
+// pochical.v1.RepeatOrders' JSON (none for no orders), so a day kept
+// later in the same entering is worked out as it showed when they began;
+// kept and let go with their days, the latest push's time with them.
+export const shiftChangeBeforeOrders = sqliteTable(
+  "shift_change_before_orders",
+  {
+    data: text(),
+    pushedAt: integer("pushed_at", { mode: "timestamp_ms" }).notNull(),
+    userId: text("user_id").primaryKey(),
+  }
+);
+
 // The lines of the group's chats (spec/sync-protocol.md, Chat): each at
 // its place in its chat (seq, from 1) and at the cursor it got when it was
 // written (created_cursor) and last changed (cursor). A line taken back

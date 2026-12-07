@@ -76,13 +76,15 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
   }
 
   /**
-   * Says the person finished entering their days on [today] (spec/chat.md, Shifts changed): kept in
-   * the outbox after the day edits before it, so the user's socket sends it after them, and their
-   * groups compare their days then. Not a value of theirs: nothing shows it, and it is sent once.
+   * Says the person finished entering their days, on today by the edits' clock (spec/chat.md,
+   * Shifts changed): kept in the outbox after the day edits before it, so the user's socket sends it
+   * after them, and their groups compare their days then. Not a value of theirs: nothing shows it,
+   * and it is sent once.
    */
-  suspend fun finishEntering(today: LocalDate) = database.write { finish(today) }
+  suspend fun finishEntering() = database.write { finish() }
 
-  private suspend fun SyncDao.finish(today: LocalDate) {
+  private suspend fun SyncDao.finish() {
+    val today = Instant.ofEpochMilli(now()).atZone(ZoneId.systemDefault()).toLocalDate()
     val opId = newId()
     insert(OutboxEdit(opId = opId, key = "$ENTRY_FINISHED/$opId", change = change { entryFinished = entryFinished { this.today = today.toString() } }.toByteArray(), clearFrom = null))
   }
@@ -270,7 +272,7 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
       }
     }, clearFrom)
     // Saved whole, so entering ends with it (spec/chat.md, Shifts changed).
-    finish(Instant.ofEpochMilli(now()).atZone(ZoneId.systemDefault()).toLocalDate())
+    finish()
   }
 
   /** Keeps [pattern] under [id], or deletes it with null, kept as a tombstone. */

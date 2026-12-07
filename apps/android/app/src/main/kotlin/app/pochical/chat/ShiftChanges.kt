@@ -74,7 +74,6 @@ import app.pochical.kit.LineContent
 import app.pochical.kit.folds
 import app.pochical.kit.PhotoShelf
 import app.pochical.kit.ShiftChangesPaging
-import app.pochical.kit.SocketState
 import app.pochical.kit.ShiftChangeSaid
 import app.pochical.kit.shiftChangeSaid
 import app.pochical.kit.weekday
@@ -159,9 +158,9 @@ private fun ChangedDay(day: ShiftChangeDay, look: app.pochical.kit.Look, unenter
   val date = runCatching { LocalDate.parse(day.date) }.getOrNull() ?: return
   val tone = dayTone(date)
   Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-    Row(Modifier.widthIn(min = 56.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-      Text(date.slashText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = tone, maxLines = 1)
-      Text(weekdayName(date.weekday, english), fontSize = 10.sp, color = tone, maxLines = 1)
+    Row(Modifier.widthIn(min = 56.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+      Text(date.slashText, Modifier.alignByBaseline(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = tone, maxLines = 1)
+      Text(weekdayName(date.weekday, english), Modifier.alignByBaseline(), fontSize = 10.sp, color = tone, maxLines = 1)
     }
     Text("${day.before.name} →", fontSize = 13.sp, color = colors.textTertiary, maxLines = 1)
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -205,7 +204,6 @@ fun ShiftChangesPage(groupId: String, onBack: () -> Unit, onOpen: (seq: Long) ->
   val paging = remember(groupId) { ShiftChangesPaging() }
   var atStart by remember(groupId) { mutableStateOf(false) }
   var endInSight by remember(groupId) { mutableStateOf(false) }
-  val current = socket?.state?.collectAsStateWithLifecycle()?.value == SocketState.Current
   LaunchedEffect(socket) {
     val socket = socket ?: return@LaunchedEffect
     // A page asked for before it was listened to is asked again.
@@ -215,9 +213,13 @@ fun ShiftChangesPage(groupId: String, onBack: () -> Unit, onOpen: (seq: Long) ->
       paging.askOn(socket)
     }
   }
-  LaunchedEffect(socket, current) {
-    paging.dropped()
-    socket?.let { paging.askOn(it) }
+  LaunchedEffect(socket) {
+    val socket = socket ?: return@LaunchedEffect
+    // Each time the socket opens: the page asked may have gone with the socket before it.
+    socket.openings.collect {
+      paging.dropped()
+      paging.askOn(socket)
+    }
   }
   LaunchedEffect(socket, endInSight) {
     paging.inSight = endInSight

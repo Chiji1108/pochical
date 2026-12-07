@@ -94,7 +94,6 @@ import app.pochical.groups.LocalGroupCalls
 import app.pochical.kit.ChatPhotoItem
 import app.pochical.kit.PhotoKey
 import app.pochical.kit.PhotoRun
-import app.pochical.kit.SocketState
 import app.pochical.sharePhoto
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
@@ -348,11 +347,11 @@ fun FollowPhotos(groupId: String, threadId: String, open: OpenPhotos) {
   LaunchedEffect(socket, threadId) {
     socket?.photoPages?.filter { it.threadId == threadId }?.collect { page -> open.change { take(page) } }
   }
-  val current = socket?.state?.collectAsStateWithLifecycle()?.value == SocketState.Current
-  LaunchedEffect(current) { if (current) open.reconnected() }
-  LaunchedEffect(open.changes, socket, current) {
+  // Each time the socket opens: the pages asked may have gone with the socket before it.
+  LaunchedEffect(socket) { socket?.openings?.collect { open.reconnected() } }
+  LaunchedEffect(open.changes, socket) {
     val socket = socket ?: return@LaunchedEffect
-    for (ask in open.run.asks()) if (!current || !socket.requestPhotos(threadId, ask.seq, ask.after)) open.run.unasked(ask)
+    for (ask in open.run.asks()) if (!socket.requestPhotos(threadId, ask.seq, ask.after)) open.run.unasked(ask)
   }
 }
 

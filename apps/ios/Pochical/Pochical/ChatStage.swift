@@ -239,7 +239,10 @@ struct ChatStage: UIViewControllerRepresentable {
   let rows: [LinesRow]
   let row: (String) -> AnyView
   /// Over the lines' top, under the header: the pins, and hanging under
-  /// them the floating day and a notice, which the lines go on under.
+  /// them the floating day and a notice, which the lines go on under. The
+  /// stage keeps the pins `Chat.pinMargin` from the header and the safe
+  /// area's sides, its host only as large as what they draw: touches
+  /// around them go on to the lines under them.
   let top: AnyView
   /// The ↓ to the latest, over the composer's right.
   let latest: AnyView
@@ -295,15 +298,15 @@ struct ChatStage: UIViewControllerRepresentable {
   }
 }
 
-/// The width the SwiftUI over the lines is laid out at: the controller's
-/// within its safe area, where its host lays it out, so it stays clear of
-/// the Dynamic Island on its side, and in place beside the tabs on a wide
+/// The width SwiftUI over the lines is laid out at: its host's within the
+/// host's safe area, where the host lays it out, so it stays clear of the
+/// Dynamic Island on its side, and in place beside the tabs on a wide
 /// screen, whose safe area is on one side only.
 @MainActor @Observable private final class StageWidth {
   var value: CGFloat?
 }
 
-/// SwiftUI over the lines, laid out at the controller's width and from
+/// SwiftUI over the lines, laid out at its host's width and from
 /// its host's top. Its host's preferred size is then its height at that
 /// width: with none given, a hosting controller's preferred size is the
 /// content's ideal size at no width, which does not wrap words. From the
@@ -330,7 +333,8 @@ final class ChatController: UIViewController, UICollectionViewDelegate,
   private lazy var lines = UICollectionView(frame: .zero, collectionViewLayout: layout)
   private var source: ChatLayoutDiffableDataSource<Int, String>?
   private let model = ChatLinesModel()
-  private let width = StageWidth()
+  private let topWidth = StageWidth()
+  private let composerWidth = StageWidth()
   /// The pins, at the top of the lines under the header.
   private let top = UIHostingController(rootView: AnyView(EmptyView()))
   private let latest = UIHostingController(rootView: AnyView(EmptyView()))
@@ -340,8 +344,14 @@ final class ChatController: UIViewController, UICollectionViewDelegate,
   private let room = UILayoutGuide()
   /// The pins' height, as they say it.
   private lazy var topHeight = top.view.heightAnchor.constraint(equalToConstant: 0)
+  /// The pins' room from the header: none without them (fitTop).
+  private lazy var topGap = top.view.topAnchor.constraint(
+    equalTo: view.safeAreaLayoutGuide.topAnchor)
   /// The composer's height, as it says it, changed by its own animation.
   private lazy var composerHeight = composer.view.heightAnchor.constraint(equalToConstant: 0)
+  /// The pins' and the composer's heights have been measured where they
+  /// stand, so the lines' room is known (measureRoom).
+  private var measured = false
   private(set) var settings: ChatStage?
   private var ids: [String] = []
   private var linesLook: LinesLook?
@@ -490,9 +500,13 @@ final class ChatController: UIViewController, UICollectionViewDelegate,
       lines.bottomAnchor.constraint(equalTo: view.bottomAnchor),
       lines.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       lines.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-      top.view.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-      top.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-      top.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+      // The pins' card itself, floating evenly under the header: its host
+      // has no clear room around it to take touches the lines are under.
+      topGap,
+      top.view.leadingAnchor.constraint(
+        equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: CGFloat(Chat.pinMargin)),
+      top.view.trailingAnchor.constraint(
+        equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -CGFloat(Chat.pinMargin)),
       topHeight,
       // On the keyboard, as it comes, goes and follows a finger pulling it
       // down; on the home indicator without it.
@@ -532,13 +546,13 @@ final class ChatController: UIViewController, UICollectionViewDelegate,
   ) {
     super.preferredContentSizeDidChange(forChildContentContainer: container)
     if container === top {
-      topHeight.constant = top.preferredContentSize.height
+      fitTop(top.preferredContentSize.height)
       return
     }
     guard container === composer else { return }
     let height = composer.preferredContentSize.height
     guard height != composerHeight.constant else { return }
-    guard view.window != nil, composerHeight.constant > 0 else {
+    guard view.window != nil, measured else {
       composerHeight.constant = height
       return
     }
@@ -548,6 +562,13 @@ final class ChatController: UIViewController, UICollectionViewDelegate,
       self.composerHeight.constant = height
       self.view.layoutIfNeeded()
     }
+  }
+
+  /// The pins `height` tall, `Chat.pinMargin` under the header, or with
+  /// none, nothing there: the lines' room starts at the header.
+  private func fitTop(_ height: CGFloat) {
+    topHeight.constant = height
+    topGap.constant = height > 0 ? CGFloat(Chat.pinMargin) : 0
   }
 
   /// Around the lines: 16 points from the safe area's sides, less the
@@ -584,26 +605,51 @@ final class ChatController: UIViewController, UICollectionViewDelegate,
 
   override func viewDidLayoutSubviews() {
     super.viewDidLayoutSubviews()
-    let safeWidth = view.safeAreaLayoutGuide.layoutFrame.width
-    if width.value != safeWidth { width.value = safeWidth }
-    // The composer's height is asked of it in the first layout, where it
-    // stands: it tells its own (preferredContentSizeDidChange) only some
-    // frames after, and the lines, drawn meanwhile with no room to be put
-    // in, showed from their oldest through the start of the push (#1201).
-    // Laid out again with it, they are put where the chat opens before
-    // anything is drawn.
-    if composerHeight.constant == 0, safeWidth > 0 {
-      let height = composer.sizeThatFits(in: CGSize(width: safeWidth, height: .infinity)).height
-      if height > 0 {
-        composerHeight.constant = height
-        view.layoutIfNeeded()
-        return
-      }
+    if measureRoom() {
+      view.layoutIfNeeded()
+      return
     }
     fitRoom()
     place()
     layoutMenu()
     makeRoomForMenu()
+  }
+
+  /// Until the lines are put where the chat opens, the pins' and the
+  /// composer's heights are asked of them in each layout, where they
+  /// stand, saying whether either changed: each tells its own
+  /// (preferredContentSizeDidChange) only some frames after. The lines,
+  /// drawn meanwhile with no room to be put in, showed from their oldest
+  /// through the start of the push (#1201), and ここから新着, put at the
+  /// top of a room not yet under the pins, stayed under them as they came
+  /// (#1105): they float, the lines staying where they are. Laid out
+  /// again with both, the lines are put where the chat opens before
+  /// anything is drawn, pins that came with them included (update). The
+  /// composer always draws something, so its height says the two are
+  /// there to be measured; the pins may be none.
+  private func measureRoom() -> Bool {
+    let pinsWidth = fit(topWidth, to: top)
+    let composerSafeWidth = fit(composerWidth, to: composer)
+    guard hold.opening, pinsWidth > 0, composerSafeWidth > 0 else { return false }
+    let composerFit = composer.sizeThatFits(
+      in: CGSize(width: composerSafeWidth, height: .infinity)
+    ).height
+    guard composerFit > 0 else { return false }
+    let pinsFit = top.sizeThatFits(in: CGSize(width: pinsWidth, height: .infinity)).height
+    let changed =
+      !measured || pinsFit != topHeight.constant || composerFit != composerHeight.constant
+    measured = true
+    fitTop(pinsFit)
+    composerHeight.constant = composerFit
+    return changed
+  }
+
+  /// Lays `hosted`'s SwiftUI out at `width`, its host's width within its
+  /// safe area, saying it.
+  private func fit(_ width: StageWidth, to hosted: UIViewController) -> CGFloat {
+    let value = hosted.view.safeAreaLayoutGuide.layoutFrame.width
+    if width.value != value { width.value = value }
+    return value
   }
 
   override func viewWillDisappear(_ animated: Bool) {
@@ -623,11 +669,16 @@ final class ChatController: UIViewController, UICollectionViewDelegate,
     model.environment = environment
     model.row = settings.row
     top.rootView = AnyView(
-      Hosted(width: width, content: settings.top).environment(\.self, environment))
+      Hosted(width: topWidth, content: settings.top).environment(\.self, environment))
     latest.rootView = AnyView(settings.latest.environment(\.self, environment))
     empty.rootView = AnyView(settings.empty.environment(\.self, environment))
     composer.rootView = AnyView(
-      Hosted(width: width, content: settings.composer).environment(\.self, environment))
+      Hosted(width: composerWidth, content: settings.composer).environment(\.self, environment))
+    // Pins coming with the first lines are measured before those are put.
+    if hold.opening {
+      view.setNeedsLayout()
+      view.layoutIfNeeded()
+    }
     replyArrow.tintColor = UIColor(environment.themeColors.textTertiary)
     let alpha: CGFloat = settings.shown ? 1 : 0
     if lines.alpha != alpha {
@@ -662,13 +713,13 @@ final class ChatController: UIViewController, UICollectionViewDelegate,
 
   private var userScrolling: Bool { lines.isDragging || lines.isDecelerating }
 
-  /// Lines are laid out, in a room to show them in: its foot known, the
-  /// composer's height taken (viewDidLayoutSubviews). Put where the chat
+  /// Lines are laid out, in a room to show them in: the pins' and the
+  /// composer's heights taken (viewDidLayoutSubviews). Put where the chat
   /// opens before then, the lines would keep their foot as the composer
   /// takes its room (fitRoom), and ここから新着, put at the top, would go
-  /// up out of sight by the composer's height.
+  /// up out of sight by the composer's height, or stay under the pins.
   private var ready: Bool {
-    !ids.isEmpty && lines.bounds.height > 0 && composerHeight.constant > 0
+    !ids.isEmpty && lines.bounds.height > 0 && measured
   }
 
   /// Puts in `rows`, saying whether any changed.

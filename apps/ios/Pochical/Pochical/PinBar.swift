@@ -6,7 +6,9 @@ import SwiftUI
 /// the latest under the header, as LINE shows its announcement, a tap
 /// going to it; with more than one, ▾ opening all of them under it, each
 /// with who wrote it. A long press offers ピン留めを外す, as a line's long
-/// press opens its menu; no × in sight, as a pin is everyone's.
+/// press opens its menu; no × in sight, as a pin is everyone's. The card
+/// alone, with no room around it: the chat's stage floats it
+/// `Chat.pinMargin` under the header (ChatStage.top).
 struct PinBar: View {
   @Environment(\.themeColors) private var colors
   let pins: [ChatLineRow]
@@ -73,7 +75,6 @@ struct PinBar: View {
       // the glass has grown, the two one piece through the change.
       .clipShape(card)
       .glassEffect(.regular, in: card)
-      .padding([.horizontal, .top], CGFloat(Chat.pinMargin))
     }
   }
 

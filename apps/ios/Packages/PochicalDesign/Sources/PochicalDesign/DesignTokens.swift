@@ -1496,6 +1496,8 @@ public enum Metrics {
   public static let dayProportion: CGFloat = 1.341317365269461
   public static let action: CGFloat = 40
   public static let control: CGFloat = 52
+  public static let qrCode: CGFloat = 200
+  public static let qrCodeShort: CGFloat = 88
   public static let signIn: CGFloat = 50
   public static let touch: CGFloat = 44
   public static let hoverOpacity: Double = 0.12
