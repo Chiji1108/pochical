@@ -51,6 +51,27 @@ import type { SyncSocket } from "../group-client";
 
 const DEFAULT_COUNT = 10;
 
+const USAGE =
+  "pnpm exec tsx tools/chat-try/index.ts <invite code> [count] [--every <ms>] [--rich] [--photos <dir> [--album]] [--face <jpeg>] [--react <emoji> --to <words>]";
+
+const readArgs = () => {
+  try {
+    return parseArgs({
+      allowPositionals: true,
+      options: {
+        album: { default: false, type: "boolean" },
+        every: { default: "0", type: "string" },
+        face: { type: "string" },
+        photos: { type: "string" },
+        react: { type: "string" },
+        rich: { default: false, type: "boolean" },
+        to: { type: "string" },
+      },
+    });
+  } catch (error) {
+    return fail(`${String(error)}\n${USAGE}`);
+  }
+};
 const {
   positionals: [code, countArg],
   values: {
@@ -62,24 +83,11 @@ const {
     rich,
     to: reactTo,
   },
-} = parseArgs({
-  allowPositionals: true,
-  options: {
-    album: { default: false, type: "boolean" },
-    every: { default: "0", type: "string" },
-    face: { type: "string" },
-    photos: { type: "string" },
-    react: { type: "string" },
-    rich: { default: false, type: "boolean" },
-    to: { type: "string" },
-  },
-});
+} = readArgs();
 const every = Number(everyArg);
 const count = countArg === undefined ? DEFAULT_COUNT : Number(countArg);
 if (code === undefined || !Number.isInteger(count) || count < 1) {
-  fail(
-    "pnpm exec tsx tools/chat-try/index.ts <invite code> [count] [--every <ms>] [--rich] [--photos <dir> [--album]] [--face <jpeg>]"
-  );
+  fail(USAGE);
 }
 
 // A long chat's lines, in turn: long words, links, a mention, emoji.

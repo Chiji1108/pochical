@@ -1,4 +1,13 @@
 const units = ["byte", "kilobyte", "megabyte", "gigabyte"] as const;
+const formats = units.map(
+  (unit) =>
+    new Intl.NumberFormat("ja-JP", {
+      maximumFractionDigits: 1,
+      style: "unit",
+      unit,
+      unitDisplay: "narrow",
+    })
+);
 
 /**
  * How many bytes, as Pochical's people read it: in the largest unit it is
@@ -9,10 +18,5 @@ export const sizeOf = (bytes: number): string => {
     units.findLastIndex((_, index) => bytes >= 1000 ** index),
     0
   );
-  return new Intl.NumberFormat("ja-JP", {
-    maximumFractionDigits: 1,
-    style: "unit",
-    unit: units[step],
-    unitDisplay: "narrow",
-  }).format(bytes / 1000 ** step);
+  return formats[step].format(bytes / 1000 ** step);
 };
