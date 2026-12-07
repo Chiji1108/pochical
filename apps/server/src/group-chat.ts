@@ -1915,7 +1915,7 @@ const monthsOf = (days: ShiftChangeDay[]): string[] => [
  * how many more days changed, as digits ("0" for none): [date, before,
  * after, ..., more]. A month and a day are told apart by their length.
  */
-const shiftsArguments = ({ days }: ChatShiftChange): string[] => {
+export const shiftsArguments = ({ days }: ChatShiftChange): string[] => {
   const changed = days.filter(({ before }) => before !== undefined);
   if (changed.length === 0) {
     return monthsOf(days);

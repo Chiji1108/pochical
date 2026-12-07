@@ -24,6 +24,7 @@ import groupEnd from "../../../spec/vectors/group-end.json";
 import hlc from "../../../spec/vectors/hlc.json";
 import orderClears from "../../../spec/vectors/order-clears.json";
 import patterns from "../../../spec/vectors/patterns.json";
+import shiftChanges from "../../../spec/vectors/shift-changes.json";
 import text from "../../../spec/vectors/text.json";
 import unread from "../../../spec/vectors/unread.json";
 import type { LineContent } from "../src/chat-content";
@@ -36,6 +37,7 @@ import {
   ChatContentSchema,
   ChatNotice_Kind,
   ChatEditSchema,
+  ChatShiftChangeSchema,
   DayField,
   PatternSchema,
 } from "../src/gen/pochical/v1/sync_pb";
@@ -45,6 +47,7 @@ import {
   lineKey,
   plainText,
   reactionsOn,
+  shiftsArguments,
   takeChatEdit,
   unreadCount,
 } from "../src/group-chat";
@@ -346,6 +349,19 @@ describe("spec/vectors/chat-photos.json", () => {
       ).resolves.toStrictEqual(expected);
     }
   );
+});
+
+describe("spec/vectors/shift-changes.json", () => {
+  it.each(shiftChanges.said)("$name", ({ days, args }) => {
+    const change = create(ChatShiftChangeSchema, {
+      days: days.map((day) => ({
+        after: "after" in day ? { name: day.after } : undefined,
+        before: "before" in day ? { name: day.before } : undefined,
+        date: day.date,
+      })),
+    });
+    expect(shiftsArguments(change)).toStrictEqual(args);
+  });
 });
 
 describe("spec/vectors/unread.json", () => {

@@ -67,48 +67,52 @@ private func day(_ key: String) -> Day { Day(key)! }
   }
 }
 
-@Test func aLineOfShiftsChangedSaysWhatChangedADayALine() {
+struct ShiftChangeVectors: Decodable, Sendable {
+  struct Said: VectorCase {
+    struct Day: Decodable, Sendable {
+      let date: String
+      let before: String?
+      let after: String?
+    }
+
+    let name: String
+    let days: [Day]
+    let args: [String]
+    let what: String
+    let lines: [String]
+  }
+
+  let said: [Said]
+}
+
+@Test(arguments: try vectors("shift-changes", as: ShiftChangeVectors.self).said)
+func aLineOfShiftsChangedSaysWhatTheVectorsSay(_ vector: ShiftChangeVectors.Said) throws {
+  let days = vector.days.map {
+    ShiftChangeDay(
+      day: day($0.date), before: $0.before.map { LinePattern(name: $0) },
+      after: $0.after.map { LinePattern(name: $0) })
+  }
+  let ofDays = ShiftChangeWords(days)
+  #expect(ofDays.what == vector.what)
+  #expect(ofDays.lines == vector.lines)
+  // As its notification says it, from the server's arguments.
+  let pushed = try #require(ShiftChangeWords(pushed: vector.args))
+  #expect(pushed.what == vector.what)
+  #expect(pushed.lines == vector.lines)
+}
+
+@Test func aLineOfShiftsChangedSaysItsWriterAndHowManyDaysItFilled() {
   let changed = ShiftChangeWords([
     ShiftChangeDay(
-      day: day("2026-09-30"), before: LinePattern(name: "出勤"), after: LinePattern(name: "在宅")),
-    ShiftChangeDay(
-      day: day("2026-09-26"), before: LinePattern(name: "出勤"), after: LinePattern(name: "休み")),
-    ShiftChangeDay(day: day("2026-10-02"), after: LinePattern(name: "出勤")),
+      day: day("2026-09-26"), before: LinePattern(name: "出勤"), after: LinePattern(name: "休み"))
   ])
-  #expect(changed.what == "シフトを変更しました")
-  #expect(changed.lines == ["9月26日(土) 出勤→休み", "9月30日(水) 出勤→在宅", "ほか1日"])
-  #expect(
-    changed.body(by: "ゆうき")
-      == "ゆうきがシフトを変更しました\n9月26日(土) 出勤→休み\n9月30日(水) 出勤→在宅\nほか1日")
-
-  let emptied = ShiftChangeWords([
-    ShiftChangeDay(day: day("2026-09-26"), before: LinePattern(name: "出勤"))
-  ])
-  #expect(emptied.lines == ["9月26日(土) 出勤→未入力"])
-
-  let filled = ShiftChangeWords(
-    ["2026-09-29", "2026-10-01", "2026-09-30"].map {
-      ShiftChangeDay(day: day($0), after: LinePattern(name: "出勤"))
-    })
-  #expect(filled.what == "9月・10月のシフトを入力しました")
-  #expect(filled.lines.isEmpty)
+  #expect(changed.body(by: "ゆうき") == "ゆうきがシフトを変更しました\n9月26日(土) 出勤→休み")
   #expect(
     ShiftChangeParts(
       ["2026-09-29", "2026-10-01"].map {
         ShiftChangeDay(day: day($0), after: LinePattern(name: "出勤"))
       }
     ).rest == 2)
-}
-
-@Test func aLineOfShiftsChangedNamesNoMoreDaysThanItsLines() {
-  let days = (1...6).map {
-    ShiftChangeDay(
-      day: day("2026-10-0\($0)"), before: LinePattern(name: "出勤"), after: LinePattern(name: "休み"))
-  }
-  let parts = ShiftChangeParts(days)
-  #expect(parts.named.count == shiftChangeLines)
-  #expect(parts.rest == 6 - shiftChangeLines)
-  #expect(ShiftChangeWords(days).lines.last == "ほか\(6 - shiftChangeLines)日")
 }
 
 @Test func aNotificationOfShiftsChangedIsWordedFromTheServersArguments() {

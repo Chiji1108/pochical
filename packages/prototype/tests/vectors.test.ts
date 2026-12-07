@@ -33,6 +33,7 @@ import reconnect from "../../../spec/vectors/reconnect.json";
 import reminders from "../../../spec/vectors/reminders.json";
 import repeat from "../../../spec/vectors/repeat.json";
 import review from "../../../spec/vectors/review.json";
+import shiftChanges from "../../../spec/vectors/shift-changes.json";
 import stylePreview from "../../../spec/vectors/style-preview.json";
 import text from "../../../spec/vectors/text.json";
 import thumbHashes from "../../../spec/vectors/thumbhash.json";
@@ -166,6 +167,7 @@ import {
   reminderName,
 } from "../src/lib/design-reminders";
 import type { Reminder } from "../src/lib/design-reminders";
+import { shiftChangeLines } from "../src/lib/design-shift-notice";
 import {
   columnHours,
   widgetEntry,
@@ -969,6 +971,22 @@ describe("spec/vectors/own-days.json", () => {
       expect(plain(giveDaysToOrder(own as OwnDays, dayOf(start)))).toEqual(
         expected
       );
+    });
+  }
+});
+
+describe("spec/vectors/shift-changes.json", () => {
+  for (const { name, days, what, lines } of shiftChanges.said) {
+    test(name, () => {
+      expect(
+        shiftChangeLines(
+          days.map((day) => ({
+            after: "after" in day ? day.after : undefined,
+            before: "before" in day ? day.before : undefined,
+            date: new Date(`${day.date}T00:00`),
+          }))
+        )
+      ).toEqual({ lines, what });
     });
   }
 });

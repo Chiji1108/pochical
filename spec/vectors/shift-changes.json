@@ -1,0 +1,70 @@
+{
+  "about": "A member's line of shifts changed (spec/chat.md, Shifts changed), the same on the server and every app. `days` are the line's days as the group writes them, in date order, each its date and its shift's name before and after, none where the day had no shift. `args` are what the server's notification says of it after its writer (CHAT_GROUP_SHIFTS, spec/sync-protocol.md, Push): with no day that had a shift before, the months filled, \"YYYY-MM\" each, in order; else the first SHIFT_CHANGE_LINES days that had one, each its date and its shift's name before and after (\"\" for a day emptied), then how many more days the line has. `what` and `lines` are what the apps say of it, from its days and from those arguments alike: シフトを変更しました, or {months}のシフトを入力しました when no day had a shift before; and a line for each day named, 未入力 for a day emptied, then ほか{n}日 for the rest, none for days only filled.",
+  "said": [
+    {
+      "name": "days only filled say their months",
+      "days": [
+        { "date": "2026-09-30", "after": "休み" },
+        { "date": "2026-10-01", "after": "出勤" },
+        { "date": "2026-10-02", "after": "出勤" }
+      ],
+      "args": ["2026-09", "2026-10"],
+      "what": "9月・10月のシフトを入力しました",
+      "lines": []
+    },
+    {
+      "name": "changed days are a line each",
+      "days": [
+        { "date": "2026-09-26", "before": "出勤", "after": "休み" },
+        { "date": "2026-09-30", "before": "出勤", "after": "在宅" }
+      ],
+      "args": ["2026-09-26", "出勤", "休み", "2026-09-30", "出勤", "在宅", "0"],
+      "what": "シフトを変更しました",
+      "lines": ["9月26日(土) 出勤→休み", "9月30日(水) 出勤→在宅"]
+    },
+    {
+      "name": "a day emptied says 未入力, and days filled beside changes are counted",
+      "days": [
+        { "date": "2026-09-26", "before": "出勤" },
+        { "date": "2026-10-01", "after": "休み" }
+      ],
+      "args": ["2026-09-26", "出勤", "", "1"],
+      "what": "シフトを変更しました",
+      "lines": ["9月26日(土) 出勤→未入力", "ほか1日"]
+    },
+    {
+      "name": "past the days it names, the rest are counted",
+      "days": [
+        { "date": "2026-09-01", "before": "出勤", "after": "休み" },
+        { "date": "2026-09-02", "before": "出勤", "after": "休み" },
+        { "date": "2026-09-03", "before": "出勤", "after": "休み" },
+        { "date": "2026-09-04", "before": "出勤", "after": "休み" },
+        { "date": "2026-09-05", "before": "出勤", "after": "休み" },
+        { "date": "2026-09-06", "before": "出勤", "after": "休み" }
+      ],
+      "args": [
+        "2026-09-01",
+        "出勤",
+        "休み",
+        "2026-09-02",
+        "出勤",
+        "休み",
+        "2026-09-03",
+        "出勤",
+        "休み",
+        "2026-09-04",
+        "出勤",
+        "休み",
+        "2"
+      ],
+      "what": "シフトを変更しました",
+      "lines": [
+        "9月1日(火) 出勤→休み",
+        "9月2日(水) 出勤→休み",
+        "9月3日(木) 出勤→休み",
+        "9月4日(金) 出勤→休み",
+        "ほか2日"
+      ]
+    }
+  ]
+}
