@@ -110,6 +110,17 @@ type Sending =
 // Each send by its op_id: what it was, to name it if refused.
 const sent = new Map<string, string>();
 
+// What a line says, as the group takes it.
+const contentOf = (line: Sending) => {
+  if ("text" in line) {
+    return { case: "words" as const, value: { text: line.text } };
+  }
+  if ("sticker" in line) {
+    return { case: "sticker" as const, value: line.sticker };
+  }
+  return { case: "photos" as const, value: { photos: line.photos } };
+};
+
 const send = (socket: SyncSocket, lines: Sending[]): void => {
   const edits = lines.map((line) => {
     const opId = crypto.randomUUID();
@@ -123,17 +134,7 @@ const send = (socket: SyncSocket, lines: Sending[]): void => {
         kind: {
           case: "send" as const,
           value: {
-            content: {
-              kind:
-                "text" in line
-                  ? { case: "words" as const, value: { text: line.text } }
-                  : "sticker" in line
-                    ? { case: "sticker" as const, value: line.sticker }
-                    : {
-                        case: "photos" as const,
-                        value: { photos: line.photos },
-                      },
-            },
+            content: { kind: contentOf(line) },
             threadId: GROUP_THREAD,
           },
         },
@@ -190,7 +191,7 @@ const stickerSize = (bytes: Uint8Array): { height: number; width: number } => {
   }
   if (text(0, 4) === "RIFF" && text(8, 8) === "WEBPVP8X") {
     const uint24 = (at: number) =>
-      view.getUint16(at, true) + (view.getUint8(at + 2) << 16);
+      view.getUint16(at, true) + view.getUint8(at + 2) * 0x1_00_00;
     return { height: uint24(27) + 1, width: uint24(24) + 1 };
   }
   return fail("--sticker: not a GIF or an extended WebP");
@@ -325,36 +326,31 @@ const photoLines: Sending[] = album
       },
     ]
   : uploaded.map(({ file, photo }) => ({ files: [file], photos: [photo] }));
-const stickerLines: Sending[] =
-  stickerFile === undefined
-    ? []
-    : await (async () => {
-        const file = await readJpeg(stickerFile);
-        const size = stickerSize(file.bytes);
-        if (
-          Math.max(size.height, size.width) > chatRules.stickerMaxEdge ||
-          file.bytes.length > chatRules.stickerMaxBytes
-        ) {
-          fail(
-            `${stickerFile}: ${size.width}×${size.height}, ${file.bytes.length} bytes, past chatRules.stickerMaxEdge (${chatRules.stickerMaxEdge}px) or stickerMaxBytes (${chatRules.stickerMaxBytes})`
-          );
-        }
-        const sticker = {
-          id: await upload(devServer, file, groupId, token),
-          ...size,
-        };
-        return [{ files: [stickerFile], sticker }];
-      })();
-const sendings: Sending[] =
-  stickerFile !== undefined
-    ? stickerLines
-    : photoDir === undefined
-      ? Array.from({ length: count }, (_, index) => ({
-          text: rich
-            ? (lines[index % lines.length] ?? "")
-            : `テスト ${index + 1}`,
-        }))
-      : photoLines;
+// The sticker's line, its file uploaded first.
+const stickerLine = async (stickerPath: string): Promise<Sending[]> => {
+  const file = await readJpeg(stickerPath);
+  const size = stickerSize(file.bytes);
+  if (
+    Math.max(size.height, size.width) > chatRules.stickerMaxEdge ||
+    file.bytes.length > chatRules.stickerMaxBytes
+  ) {
+    fail(
+      `${stickerPath}: ${size.width}×${size.height}, ${file.bytes.length} bytes, past chatRules.stickerMaxEdge (${chatRules.stickerMaxEdge}px) or stickerMaxBytes (${chatRules.stickerMaxBytes})`
+    );
+  }
+  const id = await upload(devServer, file, groupId, token);
+  return [{ files: [stickerPath], sticker: { id, ...size } }];
+};
+const written: Sending[] =
+  photoDir === undefined
+    ? Array.from({ length: count }, (_, index) => ({
+        text: rich
+          ? (lines[index % lines.length] ?? "")
+          : `テスト ${index + 1}`,
+      }))
+    : photoLines;
+const sendings =
+  stickerFile === undefined ? written : await stickerLine(stickerFile);
 if (every > 0) {
   for (const sending of sendings) {
     send(socket, [sending]);
