@@ -18,7 +18,7 @@ struct InvitePage: View {
   @State private var confirmingRemake = false
   @State private var remakeFailed = false
   @State private var copied = false
-  /// Whether the QR code was saved to Photos, for a moment.
+  /// What a save or a copy did, said for a moment.
   @State private var notice = Notice()
   /// Saves and copies done, each felt as it is (spec/haptics.md).
   @State private var done = 0
@@ -152,7 +152,6 @@ struct InvitePage: View {
     done += 1
     notice.say(words)
   }
-
 
   private func load(remaking: Bool = false) async {
     failed = false

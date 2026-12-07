@@ -285,7 +285,6 @@ struct RootView: View {
     invite = nil
     navigator.show([], over: .groups)
   }
-
 }
 
 /// A day a link asks to open (`openedDay(of:)`): a widget's, or a device

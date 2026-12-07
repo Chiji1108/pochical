@@ -640,7 +640,6 @@ final class PhotoViewerController: UIViewController, UIPageViewControllerDataSou
     }
   }
 
-
   // MARK: Pulled down, with motion reduced
 
   func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {

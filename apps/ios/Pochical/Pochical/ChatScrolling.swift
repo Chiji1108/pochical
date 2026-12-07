@@ -87,7 +87,7 @@ struct UnderPins: View {
   let scroll: ChatScroll
   /// Observed here, in the host of the chat's pins (ChatStage): the
   /// chat's own state reaches that host only as a new root, which takes
-  /// no animation with it.
+  /// no animation with it, while the notice's own change does.
   let notice: Notice
 
   var body: some View {
@@ -98,7 +98,6 @@ struct UnderPins: View {
           .comesAsNotice()
       }
     }
-    .animation(.default, value: notice.words)
   }
 }
 

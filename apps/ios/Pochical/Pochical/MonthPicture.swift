@@ -218,7 +218,6 @@ struct MonthPicturePage: View {
     done += 1
     notice.say(words)
   }
-
 }
 
 /// What the picture is made again for.
