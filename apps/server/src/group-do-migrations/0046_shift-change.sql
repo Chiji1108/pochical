@@ -1,6 +1,7 @@
 CREATE TABLE `shift_change_before` (
 	`date` text NOT NULL,
 	`pattern` text,
+	`pattern_data` text,
 	`pushed_at` integer NOT NULL,
 	`user_id` text NOT NULL,
 	PRIMARY KEY(`user_id`, `date`)

@@ -148,13 +148,7 @@ class SyncedDays(
   }
 
   override suspend fun changeJob(ids: List<String>, sequence: List<String>, start: LocalDate, anchor: LocalDate): Boolean = inTurn {
-    // Saved, its days given back to the new job's order: entering finished there.
-    edits.changeJob(readyCopies(ids), sequence, start, anchor, holidayCountry()).also { changed ->
-      if (changed) {
-        unfinished = true
-        finish()
-      }
-    }
+    edits.changeJob(readyCopies(ids), sequence, start, anchor, holidayCountry())
   }
 
   /** What [work] gives once every write before it is done, in the writes' turn. */

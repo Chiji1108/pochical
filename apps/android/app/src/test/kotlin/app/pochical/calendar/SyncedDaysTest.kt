@@ -58,12 +58,15 @@ class SyncedDaysTest {
       test.database.useReaderConnection { connection ->
         connection.usePrepared("SELECT COUNT(*) FROM outbox WHERE `key` LIKE 'entryFinished/%'") { it.step(); it.getLong(0) }
       }
+    // Its orders, set up before, finished entering as they were saved.
+    days.shownOnceWritten(day, day)
+    val before = finishes()
     days.finishEntering()
     days.enter(day, "night")
     days.finishEntering()
     days.finishEntering()
     days.shownOnceWritten(day, day)
-    assertEquals(1L, finishes())
+    assertEquals(before + 1, finishes())
   }
 
   @Test

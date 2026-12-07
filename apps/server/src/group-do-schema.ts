@@ -166,7 +166,10 @@ export const shiftChangeBefore = sqliteTable(
   "shift_change_before",
   {
     date: text().notNull(),
+    // The day's pattern id then, and the pattern as it was, pochical.v1.
+    // Pattern's JSON: none for a day with no shift or of a pattern gone.
     pattern: text(),
+    patternData: text("pattern_data"),
     pushedAt: integer("pushed_at", { mode: "timestamp_ms" }).notNull(),
     userId: text("user_id").notNull(),
   },

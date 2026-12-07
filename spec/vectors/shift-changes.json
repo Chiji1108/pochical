@@ -1,12 +1,21 @@
 {
-  "about": "A member's line of shifts changed (spec/chat.md, Shifts changed), the same on the server and every app. `days` are the line's days as the group writes them, in date order, each its date and its shift's name before and after, none where the day had no shift. `args` are what the server's notification says of it after its writer (CHAT_GROUP_SHIFTS, spec/sync-protocol.md, Push): with no day that had a shift before, the months filled, \"YYYY-MM\" each, in order; else the first SHIFT_CHANGE_LINES days that had one, each its date and its shift's name before and after (\"\" for a day emptied), then how many more days the line has. `what` and `lines` are what the apps say of it, from its days and from those arguments alike: シフトを変更しました, or {months}のシフトを入力しました when no day had a shift before; and a line for each day named, 未入力 for a day emptied, then ほか{n}日 for the rest, none for days only filled.",
+  "about": "A member's line of shifts changed (spec/chat.md, Shifts changed), the same on the server and every app. `days` are the line's days as the group writes them, in date order, each its date and its shift's name before and after, none where the day had no shift. `args` are what the server's notification says of it after its writer (CHAT_GROUP_SHIFTS, spec/sync-protocol.md, Push): with no day that had a shift before, the months filled, \"YYYY-MM\" each, in order; else the first SHIFT_CHANGE_LINES days that had one, each its date and its shift's name before and after (\"\" for a day emptied), then how many more days the line has. `what` and `lines` are what the apps say of it, from its days and from those arguments alike: シフトを変更しました, or {months}のシフトを入力しました when no day had a shift before; and a line for each day named, 未入力 for a day emptied, then ほか{n}日 for the rest, none for days only filled. dayChanged: what a day's sheet in the shift table says of a member's day (spec/chat.md, Shifts changed: A day's sheet), from 全体チャット's `lines` of shifts changed the device holds, in any order, each its `seq`, its writer, when it was written (`sentAtMs`) and its days: for each of its `cases`, the latest by seq of the member's lines that names the day, when it was written and the day's shift before (none for a day filled); null when none of theirs names it.",
   "said": [
     {
       "name": "days only filled say their months",
       "days": [
-        { "date": "2026-09-30", "after": "休み" },
-        { "date": "2026-10-01", "after": "出勤" },
-        { "date": "2026-10-02", "after": "出勤" }
+        {
+          "date": "2026-09-30",
+          "after": "休み"
+        },
+        {
+          "date": "2026-10-01",
+          "after": "出勤"
+        },
+        {
+          "date": "2026-10-02",
+          "after": "出勤"
+        }
       ],
       "args": ["2026-09", "2026-10"],
       "what": "9月・10月のシフトを入力しました",
@@ -15,8 +24,16 @@
     {
       "name": "changed days are a line each",
       "days": [
-        { "date": "2026-09-26", "before": "出勤", "after": "休み" },
-        { "date": "2026-09-30", "before": "出勤", "after": "在宅" }
+        {
+          "date": "2026-09-26",
+          "before": "出勤",
+          "after": "休み"
+        },
+        {
+          "date": "2026-09-30",
+          "before": "出勤",
+          "after": "在宅"
+        }
       ],
       "args": ["2026-09-26", "出勤", "休み", "2026-09-30", "出勤", "在宅", "0"],
       "what": "シフトを変更しました",
@@ -25,8 +42,14 @@
     {
       "name": "a day emptied says 未入力, and days filled beside changes are counted",
       "days": [
-        { "date": "2026-09-26", "before": "出勤" },
-        { "date": "2026-10-01", "after": "休み" }
+        {
+          "date": "2026-09-26",
+          "before": "出勤"
+        },
+        {
+          "date": "2026-10-01",
+          "after": "休み"
+        }
       ],
       "args": ["2026-09-26", "出勤", "", "1"],
       "what": "シフトを変更しました",
@@ -35,12 +58,36 @@
     {
       "name": "past the days it names, the rest are counted",
       "days": [
-        { "date": "2026-09-01", "before": "出勤", "after": "休み" },
-        { "date": "2026-09-02", "before": "出勤", "after": "休み" },
-        { "date": "2026-09-03", "before": "出勤", "after": "休み" },
-        { "date": "2026-09-04", "before": "出勤", "after": "休み" },
-        { "date": "2026-09-05", "before": "出勤", "after": "休み" },
-        { "date": "2026-09-06", "before": "出勤", "after": "休み" }
+        {
+          "date": "2026-09-01",
+          "before": "出勤",
+          "after": "休み"
+        },
+        {
+          "date": "2026-09-02",
+          "before": "出勤",
+          "after": "休み"
+        },
+        {
+          "date": "2026-09-03",
+          "before": "出勤",
+          "after": "休み"
+        },
+        {
+          "date": "2026-09-04",
+          "before": "出勤",
+          "after": "休み"
+        },
+        {
+          "date": "2026-09-05",
+          "before": "出勤",
+          "after": "休み"
+        },
+        {
+          "date": "2026-09-06",
+          "before": "出勤",
+          "after": "休み"
+        }
       ],
       "args": [
         "2026-09-01",
@@ -66,5 +113,83 @@
         "ほか2日"
       ]
     }
-  ]
+  ],
+  "dayChanged": {
+    "lines": [
+      {
+        "seq": 1,
+        "author": "u2",
+        "sentAtMs": 1000,
+        "days": [
+          {
+            "date": "2026-09-26",
+            "before": "出勤",
+            "after": "休み"
+          }
+        ]
+      },
+      {
+        "seq": 3,
+        "author": "u2",
+        "sentAtMs": 3000,
+        "days": [
+          {
+            "date": "2026-09-26",
+            "after": "夜勤"
+          },
+          {
+            "date": "2026-09-27",
+            "before": "休み",
+            "after": "出勤"
+          }
+        ]
+      },
+      {
+        "seq": 2,
+        "author": "u3",
+        "sentAtMs": 2000,
+        "days": [
+          {
+            "date": "2026-09-28",
+            "before": "出勤",
+            "after": "休み"
+          }
+        ]
+      }
+    ],
+    "cases": [
+      {
+        "name": "the member's latest line naming the day, a day filled having no shift before",
+        "member": "u2",
+        "date": "2026-09-26",
+        "expected": {
+          "sentAtMs": 3000
+        }
+      },
+      {
+        "name": "a day changed says its shift before",
+        "member": "u2",
+        "date": "2026-09-27",
+        "expected": {
+          "sentAtMs": 3000,
+          "before": "休み"
+        }
+      },
+      {
+        "name": "another member's line is not theirs",
+        "member": "u2",
+        "date": "2026-09-28",
+        "expected": null
+      },
+      {
+        "name": "a member's own line, though another's is later",
+        "member": "u3",
+        "date": "2026-09-28",
+        "expected": {
+          "sentAtMs": 2000,
+          "before": "出勤"
+        }
+      }
+    ]
+  }
 }

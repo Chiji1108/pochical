@@ -1,6 +1,8 @@
 package app.pochical.kit
 
 import app.pochical.design.SHIFT_CHANGE_LINES
+import app.pochical.v1.chatContent
+import app.pochical.v1.chatLine
 import app.pochical.v1.chatShiftChange
 import app.pochical.v1.pattern
 import app.pochical.v1.shiftChangeDay
@@ -14,12 +16,20 @@ import org.junit.Test
  */
 class ShiftChangeVectorsTest {
   @Serializable
-  data class ShiftChangeVectors(val said: List<Said>) {
+  data class ShiftChangeVectors(val said: List<Said>, val dayChanged: DayChangedCases) {
     @Serializable data class Day(val date: String, val before: String? = null, val after: String? = null)
 
     @Serializable
     data class Said(override val name: String, val days: List<Day>, val args: List<String>, val what: String, val lines: List<String>) :
       VectorCase
+
+    @Serializable data class Line(val seq: Long, val author: String, val sentAtMs: Long, val days: List<Day>)
+
+    @Serializable data class Changed(val sentAtMs: Long, val before: String? = null)
+
+    @Serializable data class DayChangedCase(override val name: String, val member: String, val date: String, val expected: Changed?) : VectorCase
+
+    @Serializable data class DayChangedCases(val lines: List<Line>, val cases: List<DayChangedCase>)
   }
 
   private val vectors = vectors<ShiftChangeVectors>("shift-changes")
@@ -41,24 +51,40 @@ class ShiftChangeVectorsTest {
     return listOf(what) + lines.zip(named) { line, date -> "$date ${line.substringAfter(' ')}" } + lines.drop(named.size)
   }
 
+  private fun change(days: List<ShiftChangeVectors.Day>) = chatShiftChange {
+    this.days +=
+      days.map { day ->
+        shiftChangeDay {
+          date = day.date
+          day.before?.let { before = pattern { name = it } }
+          day.after?.let { after = pattern { name = it } }
+        }
+      }
+  }
+
   @Test
   fun aLineSaysTheSameFromItsDaysAsTheVectorsSay() =
-    vectors.said.checkEach({ it.parts() }) { case ->
-      partsOf(
-        shiftChangeSaid(
-          chatShiftChange {
-            days +=
-              case.days.map { day ->
-                shiftChangeDay {
-                  date = day.date
-                  day.before?.let { before = pattern { name = it } }
-                  day.after?.let { after = pattern { name = it } }
-                }
-              }
+    vectors.said.checkEach({ it.parts() }) { case -> partsOf(shiftChangeSaid(change(case.days))) }
+
+  @Test
+  fun aDaysSheetSaysWhenItLastChangedAsTheVectorsSay() {
+    val lines =
+      vectors.dayChanged.lines.map { line ->
+        ChatLine.of(
+          chatLine {
+            threadId = GROUP_THREAD
+            seq = line.seq
+            authorId = line.author
+            sentAtMs = line.sentAtMs
+            opId = "op-${line.seq}"
+            content = chatContent { shifts = change(line.days) }
           }
         )
-      )
+      }
+    vectors.dayChanged.cases.checkEach({ it.expected?.let { DayChanged(it.sentAtMs, it.before) } }) { case ->
+      dayChanged(lines, case.member, case.date)
     }
+  }
 
   @Test
   fun aNotificationSaysTheSameFromTheServersArguments() =

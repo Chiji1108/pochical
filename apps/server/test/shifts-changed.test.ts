@@ -91,7 +91,23 @@ const entering = async () => {
     await push(group.makerId);
     await membersTold(group.groupId);
   };
-  return { ...group, enter, finish };
+  /** The maker deletes one of their patterns, pushed. */
+  const forget = async (id: string) => {
+    ms += 1;
+    const opId = `d${ms}`;
+    sendFrame(phone.socket, {
+      case: "patternEdits",
+      value: {
+        edits: [
+          { kind: { case: "pattern", value: { hlc: clock(ms), id } }, opId },
+        ],
+      },
+    });
+    await untilAcked(phone.frames, opId);
+    await push(group.makerId);
+    await membersTold(group.groupId);
+  };
+  return { ...group, enter, finish, forget };
 };
 
 /** The group's lines of shifts changed, as the guest catches up on them. */
@@ -230,6 +246,20 @@ describe("a member's shifts changed", () => {
 
     await expect(shiftLines(groupId, guest)).resolves.toHaveLength(1);
     await expect(keptDays(groupId)).resolves.toBe(0);
+  });
+
+  it("name a day's shift before as it was, its pattern deleted since", async () => {
+    const { groupId, guest, enter, finish, forget } = await entering();
+    await enter([["2099-01-20", "night"]]);
+    await finish("2099-01-01");
+    await enter([["2099-01-20", "day"]]);
+    await forget("night");
+    await finish("2099-01-01");
+
+    const lines = await shiftLines(groupId, guest);
+    expect(lines.map(daysOf).at(-1)).toStrictEqual([
+      { after: "日勤", before: "夜勤", date: "2099-01-20" },
+    ]);
   });
 
   it("leave out the days before their today", async () => {

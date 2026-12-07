@@ -18,7 +18,11 @@ public enum Sync {
   /// a group's end (`GroupProfile.ends_at_ms`) and the notices of it
   /// (`END_SET`, `END_CLEARED`, `ENDS_SOON`). 8: a chat line of a sticker
   /// (`ChatContent.sticker`) on the wire, read as one of a later kind
-  /// until the app draws it (#1276). 9: the sticker drawn.
+  /// until the app draws it (#1276). 9: the sticker drawn. 10 and 11: a
+  /// member's shifts changed (`ChatContent.shifts`), シフトの変更はいつも通知
+  /// (`ChatNotifications.shifts_when_muted`) and a finish of entering
+  /// (`Change.entry_finished`), 10 recorded before the unread count said
+  /// its shifts (`UnreadCount.shifts`), never shipped (#1316).
   /// `mise run sync:check` fails when `Change`'s messages in proto/ change
   /// while this stays, and its `--write` records each raise in
   /// `sync-wire.json`.

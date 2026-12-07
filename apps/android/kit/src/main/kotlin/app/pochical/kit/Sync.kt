@@ -26,7 +26,10 @@ import app.pochical.v1.RepeatOrdersEdits
  * their usual name and photo. 4: the chats' lines and read marks, the unread counts, blocks, chats
  * turned off and メンションはいつも通知. 5: a group's end (`GroupProfile.ends_at_ms`) and the chat's
  * lines of it. 6: a chat line of a sticker (`ChatContent.sticker`) on the wire, read as one of a
- * later kind until the app draws it (#1276). 7: the sticker drawn. `mise run sync:check` fails when
+ * later kind until the app draws it (#1276). 7: the sticker drawn. 8: a member's shifts changed
+ * (`ChatContent.shifts`), シフトの変更はいつも通知 (`ChatNotifications.shifts_when_muted`) and a
+ * finish of entering (`Change.entry_finished`), recorded before the unread count said its shifts,
+ * never shipped. 9: `UnreadCount.shifts` (#1316). `mise run sync:check` fails when
  * `Change`'s messages in proto/ change while this stays.
  */
 const val SYNC_SCHEMA = 9

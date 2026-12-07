@@ -52,32 +52,6 @@ const projectedPattern = (
     .get()?.value ?? null;
 
 /**
- * Keeps a day's pattern as it is before a member's push takes its pattern,
- * unless kept already since their last line, and notes the push's time on
- * all they have kept, for the alarm in place of a finish.
- */
-export const keepBefore = (
-  db: DrizzleSqliteDODatabase,
-  userId: string,
-  date: string,
-  now: Date
-): void => {
-  db.insert(shiftChangeBefore)
-    .values({
-      date,
-      pattern: projectedPattern(db, userId, date),
-      pushedAt: now,
-      userId,
-    })
-    .onConflictDoNothing()
-    .run();
-  db.update(shiftChangeBefore)
-    .set({ pushedAt: now })
-    .where(ofMember(userId))
-    .run();
-};
-
-/**
  * One of the member's patterns as a line keeps it, pochical.v1.Pattern's
  * JSON as it is now; none for a day with no shift, not entered, or of a
  * pattern deleted.
@@ -101,6 +75,34 @@ const patternNow = (
 };
 
 /**
+ * Keeps a day's pattern as it is before a member's push takes its pattern,
+ * the pattern itself as it is then, unless kept already since their last
+ * line, and notes the push's time on the day, the latest of their days'
+ * being when the alarm in place of a finish counts from.
+ */
+export const keepBefore = (
+  db: DrizzleSqliteDODatabase,
+  userId: string,
+  date: string,
+  now: Date
+): void => {
+  const pattern = patternNow(db, userId, projectedPattern(db, userId, date));
+  db.insert(shiftChangeBefore)
+    .values({
+      date,
+      pattern: pattern?.id ?? null,
+      patternData: pattern?.data ?? null,
+      pushedAt: now,
+      userId,
+    })
+    .onConflictDoUpdate({
+      set: { pushedAt: now },
+      target: [shiftChangeBefore.userId, shiftChangeBefore.date],
+    })
+    .run();
+};
+
+/**
  * The member's kept days compared with the days now, from their `today`
  * on, written as their line of shifts changed at the next cursor when
  * any differs; the kept days let go either way. The line's change, or
@@ -119,16 +121,17 @@ export const writeShiftsLine = (
     .orderBy(shiftChangeBefore.date)
     .all();
   db.delete(shiftChangeBefore).where(ofMember(userId)).run();
-  const days: KeptShiftDay[] = kept.flatMap(({ date, pattern }) => {
-    if (date < today) {
-      return [];
+  const days: KeptShiftDay[] = kept.flatMap(
+    ({ date, pattern, patternData }) => {
+      if (date < today) {
+        return [];
+      }
+      const after = patternNow(db, userId, projectedPattern(db, userId, date));
+      return pattern === (after?.id ?? null)
+        ? []
+        : [{ after: after?.data ?? null, before: patternData, date }];
     }
-    const before = patternNow(db, userId, pattern);
-    const after = patternNow(db, userId, projectedPattern(db, userId, date));
-    return before?.id === after?.id
-      ? []
-      : [{ after: after?.data ?? null, before: before?.data ?? null, date }];
-  });
+  );
   if (days.length === 0) {
     return undefined;
   }

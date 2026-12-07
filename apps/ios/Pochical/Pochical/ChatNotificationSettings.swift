@@ -23,6 +23,10 @@ struct ChatNotificationsPage: View {
   @State private var directOff: [ChatKey]?
   @State private var unblocking: Person?
   @State private var failed = false
+  /// Each of the two switches as last turned here, until the server says
+  /// so: one request sets both, so each sends the other as it shows.
+  @State private var mentionsTurned: Bool?
+  @State private var shiftsTurned: Bool?
 
   var body: some View {
     List {
@@ -78,19 +82,22 @@ struct ChatNotificationsPage: View {
         ServerToggle(on: notifications.mentionsWhenMuted) {
           Text("メンションはいつも通知")
           Text("自分へのメンション")
-        } send: { on in
+        } turning: { mentionsTurned = $0 } send: { on in
           try await groupCalls.setChatNotifications(
-            mentionsWhenMuted: on, shiftsWhenMuted: notifications.shiftsWhenMuted)
+            mentionsWhenMuted: on, shiftsWhenMuted: shiftsTurned ?? notifications.shiftsWhenMuted)
         }
         ServerToggle(on: notifications.shiftsWhenMuted) {
           Text("シフトの変更はいつも通知")
           Text("メンバーがシフトの入力を終えたとき")
-        } send: { on in
+        } turning: { shiftsTurned = $0 } send: { on in
           try await groupCalls.setChatNotifications(
-            mentionsWhenMuted: notifications.mentionsWhenMuted, shiftsWhenMuted: on)
+            mentionsWhenMuted: mentionsTurned ?? notifications.mentionsWhenMuted,
+            shiftsWhenMuted: on)
         }
       }
       .settingsRows()
+      .onChange(of: notifications.mentionsWhenMuted) { mentionsTurned = nil }
+      .onChange(of: notifications.shiftsWhenMuted) { shiftsTurned = nil }
 
       if !blocked.isEmpty {
         Section("ブロック中のメンバー") {
@@ -189,7 +196,7 @@ struct ChatNotificationToggle<Content: View>: View {
 
   var body: some View {
     ServerToggle(on: !muted, label: label) { on in
-      if on, asks {
+      if on == true, asks {
         Notifications.shared.askOnce()
       }
     } send: { on in
@@ -204,8 +211,9 @@ private struct ServerToggle<Content: View>: View {
   /// As the user's devices last heard.
   let on: Bool
   @ViewBuilder let label: () -> Content
-  /// Done as it is turned, before the server is told.
-  var turning: (Bool) -> Void = { _ in }
+  /// Done as it is turned, before the server is told, and with none
+  /// when the server could not be told.
+  var turning: (Bool?) -> Void = { _ in }
   let send: (Bool) async throws -> Void
   /// On or off as turned, until the server has said so.
   @State private var turned: Bool?
@@ -231,6 +239,7 @@ private struct ServerToggle<Content: View>: View {
         try await send(value)
       } catch {
         turned = nil
+        turning(nil)
         ReviewPrompt.troubled = true
         failed = true
       }

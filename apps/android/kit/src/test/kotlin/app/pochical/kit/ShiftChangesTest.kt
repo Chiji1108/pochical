@@ -77,19 +77,6 @@ class ShiftChangesTest {
   }
 
   @Test
-  fun aDaySaysWhenTheMembersLatestLineChangedIt() {
-    val lines =
-      listOf(
-        ChatLine.of(shiftsLine(1, "u2", day("2026-09-26", "出勤", "休み"))),
-        ChatLine.of(shiftsLine(3, "u2", day("2026-09-26", null, "夜勤"), day("2026-09-27", "休み", "出勤"))),
-        ChatLine.of(shiftsLine(2, "u3", day("2026-09-28", "出勤", "休み"))),
-      )
-    assertEquals(DayChanged(3000, null), dayChanged(lines, "u2", "2026-09-26"))
-    assertEquals(DayChanged(3000, "休み"), dayChanged(lines, "u2", "2026-09-27"))
-    assertNull(dayChanged(lines, "u2", "2026-09-28"))
-  }
-
-  @Test
   fun inAChatTurnedOffShiftsChangedCountWhileTheirSwitchIsOn() {
     val unread = listOf(LineContent.Words("明日ひま？"), LineContent.Shifts(change(day("2026-09-26", "出勤", "休み"))), LineContent.Words("<@me> 来れる？"))
     assertEquals(3, notifyingUnread(unread, muted = false, ChatNotificationState(), "me"))

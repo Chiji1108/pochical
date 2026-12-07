@@ -82,16 +82,60 @@ struct ShiftChangeVectors: Decodable, Sendable {
     let lines: [String]
   }
 
+  struct Line: Decodable, Sendable {
+    let seq: Int64
+    let author: String
+    let sentAtMs: Int64
+    let days: [Said.Day]
+  }
+
+  struct Changed: Decodable, Sendable, Equatable {
+    let sentAtMs: Int64
+    let before: String?
+  }
+
+  struct DayChangedCase: VectorCase {
+    let name: String
+    let member: String
+    let date: String
+    let expected: Changed?
+  }
+
+  struct DayChanged: Decodable, Sendable {
+    let lines: [Line]
+    let cases: [DayChangedCase]
+  }
+
   let said: [Said]
+  let dayChanged: DayChanged
 }
 
-@Test(arguments: try vectors("shift-changes", as: ShiftChangeVectors.self).said)
-func aLineOfShiftsChangedSaysWhatTheVectorsSay(_ vector: ShiftChangeVectors.Said) throws {
-  let days = vector.days.map {
+private func changeDays(_ days: [ShiftChangeVectors.Said.Day]) -> [ShiftChangeDay] {
+  days.map {
     ShiftChangeDay(
       day: day($0.date), before: $0.before.map { LinePattern(name: $0) },
       after: $0.after.map { LinePattern(name: $0) })
   }
+}
+
+private let shiftChangeVectors = try! vectors("shift-changes", as: ShiftChangeVectors.self)
+
+@Test(arguments: shiftChangeVectors.dayChanged.cases)
+func aDaysSheetSaysWhenItLastChangedAsTheVectorsSay(_ vector: ShiftChangeVectors.DayChangedCase) {
+  let lines = shiftChangeVectors.dayChanged.lines.map {
+    ChatLineRow(
+      groupID: "g", threadID: groupThread, seq: $0.seq, authorID: $0.author,
+      sentAtMs: $0.sentAtMs, opID: "op-\($0.seq)", content: .shifts(changeDays($0.days)))
+  }
+  let latest = latestChange(of: vector.member, on: day(vector.date), in: lines)
+  #expect(
+    latest.map { ShiftChangeVectors.Changed(sentAtMs: $0.sentAtMs, before: $0.change.before?.name) }
+      == vector.expected)
+}
+
+@Test(arguments: shiftChangeVectors.said)
+func aLineOfShiftsChangedSaysWhatTheVectorsSay(_ vector: ShiftChangeVectors.Said) throws {
+  let days = changeDays(vector.days)
   let ofDays = ShiftChangeWords(days)
   #expect(ofDays.what == vector.what)
   #expect(ofDays.lines == vector.lines)

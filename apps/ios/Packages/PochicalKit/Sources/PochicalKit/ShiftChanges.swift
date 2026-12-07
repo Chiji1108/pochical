@@ -179,18 +179,19 @@ public struct ShiftChangeParts: Hashable, Sendable {
 
 /// The latest of a member's lines of shifts changed that names `day`: when
 /// it was written and the day as it changed then, for a day's sheet in the
-/// shift table (spec/chat.md, Shifts changed). `lines` are 全体チャット's,
-/// the latest first (ShiftChangeLinesRequest).
+/// shift table (spec/chat.md, Shifts changed; spec/vectors/shift-changes.json,
+/// dayChanged). `lines` are 全体チャット's, in any order.
 public func latestChange(
   of userID: String, on day: Day, in lines: [ChatLineRow]
 ) -> (sentAtMs: Int64, change: ShiftChangeDay)? {
-  for line in lines where line.authorID == userID {
-    guard case .shifts(let days) = line.content else { continue }
-    if let change = days.first(where: { $0.day == day }) {
-      return (sentAtMs: line.sentAtMs, change: change)
-    }
+  var latest: (seq: Int64, sentAtMs: Int64, change: ShiftChangeDay)?
+  for line in lines where line.authorID == userID && line.seq > latest?.seq ?? .min {
+    guard case .shifts(let days) = line.content,
+      let change = days.first(where: { $0.day == day })
+    else { continue }
+    latest = (seq: line.seq, sentAtMs: line.sentAtMs, change: change)
   }
-  return nil
+  return latest.map { (sentAtMs: $0.sentAtMs, change: $0.change) }
 }
 
 /// A group's lines of shifts changed in 全体チャット that the device holds,

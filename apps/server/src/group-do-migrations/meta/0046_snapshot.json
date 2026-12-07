@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "a9e92338-67ac-4c9e-9fa8-b42fb9994f7c",
+  "id": "37c3f964-11fb-4306-b638-135307eb6047",
   "prevId": "3fdf2382-cba0-4191-9749-0b5e3b7d0ad3",
   "tables": {
     "chat_lines": {
@@ -971,6 +971,13 @@
         },
         "pattern": {
           "name": "pattern",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "pattern_data": {
+          "name": "pattern_data",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
