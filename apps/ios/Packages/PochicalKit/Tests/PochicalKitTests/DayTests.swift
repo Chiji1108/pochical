@@ -1,3 +1,4 @@
+import Foundation
 import PochicalDesign
 import PochicalKit
 import Testing
@@ -170,4 +171,26 @@ func laysAMonthOutInWholeWeeks(_ vector: MonthVectors.Case) throws {
   #expect(day.slashText == "10/12")
   #expect(day.yearSlashText == "2026/10/12")
   #expect(day.yearMonthText == "2026年10月")
+}
+
+/// A clock time on a day is that time of the Gregorian day, whatever
+/// calendar the device counts its years by, and its components say so to a
+/// notification's trigger, which reads components without a calendar by
+/// the device's own: 2026 of the Japanese eras is 4045, of the Buddhist
+/// era long past, and the reminder would never come.
+@Test(arguments: [
+  Calendar.Identifier.gregorian, .japanese, .buddhist, .republicOfChina, .hebrew,
+])
+func aClockTimeIsOfTheGregorianDayInAnyCalendar(_ identifier: Calendar.Identifier) throws {
+  var device = Calendar(identifier: identifier)
+  device.timeZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+  let day = Day(year: 2026, month: 12, day: 31)
+  // 21:00 in Tokyo, and 1:00 the day after, a day on past 24 hours.
+  #expect(day.date(at: 21 * 60, in: device) == Date(timeIntervalSince1970: 1_798_718_400))
+  #expect(day.date(at: 25 * 60, in: device) == Date(timeIntervalSince1970: 1_798_732_800))
+  let components = day.components(at: 25 * 60)
+  #expect(components.calendar?.identifier == .gregorian)
+  #expect(
+    [components.year, components.month, components.day, components.hour, components.minute]
+      == [2027, 1, 1, 1, 0])
 }

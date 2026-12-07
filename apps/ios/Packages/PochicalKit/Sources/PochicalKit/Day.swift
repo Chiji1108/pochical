@@ -30,6 +30,24 @@ public struct Day: Hashable, Comparable, Sendable {
       .date(from: DateComponents(year: year, month: month, day: day)) ?? .now
   }
 
+  /// The clock time `minutes` after the day's start, a day on past 24
+  /// hours, as the Gregorian calendar's components: by the clock, so a
+  /// changeover to summer time moves nothing. They carry their calendar,
+  /// so a notification's trigger matches them by the device's clock,
+  /// whatever calendar the device counts its years by.
+  public func components(at minutes: Int) -> DateComponents {
+    let on = adding(days: minutes / (24 * 60))
+    let time = minutes % (24 * 60)
+    return DateComponents(
+      calendar: Calendar(identifier: .gregorian), year: on.year, month: on.month, day: on.day,
+      hour: time / 60, minute: time % 60)
+  }
+
+  /// That clock time by `calendar`'s clock, its time zone.
+  public func date(at minutes: Int, in calendar: Calendar) -> Date {
+    Self.gregorian(in: calendar.timeZone).date(from: components(at: minutes)) ?? .now
+  }
+
   /// The Gregorian calendar, which names the days, by `zone`'s clock.
   static func gregorian(in zone: TimeZone) -> Calendar {
     var calendar = Calendar(identifier: .gregorian)
