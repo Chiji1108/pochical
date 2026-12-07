@@ -9,10 +9,10 @@ export const fitsThumbHash = (thumbHash: Uint8Array): boolean =>
 
 /** A ThumbHash as kept: base64, or none for an empty one. */
 export const keptThumbHash = (thumbHash: Uint8Array): string | undefined =>
-  thumbHash.length === 0 ? undefined : btoa(String.fromCodePoint(...thumbHash));
+  thumbHash.length === 0 ? undefined : thumbHash.toBase64();
 
 /** A kept ThumbHash as the wire carries it: empty for none. */
 export const sentThumbHash = (kept: string | null | undefined): Uint8Array =>
   kept === null || kept === undefined
     ? new Uint8Array()
-    : Uint8Array.from(atob(kept), (char) => char.codePointAt(0) ?? 0);
+    : Uint8Array.fromBase64(kept);

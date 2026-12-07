@@ -22,6 +22,10 @@ export const endWaits = (): void => {
   testsEnded += 1;
 };
 
+/** Whether a value read back from JSON is an object, for its fields. */
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
 /**
  * Waits until `done`, for as long as the test runs: what a mocked
  * service took, what was logged, or what was stored. What a step sets off

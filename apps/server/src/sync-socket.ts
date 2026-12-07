@@ -2,6 +2,7 @@ import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { syncLimits } from "@pochical/design/limits";
 import { socketRules } from "@pochical/design/socket";
+import * as z from "zod";
 
 import {
   ClientFrameSchema,
@@ -24,6 +25,7 @@ import type {
   Typing,
 } from "./gen/pochical/v1/sync_pb";
 import { MIN_PROTOCOL_VERSION } from "./protocol";
+import { maybe } from "./schema";
 
 // The sync sockets User DOs and Group DOs share (spec/sync-protocol.md):
 // accepting one for a signed-in user, the handshake and keepalive, and
@@ -39,13 +41,15 @@ export const USER_HEADER = "X-Pochical-User";
 export const SESSION_HEADER = "X-Pochical-Session";
 
 /** Per-socket state that survives hibernation. */
-type SocketAttachment = {
-  userId: string;
-  // The session it was opened with, so ending the session closes it.
-  sessionId: string;
+const SocketAttachmentSchema = z.object({
   // Set once Hello is accepted.
-  protocolVersion?: number;
-};
+  protocolVersion: maybe(z.number()),
+  // The session it was opened with, so ending the session closes it.
+  sessionId: z.string(),
+  userId: z.string(),
+});
+
+type SocketAttachment = z.infer<typeof SocketAttachmentSchema>;
 
 type ServerFrameKind = MessageInitShape<typeof ServerFrameSchema>["kind"];
 
@@ -100,24 +104,9 @@ const OWN_SOCKET_ONLY = "Edits go to the user's own socket";
 /** WebSocket close code for protocol violations (RFC 6455). */
 const POLICY_VIOLATION = 1008;
 
-const attachmentOf = (ws: WebSocket): SocketAttachment | null => {
-  const value: unknown = ws.deserializeAttachment();
-  if (
-    typeof value !== "object" ||
-    value === null ||
-    !("userId" in value) ||
-    typeof value.userId !== "string" ||
-    !("sessionId" in value) ||
-    typeof value.sessionId !== "string"
-  ) {
-    return null;
-  }
-  const protocolVersion =
-    "protocolVersion" in value && typeof value.protocolVersion === "number"
-      ? value.protocolVersion
-      : undefined;
-  return { protocolVersion, sessionId: value.sessionId, userId: value.userId };
-};
+/** A socket's attachment, as it was serialized; null for one of none. */
+const attachmentOf = (ws: WebSocket): SocketAttachment | null =>
+  SocketAttachmentSchema.safeParse(ws.deserializeAttachment()).data ?? null;
 
 const decodeClientFrame = (
   message: ArrayBuffer | string

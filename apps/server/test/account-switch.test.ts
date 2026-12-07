@@ -1,12 +1,9 @@
 import { env, exports } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { call, ORIGIN, signInAnonymously, userIdOf } from "./helpers";
+import { call, isRecord, ORIGIN, signInAnonymously, userIdOf } from "./helpers";
 import { accountToken, idToken, link, providerKeys } from "./provider-helpers";
 import type { Provider } from "./provider-helpers";
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
 
 /** A group made by the user, so their account holds something. */
 const makeGroup = async (token: string): Promise<void> => {
