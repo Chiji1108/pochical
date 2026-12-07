@@ -2,14 +2,15 @@ import { SHIFT_CHANGE_LINES } from "@pochical/design/limits";
 
 import { formatDay, formatMonth } from "./design-days";
 
-// What a member's shifts changing tells the rest of a group (#1316): one
-// notification for what they entered in one go, titled with the group's
-// name. Days only filled in say the months they are in. Days that had a
-// shift and now have another, or none, are named a line each with what
-// they were and are, as what the reader acts on (an outpatient day to
-// close) is which day changed, so the notification itself is the preview:
-// no history is kept to show them again. Past a few lines, the rest is
-// counted. Named as the chat's notices name people, without さん.
+// What a member's shifts changing says (#1316; spec/chat.md, Shifts
+// changed): their line in 全体チャット for what they entered in one go, and
+// its notification, titled with the group's name. Days only filled in say
+// the months they are in. Days that had a shift and now have another, or
+// none, are named a line each with what they were and are, as what the
+// reader acts on (an outpatient day to close) is which day changed. The
+// chat is its history, read again in シフトの変更 and a day's sheet. Past a
+// few lines, the rest is counted. Named as the chat's notices name people,
+// without さん.
 
 export type ShiftChange = {
   date: Date;

@@ -55,7 +55,10 @@ const ownPattern = (
     .get()?.value ?? undefined;
 
 /** The member's repeating orders, as the group keeps them. */
-const ordersOf = (db: DrizzleSqliteDODatabase, userId: string): DayOrder[] => {
+export const ordersOf = (
+  db: DrizzleSqliteDODatabase,
+  userId: string
+): DayOrder[] => {
   const data = db
     .select({ data: memberRepeatOrders.data })
     .from(memberRepeatOrders)
@@ -75,6 +78,7 @@ const ordersOf = (db: DrizzleSqliteDODatabase, userId: string): DayOrder[] => {
 const shownPattern = (
   db: DrizzleSqliteDODatabase,
   userId: string,
+  orders: readonly DayOrder[],
   date: string
 ): { id: string; data: string } | undefined => {
   const dataOf = (id: string) =>
@@ -87,7 +91,7 @@ const shownPattern = (
       .get()?.data ?? undefined;
   const id = shownShiftOn(
     ownPattern(db, userId, date),
-    ordersOf(db, userId),
+    orders,
     (pattern) => dataOf(pattern) !== undefined,
     date
   );
@@ -104,10 +108,11 @@ const shownPattern = (
 export const keepBefore = (
   db: DrizzleSqliteDODatabase,
   userId: string,
+  orders: readonly DayOrder[],
   date: string,
   now: Date
 ): void => {
-  const pattern = shownPattern(db, userId, date);
+  const pattern = shownPattern(db, userId, orders, date);
   db.insert(shiftChangeBefore)
     .values({
       date,
@@ -142,12 +147,13 @@ export const writeShiftsLine = (
     .orderBy(shiftChangeBefore.date)
     .all();
   db.delete(shiftChangeBefore).where(ofMember(userId)).run();
+  const orders = ordersOf(db, userId);
   const days: KeptShiftDay[] = kept.flatMap(
     ({ date, pattern, patternData }) => {
       if (date < today) {
         return [];
       }
-      const after = shownPattern(db, userId, date);
+      const after = shownPattern(db, userId, orders, date);
       return pattern === (after?.id ?? null)
         ? []
         : [{ after: after?.data ?? null, before: patternData, date }];

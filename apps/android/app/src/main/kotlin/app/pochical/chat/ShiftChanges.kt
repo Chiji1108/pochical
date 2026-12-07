@@ -64,6 +64,7 @@ import app.pochical.groups.drawing
 import app.pochical.kit.ChatLine
 import app.pochical.kit.GroupMemberRow
 import app.pochical.kit.LineContent
+import app.pochical.kit.folds
 import app.pochical.kit.PhotoShelf
 import app.pochical.kit.ShiftChangeSaid
 import app.pochical.kit.shiftChangeSaid
@@ -176,7 +177,10 @@ fun ShiftChangesPage(groupId: String, onBack: () -> Unit, onOpen: (seq: Long) ->
   val values = LocalValues.current
   val chats = LocalChats.current
   val members by remember(values, groupId) { values.members(groupId) }.collectAsStateWithLifecycle(emptyList())
-  val lines = rememberRead(chats, groupId) { chats.shiftChanges(groupId) }
+  val held = rememberRead(chats, groupId) { chats.shiftChanges(groupId) }
+  // Whom the user has blocked: their lines are left out, as the chat folds them and 写真 leaves out their photos.
+  val blocked by remember(values) { values.blocks() }.collectAsStateWithLifecycle(emptyList())
+  val lines = remember(held, blocked) { held?.let { all -> blocked.map { it.userId }.toSet().let { ids -> all.filterNot { it.folds(ids) } } } }
   val deleted = stringResource(R.string.deleted_account)
   val writers = remember(members) { members.associateBy { it.userId } }
   var pickedId by rememberSaveable { mutableStateOf<String?>(null) }

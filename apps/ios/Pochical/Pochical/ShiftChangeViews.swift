@@ -114,15 +114,20 @@ struct ShiftChangesOfChat: Hashable {
 struct ShiftChangesScreen: View {
   @Environment(\.themeColors) private var colors
   @Environment(\.rootNavigator) private var navigator
-  @Fetch private var lines: [ChatLineRow] = []
+  @Fetch private var held: [ChatLineRow] = []
+  /// Whom the user has blocked: their lines are left out, as the chat
+  /// folds them and 写真 leaves out their photos.
+  @Fetch(BlocksRequest()) private var blocked: Set<String> = []
   let changes: ShiftChangesOfChat
   /// The member picked by a chip; none for すべて.
   @State private var picked: String?
 
   init(changes: ShiftChangesOfChat) {
     self.changes = changes
-    _lines = Fetch(wrappedValue: [], ShiftChangeLinesRequest(groupID: changes.group.id))
+    _held = Fetch(wrappedValue: [], ShiftChangeLinesRequest(groupID: changes.group.id))
   }
+
+  private var lines: [ChatLineRow] { held.filter { !$0.folds(blocked: blocked) } }
 
   var body: some View {
     let writers = lines.reduce(into: [String]()) { writers, line in

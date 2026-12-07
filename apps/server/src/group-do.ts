@@ -113,6 +113,7 @@ import { bucketRetryWait, countFailure, retryWait } from "./retry-wait";
 import {
   forgetKept,
   keepBefore,
+  ordersOf,
   shiftsDue,
   writeSettledLines,
   writeShiftsLine,
@@ -1621,11 +1622,13 @@ export class GroupDO extends DurableObject<Env> {
     const taken = this.ctx.storage.transactionSync(() => {
       const kept: Change[] = [];
       const said: Change[] = [];
+      // The member's orders as they were before the push, read once.
+      const orders = fromStart ? [] : ordersOf(this.db, userId);
       for (const { kind } of changes) {
         let change: Change | undefined;
         if (kind.case === "day") {
           if (!fromStart && kind.value.field === DayField.PATTERN) {
-            keepBefore(this.db, userId, kind.value.date, new Date());
+            keepBefore(this.db, userId, orders, kind.value.date, new Date());
           }
           change = takeMemberDay(this.db, userId, kind.value, nextCursor);
         } else if (kind.case === "pattern") {
