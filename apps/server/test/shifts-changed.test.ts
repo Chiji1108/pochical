@@ -439,13 +439,11 @@ describe("a member's shifts changed", () => {
     const group = env.GROUPS.getByName(groupId);
     await enter([["2099-01-20", "day"]]);
     await finish("2099-01-01");
-    const before = Date.now();
     await putPattern("day", shift("日勤A", "☀️"));
-    // Due SHIFT_CHANGE_SETTLE_MINUTES after the push.
-    await expect(alarmOf(group)).resolves.toBeGreaterThanOrEqual(
-      before + SETTLE_MS
-    );
+    await expect(kept(groupId)).resolves.toBe(1);
+    // Let go by the alarm, as no finish comes.
     await settled(group);
+    await expect(kept(groupId)).resolves.toBe(0);
     await enter([["2099-01-20", "night"]]);
     await finish("2099-01-01");
 
