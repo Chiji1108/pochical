@@ -350,7 +350,7 @@ final class ChatController: UIViewController, UICollectionViewDelegate,
   /// The composer's height, as it says it, changed by its own animation.
   private lazy var composerHeight = composer.view.heightAnchor.constraint(equalToConstant: 0)
   /// The pins' and the composer's heights have been measured where they
-  /// stand, so the lines' room is known (viewDidLayoutSubviews).
+  /// stand, so the lines' room is known (measureRoom).
   private var measured = false
   private(set) var settings: ChatStage?
   private var ids: [String] = []
@@ -605,34 +605,43 @@ final class ChatController: UIViewController, UICollectionViewDelegate,
 
   override func viewDidLayoutSubviews() {
     super.viewDidLayoutSubviews()
-    let pinsWidth = fit(topWidth, to: top)
-    let composerSafeWidth = fit(composerWidth, to: composer)
-    // The pins' and the composer's heights are asked of them in the first
-    // layout, where they stand: each tells its own
-    // (preferredContentSizeDidChange) only some frames after. The lines,
-    // drawn meanwhile with no room to be put in, showed from their oldest
-    // through the start of the push (#1201), and ここから新着, put at the
-    // top of a room not yet under the pins, stayed under them as they came
-    // (#1105): they float, the lines staying where they are. Laid out
-    // again with both, the lines are put where the chat opens before
-    // anything is drawn. The composer always draws something, so its
-    // height says the two are there to be measured; the pins may be none.
-    if !measured, pinsWidth > 0, composerSafeWidth > 0 {
-      let height = composer.sizeThatFits(
-        in: CGSize(width: composerSafeWidth, height: .infinity)
-      ).height
-      if height > 0 {
-        measured = true
-        fitTop(top.sizeThatFits(in: CGSize(width: pinsWidth, height: .infinity)).height)
-        composerHeight.constant = height
-        view.layoutIfNeeded()
-        return
-      }
+    if measureRoom() {
+      view.layoutIfNeeded()
+      return
     }
     fitRoom()
     place()
     layoutMenu()
     makeRoomForMenu()
+  }
+
+  /// Until the lines are put where the chat opens, the pins' and the
+  /// composer's heights are asked of them in each layout, where they
+  /// stand, saying whether either changed: each tells its own
+  /// (preferredContentSizeDidChange) only some frames after. The lines,
+  /// drawn meanwhile with no room to be put in, showed from their oldest
+  /// through the start of the push (#1201), and ここから新着, put at the
+  /// top of a room not yet under the pins, stayed under them as they came
+  /// (#1105): they float, the lines staying where they are. Laid out
+  /// again with both, the lines are put where the chat opens before
+  /// anything is drawn, pins that came with them included (update). The
+  /// composer always draws something, so its height says the two are
+  /// there to be measured; the pins may be none.
+  private func measureRoom() -> Bool {
+    let pinsWidth = fit(topWidth, to: top)
+    let composerSafeWidth = fit(composerWidth, to: composer)
+    guard hold.opening, pinsWidth > 0, composerSafeWidth > 0 else { return false }
+    let composerFit = composer.sizeThatFits(
+      in: CGSize(width: composerSafeWidth, height: .infinity)
+    ).height
+    guard composerFit > 0 else { return false }
+    let pinsFit = top.sizeThatFits(in: CGSize(width: pinsWidth, height: .infinity)).height
+    let changed =
+      !measured || pinsFit != topHeight.constant || composerFit != composerHeight.constant
+    measured = true
+    fitTop(pinsFit)
+    composerHeight.constant = composerFit
+    return changed
   }
 
   /// Lays `hosted`'s SwiftUI out at `width`, its host's width within its
@@ -665,6 +674,11 @@ final class ChatController: UIViewController, UICollectionViewDelegate,
     empty.rootView = AnyView(settings.empty.environment(\.self, environment))
     composer.rootView = AnyView(
       Hosted(width: composerWidth, content: settings.composer).environment(\.self, environment))
+    // Pins coming with the first lines are measured before those are put.
+    if hold.opening {
+      view.setNeedsLayout()
+      view.layoutIfNeeded()
+    }
     replyArrow.tintColor = UIColor(environment.themeColors.textTertiary)
     let alpha: CGFloat = settings.shown ? 1 : 0
     if lines.alpha != alpha {
