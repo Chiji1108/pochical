@@ -394,17 +394,14 @@ describe("a request from Slack", () => {
   it("is taken when signed with the secret, lately", async () => {
     const body = '{"type":"event_callback"}';
     const now = Date.now();
+    const check = async (secret: string, headers: Promise<Headers>) =>
+      await signedBySlack(secret, await headers, body, now);
     const checks = await Promise.all([
-      signedBySlack(SECRET, await signed(body), body, now),
-      signedBySlack(SECRET, await signed(body, "other"), body, now),
-      signedBySlack(SECRET, await signed(`${body} `), body, now),
-      signedBySlack(
-        SECRET,
-        await signed(body, SECRET, Math.floor(now / 1000) - 600),
-        body,
-        now
-      ),
-      signedBySlack("", await signed(body), body, now),
+      check(SECRET, signed(body)),
+      check(SECRET, signed(body, "other")),
+      check(SECRET, signed(`${body} `)),
+      check(SECRET, signed(body, SECRET, Math.floor(now / 1000) - 600)),
+      check("", signed(body)),
     ]);
     expect(checks).toStrictEqual([true, false, false, false, false]);
   });
