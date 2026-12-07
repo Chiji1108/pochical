@@ -111,7 +111,7 @@ struct RemindersPage: View {
   return reminder.firings(
     days: calendar.shown(from: today, through: through), patterns: calendar.patternsByID,
     from: today, through: through
-  ).first { (ReminderSchedule.date(of: $0) ?? .distantPast) > now }
+  ).first { ReminderSchedule.date(of: $0) > now }
 }
 
 /// Adding or changing a reminder: when it goes off, the shifts it goes off

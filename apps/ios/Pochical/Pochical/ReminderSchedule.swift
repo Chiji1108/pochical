@@ -32,7 +32,7 @@ enum ReminderSchedule {
       .flatMap {
         $0.firings(days: days, patterns: calendar.patternsByID, from: today, through: through)
       }
-      .compactMap { firing in date(of: firing).map { (firing, $0) } }
+      .map { ($0, date(of: $0)) }
       .filter { $0.1 > now }
       .sorted { $0.1 < $1.1 }
       .prefix(most)
@@ -44,21 +44,16 @@ enum ReminderSchedule {
         content.body = body
       }
       content.sound = .default
-      let trigger = UNCalendarNotificationTrigger(dateMatching: components(of: firing), repeats: false)
+      let trigger = UNCalendarNotificationTrigger(
+        dateMatching: firing.day.components(at: firing.minute, in: .current), repeats: false)
       let id = "\(prefix)\(firing.reminderID).\(firing.shiftDay.key)"
       try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
     }
   }
 
   /// When it arrives, on the device's clock.
-  static func date(of firing: ReminderFiring) -> Date? {
-    Calendar.current.date(from: components(of: firing))
-  }
-
-  private static func components(of firing: ReminderFiring) -> DateComponents {
-    DateComponents(
-      year: firing.day.year, month: firing.day.month, day: firing.day.day,
-      hour: firing.minute / 60, minute: firing.minute % 60)
+  static func date(of firing: ReminderFiring) -> Date {
+    firing.day.date(at: firing.minute, in: .current)
   }
 }
 
