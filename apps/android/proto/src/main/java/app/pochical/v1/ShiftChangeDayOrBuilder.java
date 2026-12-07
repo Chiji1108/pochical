@@ -32,9 +32,10 @@ public interface ShiftChangeDayOrBuilder extends
 
   /**
    * <pre>
-   * The day's pattern before and after, as the member's pattern was when
-   * the line was written, so a pattern renamed or deleted since leaves the
-   * line as it was said; unset for a day not entered.
+   * The day's pattern as it showed, its own or its order's: before, as it
+   * was when the member began entering; after, as it was when the line was
+   * written. So a pattern renamed or deleted since leaves the line as it
+   * was said. Unset for a day with no shift.
    * </pre>
    *
    * <code>.pochical.v1.Pattern before = 2 [json_name = "before"];</code>
@@ -43,9 +44,10 @@ public interface ShiftChangeDayOrBuilder extends
   boolean hasBefore();
   /**
    * <pre>
-   * The day's pattern before and after, as the member's pattern was when
-   * the line was written, so a pattern renamed or deleted since leaves the
-   * line as it was said; unset for a day not entered.
+   * The day's pattern as it showed, its own or its order's: before, as it
+   * was when the member began entering; after, as it was when the line was
+   * written. So a pattern renamed or deleted since leaves the line as it
+   * was said. Unset for a day with no shift.
    * </pre>
    *
    * <code>.pochical.v1.Pattern before = 2 [json_name = "before"];</code>
