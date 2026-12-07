@@ -11,6 +11,7 @@ import UIKit
 struct InvitePage: View {
   @Environment(\.themeColors) private var colors
   @Environment(\.groupCalls) private var groupCalls
+  @Environment(\.verticalSizeClass) private var verticalSizeClass
   let group: GroupRow
   @State private var link: URL?
   @State private var failed = false
@@ -52,7 +53,7 @@ struct InvitePage: View {
               ProgressView()
             }
           }
-          .frame(width: 200, height: 200)
+          .frame(width: qrSide, height: qrSide)
           Text(failed ? "リンクを読み込めませんでした" : "この画面を相手に読み取ってもらいます")
             .font(.caption)
             .foregroundStyle(colors.textTertiary)
@@ -122,6 +123,13 @@ struct InvitePage: View {
     } message: {
       Text("今のリンクはそのまま使えます。通信できる場所で、もう一度お試しください。")
     }
+  }
+
+  /// The QR code's side: smaller on an iPhone on its side, whose height is
+  /// compact, so 招待リンクを送る shows under it (spec/calendar.md, In a
+  /// short window).
+  private var qrSide: CGFloat {
+    verticalSizeClass == .compact ? Metrics.qrCodeShort : Metrics.qrCode
   }
 
   /// Saves the QR code to Photos, and says whether it was.
