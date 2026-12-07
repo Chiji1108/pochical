@@ -197,22 +197,6 @@ const kept = async (groupId: string): Promise<number> =>
     )
   );
 
-/**
- * The group's alarm run as if SHIFT_CHANGE_SETTLE_MINUTES had passed since
- * its members' latest pushes.
- */
-const settled = async (group: DurableObjectStub) => {
-  await runInDurableObject(group, (_, state) => {
-    for (const table of keptTables(state.storage.sql)) {
-      state.storage.sql.exec(
-        `update ${table} set pushed_at = pushed_at - ?`,
-        SETTLE_MS
-      );
-    }
-  });
-  await runAlarm(group);
-};
-
 /** What reached APNs, as each request's body. */
 const apnsBodies = () => {
   const bodies: unknown[] = [];
@@ -363,16 +347,21 @@ describe("a member's shifts changed", () => {
   it("name a day's shift before as it was when they began, its pattern renamed in the same push", async () => {
     const { groupId, guest, enter, finish, pushed, putPattern } =
       await entering();
-    await enter([["2099-01-20", "day"]]);
+    await enter([
+      ["2099-01-20", "day"],
+      ["2099-01-21", "day"],
+    ]);
     await finish("2099-01-01");
-    await putPattern("day", shift("日勤A", "☀️"), true);
     await enter([["2099-01-20", "night"]], true);
+    await putPattern("day", shift("日勤A", "☀️"), true);
+    await enter([["2099-01-21", "night"]], true);
     await pushed();
     await finish("2099-01-01");
 
     const lines = await shiftLines(groupId, guest);
     expect(lines.map(daysOf).at(-1)).toStrictEqual([
       { after: "夜勤", before: "日勤", date: "2099-01-20" },
+      { after: "夜勤", before: "日勤", date: "2099-01-21" },
     ]);
   });
 
@@ -382,8 +371,11 @@ describe("a member's shifts changed", () => {
     await enter([
       ["2099-01-20", "day"],
       ["2099-01-21", "night"],
+      ["2099-01-22", "day"],
     ]);
     await finish("2099-01-01");
+    await enter([["2099-01-22", "night"]]);
+    // As the pushes of a large push's parts come, each a call of its own.
     await putPattern("day", shift("日勤A", "☀️"));
     await forget("night");
     await enter([
@@ -396,34 +388,38 @@ describe("a member's shifts changed", () => {
     expect(lines.map(daysOf).at(-1)).toStrictEqual([
       { after: undefined, before: "日勤", date: "2099-01-20" },
       { after: "日勤A", before: "夜勤", date: "2099-01-21" },
+      { after: undefined, before: "日勤", date: "2099-01-22" },
     ]);
     await expect(kept(groupId)).resolves.toBe(0);
   });
 
   it("compare a day with its order as it was when they began, the order changed while entering", async () => {
-    const { groupId, guest, enter, finish, pushed, repeat } = await entering();
+    const { groupId, guest, enter, finish, repeat } = await entering();
     await repeat(["day"], "2099-01-01");
     await finish("2099-01-01");
+    await enter([["2099-01-25", "night"]]);
     // An app that does not finish as its orders are saved.
     await repeat(["night"], "2099-01-01");
-    await enter([["2099-01-20", "night"]], true);
-    await pushed();
+    await enter([["2099-01-20", "night"]]);
     await finish("2099-01-01");
 
     const lines = await shiftLines(groupId, guest);
     expect(lines.map(daysOf)).toStrictEqual([
-      [{ after: "夜勤", before: "日勤", date: "2099-01-20" }],
+      [
+        { after: "夜勤", before: "日勤", date: "2099-01-20" },
+        { after: "夜勤", before: "日勤", date: "2099-01-25" },
+      ],
     ]);
+    await expect(kept(groupId)).resolves.toBe(0);
   });
 
-  it("are said by the alarm when only patterns changed, so the next entering begins afresh", async () => {
+  it("name a day's shift before as it showed when they began, its pattern renamed before", async () => {
     const { groupId, guest, enter, finish, putPattern } = await entering();
-    const group = env.GROUPS.getByName(groupId);
     await enter([["2099-01-20", "day"]]);
     await finish("2099-01-01");
+    // Not entering: nothing is kept, and nothing is said.
     await putPattern("day", shift("日勤A", "☀️"));
-    await expect(alarmOf(group)).resolves.not.toBeNull();
-    await settled(group);
+    await expect(kept(groupId)).resolves.toBe(0);
     await enter([["2099-01-20", "night"]]);
     await finish("2099-01-01");
 
@@ -436,9 +432,7 @@ describe("a member's shifts changed", () => {
 
   it("compare the shift a day shows, its order's where it has none of its own", async () => {
     const { groupId, guest, enter, finish, repeat } = await entering();
-    // Saved whole, which finishes entering as the apps do.
     await repeat(["day"], "2099-01-01");
-    await finish("2099-01-01");
     // The order's days themselves are not said.
     await expect(shiftLines(groupId, guest)).resolves.toHaveLength(0);
     await enter([["2099-01-20", "night"]]);
@@ -481,7 +475,13 @@ describe("a member's shifts changed", () => {
     await expect(shiftLines(groupId, guest)).resolves.toHaveLength(0);
 
     // That long after the push, as if the time had come.
-    await settled(group);
+    await runInDurableObject(group, (_, state) => {
+      state.storage.sql.exec(
+        "update shift_change_before set pushed_at = pushed_at - ?",
+        SETTLE_MS
+      );
+    });
+    await runAlarm(group);
     await membersTold(groupId);
     const [line] = await shiftLines(groupId, guest);
     expect(daysOf(line)).toStrictEqual([
