@@ -1,9 +1,10 @@
-@preconcurrency import AVFoundation
-import CoreImage
+import AVFoundation
 import PhotosUI
 import PochicalDesign
 import PochicalKit
 import SwiftUI
+import Vision
+import VisionKit
 
 /// QRコードで参加 (/design's ScanPage): the camera reads a group's QR code
 /// in the frame, or 写真から読み取る reads one from a picture, and an
@@ -30,7 +31,7 @@ struct ScanScreen: View {
     let mediaFill = colors.mediaFill
     return ZStack {
       colors.mediaBackground.ignoresSafeArea()
-      if camera == .authorized {
+      if camera == .authorized, QRCamera.works {
         QRCamera { read($0, fromPhoto: false) }
           .ignoresSafeArea()
           .overlay(colors.mediaDim.opacity(0.5).ignoresSafeArea().allowsHitTesting(false))
@@ -84,7 +85,7 @@ struct ScanScreen: View {
       guard let item else { return }
       Task {
         let data = try? await item.loadTransferable(type: Data.self)
-        let found = data.flatMap(qrMessages(in:)) ?? []
+        let found = if let data { await qrMessages(in: data) } else { [String]() }
         photo = nil
         guard let message = found.first else {
           show("写真にQRコードが見つかりませんでした")
@@ -153,113 +154,71 @@ private struct Corner: Shape {
   }
 }
 
-/// The messages of the QR codes in a picture.
-private func qrMessages(in data: Data) -> [String]? {
-  guard let image = CIImage(data: data),
-    let detector = CIDetector(
-      ofType: CIDetectorTypeQRCode, context: nil,
-      options: [CIDetectorAccuracy: CIDetectorAccuracyHigh])
-  else { return nil }
-  return detector.features(in: image).compactMap { ($0 as? CIQRCodeFeature)?.messageString }
+/// The messages of the QR codes in a picture. The simulator has no
+/// barcode detector, so there a picture reads as having none.
+private func qrMessages(in data: Data) async -> [String] {
+  var request = DetectBarcodesRequest()
+  request.symbologies = [.qr]
+  let codes = (try? await request.perform(on: data)) ?? []
+  return codes.compactMap(\.payloadString)
 }
 
-/// The back camera's picture, reporting each QR code it reads; without a
-/// camera, as in the simulator, nothing.
-private struct QRCamera: UIViewRepresentable {
+/// The back camera's picture, as the system's data scanner shows it,
+/// reporting each QR code it reads. Without a scanner, as in the
+/// simulator, nothing: the screen's background shows.
+private struct QRCamera: UIViewControllerRepresentable {
   let onRead: (String) -> Void
 
-  func makeUIView(context: Context) -> PreviewView {
-    let view = PreviewView()
-    let session = context.coordinator.session
-    view.previewLayer.session = session
-    view.previewLayer.videoGravity = .resizeAspectFill
-    guard let camera = AVCaptureDevice.default(for: .video),
-      let input = try? AVCaptureDeviceInput(device: camera), session.canAddInput(input)
-    else { return view }
-    session.addInput(input)
-    context.coordinator.keepLevel(view.previewLayer, of: camera)
-    let output = AVCaptureMetadataOutput()
-    guard session.canAddOutput(output) else { return view }
-    session.addOutput(output)
-    output.setMetadataObjectsDelegate(context.coordinator, queue: .main)
-    output.metadataObjectTypes = [.qr]
-    DispatchQueue.global(qos: .userInitiated).async { session.startRunning() }
-    return view
+  /// Whether this device can scan now: it has a scanner, and the person
+  /// lets it use the camera.
+  static var works: Bool {
+    DataScannerViewController.isSupported && DataScannerViewController.isAvailable
   }
 
-  func updateUIView(_ view: PreviewView, context: Context) {
+  func makeUIViewController(context: Context) -> DataScannerViewController {
+    let scanner = DataScannerViewController(
+      recognizedDataTypes: [.barcode(symbologies: [.qr])],
+      isGuidanceEnabled: false,
+      isHighlightingEnabled: false
+    )
+    scanner.delegate = context.coordinator
+    try? scanner.startScanning()
+    return scanner
+  }
+
+  func updateUIViewController(_ scanner: DataScannerViewController, context: Context) {
     context.coordinator.onRead = onRead
   }
 
-  static func dismantleUIView(_ view: PreviewView, coordinator: Coordinator) {
-    let session = coordinator.session
-    DispatchQueue.global(qos: .userInitiated).async { session.stopRunning() }
+  static func dismantleUIViewController(
+    _ scanner: DataScannerViewController, coordinator: Coordinator
+  ) {
+    scanner.stopScanning()
   }
 
   func makeCoordinator() -> Coordinator {
     Coordinator(onRead: onRead)
   }
 
-  final class Coordinator: NSObject, AVCaptureMetadataOutputObjectsDelegate {
-    let session = AVCaptureSession()
+  final class Coordinator: NSObject, DataScannerViewControllerDelegate {
     var onRead: (String) -> Void
-    /// The last message read, so one code held in view is reported once.
+    /// The last message read, so one code held in view, or lost and found
+    /// again as the hand shakes, is reported once.
     private var last: String?
-    /// The picture kept level as the device turns.
-    private var level: LevelPreview?
 
     init(onRead: @escaping (String) -> Void) {
       self.onRead = onRead
     }
 
-    @MainActor func keepLevel(_ preview: AVCaptureVideoPreviewLayer, of camera: AVCaptureDevice) {
-      level = LevelPreview(preview, of: camera)
-    }
-
-    func metadataOutput(
-      _ output: AVCaptureMetadataOutput, didOutput objects: [AVMetadataObject],
-      from connection: AVCaptureConnection
+    func dataScanner(
+      _ scanner: DataScannerViewController, didAdd items: [RecognizedItem],
+      allItems: [RecognizedItem]
     ) {
-      guard let code = objects.first as? AVMetadataMachineReadableCodeObject,
-        let message = code.stringValue, message != last
-      else { return }
-      last = message
-      onRead(message)
-    }
-  }
-
-  /// Keeps a camera's picture level with the horizon however the device
-  /// is held, an iPad on its side included, as the system's rotation
-  /// coordinator says.
-  @MainActor final class LevelPreview {
-    private weak var preview: AVCaptureVideoPreviewLayer?
-    private let rotation: AVCaptureDevice.RotationCoordinator
-    private var turning: NSKeyValueObservation?
-
-    init(_ preview: AVCaptureVideoPreviewLayer, of camera: AVCaptureDevice) {
-      self.preview = preview
-      rotation = AVCaptureDevice.RotationCoordinator(device: camera, previewLayer: preview)
-      level()
-      turning = rotation.observe(\.videoRotationAngleForHorizonLevelPreview) { [weak self] _, _ in
-        Task { @MainActor in self?.level() }
+      for case .barcode(let code) in items {
+        guard let message = code.payloadStringValue, message != last else { continue }
+        last = message
+        onRead(message)
       }
-    }
-
-    /// The picture turned as the coordinator says now, where the
-    /// connection can take that turn.
-    private func level() {
-      let angle = rotation.videoRotationAngleForHorizonLevelPreview
-      guard let connection = preview?.connection, connection.isVideoRotationAngleSupported(angle)
-      else { return }
-      connection.videoRotationAngle = angle
-    }
-  }
-
-  final class PreviewView: UIView {
-    override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
-    var previewLayer: AVCaptureVideoPreviewLayer {
-      // The layer is the class above, by layerClass.
-      layer as! AVCaptureVideoPreviewLayer
     }
   }
 }
