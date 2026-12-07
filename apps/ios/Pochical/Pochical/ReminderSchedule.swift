@@ -45,7 +45,7 @@ enum ReminderSchedule {
       }
       content.sound = .default
       let trigger = UNCalendarNotificationTrigger(
-        dateMatching: firing.day.components(at: firing.minute), repeats: false)
+        dateMatching: firing.day.components(at: firing.minute, in: .current), repeats: false)
       let id = "\(prefix)\(firing.reminderID).\(firing.shiftDay.key)"
       try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
     }

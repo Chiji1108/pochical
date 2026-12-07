@@ -31,21 +31,24 @@ public struct Day: Hashable, Comparable, Sendable {
   }
 
   /// The clock time `minutes` after the day's start, a day on past 24
-  /// hours, as the Gregorian calendar's components: by the clock, so a
-  /// changeover to summer time moves nothing. They carry their calendar,
-  /// so a notification's trigger matches them by the device's clock,
-  /// whatever calendar the device counts its years by.
-  public func components(at minutes: Int) -> DateComponents {
+  /// hours, by `calendar`'s clock, its time zone: by the clock, so a
+  /// changeover to summer time moves nothing.
+  public func date(at minutes: Int, in calendar: Calendar) -> Date {
     let on = adding(days: minutes / (24 * 60))
     let time = minutes % (24 * 60)
-    return DateComponents(
-      calendar: Calendar(identifier: .gregorian), year: on.year, month: on.month, day: on.day,
-      hour: time / 60, minute: time % 60)
+    return Self.gregorian(in: calendar.timeZone).date(
+      from: DateComponents(
+        year: on.year, month: on.month, day: on.day, hour: time / 60, minute: time % 60))!
   }
 
-  /// That clock time by `calendar`'s clock, its time zone.
-  public func date(at minutes: Int, in calendar: Calendar) -> Date {
-    Self.gregorian(in: calendar.timeZone).date(from: components(at: minutes)) ?? .now
+  /// That clock time as `calendar` names it, its era too, and without
+  /// the calendar, for a notification's trigger: the trigger reads them by
+  /// the device's calendar as the device's clock stands, so they name the
+  /// time in the calendar the device counts its years by, and the time
+  /// stays 21:00 wherever the person goes before it comes.
+  public func components(at minutes: Int, in calendar: Calendar) -> DateComponents {
+    calendar.dateComponents(
+      [.era, .year, .month, .day, .hour, .minute], from: date(at: minutes, in: calendar))
   }
 
   /// The Gregorian calendar, which names the days, by `zone`'s clock.
