@@ -106,8 +106,22 @@ struct ShiftChangeVectors: Decodable, Sendable {
     let cases: [DayChangedCase]
   }
 
+  struct Step: Decodable, Sendable {
+    let `do`: String
+    let before: Int64?
+    let first: Int64?
+    let atStart: Bool?
+    let asks: Int64?
+  }
+
+  struct Pages: VectorCase {
+    let name: String
+    let steps: [Step]
+  }
+
   let said: [Said]
   let dayChanged: DayChanged
+  let pages: [Pages]
 }
 
 private func changeDays(_ days: [ShiftChangeVectors.Said.Day]) -> [ShiftChangeDay] {
@@ -253,5 +267,35 @@ func aLineOfShiftsChangedSaysWhatTheVectorsSay(_ vector: ShiftChangeVectors.Said
     back.entryFinished.today = "2026-10-04"
     try Sync.take([back], in: db)
     #expect(try ServerValue.fetchCount(db) == kept)
+  }
+}
+
+@Test(arguments: shiftChangeVectors.pages)
+func shiftChangesPageBackAsTheVectorsSay(_ vector: ShiftChangeVectors.Pages) {
+  var paging = ShiftChangesPaging()
+  for (index, step) in vector.steps.enumerated() {
+    switch step.do {
+    case "seen": paging.inSight = true
+    case "gone": paging.inSight = false
+    case "page":
+      paging.take(
+        ShiftChangesPage(before: step.before ?? 0, first: step.first, atStart: step.atStart ?? false))
+    case "dropped": paging.dropped()
+    default: Issue.record("an unknown step \(step.do)")
+    }
+    #expect(paging.ask() == step.asks, "step \(index): \(step.do)")
+  }
+}
+
+@Test func aPageOfShiftsChangedIsKeptWithTheChatsLines() throws {
+  let database = try appDatabase()
+  try database.write { db in
+    try GroupSync.take([shiftsLine(90, [("2026-09-26", "出勤", "休み")])], of: "g", in: db)
+    var page = Pochical_V1_ChatShifts()
+    page.lines = [shiftsLine(3, [("2026-08-01", nil, "出勤")]).chatLine]
+    page.atStart = true
+    try Chats.take(page, of: "g", in: db)
+    #expect(try ShiftChangeLinesRequest(groupID: "g").fetch(db).map(\.seq) == [90, 3])
+    #expect(ShiftChangesPage(page) == ShiftChangesPage(before: 0, first: 3, atStart: true))
   }
 }

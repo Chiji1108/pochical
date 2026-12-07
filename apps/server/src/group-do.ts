@@ -37,6 +37,7 @@ import {
   chatChangesAfter,
   chatHead,
   chatPage,
+  shiftsPage,
   endAlertOf,
   alertOf,
   eraseMemberChat,
@@ -1578,6 +1579,12 @@ export class GroupDO extends DurableObject<Env> {
             threadId,
             ...photosPage(this.db, userId, threadId, seq, after),
           },
+        });
+      },
+      chatShiftsRequest: (socket, userId, { beforeSeq }) => {
+        send(socket, {
+          case: "chatShifts",
+          value: { beforeSeq, ...shiftsPage(this.db, userId, beforeSeq) },
         });
       },
       typing: (_socket, userId, { threadId, on }) => {

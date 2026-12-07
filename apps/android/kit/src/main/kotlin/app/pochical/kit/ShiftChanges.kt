@@ -2,6 +2,7 @@ package app.pochical.kit
 
 import app.pochical.design.SHIFT_CHANGE_LINES
 import app.pochical.v1.ChatShiftChange
+import app.pochical.v1.ChatShifts
 import app.pochical.v1.ShiftChangeDay
 import app.pochical.v1.pattern
 import app.pochical.v1.shiftChangeDay
@@ -88,3 +89,55 @@ fun dayChanged(lines: List<ChatLine>, userId: String, date: String): DayChanged?
   }
 
 private fun dayOf(date: String): LocalDate? = runCatching { LocalDate.parse(date) }.getOrNull()
+
+/**
+ * A page of 全体チャット's lines of shifts changed, answering a `ChatShiftsRequest`, once its lines are
+ * in the database: the line it was asked [before], its oldest line [first], null with none, and
+ * whether no line of shifts changed comes before it.
+ */
+data class ShiftChangesPage(val before: Long, val first: Long?, val atStart: Boolean) {
+  companion object {
+    fun of(wire: ChatShifts) = ShiftChangesPage(wire.beforeSeq, wire.linesList.firstOrNull()?.seq, wire.atStart)
+  }
+}
+
+/**
+ * How シフトの変更 pages back through the group's lines of shifts changed (spec/sync-protocol.md,
+ * Chat; spec/vectors/shift-changes.json, pages): one page at a time, while the list's end is in
+ * sight, each before the oldest line the pages brought, until they reach the start. The lines
+ * themselves go into the database, where the list reads them.
+ */
+class ShiftChangesPaging {
+  /** The list's end is in sight. */
+  var inSight = false
+
+  /** The pages reach the first line of shifts changed. */
+  var atStart = false
+    private set
+
+  /** The line the next page is asked before: 0, the latest, until a page comes. */
+  private var from = 0L
+
+  /** The page asked for and not come yet. */
+  private var asked: Long? = null
+
+  /** The page to ask for now, noted as asked; null while one is on its way, the end is out of sight or the pages reach the start. */
+  fun ask(): Long? {
+    if (!inSight || atStart || asked != null) return null
+    asked = from
+    return from
+  }
+
+  /** A page come; one that answers no ask on its way is let be. */
+  fun take(page: ShiftChangesPage) {
+    if (page.before != asked) return
+    asked = null
+    from = page.first ?: from
+    atStart = page.atStart
+  }
+
+  /** The socket dropped, or the ask could not be sent: it is asked again. */
+  fun dropped() {
+    asked = null
+  }
+}

@@ -212,6 +212,10 @@ export const chatLines = sqliteTable(
     index("chat_lines_photos")
       .on(table.threadId, table.seq)
       .where(sql`${table.content} ->> '$.kind' = 'photos'`),
+    // 全体チャット's lines of shifts changed alone, paged for シフトの変更.
+    index("chat_lines_shifts")
+      .on(table.threadId, table.seq)
+      .where(sql`${table.content} ->> '$.kind' = 'shifts'`),
     // Each kind with what it holds; a notice or a line taken back answers
     // none and is pinned nowhere. Its columns are named bare, as drizzle-kit
     // names them by the table it makes in place of this one.

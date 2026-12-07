@@ -195,8 +195,8 @@ public func latestChange(
 }
 
 /// A group's lines of shifts changed in 全体チャット that the device holds,
-/// the latest first: シフトの変更's list, and what a day's sheet says of
-/// when a member's day changed.
+/// the latest first: シフトの変更's list, with those its pages brought, and
+/// what a day's sheet says of when a member's day changed.
 public struct ShiftChangeLinesRequest: FetchKeyRequest, Hashable {
   public let groupID: String
 
@@ -211,6 +211,68 @@ public struct ShiftChangeLinesRequest: FetchKeyRequest, Hashable {
       .where { $0.kind.eq(LineContent.Kind.shifts) }
       .order { $0.seq.desc() }
     .fetchAll(db)
+  }
+}
+
+/// A page of 全体チャット's lines of shifts changed, answering a
+/// `ChatShiftsRequest`, once its lines are in the database: the line it was
+/// asked before, its oldest line, none with none, and whether no line of
+/// shifts changed comes before it.
+public struct ShiftChangesPage: Sendable, Equatable {
+  public let before: Int64
+  public let first: Int64?
+  public let atStart: Bool
+
+  public init(before: Int64, first: Int64?, atStart: Bool) {
+    self.before = before
+    self.first = first
+    self.atStart = atStart
+  }
+
+  init(_ wire: Pochical_V1_ChatShifts) {
+    self.init(
+      before: Int64(wire.beforeSeq), first: wire.lines.first.map { Int64($0.seq) },
+      atStart: wire.atStart)
+  }
+}
+
+/// How シフトの変更 pages back through the group's lines of shifts changed
+/// (spec/sync-protocol.md, Chat; spec/vectors/shift-changes.json, pages):
+/// one page at a time, while the list's end is in sight, each before the
+/// oldest line the pages brought, until they reach the start. The lines
+/// themselves go into the database, where the list reads them.
+public struct ShiftChangesPaging: Sendable, Equatable {
+  /// The list's end is in sight.
+  public var inSight = false
+  /// The pages reach the first line of shifts changed.
+  public private(set) var atStart = false
+  /// The line the next page is asked before: 0, the latest, until a page
+  /// comes.
+  private var from: Int64 = 0
+  /// The page asked for and not come yet.
+  private var asked: Int64?
+
+  public init() {}
+
+  /// The page to ask for now, noted as asked; none while one is on its
+  /// way, the end is out of sight or the pages reach the start.
+  public mutating func ask() -> Int64? {
+    guard inSight, !atStart, asked == nil else { return nil }
+    asked = from
+    return from
+  }
+
+  /// A page come; one that answers no ask on its way is let be.
+  public mutating func take(_ page: ShiftChangesPage) {
+    guard page.before == asked else { return }
+    asked = nil
+    from = page.first ?? from
+    atStart = page.atStart
+  }
+
+  /// The socket dropped, or the ask could not be sent: it is asked again.
+  public mutating func dropped() {
+    asked = nil
   }
 }
 

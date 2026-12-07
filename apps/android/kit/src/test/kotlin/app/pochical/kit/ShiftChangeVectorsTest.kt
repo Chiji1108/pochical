@@ -7,6 +7,7 @@ import app.pochical.v1.chatShiftChange
 import app.pochical.v1.pattern
 import app.pochical.v1.shiftChangeDay
 import kotlinx.serialization.Serializable
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
@@ -16,7 +17,11 @@ import org.junit.Test
  */
 class ShiftChangeVectorsTest {
   @Serializable
-  data class ShiftChangeVectors(val said: List<Said>, val dayChanged: DayChangedCases) {
+  data class ShiftChangeVectors(val said: List<Said>, val dayChanged: DayChangedCases, val pages: List<Pages>) {
+    @Serializable data class Step(val `do`: String, val before: Long? = null, val first: Long? = null, val atStart: Boolean? = null, val asks: Long?)
+
+    @Serializable data class Pages(override val name: String, val steps: List<Step>) : VectorCase
+
     @Serializable data class Day(val date: String, val before: String? = null, val after: String? = null)
 
     @Serializable
@@ -89,4 +94,21 @@ class ShiftChangeVectorsTest {
   @Test
   fun aNotificationSaysTheSameFromTheServersArguments() =
     vectors.said.checkEach({ it.parts() }) { case -> partsOf(shiftChangeSaidOfPush(case.args)) }
+
+  @Test
+  fun shiftChangesPageBackAsTheVectorsSay() {
+    for (vector in vectors.pages) {
+      val paging = ShiftChangesPaging()
+      for ((index, step) in vector.steps.withIndex()) {
+        when (step.`do`) {
+          "seen" -> paging.inSight = true
+          "gone" -> paging.inSight = false
+          "page" -> paging.take(ShiftChangesPage(step.before ?: 0, step.first, step.atStart ?: false))
+          "dropped" -> paging.dropped()
+          else -> error("an unknown step ${step.`do`}")
+        }
+        assertEquals("${vector.name}, step $index: ${step.`do`}", step.asks, paging.ask())
+      }
+    }
+  }
 }

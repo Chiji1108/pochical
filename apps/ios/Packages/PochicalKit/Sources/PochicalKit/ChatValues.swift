@@ -330,6 +330,17 @@ public enum Chats {
     }
   }
 
+  /// A page of 全体チャット's lines of shifts changed, answering
+  /// シフトの変更's request, kept with the chat's other lines as the lines
+  /// quotes answer are.
+  public static func take(_ page: Pochical_V1_ChatShifts, of groupID: String, in db: Database)
+    throws
+  {
+    for line in page.lines {
+      try take(line, of: groupID, in: db)
+    }
+  }
+
   /// A Reset of the group: its lines and marks come again; the outbox stays.
   static func reset(_ groupID: String, in db: Database) throws {
     try ChatLineRow.where { $0.groupID.eq(groupID) }.delete().execute(db)

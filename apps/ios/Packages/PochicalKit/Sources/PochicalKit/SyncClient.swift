@@ -144,6 +144,7 @@ public actor SyncClient {
   /// The screens told of others' typing, as it comes; never kept.
   private var typingWatchers: [UUID: AsyncStream<Pochical_V1_Typing>.Continuation] = [:]
   private var photoPageWatchers: [UUID: AsyncStream<ChatPhotosPage>.Continuation] = [:]
+  private var shiftPageWatchers: [UUID: AsyncStream<ShiftChangesPage>.Continuation] = [:]
 
   /// Told, with the stretch's generation, that the server does not know
   /// the session it connected as (a 401): every socket the session starts
@@ -581,6 +582,17 @@ public actor SyncClient {
           try Chats.take(page, of: placeID, in: db)
         }
       }
+    case .chatShifts(let shifts):
+      if let placeID = peer.placeID {
+        try await database.write { db in
+          try Self.owned(by: credentials, db)
+          try Chats.take(shifts, of: placeID, in: db)
+        }
+        let page = ShiftChangesPage(shifts)
+        for watcher in shiftPageWatchers.values {
+          watcher.yield(page)
+        }
+      }
     case .chatPhotos(let photos):
       let page = ChatPhotosPage(photos)
       for watcher in photoPageWatchers.values {
@@ -761,6 +773,39 @@ public actor SyncClient {
 
   private func stopWatchingPhotoPages(_ id: UUID) {
     photoPageWatchers[id] = nil
+  }
+
+  /// Asks the group for a page of 全体チャット's lines of shifts changed
+  /// before `seq` (the latest with 0), when its socket is open; the lines
+  /// come into the database and the page to `shiftPages()`. False when it
+  /// could not be asked.
+  @discardableResult
+  public func requestShifts(before seq: Int64) async -> Bool {
+    guard connected, let socket else { return false }
+    var frame = Pochical_V1_ClientFrame()
+    frame.chatShiftsRequest.beforeSeq = UInt64(max(seq, 0))
+    do {
+      try await socket.send(.data(frame.serializedData()))
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  /// The pages of 全体チャット's lines of shifts changed as they come, once
+  /// their lines are in the database, until the stream is let go.
+  public func shiftPages() -> AsyncStream<ShiftChangesPage> {
+    let (stream, continuation) = AsyncStream<ShiftChangesPage>.makeStream()
+    let id = UUID()
+    shiftPageWatchers[id] = continuation
+    continuation.onTermination = { [weak self] _ in
+      Task { await self?.stopWatchingShiftPages(id) }
+    }
+    return stream
+  }
+
+  private func stopWatchingShiftPages(_ id: UUID) {
+    shiftPageWatchers[id] = nil
   }
 
   /// Sends the group's chat outbox as `sendOutbox` does the user's, a
