@@ -184,9 +184,9 @@ const noGroups = {
 // Where the page's first section starts, under its heading, which a rail
 // starts no higher than.
 const railTop = `calc(${SCREEN_SCROLL_TOP} + ${hubHeaderHeight} + ${SCREEN_SCROLL_GAP})`;
-// 16px clear of the tab bar, from the foot of the room the page has over
-// the home indicator.
-const railBottom = "calc(var(--tab-bar-bottom) + 80px - var(--safe-bottom))";
+// The tab bar's top, from the foot of the room the page has over the home
+// indicator: the bar is 64px tall.
+const tabBarTop = "calc(var(--tab-bar-bottom) + 64px - var(--safe-bottom))";
 // The rail fading out just over the tab bar.
 const railFade =
   "linear-gradient(to bottom, #000 calc(100% - var(--tab-bar-bottom) - 128px), transparent calc(100% - var(--tab-bar-bottom) - 56px))";
@@ -266,17 +266,18 @@ const rail = {
           padding: "12px 0 calc(var(--tab-bar-bottom) + 128px)",
         },
         // A band as long as its groups, rounded alike at both ends and
-        // standing in the middle of the room between the page's heading
-        // and the tab bar, which it never reaches: on iOS the navigation
-        // bar takes every touch in its own strip (#1281). Groups that
-        // outgrow that room scroll within it.
+        // standing in the middle of the screen over the tab bar. However
+        // many the groups, it keeps as far from the tab bar as from the
+        // screen's top the page's first section is, and so never reaches
+        // up beside the page's heading: on iOS the navigation bar takes
+        // every touch in its own strip (#1281). Groups that outgrow that
+        // scroll within it.
         float: {
           alignSelf: "center",
           bg: "fill.quaternary",
           borderRadius: "0 token(radii.xl) token(radii.xl) 0",
-          marginBottom: railBottom,
-          marginTop: railTop,
-          maxHeight: `calc(100% - ${railTop} - ${railBottom})`,
+          marginBottom: tabBarTop,
+          maxHeight: `calc(100% - ${tabBarTop} - 2 * ${railTop})`,
           paddingBlock: "12px",
         },
         // The marks on the screen's ground, starting level with the
