@@ -926,16 +926,31 @@ const widgetPages = [
   "lock",
 ];
 
+// The ダーク tab of a states page's section, by its heading's id.
+const darkTabOf = (page: Page, heading: string) =>
+  page
+    .locator(`h2[id="${heading}"] ~ div`)
+    .first()
+    .getByRole("tab", { name: "ダーク" });
+
 const designStates: State[] = [
   // Every phone of the design pages: the calendar in its states, light
   // and dark, and the first-run screens.
   { name: "design/states", path: "/design/states" },
   {
-    // The テーマ in dark, behind the page's second tab.
+    // The テーマ in dark, behind their section's second tab.
     name: "design/states-dark-themes",
     path: "/design/states",
     steps: async (page) => {
-      await page.getByRole("tab", { name: "ダーク" }).click();
+      await darkTabOf(page, "テーマとライトダーク").click();
+    },
+  },
+  {
+    // The group screen's rails in dark, behind their section's second tab.
+    name: "design/states-dark-rails",
+    path: "/design/states",
+    steps: async (page) => {
+      await darkTabOf(page, "グループのレール").click();
     },
   },
   { name: "design/flows", path: "/design/flows" },

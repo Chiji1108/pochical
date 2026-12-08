@@ -139,3 +139,37 @@ export function Themes({ scheme }: { scheme: ColorScheme }) {
     </FrameRow>
   );
 }
+
+// The group screen's rail as a band beside the page and the page as a
+// panel over the rail's ground (比べる案 グループのレール), in ポチカル and
+// 墨, and in the dark the テーマ always dark too, whatever the page's own
+// 外観.
+const railLooks = [
+  { label: "帯", value: "band" },
+  { label: "パネル", value: "panel" },
+] as const;
+
+export function GroupRails({ scheme }: { scheme: ColorScheme }) {
+  const themes = presets.filter(
+    (preset) =>
+      ["pochical", "sumi"].includes(preset.id) ||
+      (scheme === "dark" && preset.id === "tsukiyo")
+  );
+  return (
+    <FrameRow fan>
+      {themes.flatMap((preset) =>
+        railLooks.map((look) => (
+          <ColorSchemeContext key={`${preset.id}-${look.value}`} value={scheme}>
+            <PresetContexts id={preset.id}>
+              <CalendarFrame
+                choices={{ groupRail: look.value }}
+                label={`${look.label}・${preset.name}`}
+                tab="group"
+              />
+            </PresetContexts>
+          </ColorSchemeContext>
+        ))
+      )}
+    </FrameRow>
+  );
+}

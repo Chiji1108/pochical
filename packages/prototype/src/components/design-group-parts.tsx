@@ -135,6 +135,10 @@ const emptyMark = css({
   width: "6px",
 });
 
+// The group's heading: its name and the touch-sized buttons beside it,
+// from the page's top, which the panel's rail starts below.
+export const hubHeaderHeight = "calc(4px + token(sizes.touch))";
+
 // The group's page: its name, the week everyone works as a card with the
 // next day all are off, then its chats and the rows of its settings.
 export const hub = {
@@ -152,6 +156,7 @@ export const hub = {
     alignItems: "center",
     display: "flex",
     gap: "2px",
+    height: hubHeaderHeight,
     paddingTop: "4px",
   }),
   icon: css({
@@ -165,13 +170,32 @@ export const hub = {
     width: "26px",
   }),
   // The rail against the phone's left edge, the flag of the open group at
-  // the edge as the chat apps' rails have it, the page beside it.
-  layout: css({
-    display: "flex",
-    flex: 1,
-    gap: "8px",
-    marginLeft: "calc(-1 * var(--screen-left))",
-    minHeight: 0,
+  // the edge as the chat apps' rails have it, the page beside it: on the
+  // screen's ground, or (panel) raised over the rail's as a panel rounded
+  // at its top left, from its heading's top down under the tab bar.
+  layout: cva({
+    base: {
+      display: "flex",
+      flex: 1,
+      marginLeft: "calc(-1 * var(--screen-left))",
+      minHeight: 0,
+    },
+    variants: {
+      look: {
+        band: { gap: "8px" },
+        panel: {
+          "& > [data-screen-scroll]": {
+            // The page's own ground is the panel's: a step over the
+            // rail's in the dark, as a sheet is, and the screen's own in
+            // the light. What is drawn on the page's ground follows it.
+            "--colors-background-base": "token(colors.background.elevated)",
+            bg: "background.base",
+            borderTopLeftRadius: "xl",
+            paddingLeft: "16px",
+          },
+        },
+      },
+    },
   }),
   // A long group name gives way to the controls instead of wrapping.
   name: css({
@@ -180,6 +204,9 @@ export const hub = {
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   }),
+  // The whole screen in the rail's ground, under the status bar too, as
+  // the panel's ground.
+  panelGround: css({ bg: "fill.quaternary" }),
   profileList: css({ marginTop: "20px" }),
   qr: css({
     alignItems: "center",

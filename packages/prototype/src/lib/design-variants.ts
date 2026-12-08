@@ -38,6 +38,16 @@ export const designVariantOptions = {
     ],
     label: "グループ",
   },
+  // The group screen's rail: a band of its own beside the page, or the
+  // marks on the screen's ground with the page a panel beside them, as
+  // Discord's iOS app.
+  groupRail: {
+    choices: [
+      { label: "帯", value: "band" },
+      { label: "パネル", value: "panel" },
+    ],
+    label: "グループのレール",
+  },
   inviteLink: {
     choices: [
       { label: "なし", value: "none" },

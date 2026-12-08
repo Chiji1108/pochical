@@ -10,6 +10,7 @@ import {
 } from "@pochical/prototype/lib/design-user-store";
 import type { OwnData } from "@pochical/prototype/lib/design-user-store";
 import { parseDesignVariants } from "@pochical/prototype/lib/design-variants";
+import type { DesignVariants } from "@pochical/prototype/lib/design-variants";
 import { css, cva } from "@pochical/styled-system/css";
 import { ArrowRight } from "lucide-react";
 import { Fragment, useState } from "react";
@@ -161,6 +162,7 @@ export function CalendarFrame({
   groupPage,
   detail,
   overlay,
+  choices,
 }: {
   label: string;
   note?: string;
@@ -174,6 +176,8 @@ export function CalendarFrame({
   groupPage?: GroupStart;
   // A day of the month to open on picked.
   detail?: Date;
+  // 比べる案 chosen otherwise than their current proposal.
+  choices?: Partial<DesignVariants>;
 }) {
   const [store] = useState(() =>
     createUserStore({ schedule: initialDesignSchedule(), ...person })
@@ -188,7 +192,7 @@ export function CalendarFrame({
           initialMonth={month}
           initialSettingsPage={page}
           initialTab={tab}
-          variants={variants}
+          variants={{ ...variants, ...choices }}
         />
         {overlay}
       </UserStoreContext>

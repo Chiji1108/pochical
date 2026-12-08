@@ -127,6 +127,7 @@ export function DesignApp({
                     others={groupOthers}
                     photoFetch={variants.photoFetch}
                     photoSend={variants.photoSend}
+                    railLook={variants.groupRail}
                     scanResult={variants.scanResult}
                     onTab={setTab}
                     patterns={ownPatterns}

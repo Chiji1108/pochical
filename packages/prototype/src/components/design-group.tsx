@@ -22,6 +22,7 @@ import type { InviteLook } from "./design-chat-cards";
 import type { PhotoFetch, PhotoSend } from "./design-chat-screen";
 import { GroupChatPage } from "./design-group-chat";
 import { GroupHub, GroupRail, MemberSheet, NoGroups } from "./design-group-hub";
+import type { RailLook } from "./design-group-hub";
 import {
   InvitePage,
   JoinScreen,
@@ -105,6 +106,7 @@ export function DesignGroup({
   scanResult = "invite",
   photoSend = "ok",
   photoFetch = "ok",
+  railLook = "band",
 }: {
   schedule: Schedule;
   patterns: Pattern[];
@@ -124,6 +126,8 @@ export function DesignGroup({
   photoSend?: PhotoSend;
   // Whether others' photos come the first time, as 比べる案 sets it.
   photoFetch?: PhotoFetch;
+  // How the rail is set beside the hub, as 比べる案 sets it.
+  railLook?: RailLook;
 
   onTab: (tab: Tab) => void;
 }) {
@@ -526,12 +530,15 @@ export function DesignGroup({
     );
   }
 
+  // The hub's screen takes the rail's ground when its page is a panel.
+  const panel = page.name === "hub" && railLook === "panel";
   return (
-    <Screen>
+    <Screen className={panel ? hub.panelGround : undefined} fullBleed={panel}>
       {page.name === "hub" ? (
-        <div className={hub.layout}>
+        <div className={hub.layout({ look: railLook })}>
           <GroupRail
             groups={groups}
+            look={railLook}
             onNew={() => {
               setPage({ name: "new" });
             }}

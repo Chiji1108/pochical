@@ -1,4 +1,4 @@
-import { css, cx } from "@pochical/styled-system/css";
+import { css, cva, cx } from "@pochical/styled-system/css";
 import {
   Ban,
   ChevronRight,
@@ -31,6 +31,7 @@ import {
   GroupIcon,
   badge,
   hub,
+  hubHeaderHeight,
   markFrame,
   memberButton,
 } from "./design-group-parts";
@@ -48,6 +49,8 @@ import {
   Headline,
   IconButton,
   Note,
+  SCREEN_SCROLL_GAP,
+  SCREEN_SCROLL_TOP,
   Section,
 } from "./design-ui";
 
@@ -227,30 +230,53 @@ const rail = {
     width: "60px",
   }),
   // Beside the page and like it, it runs on to the screen's foot and
-  // scrolls when the groups outgrow it, so only its top is rounded. It
-  // fades out just over the tab bar, as Discord's rail does over its own
-  // panel, and what scrolls fades with it.
-  root: css({
-    "& > *": { flexShrink: 0 },
-    alignItems: "center",
-    bg: "fill.quaternary",
-    borderRadius: "0 token(radii.xl) 0 0",
-    display: "flex",
-    flexDirection: "column",
-    flexShrink: 0,
-    gap: "12px",
-    maskImage:
-      "linear-gradient(to bottom, #000 calc(100% - var(--tab-bar-bottom) - 128px), transparent calc(100% - var(--tab-bar-bottom) - 56px))",
-    overflowY: "auto",
-    // The last of many groups can rise clear of the fade.
-    padding: "12px 0 calc(var(--tab-bar-bottom) + 128px)",
-    width: "60px",
+  // scrolls when the groups outgrow it. It fades out just over the tab
+  // bar, as Discord's rail does over its own panel, and what scrolls fades
+  // with it.
+  root: cva({
+    base: {
+      "& > *": { flexShrink: 0 },
+      alignItems: "center",
+      display: "flex",
+      flexDirection: "column",
+      flexShrink: 0,
+      gap: "12px",
+      maskImage:
+        "linear-gradient(to bottom, #000 calc(100% - var(--tab-bar-bottom) - 128px), transparent calc(100% - var(--tab-bar-bottom) - 56px))",
+      overflowY: "auto",
+      // The last of many groups can rise clear of the fade.
+      paddingBottom: "calc(var(--tab-bar-bottom) + 128px)",
+      width: "60px",
+    },
+    variants: {
+      look: {
+        // A band of its own beside the page, only its top rounded.
+        band: {
+          bg: "fill.quaternary",
+          borderRadius: "0 token(radii.xl) 0 0",
+          paddingTop: "12px",
+        },
+        // The marks on the screen's ground, starting level with the
+        // panel's first section rather than its heading: on iOS the
+        // navigation bar takes every touch in its own strip, so a mark
+        // there could not be pressed (#1281).
+        panel: {
+          paddingTop: `calc(${SCREEN_SCROLL_TOP} + ${hubHeaderHeight} + ${SCREEN_SCROLL_GAP})`,
+        },
+      },
+    },
   }),
 };
+
+// How the group screen sets the rail beside its page: the rail a band
+// of its own on the page's ground, or the screen's ground the rail's and
+// the page a panel raised over it, as Discord's iOS app.
+export type RailLook = "band" | "panel";
 
 // Groups down the side, like chat apps with many rooms. The count is
 // unread messages across the group's chats.
 export function GroupRail({
+  look,
   groups,
   selected,
   unreadOf,
@@ -258,6 +284,7 @@ export function GroupRail({
   onNew,
   onScan,
 }: {
+  look: RailLook;
   groups: Omit<Group, "members">[];
   selected: string;
   unreadOf: (id: string) => number;
@@ -266,7 +293,11 @@ export function GroupRail({
   onScan: () => void;
 }) {
   return (
-    <nav aria-label="グループ" className={rail.root} data-screen-rail="">
+    <nav
+      aria-label="グループ"
+      className={rail.root({ look })}
+      data-screen-rail=""
+    >
       {groups.map((group) => {
         const unread = unreadOf(group.id);
         return (

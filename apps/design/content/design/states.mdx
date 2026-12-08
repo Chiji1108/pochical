@@ -4,6 +4,7 @@ description: カレンダーがなりうる状態を並べています。直し�
 ---
 
 import {
+  GroupRails,
   MonthFill,
   OffLooks,
   PatternCounts,
@@ -67,3 +68,24 @@ import {
     </Pieces>
   </Tab>
 </Tabs>
+
+## グループのレール
+
+比べている2案です。帯は、レールを薄い色の帯にして、ページは画面の地のまま。パネルは、画面の地をレールの色にして、ページを左上が角丸のパネルにします（Discord の iOS アプリの形）。パネルの最初のアイコンは、最初の節（シフト）と同じ高さから始まります。iOS ではナビゲーションバーがその帯のタッチを全部受け取るので、見出しの横には置けません（#1281）。帯は /design の今の形のままで、iOS のアプリはアイコンを同じく最初の節の高さから並べています。
+
+<Tabs items={["ライト", "ダーク"]}>
+  <Tab value="ライト">
+    <Pieces>
+      <GroupRails scheme="light" />
+    </Pieces>
+  </Tab>
+  <Tab value="ダーク">
+    <Pieces>
+      <GroupRails scheme="dark" />
+    </Pieces>
+  </Tab>
+</Tabs>
+
+デモの比べる案の「グループのレール」でも切り替えられます。
+
+<DemoLink state={{ groupRail: "panel" }} />
