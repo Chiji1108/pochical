@@ -21,6 +21,8 @@ const tabs: { tab: Tab; label: string; icon: typeof CalendarDays }[] = [
 // off its sides, see-through and blurring what runs under it, the picked
 // tab on a round ground of its own. Its words keep a fixed size, as the
 // system's tab bars do. The screen leaves room for it: see Screen.
+export const TAB_BAR_HEIGHT = "64px";
+
 const tabBar = {
   bar: css({
     borderRadius: "full",
@@ -28,7 +30,7 @@ const tabBar = {
     boxShadow: "md",
     color: "text.tertiary",
     display: "flex",
-    height: "64px",
+    height: TAB_BAR_HEIGHT,
     left: "20px",
     padding: "4px",
     position: "absolute",

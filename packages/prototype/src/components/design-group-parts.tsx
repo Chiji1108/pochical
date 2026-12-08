@@ -136,7 +136,8 @@ const emptyMark = css({
 });
 
 // The group's heading: its name and the touch-sized buttons beside it,
-// from the page's top, which the rail keeps clear of.
+// from the page's top, which the rail keeps clear of. Larger text grows it
+// past this, the rail's inset staying as it was.
 export const hubHeaderHeight = "calc(4px + token(sizes.touch))";
 
 // The group's page: its name, the week everyone works as a card with the
@@ -156,7 +157,7 @@ export const hub = {
     alignItems: "center",
     display: "flex",
     gap: "2px",
-    height: hubHeaderHeight,
+    minHeight: hubHeaderHeight,
     paddingTop: "4px",
   }),
   icon: css({

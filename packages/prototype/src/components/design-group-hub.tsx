@@ -41,6 +41,7 @@ import { List, ListRow } from "./design-list";
 import { IconMenu, MenuItem, MenuSeparator } from "./design-menu";
 import { PhotoViewer } from "./design-photo-viewer";
 import { ConfirmDialog, Sheet, SheetHeading, sheetBody } from "./design-sheet";
+import { TAB_BAR_HEIGHT } from "./design-tab-bar";
 import { ToastContext } from "./design-toast";
 import {
   BarGroup,
@@ -182,8 +183,8 @@ const noGroups = {
 // which the rail keeps from both its ends.
 const railInset = `calc(${SCREEN_SCROLL_TOP} + ${hubHeaderHeight} + ${SCREEN_SCROLL_GAP})`;
 // The tab bar's top, from the foot of the room the page has over the home
-// indicator: the bar is 64px tall.
-const tabBarTop = "calc(var(--tab-bar-bottom) + 64px - var(--safe-bottom))";
+// indicator.
+const tabBarTop = `calc(var(--tab-bar-bottom) + ${TAB_BAR_HEIGHT} - var(--safe-bottom))`;
 
 // The groups down the left edge, as the messaging apps' server rails: a
 // mark each, the open one ringed and flagged at the edge, then the ways to
