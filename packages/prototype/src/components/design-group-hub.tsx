@@ -187,17 +187,6 @@ const railTop = `calc(${SCREEN_SCROLL_TOP} + ${hubHeaderHeight} + ${SCREEN_SCROL
 // The tab bar's top, from the foot of the room the page has over the home
 // indicator: the bar is 64px tall.
 const tabBarTop = "calc(var(--tab-bar-bottom) + 64px - var(--safe-bottom))";
-// A band as long as its groups, rounded alike at both ends. However many
-// the groups, it keeps as far from the tab bar as from the screen's top the
-// page's first section is, and so never reaches up beside the page's
-// heading: on iOS the navigation bar takes every touch in its own strip
-// (#1281). Groups that outgrow that scroll within it.
-const floating = {
-  bg: "fill.quaternary",
-  borderRadius: "0 token(radii.xl) token(radii.xl) 0",
-  maxHeight: `calc(100% - ${tabBarTop} - 2 * ${railTop})`,
-  paddingBlock: "12px",
-} as const;
 // The rail fading out just over the tab bar.
 const railFade =
   "linear-gradient(to bottom, #000 calc(100% - var(--tab-bar-bottom) - 128px), transparent calc(100% - var(--tab-bar-bottom) - 56px))";
@@ -276,12 +265,21 @@ const rail = {
           maskImage: railFade,
           padding: "12px 0 calc(var(--tab-bar-bottom) + 128px)",
         },
-        // A band as long as its groups standing in the middle of the
-        // screen over the tab bar.
-        float: { ...floating, alignSelf: "center", marginBottom: tabBarTop },
-        // The same band from the page's first section down, where the
-        // first group stays however many there are.
-        floatTop: { ...floating, alignSelf: "flex-start", marginTop: railTop },
+        // A band as long as its groups, rounded alike at both ends and
+        // standing in the middle of the screen over the tab bar. However
+        // many the groups, it keeps as far from the tab bar as from the
+        // screen's top the page's first section is, and so never reaches
+        // up beside the page's heading: on iOS the navigation bar takes
+        // every touch in its own strip (#1281). Groups that outgrow that
+        // scroll within it.
+        float: {
+          alignSelf: "center",
+          bg: "fill.quaternary",
+          borderRadius: "0 token(radii.xl) token(radii.xl) 0",
+          marginBottom: tabBarTop,
+          maxHeight: `calc(100% - ${tabBarTop} - 2 * ${railTop})`,
+          paddingBlock: "12px",
+        },
         // The marks on the screen's ground, starting level with the
         // panel's first section rather than its heading: on iOS the
         // navigation bar takes every touch in its own strip, so a mark
@@ -297,10 +295,9 @@ const rail = {
 
 // How the group screen sets the rail beside its page: the rail a band
 // of its own on the page's ground, the band only as long as its groups
-// in the middle of the screen's height or from the page's first section
-// down, or the screen's ground the
+// and in the middle of the screen's height, or the screen's ground the
 // rail's and the page a panel raised over it, as Discord's iOS app.
-export type RailLook = "band" | "float" | "floatTop" | "panel";
+export type RailLook = "band" | "float" | "panel";
 
 // Groups down the side, like chat apps with many rooms. The count is
 // unread messages across the group's chats.
@@ -326,7 +323,7 @@ export function GroupRail({
       aria-label="グループ"
       className={rail.root({ look })}
       // Runs on under the tab bar with the page, but where it floats.
-      data-screen-rail={look === "band" || look === "panel" ? "" : undefined}
+      data-screen-rail={look === "float" ? undefined : ""}
     >
       {groups.map((group) => {
         const unread = unreadOf(group.id);
