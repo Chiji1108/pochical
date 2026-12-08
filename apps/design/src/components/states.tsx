@@ -150,6 +150,7 @@ export function Themes({ scheme }: { scheme: ColorScheme }) {
 const railLooks = [
   { label: "帯", value: "band" },
   { label: "浮かせる", value: "float" },
+  { label: "浮かせる・上", value: "floatTop" },
   { label: "パネル", value: "panel" },
 ] as const;
 
