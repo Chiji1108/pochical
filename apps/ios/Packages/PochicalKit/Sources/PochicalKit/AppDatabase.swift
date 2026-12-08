@@ -37,7 +37,8 @@ public func appDatabase() throws -> any DatabaseWriter {
     return database
   }
   return try coordinated(writing: true, at: sharedDatabaseURL()) { url in
-    let database = try defaultDatabase(path: url.path(), configuration: configuration)
+    let database = try defaultDatabase(
+      path: url.path(percentEncoded: false), configuration: configuration)
     try setUp(database)
     return database
   }
