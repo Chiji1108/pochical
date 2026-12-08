@@ -84,7 +84,8 @@ class CalendarKeysTest {
       ?.getOrElseNullable(SemanticsProperties.ContentDescription) { null }
       ?.single()
 
-  private fun LocalDate.said() = "$monthDayText("
+  /** Whether the focused element is [day], read as 今日、12月8日(火)、日勤 on today and without 今日 on others. */
+  private fun focusedOn(day: LocalDate) = focused()?.split("、")?.contains(day.fullText) == true
 
   private fun theMonthIsStill(month: YearMonth) =
     compose.onNodeWithContentDescription(month.yearMonthText).assertIsDisplayed()
@@ -94,9 +95,9 @@ class CalendarKeysTest {
     repeat(MAX_TABS) {
       press(Key.Tab)
       theMonthIsStill(month)
-      if (focused()?.startsWith(day.said()) == true) return
+      if (focusedOn(day)) return
     }
-    error("Tab never reached ${day.said()}")
+    error("Tab never reached ${day.fullText}")
   }
 
   @Test
@@ -133,7 +134,7 @@ class CalendarKeysTest {
     val first = month.atDay(1)
     tabTo(first)
     press(Key.DirectionDown)
-    assertTrue(focused().toString(), focused()!!.startsWith(first.plusWeeks(1).said()))
+    assertTrue(focused().toString(), focusedOn(first.plusWeeks(1)))
     // To the week's end, and no further: the next month is not turned to.
     repeat(7) { press(Key.DirectionRight) }
     val weeksEnd = focused()
