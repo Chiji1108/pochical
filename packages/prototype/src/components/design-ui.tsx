@@ -269,16 +269,11 @@ export function Headline({
 const screenStyle = cva({
   base: {
     // Under a floating tab bar the part that scrolls runs on to the screen's
-    // foot, ending 16px clear of the bar, so what scrolls passes under it.
-    // A rail beside it runs on with it.
-    "&:has(> [data-tab-bar]) :is([data-screen-scroll], [data-screen-rail])": {
-      marginBottom: "calc(-1 * var(--safe-bottom))",
-      paddingBottom: "calc(var(--tab-bar-bottom) + 80px)",
-    },
-    // The part that scrolls takes that room as its end piece instead; see
-    // screenScrollStyle.
+    // foot, ending 16px clear of the bar, so what scrolls passes under it:
+    // that room is its end piece; see screenScrollStyle.
     "&:has(> [data-tab-bar]) [data-screen-scroll]": {
       "&::after": { height: "calc(var(--tab-bar-bottom) + 80px)" },
+      marginBottom: "calc(-1 * var(--safe-bottom))",
       paddingBottom: 0,
     },
     "&[hidden]": { display: "none" },
@@ -338,6 +333,8 @@ export function Screen({
 // where everything else fits, the page did not scroll at all. The piece
 // takes back the gap before it.
 export const SCREEN_SCROLL_GAP = "24px";
+// The room over its first part, which a rail beside it lines up by.
+export const SCREEN_SCROLL_TOP = "8px";
 const screenScrollStyle = cva({
   base: {
     "& > *": { flexShrink: 0 },
@@ -365,7 +362,7 @@ const screenScrollStyle = cva({
     // for Android's app bar, which stays at its top and collapses as the
     // title scrolls under it (PageHeader). What the keyboard brings into
     // view stops clear of the bar.
-    "--screen-scroll-top": "8px",
+    "--screen-scroll-top": SCREEN_SCROLL_TOP,
     "&:has(> [data-app-bar])": {
       scrollPaddingTop: "calc(token(sizes.touch) + var(--screen-scroll-top))",
     },
