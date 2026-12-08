@@ -175,7 +175,7 @@ public enum ChatPhotos {
   /// either still is; nowhere once it is let go of (`forget`).
   static func replace(_ data: Data, as photoID: String, in shelf: PhotoShelf) throws {
     for file in [pending(photoID, in: shelf), cached(photoID, in: shelf)]
-    where FileManager.default.fileExists(atPath: file.path()) {
+    where FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) {
       try data.write(to: file, options: .atomic)
     }
   }
@@ -226,10 +226,12 @@ public enum ChatPhotos {
   }
 
   /// Where the photo is held on the device, if it is: the member's own,
-  /// sent or waiting to go, and the faces kept for the widgets.
+  /// sent or waiting to go, and the faces kept for the widgets. The copy
+  /// waiting to go first, as `upload` reads it, so a sticker is written
+  /// from what goes up.
   public static func heldFile(_ photoID: String, in shelf: PhotoShelf) -> URL? {
-    [cached(photoID, in: shelf), pending(photoID, in: shelf)].first {
-      FileManager.default.fileExists(atPath: $0.path())
+    [pending(photoID, in: shelf), cached(photoID, in: shelf)].first {
+      FileManager.default.fileExists(atPath: $0.path(percentEncoded: false))
     }
   }
 

@@ -130,9 +130,9 @@ final class PhotoLineTouchTests: XCTestCase {
   }
 
   private func waitFor(_ step: String) throws {
-    let file = shared.appending(path: step)
+    let file = shared.appending(path: step).path(percentEncoded: false)
     let there = expectation(
-      for: NSPredicate { _, _ in FileManager.default.fileExists(atPath: file.path()) },
+      for: NSPredicate { _, _ in FileManager.default.fileExists(atPath: file) },
       evaluatedWith: nil)
     wait(for: [there], timeout: 60)
   }

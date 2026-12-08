@@ -193,6 +193,20 @@ private func keyboardSticker(moving: Int) -> NSItemProvider {
   #expect(try await ChatStickers.written(webp) == nil)
 }
 
+// The copy waiting to go lies under Application Support, a folder whose
+// name has a space: the sticker is found there and written as WebP in its
+// place, so the upload, which reads that copy first, sends WebP.
+@Test func aStickerWaitingToGoIsWrittenInItsPlace() async throws {
+  let pasted = try #require(await ChatStickers.read(keyboardSticker(moving: 4)))
+  let shelf = PhotoShelf.group(UUID().uuidString)
+  defer { ChatPhotos.forgetAll(in: shelf) }
+  let waiting = ChatPhotos.pending("s", in: shelf)
+  #expect(waiting.path(percentEncoded: false).contains(" "))
+  try pasted.data.write(to: waiting)
+  try await ChatStickers.write("s", in: shelf)
+  #expect(try Read(Data(contentsOf: waiting)).frames == 4)
+}
+
 @Test func aStickerThatCannotBeWrittenIsGone() async {
   do {
     _ = try await ChatStickers.written(Data("no image".utf8))

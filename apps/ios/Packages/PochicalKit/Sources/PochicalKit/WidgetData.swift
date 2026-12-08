@@ -11,10 +11,11 @@ import SQLiteData
 /// erase it and set it up again (appDatabase).
 public func readWidgetDatabase<T>(_ read: (Database) throws -> T?) throws -> T? {
   try coordinated(writing: false, at: sharedDatabaseURL()) { url in
-    guard FileManager.default.fileExists(atPath: url.path()) else { return nil }
+    let path = url.path(percentEncoded: false)
+    guard FileManager.default.fileExists(atPath: path) else { return nil }
     var configuration = Configuration()
     configuration.readonly = true
-    return try DatabasePool(path: url.path(), configuration: configuration).read(read)
+    return try DatabasePool(path: path, configuration: configuration).read(read)
   }
 }
 
