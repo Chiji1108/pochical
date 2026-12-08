@@ -31,6 +31,7 @@ import {
   GroupIcon,
   badge,
   hub,
+  hubHeaderHeight,
   markFrame,
   memberButton,
 } from "./design-group-parts";
@@ -40,6 +41,7 @@ import { List, ListRow } from "./design-list";
 import { IconMenu, MenuItem, MenuSeparator } from "./design-menu";
 import { PhotoViewer } from "./design-photo-viewer";
 import { ConfirmDialog, Sheet, SheetHeading, sheetBody } from "./design-sheet";
+import { TAB_BAR_HEIGHT } from "./design-tab-bar";
 import { ToastContext } from "./design-toast";
 import {
   BarGroup,
@@ -48,6 +50,8 @@ import {
   Headline,
   IconButton,
   Note,
+  SCREEN_SCROLL_GAP,
+  SCREEN_SCROLL_TOP,
   Section,
 } from "./design-ui";
 
@@ -175,6 +179,13 @@ const noGroups = {
   title: css({ margin: 0, textAlign: "center", textStyle: "title2" }),
 };
 
+// How far the page's first section is from its top, under its heading,
+// which the rail keeps from both its ends.
+const railInset = `calc(${SCREEN_SCROLL_TOP} + ${hubHeaderHeight} + ${SCREEN_SCROLL_GAP})`;
+// The tab bar's top, from the foot of the room the page has over the home
+// indicator.
+const tabBarTop = `calc(var(--tab-bar-bottom) + ${TAB_BAR_HEIGHT} - var(--safe-bottom))`;
+
 // The groups down the left edge, as the messaging apps' server rails: a
 // mark each, the open one ringed and flagged at the edge, then the ways to
 // start or join one.
@@ -226,25 +237,34 @@ const rail = {
     position: "relative",
     width: "60px",
   }),
-  // Beside the page and like it, it runs on to the screen's foot and
-  // scrolls when the groups outgrow it, so only its top is rounded. It
-  // fades out just over the tab bar, as Discord's rail does over its own
-  // panel, and what scrolls fades with it.
+  // A band as long as its groups, rounded alike at both ends, in the
+  // middle of the screen over the tab bar. However many the groups, it
+  // keeps as far from the tab bar as from the screen's top the page's
+  // first section is, and so never reaches up beside the page's heading:
+  // on iOS the navigation bar takes every touch in its own strip (#1281).
   root: css({
+    alignSelf: "center",
+    bg: "fill.quaternary",
+    borderRadius: "0 token(radii.xl) token(radii.xl) 0",
+    display: "flex",
+    flexShrink: 0,
+    marginBottom: tabBarTop,
+    maxHeight: `calc(100% - ${tabBarTop} - 2 * ${railInset})`,
+    overflow: "hidden",
+    width: "60px",
+  }),
+  // Groups that outgrow the band scroll within it, fading out at its ends.
+  scroll: css({
     "& > *": { flexShrink: 0 },
     alignItems: "center",
-    bg: "fill.quaternary",
-    borderRadius: "0 token(radii.xl) 0 0",
     display: "flex",
+    flex: 1,
     flexDirection: "column",
-    flexShrink: 0,
     gap: "12px",
     maskImage:
-      "linear-gradient(to bottom, #000 calc(100% - var(--tab-bar-bottom) - 128px), transparent calc(100% - var(--tab-bar-bottom) - 56px))",
+      "linear-gradient(transparent, #000 12px, #000 calc(100% - 12px), transparent)",
     overflowY: "auto",
-    // The last of many groups can rise clear of the fade.
-    padding: "12px 0 calc(var(--tab-bar-bottom) + 128px)",
-    width: "60px",
+    paddingBlock: "12px",
   }),
 };
 
@@ -266,48 +286,50 @@ export function GroupRail({
   onScan: () => void;
 }) {
   return (
-    <nav aria-label="グループ" className={rail.root} data-screen-rail="">
-      {groups.map((group) => {
-        const unread = unreadOf(group.id);
-        return (
-          <button
-            aria-current={group.id === selected ? "page" : undefined}
-            aria-label={`${group.name}${unread > 0 ? `、未読${unread}件` : ""}`}
-            className={rail.item}
-            key={group.id}
-            onClick={() => {
-              onSelect(group.id);
-            }}
-            type="button"
-          >
-            <span aria-hidden="true" className={markFrame()}>
-              <GroupIcon mark={group.mark} size={25} />
-            </span>
-            {unread > 0 && (
-              <span aria-hidden="true" className={cx(badge, rail.badge)}>
-                {unread}
+    <nav aria-label="グループ" className={rail.root}>
+      <div className={rail.scroll}>
+        {groups.map((group) => {
+          const unread = unreadOf(group.id);
+          return (
+            <button
+              aria-current={group.id === selected ? "page" : undefined}
+              aria-label={`${group.name}${unread > 0 ? `、未読${unread}件` : ""}`}
+              className={rail.item}
+              key={group.id}
+              onClick={() => {
+                onSelect(group.id);
+              }}
+              type="button"
+            >
+              <span aria-hidden="true" className={markFrame()}>
+                <GroupIcon mark={group.mark} size={25} />
               </span>
-            )}
-          </button>
-        );
-      })}
-      <span aria-hidden="true" className={rail.divider} />
-      <button
-        aria-label="グループを作る"
-        className={rail.action}
-        onClick={onNew}
-        type="button"
-      >
-        <Plus aria-hidden="true" size={20} />
-      </button>
-      <button
-        aria-label="QRコードで参加"
-        className={rail.action}
-        onClick={onScan}
-        type="button"
-      >
-        <ScanLine aria-hidden="true" size={19} />
-      </button>
+              {unread > 0 && (
+                <span aria-hidden="true" className={cx(badge, rail.badge)}>
+                  {unread}
+                </span>
+              )}
+            </button>
+          );
+        })}
+        <span aria-hidden="true" className={rail.divider} />
+        <button
+          aria-label="グループを作る"
+          className={rail.action}
+          onClick={onNew}
+          type="button"
+        >
+          <Plus aria-hidden="true" size={20} />
+        </button>
+        <button
+          aria-label="QRコードで参加"
+          className={rail.action}
+          onClick={onScan}
+          type="button"
+        >
+          <ScanLine aria-hidden="true" size={19} />
+        </button>
+      </div>
     </nav>
   );
 }

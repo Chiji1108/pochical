@@ -73,6 +73,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -277,40 +278,61 @@ private const val SAMPLE_GROUP = "sample"
 
 /**
  * The groups down the start edge, as the messaging apps' server rails (/design's GroupRail): a mark
- * each, the open one ringed and flagged at the edge, then the ways to start or join one. Its panel
- * starts beside the bar's heading and runs down to the foot of what the tabs leave it: the docked
- * navigation bar, or, while the tabs are a rail, the screen's foot under the system's gesture bar,
- * its marks scrolling under that and the last still able to rise clear of it (iOS's contentMargins).
+ * each, the open one ringed and flagged at the edge, then the ways to start or join one. A band
+ * against the edge, as long as what it holds and rounded at its other two corners, in the middle of
+ * the height from the bar's top to the foot of what the tabs leave it: the docked navigation bar,
+ * or, while the tabs are a rail, the screen's foot over the system's gesture bar. However many the
+ * groups, it keeps [RAIL_INSET] from both ends of that height, so its top stops level with the
+ * hub's first section; groups that outgrow it scroll within it, fading out over its padding at both
+ * ends (spec/shift-patterns.md).
  */
 @Composable
 private fun GroupRail(groups: List<GroupRow>, openId: String, onOpen: (String) -> Unit, actions: GroupsActions) {
   val colors = LocalThemeColors.current
-  Column(
+  Box(
     Modifier.fillMaxHeight()
-      .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
-      .background(colors.fillQuaternary, RoundedCornerShape(topEnd = Radius.xl))
-      .verticalScroll(rememberScrollState())
-      .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Bottom))
-      .width(RAIL_WIDTH)
-      .padding(vertical = 12.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp),
-    horizontalAlignment = Alignment.CenterHorizontally,
+      .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
+      .padding(vertical = RAIL_INSET),
+    contentAlignment = Alignment.CenterStart,
   ) {
-    // The groups are the rail's tabs, one of them open; the ways to start or join one follow apart.
-    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-      // Each group's chats' unread lines that notify, as the グループ tab adds them up.
-      val unread = LocalNotifyingUnread.current
-      for (group in groups) key(group.id) {
-        val count = unread[group.id] ?: 0
-        val label = if (count > 0) stringResource(R.string.group_unread_label, group.name, count) else group.name
-        RailTab(group, group.id == openId, label, count) { if (group.id != openId) onOpen(group.id) }
+    Column(
+      Modifier.clip(RAIL_SHAPE)
+        .background(colors.fillQuaternary)
+        .fadingEnds(RAIL_PADDING)
+        .verticalScroll(rememberScrollState())
+        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))
+        .width(RAIL_WIDTH)
+        .padding(vertical = RAIL_PADDING),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+      // The groups are the rail's tabs, one of them open; the ways to start or join one follow apart.
+      Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Each group's chats' unread lines that notify, as the グループ tab adds them up.
+        val unread = LocalNotifyingUnread.current
+        for (group in groups) key(group.id) {
+          val count = unread[group.id] ?: 0
+          val label = if (count > 0) stringResource(R.string.group_unread_label, group.name, count) else group.name
+          RailTab(group, group.id == openId, label, count) { if (group.id != openId) onOpen(group.id) }
+        }
       }
+      Box(Modifier.size(28.dp, 2.dp).background(colors.borderDefault, CircleShape))
+      RailAction(R.drawable.ic_add, stringResource(R.string.new_group), actions.onNew)
+      RailAction(R.drawable.ic_qr_code_scanner, stringResource(R.string.scan), actions.onScan)
     }
-    Box(Modifier.size(28.dp, 2.dp).background(colors.borderDefault, CircleShape))
-    RailAction(R.drawable.ic_add, stringResource(R.string.new_group), actions.onNew)
-    RailAction(R.drawable.ic_qr_code_scanner, stringResource(R.string.scan), actions.onScan)
   }
 }
+
+/** The content drawn here fading out over [length] at its top and its foot, the ground under it left as it is. */
+private fun Modifier.fadingEnds(length: Dp) =
+  graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
+    drawContent()
+    val fade = (length.toPx() / size.height).coerceAtMost(0.5f)
+    drawRect(
+      Brush.verticalGradient(0f to Color.Transparent, fade to Color.Black, 1f - fade to Color.Black, 1f to Color.Transparent),
+      blendMode = BlendMode.DstIn,
+    )
+  }
 
 /**
  * A group's tab on the rail, its whole row pressed: its mark on the card's ground, flagged at the
@@ -443,3 +465,15 @@ fun GroupButtons(groupId: String, open: (RootPage) -> Unit) {
 
 /** The rail's width, which the page beside it starts after. */
 private val RAIL_WIDTH = 60.dp
+
+/** The room inside the rail's band over its first mark and under its last, which its content fades out over as it scrolls. */
+private val RAIL_PADDING = 12.dp
+
+/** The rail's band: square against the screen's edge, rounded at its other two corners. */
+private val RAIL_SHAPE = RoundedCornerShape(topEnd = Radius.xl, bottomEnd = Radius.xl)
+
+/**
+ * How far the rail keeps from both ends of its height: as far as the hub's first section is from
+ * the bar's top, the section starting right under the bar.
+ */
+private val RAIL_INSET = TopAppBarDefaults.TopAppBarExpandedHeight
