@@ -19,7 +19,8 @@ import Testing
 /// A database a later app left, with a column this one does not know, as
 /// one of any shape other than the steps': its rows stay.
 @Test func aStoredDatabaseIsMigratedNeverErased() throws {
-  let path = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).sqlite").path()
+  let path = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).sqlite")
+    .path(percentEncoded: false)
   defer { try? FileManager.default.removeItem(atPath: path) }
   do {
     let database = try DatabaseQueue(path: path)
