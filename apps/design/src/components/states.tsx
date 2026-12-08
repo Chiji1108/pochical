@@ -14,6 +14,8 @@ import {
   initialDesignSchedule,
   patternSets,
 } from "@pochical/prototype/lib/design-days";
+import type { GroupSummary } from "@pochical/prototype/lib/design-group-data";
+import { sampleGroups } from "@pochical/prototype/lib/design-group-samples";
 import { presetList } from "@pochical/prototype/lib/design-patterns";
 
 import { CalendarFrame, FrameRow } from "./design-frames";
@@ -140,14 +142,38 @@ export function Themes({ scheme }: { scheme: ColorScheme }) {
   );
 }
 
-// The group screen's rail as a band beside the page and the page as a
-// panel over the rail's ground (比べる案 グループのレール), in ポチカル and
+// The group screen's rail as a band beside the page, as a band only as
+// long as its groups in the middle of the screen's height, and the page as
+// a panel over the rail's ground (比べる案 グループのレール), in ポチカル and
 // 墨, and in the dark the テーマ always dark too, whatever the page's own
-// 外観.
+// 外観. Then each with one group and with more than the screen holds.
 const railLooks = [
   { label: "帯", value: "band" },
+  { label: "浮かせる", value: "float" },
   { label: "パネル", value: "panel" },
 ] as const;
+
+const moreGroups: GroupSummary[] = [
+  ...sampleGroups(),
+  ...[
+    "夜勤明けの会",
+    "ヨガ",
+    "料理教室",
+    "実家",
+    "地元の友達",
+    "旅行",
+    "マンション",
+    "推し活",
+  ].map((name, index): GroupSummary => ({
+    id: `more-${index}`,
+    mark: { color: index, kind: "letter", text: name.slice(0, 1) },
+    name,
+  })),
+];
+const groupCounts = [
+  { label: "1つ", person: { groups: sampleGroups().slice(0, 1) } },
+  { label: "12", person: { groups: moreGroups } },
+];
 
 export function GroupRails({ scheme }: { scheme: ColorScheme }) {
   const themes = presets.filter(
@@ -156,20 +182,44 @@ export function GroupRails({ scheme }: { scheme: ColorScheme }) {
       (scheme === "dark" && preset.id === "tsukiyo")
   );
   return (
-    <FrameRow fan>
-      {themes.flatMap((preset) =>
-        railLooks.map((look) => (
-          <ColorSchemeContext key={`${preset.id}-${look.value}`} value={scheme}>
-            <PresetContexts id={preset.id}>
-              <CalendarFrame
-                choices={{ groupRail: look.value }}
-                label={`${look.label}・${preset.name}`}
-                tab="group"
-              />
-            </PresetContexts>
-          </ColorSchemeContext>
-        ))
-      )}
-    </FrameRow>
+    <>
+      <FrameRow fan>
+        {themes.flatMap((preset) =>
+          railLooks.map((look) => (
+            <ColorSchemeContext
+              key={`${preset.id}-${look.value}`}
+              value={scheme}
+            >
+              <PresetContexts id={preset.id}>
+                <CalendarFrame
+                  choices={{ groupRail: look.value }}
+                  label={`${look.label}・${preset.name}`}
+                  tab="group"
+                />
+              </PresetContexts>
+            </ColorSchemeContext>
+          ))
+        )}
+      </FrameRow>
+      <FrameRow fan>
+        {groupCounts.flatMap((count) =>
+          railLooks.map((look) => (
+            <ColorSchemeContext
+              key={`${count.label}-${look.value}`}
+              value={scheme}
+            >
+              <PresetContexts id="pochical">
+                <CalendarFrame
+                  choices={{ groupRail: look.value }}
+                  label={`${look.label}・グループ${count.label}`}
+                  person={count.person}
+                  tab="group"
+                />
+              </PresetContexts>
+            </ColorSchemeContext>
+          ))
+        )}
+      </FrameRow>
+    </>
   );
 }

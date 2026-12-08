@@ -8,7 +8,10 @@ import {
   createUserStore,
   UserStoreContext,
 } from "@pochical/prototype/lib/design-user-store";
-import type { OwnData } from "@pochical/prototype/lib/design-user-store";
+import type {
+  GroupData,
+  OwnData,
+} from "@pochical/prototype/lib/design-user-store";
 import { parseDesignVariants } from "@pochical/prototype/lib/design-variants";
 import type { DesignVariants } from "@pochical/prototype/lib/design-variants";
 import { css, cva } from "@pochical/styled-system/css";
@@ -149,7 +152,7 @@ export function HomeFrame({ label, note }: { label: string; note?: string }) {
 }
 
 // The sample person's own data, for frames that need nothing special.
-const samplePerson: Partial<OwnData> = {};
+const samplePerson: Partial<OwnData & GroupData> = {};
 
 export function CalendarFrame({
   label,
@@ -166,7 +169,7 @@ export function CalendarFrame({
 }: {
   label: string;
   note?: string;
-  person?: Partial<OwnData>;
+  person?: Partial<OwnData & GroupData>;
   // A sheet drawn open over the screen.
   overlay?: ReactNode;
   month?: number;

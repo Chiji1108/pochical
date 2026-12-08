@@ -181,6 +181,16 @@ const noGroups = {
 // The groups down the left edge, as the messaging apps' server rails: a
 // mark each, the open one ringed and flagged at the edge, then the ways to
 // start or join one.
+// Where the page's first section starts, under its heading, which a rail
+// starts no higher than.
+const railTop = `calc(${SCREEN_SCROLL_TOP} + ${hubHeaderHeight} + ${SCREEN_SCROLL_GAP})`;
+// 16px clear of the tab bar, from the foot of the room the page has over
+// the home indicator.
+const railBottom = "calc(var(--tab-bar-bottom) + 80px - var(--safe-bottom))";
+// The rail fading out just over the tab bar.
+const railFade =
+  "linear-gradient(to bottom, #000 calc(100% - var(--tab-bar-bottom) - 128px), transparent calc(100% - var(--tab-bar-bottom) - 56px))";
+
 const rail = {
   action: css({
     bg: "background.card",
@@ -229,10 +239,8 @@ const rail = {
     position: "relative",
     width: "60px",
   }),
-  // Beside the page and like it, it runs on to the screen's foot and
-  // scrolls when the groups outgrow it. It fades out just over the tab
-  // bar, as Discord's rail does over its own panel, and what scrolls fades
-  // with it.
+  // The groups down the side, which scroll when they outgrow the room the
+  // rail has.
   root: cva({
     base: {
       "& > *": { flexShrink: 0 },
@@ -241,27 +249,43 @@ const rail = {
       flexDirection: "column",
       flexShrink: 0,
       gap: "12px",
-      maskImage:
-        "linear-gradient(to bottom, #000 calc(100% - var(--tab-bar-bottom) - 128px), transparent calc(100% - var(--tab-bar-bottom) - 56px))",
       overflowY: "auto",
-      // The last of many groups can rise clear of the fade.
-      paddingBottom: "calc(var(--tab-bar-bottom) + 128px)",
       width: "60px",
     },
     variants: {
       look: {
-        // A band of its own beside the page, only its top rounded.
+        // A band of its own beside the page, only its top rounded, that
+        // runs on to the screen's foot. It fades out just over the tab
+        // bar, as Discord's rail does over its own panel, and what scrolls
+        // fades with it; the last of many groups can rise clear of the
+        // fade.
         band: {
           bg: "fill.quaternary",
           borderRadius: "0 token(radii.xl) 0 0",
-          paddingTop: "12px",
+          maskImage: railFade,
+          padding: "12px 0 calc(var(--tab-bar-bottom) + 128px)",
+        },
+        // A band as long as its groups, rounded alike at both ends and
+        // standing in the middle of the room between the page's heading
+        // and the tab bar, which it never reaches: on iOS the navigation
+        // bar takes every touch in its own strip (#1281). Groups that
+        // outgrow that room scroll within it.
+        float: {
+          alignSelf: "center",
+          bg: "fill.quaternary",
+          borderRadius: "0 token(radii.xl) token(radii.xl) 0",
+          marginBottom: railBottom,
+          marginTop: railTop,
+          maxHeight: `calc(100% - ${railTop} - ${railBottom})`,
+          paddingBlock: "12px",
         },
         // The marks on the screen's ground, starting level with the
         // panel's first section rather than its heading: on iOS the
         // navigation bar takes every touch in its own strip, so a mark
         // there could not be pressed (#1281).
         panel: {
-          paddingTop: `calc(${SCREEN_SCROLL_TOP} + ${hubHeaderHeight} + ${SCREEN_SCROLL_GAP})`,
+          maskImage: railFade,
+          padding: `${railTop} 0 calc(var(--tab-bar-bottom) + 128px)`,
         },
       },
     },
@@ -269,9 +293,10 @@ const rail = {
 };
 
 // How the group screen sets the rail beside its page: the rail a band
-// of its own on the page's ground, or the screen's ground the rail's and
-// the page a panel raised over it, as Discord's iOS app.
-export type RailLook = "band" | "panel";
+// of its own on the page's ground, the band only as long as its groups
+// and in the middle of the screen's height, or the screen's ground the
+// rail's and the page a panel raised over it, as Discord's iOS app.
+export type RailLook = "band" | "float" | "panel";
 
 // Groups down the side, like chat apps with many rooms. The count is
 // unread messages across the group's chats.
@@ -296,7 +321,8 @@ export function GroupRail({
     <nav
       aria-label="グループ"
       className={rail.root({ look })}
-      data-screen-rail=""
+      // Runs on under the tab bar with the page, but where it floats.
+      data-screen-rail={look === "float" ? undefined : ""}
     >
       {groups.map((group) => {
         const unread = unreadOf(group.id);

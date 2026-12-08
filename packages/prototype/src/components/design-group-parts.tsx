@@ -183,6 +183,7 @@ export const hub = {
     variants: {
       look: {
         band: { gap: "8px" },
+        float: { gap: "8px" },
         panel: {
           "& > [data-screen-scroll]": {
             // The page's own ground is the panel's: a step over the

@@ -38,12 +38,14 @@ export const designVariantOptions = {
     ],
     label: "グループ",
   },
-  // The group screen's rail: a band of its own beside the page, or the
+  // The group screen's rail: a band of its own beside the page, the band
+  // only as long as its groups in the middle of the screen's height, or the
   // marks on the screen's ground with the page a panel beside them, as
   // Discord's iOS app.
   groupRail: {
     choices: [
       { label: "帯", value: "band" },
+      { label: "浮かせる", value: "float" },
       { label: "パネル", value: "panel" },
     ],
     label: "グループのレール",
