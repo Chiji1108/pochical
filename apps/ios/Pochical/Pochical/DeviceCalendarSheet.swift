@@ -245,20 +245,20 @@ struct CalendarReflection: ViewModifier {
 
   func body(content: Content) -> some View {
     let device = settings.device
-    // A database with no patterns holds nothing of the person's to go by,
-    // as one erased and not yet synced again: with none, or while it is
-    // no one's, nothing is written, so what was put in stays. A calendar
-    // whose switch is off is left as it is.
+    // A calendar with no patterns holds nothing of the person's to go by,
+    // as one erased and not yet synced again: it is left untouched, as one
+    // whose switch is off is, so what was put in stays; with none to
+    // write, or while the database is no one's, nothing is.
+    let holding = own.calendars.filter { !$0.calendar.patterns.isEmpty }
     let on =
-      device.calendarReflects && scenePhase == .active && !own.owner.isEmpty
-      && own.calendars.contains { !$0.calendar.patterns.isEmpty }
+      device.calendarReflects && scenePhase == .active && !own.owner.isEmpty && !holding.isEmpty
     let span = device.period.reflected(from: .today)
     // Keyed by what would be put in, so a change that leaves it the same,
     // a pattern's color or the days of another month, reads no calendar.
     let events =
       on
       ? Dictionary(
-        own.calendars.map {
+        holding.map {
           ($0.id, $0.calendar.shiftEvents(in: span, of: $0.id, putting: device.calendarAdd))
         }, uniquingKeysWith: { first, _ in first }) : [:]
     let user = own.owner
