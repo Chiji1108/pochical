@@ -15,9 +15,11 @@
         return
       }
       try database.write { db in
-        guard try PatternRow.base.fetchCount(db) == 0 else {
+        guard try PatternRow.fetchCount(db) == 0 else {
           return
         }
+        // The first of the person's calendars, a new device's one.
+        let calendar = try OwnValues.calendars(in: db).first?.id ?? ""
         // Entered as the person would, so they reach the server and the
         // person's groups like anything else they enter.
         let now = Int64(Date.now.timeIntervalSince1970 * 1000)
@@ -46,6 +48,7 @@
             pattern.nextDay = nextDay
           }
           var value = Pochical_V1_PatternValue()
+          value.calendarID = calendar
           value.id = id
           value.pattern = pattern
           value.hlc = try OwnValues.nextClock(now: now, in: db)
@@ -54,6 +57,7 @@
           try enter(change)
         }
         var order = Pochical_V1_PatternOrder()
+        order.calendarID = calendar
         order.ids = patterns.map(\.0)
         order.hlc = try OwnValues.nextClock(now: now, in: db)
         var change = Pochical_V1_Change()
@@ -67,6 +71,7 @@
         repeatOrder.holidayShift = "off"
         repeatOrder.holidayCountry = HolidayCountry.current
         var orders = Pochical_V1_RepeatOrders()
+        orders.calendarID = calendar
         orders.orders = [repeatOrder]
         orders.hlc = try OwnValues.nextClock(now: now, in: db)
         change = Pochical_V1_Change()
@@ -79,10 +84,12 @@
         let first = Day.today.firstOfMonth
         try OwnValues.set(
           first.adding(days: 7), to: DayEntry(shift: "day", end: "20:00", note: "棚卸し"),
-          now: now, in: db)
+          of: calendar, now: now, in: db)
         try OwnValues.set(
-          first.adding(days: 12), to: DayEntry(shift: "day", start: "08:00"), now: now, in: db)
-        try OwnValues.setNote(first.adding(days: 15), to: "歯医者", now: now, in: db)
+          first.adding(days: 12), to: DayEntry(shift: "day", start: "08:00"), of: calendar,
+          now: now, in: db)
+        try OwnValues.setNote(
+          first.adding(days: 15), to: "歯医者", of: calendar, now: now, in: db)
       }
     }
   }

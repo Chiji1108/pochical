@@ -9,7 +9,9 @@ import WidgetKit
 /// app's month draws its days.
 struct CalendarWidget: Widget {
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: "calendar", provider: DayTimeline()) { moment in
+    AppIntentConfiguration(
+      kind: "calendar", intent: CalendarIntent.self, provider: ChosenTimeline<CalendarIntent>()
+    ) { moment in
       WidgetLook(settings: moment.settings) {
         CalendarView(entry: moment.entry, week: moment.settings.week)
       }

@@ -13,48 +13,56 @@ struct DayEntryMoment: TimelineEntry {
   let settings: DeviceSettings
 }
 
-/// The person's own days, as every kind of widget here shows them: an
-/// entry now, and the next at its turn (midnight, or いまのシフト's).
-struct DayTimeline: TimelineProvider {
-  func placeholder(in context: Context) -> DayEntryMoment {
-    DayMoments.sample(at: .now, settings: DeviceSettings.kept())
-  }
-
-  func getSnapshot(in context: Context, completion: @escaping (DayEntryMoment) -> Void) {
-    completion(DayMoments.snapshot(choice: nil))
-  }
-
-  func getTimeline(in context: Context, completion: @escaping (Timeline<DayEntryMoment>) -> Void) {
-    completion(DayMoments.timeline(choice: nil))
-  }
-}
-
-/// A widget's editing that sets it to someone or a group.
-protocol ChoosesCompanion: WidgetConfigurationIntent {
+/// A widget's editing: the person's calendar it shows, and for some
+/// kinds who it is set to beside them.
+protocol ChoosesCalendar: WidgetConfigurationIntent {
+  /// The calendar picked, nil for the first of the order.
+  var calendarID: CalendarID? { get }
   /// WidgetChoice's id of who is picked, nil for nobody.
   var choiceID: String? { get }
 }
 
-extension NextOffIntent: ChoosesCompanion {
+/// カレンダー's, いまのシフト's and シンプル's editing: the calendar alone.
+/// WidgetKit lists a parameter whatever the data holds, so it shows with
+/// one calendar too, which it names.
+struct CalendarIntent: WidgetConfigurationIntent, ChoosesCalendar {
+  static let title: LocalizedStringResource = "カレンダー"
+  static let description = IntentDescription("表示するカレンダーを選べます。")
+
+  @Parameter(title: "カレンダー")
+  var calendar: CalendarEntity?
+
+  var calendarID: CalendarID? { calendar?.id }
+  var choiceID: String? { nil }
+}
+
+extension NextOffIntent: ChoosesCalendar {
+  var calendarID: CalendarID? { calendar?.id }
   var choiceID: String? { with?.id }
 }
 
-extension UpcomingIntent: ChoosesCompanion {
+extension UpcomingIntent: ChoosesCalendar {
+  var calendarID: CalendarID? { calendar?.id }
   var choiceID: String? { with?.id }
 }
 
-/// The person's days beside those of who the widget is set to.
-struct ChosenTimeline<Intent: ChoosesCompanion>: AppIntentTimelineProvider {
+/// The days of the calendar picked, beside those of who the widget is set
+/// to, entries now and at their turn (midnight, or いまのシフト's).
+struct ChosenTimeline<Intent: ChoosesCalendar>: AppIntentTimelineProvider {
   func placeholder(in context: Context) -> DayEntryMoment {
     DayMoments.sample(at: .now, settings: DeviceSettings.kept())
   }
 
   func snapshot(for configuration: Intent, in context: Context) async -> DayEntryMoment {
-    DayMoments.snapshot(choice: configuration.choiceID.flatMap(WidgetChoice.init(id:)))
+    DayMoments.snapshot(
+      calendar: configuration.calendarID,
+      choice: configuration.choiceID.flatMap(WidgetChoice.init(id:)))
   }
 
   func timeline(for configuration: Intent, in context: Context) async -> Timeline<DayEntryMoment> {
-    DayMoments.timeline(choice: configuration.choiceID.flatMap(WidgetChoice.init(id:)))
+    DayMoments.timeline(
+      calendar: configuration.calendarID,
+      choice: configuration.choiceID.flatMap(WidgetChoice.init(id:)))
   }
 }
 
@@ -62,18 +70,18 @@ struct ChosenTimeline<Intent: ChoosesCompanion>: AppIntentTimelineProvider {
 enum DayMoments {
   /// The person's own entry once they have entered days, else the sample
   /// week, as the gallery shows before a widget is placed.
-  static func snapshot(choice: WidgetChoice?) -> DayEntryMoment {
+  static func snapshot(calendar: CalendarID?, choice: WidgetChoice?) -> DayEntryMoment {
     let settings = DeviceSettings.kept()
-    guard let read = readWidget(choice: choice),
+    guard let read = readWidget(calendar: calendar, choice: choice),
       case let entry = read.entry(at: .now, settings), !entry.nothingEntered
     else { return sample(at: .now, settings: settings) }
     return DayEntryMoment(date: .now, entry: entry, settings: settings)
   }
 
-  static func timeline(choice: WidgetChoice?) -> Timeline<DayEntryMoment> {
+  static func timeline(calendar: CalendarID?, choice: WidgetChoice?) -> Timeline<DayEntryMoment> {
     let now = Date.now
     let settings = DeviceSettings.kept()
-    guard let read = readWidget(choice: choice) else {
+    guard let read = readWidget(calendar: calendar, choice: choice) else {
       // No database yet: until the app makes one and asks again.
       let empty = WidgetEntry.nothingYet(at: now, week: settings.week)
       return Timeline(

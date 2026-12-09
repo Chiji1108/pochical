@@ -26,6 +26,9 @@ struct NextOffIntent: WidgetConfigurationIntent {
   static let title: LocalizedStringResource = "次の休み"
   static let description = IntentDescription("一緒に休む人を選ぶと、その人と一緒に休める日を数えます。")
 
+  @Parameter(title: "カレンダー")
+  var calendar: CalendarEntity?
+
   @Parameter(title: "一緒に休む人")
   var with: CompanionEntity?
 }

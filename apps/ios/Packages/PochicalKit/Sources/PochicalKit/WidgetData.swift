@@ -151,11 +151,12 @@ public func readWidget(calendar picked: CalendarID?, choice: WidgetChoice?) -> W
 }
 
 /// The entry now, which a control or a shortcut answers from, of the
-/// calendar `picked`, else the first; before the app has made its
-/// database, as before anything is entered.
-public func currentWidgetEntry(
-  calendar picked: CalendarID?, choice: WidgetChoice?, _ settings: DeviceSettings
-) -> WidgetEntry {
-  readWidget(calendar: picked, choice: choice)?.entry(at: .now, settings)
+/// calendar the app shows on this device (`shownCalendar`), else the
+/// first; before the app has made its database, as before anything is
+/// entered.
+public func currentWidgetEntry(choice: WidgetChoice? = nil, _ settings: DeviceSettings)
+  -> WidgetEntry
+{
+  readWidget(calendar: settings.shownCalendar, choice: choice)?.entry(at: .now, settings)
     ?? .nothingYet(at: .now, week: settings.week)
 }

@@ -154,3 +154,35 @@ private func minutes(_ time: String) -> Int? {
   guard parts.count == 2 else { return nil }
   return parts[0] * 60 + parts[1]
 }
+
+/// The days the reminders read: those of every calendar whose リマインド is
+/// on, in their order (spec/calendar.md, Reminders).
+public struct RemindedDays: Hashable, Sendable {
+  public let calendars: [IdentifiedCalendar]
+
+  public init(_ calendars: [IdentifiedCalendar]) {
+    self.calendars = calendars
+  }
+
+  /// Their patterns in use, a pattern two calendars share listed once,
+  /// as a reminder skips a pattern by its id.
+  public var patterns: [Pattern] {
+    var seen: Set<PatternID> = []
+    return calendars.flatMap(\.calendar.patterns.inUse).filter { seen.insert($0.id).inserted }
+  }
+
+  /// A reminder's firings for the shifts from `from` through `through`,
+  /// each with the calendar it is of, in time order: a day of two such
+  /// calendars is reminded of once for each.
+  public func firings(of reminder: Reminder, from: Day, through: Day)
+    -> [(calendar: CalendarID, firing: ReminderFiring)]
+  {
+    calendars.flatMap { read in
+      reminder.firings(
+        days: read.calendar.shown(from: from, through: through),
+        patterns: read.calendar.patternsByID, from: from, through: through
+      ).map { (calendar: read.id, firing: $0) }
+    }
+    .sorted { ($0.firing.day, $0.firing.minute) < ($1.firing.day, $1.firing.minute) }
+  }
+}

@@ -12,12 +12,11 @@ struct StyleSettings: View {
   /// The light or dark the preview and the テーマ cards are seen in, from
   /// the preview's ☀︎ / ☾; the screen's until one is picked.
   @State private var picked: ColorScheme?
-  @FetchAll(PatternRow.base) private var patterns: [PatternRow]
-  @FetchAll(PatternOrderRow.base) private var patternOrder: [PatternOrderRow]
+  @Environment(ShownCalendars.self) private var calendars
 
   var body: some View {
     @Bindable var settings = settings
-    let calendar = OwnCalendar(days: [], patterns: patterns, patternOrder: patternOrder, orders: [])
+    let calendar = calendars.calendar.patternsAlone
     let work = calendar.patterns.inUse.first { !$0.countsAsOff }
     let offs = calendar.patterns.inUse.filter(\.countsAsOff)
     let samples = styleSamples(of: calendar.patterns.inUse).compactMap { calendar.patternsByID[$0] }

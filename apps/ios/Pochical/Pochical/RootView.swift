@@ -29,6 +29,8 @@ struct RootView: View {
   @Shared(.openGroup) private var lastOpenGroupID
   /// The tab shown, and the pages over it.
   @State private var navigator = RootNavigator()
+  /// The person's calendars and the one カレンダー shows.
+  @State private var calendars = ShownCalendars()
   /// A group just made, whose メンバーを招待 takes the place of グループを作る
   /// once the group has come, as /design goes on to it.
   @State private var inviting: String?
@@ -82,6 +84,9 @@ struct RootView: View {
     .modifier(WidgetReloads())
     // The shape the user's groups draw their marks in.
     .modifier(MarkLookSync())
+    .task(id: settings.device.shownCalendar) {
+      await calendars.show(settings.device.shownCalendar)
+    }
     .task(id: meID) {
       guard let meID else { return }
       _ = try? await $unread.load(UnreadRequest(me: meID))
@@ -234,6 +239,7 @@ struct RootView: View {
         .environment(\.english, settings.device.heading.english)
         .environment(\.meID, meID)
         .environment(\.rootNavigator, navigator)
+        .environment(calendars)
         .environment(\.openInvite, OpenInviteAction { code in invite = OpenedInvite(code: code) })
         .environment(\.say, SayAction(say: notice.say)))
   }

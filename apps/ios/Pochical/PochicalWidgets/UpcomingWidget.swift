@@ -27,6 +27,9 @@ struct UpcomingIntent: WidgetConfigurationIntent {
   static let title: LocalizedStringResource = "これから"
   static let description = IntentDescription("一緒に見る人を選ぶと、その人の日も並べます。")
 
+  @Parameter(title: "カレンダー")
+  var calendar: CalendarEntity?
+
   @Parameter(title: "一緒に見る人")
   var with: MemberEntity?
 }

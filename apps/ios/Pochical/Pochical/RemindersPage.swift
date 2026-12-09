@@ -11,7 +11,8 @@ import UIKit
 struct RemindersPage: View {
   @Environment(Settings.self) private var settings
   @Environment(\.themeColors) private var colors
-  @Fetch(OwnCalendarRequest()) private var calendar = OwnCalendar.empty
+  /// The days of every calendar whose リマインド is on.
+  @Fetch(SwitchedCalendarsRequest(.remind)) private var reminded = SwitchedCalendarsRequest.Value.empty
   /// The reminder open in the sheet, or a new one.
   @State private var editing: Editing?
 
@@ -22,6 +23,7 @@ struct RemindersPage: View {
 
   var body: some View {
     @Bindable var settings = settings
+    let calendar = RemindedDays(reminded.calendars)
     List {
       PermissionCard()
       Section {
@@ -51,8 +53,8 @@ struct RemindersPage: View {
 
   /// What it is and when it next goes off, opening it to edit, and its
   /// switch.
-  private func row(_ reminder: Binding<Reminder>, calendar: OwnCalendar) -> some View {
-    let shown = reminder.wrappedValue.remindable(calendar.patterns.inUse)
+  private func row(_ reminder: Binding<Reminder>, calendar: RemindedDays) -> some View {
+    let shown = reminder.wrappedValue.remindable(calendar.patterns)
     let picked = shown.filter { !reminder.wrappedValue.skip.contains($0.id) }
     let next = nextFiring(reminder.wrappedValue, calendar: calendar)
     return HStack {
@@ -104,14 +106,12 @@ struct RemindersPage: View {
 
 /// The next notification a reminder sends from now, if any day in the next
 /// two months has one.
-@MainActor func nextFiring(_ reminder: Reminder, calendar: OwnCalendar) -> ReminderFiring? {
+@MainActor func nextFiring(_ reminder: Reminder, calendar: RemindedDays) -> ReminderFiring? {
   let today = Day.today
   let through = today.adding(days: 60)
   let now = Date.now
-  return reminder.firings(
-    days: calendar.shown(from: today, through: through), patterns: calendar.patternsByID,
-    from: today, through: through
-  ).first { ReminderSchedule.date(of: $0) > now }
+  return calendar.firings(of: reminder, from: today, through: through).map(\.firing)
+    .first { ReminderSchedule.date(of: $0) > now }
 }
 
 /// Adding or changing a reminder: when it goes off, the shifts it goes off
@@ -122,7 +122,7 @@ private struct ReminderEditor: View {
   @Environment(\.themeColors) private var colors
   @Environment(\.dismiss) private var dismiss
   let reminder: Reminder?
-  let calendar: OwnCalendar
+  let calendar: RemindedDays
   let onSave: (Reminder) -> Void
   let onDelete: () -> Void
   @State private var dayBefore: Bool
@@ -132,7 +132,7 @@ private struct ReminderEditor: View {
   @State private var deleting = false
 
   init(
-    reminder: Reminder?, calendar: OwnCalendar, onSave: @escaping (Reminder) -> Void,
+    reminder: Reminder?, calendar: RemindedDays, onSave: @escaping (Reminder) -> Void,
     onDelete: @escaping () -> Void
   ) {
     self.reminder = reminder
@@ -157,7 +157,7 @@ private struct ReminderEditor: View {
 
   var body: some View {
     let draft = self.draft
-    let shown = draft.remindable(calendar.patterns.inUse)
+    let shown = draft.remindable(calendar.patterns)
     let picked = shown.filter { !skip.contains($0.id) }
     NavigationStack {
       Form {
@@ -265,7 +265,7 @@ private struct ReminderEditor: View {
       return (next, true)
     }
     let tomorrow = Day.today.adding(days: 1)
-    for pattern in draft.remindable(calendar.patterns.inUse) where !draft.skip.contains(pattern.id) {
+    for pattern in draft.remindable(calendar.patterns) where !draft.skip.contains(pattern.id) {
       if let firing = draft.firing(on: tomorrow, entry: DayEntry(shift: pattern.id), pattern: pattern) {
         return (firing, false)
       }

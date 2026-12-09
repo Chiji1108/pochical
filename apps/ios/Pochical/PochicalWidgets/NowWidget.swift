@@ -10,7 +10,9 @@ import WidgetKit
 /// ProgressView(timerInterval:)), the entry made again at its turns.
 struct NowWidget: Widget {
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: "now", provider: DayTimeline()) { moment in
+    AppIntentConfiguration(
+      kind: "now", intent: CalendarIntent.self, provider: ChosenTimeline<CalendarIntent>()
+    ) { moment in
       WidgetLook(settings: moment.settings) {
         NowView(entry: moment.entry)
       }

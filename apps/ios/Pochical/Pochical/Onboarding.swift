@@ -9,10 +9,11 @@ import SwiftUI
 // account, then the questions 新しい仕事にする asks, as large cards, ending
 // with the kind of work's patterns and its order.
 
-/// Whether the device holds any pattern, read again as that changes.
+/// Whether the device holds any pattern, of any calendar, read again as
+/// that changes.
 private struct HasPatternsRequest: FetchKeyRequest, Hashable {
   func fetch(_ db: Database) throws -> Bool {
-    try PatternRow.base.fetchCount(db) > 0
+    try PatternRow.fetchCount(db) > 0
   }
 }
 
@@ -210,10 +211,12 @@ struct Onboarding: View {
 ) -> Bool {
   let incoming = readyPatterns(patternIDs)
   let now = Int64(Date.now.timeIntervalSince1970 * 1000)
-  let kept = write {
+  let kept = write { db in
+    // A new account's one calendar, the first of the order.
+    let calendar = try OwnValues.calendars(in: db).first?.id ?? ""
     try OwnValues.begin(
       with: incoming, sequence: sequence, anchor: anchor, today: .today,
-      holidayCountry: HolidayCountry.current, now: now, in: $0)
+      holidayCountry: HolidayCountry.current, of: calendar, now: now, in: db)
   }
   guard kept else { return false }
   ReminderOffer.setUpOrder(sequence)

@@ -42,20 +42,31 @@ public enum CalendarSwitch: Hashable, Sendable {
   case remind, deviceCalendar
 }
 
-/// Every calendar of the person's whose switch is on, with the user they
-/// are of, read in one transaction: what goes out of the device under a
-/// user's name, as the events 自動で反映 marks (spec/calendar.md,
-/// Reflecting automatically), is never one user's days under another's id
-/// while the account changes.
+/// One of the person's calendars by its id, with its days.
+public struct IdentifiedCalendar: Hashable, Sendable {
+  public let id: CalendarID
+  public let calendar: OwnCalendar
+
+  public init(id: CalendarID, calendar: OwnCalendar) {
+    self.id = id
+    self.calendar = calendar
+  }
+}
+
+/// Every calendar of the person's whose switch is on, in their order, with
+/// the user they are of, read in one transaction: what goes out of the
+/// device under a user's name, as the events 自動で反映 marks
+/// (spec/calendar.md, Reflecting automatically), is never one user's days
+/// under another's id while the account changes.
 public struct SwitchedCalendarsRequest: FetchKeyRequest, Hashable {
   public struct Value: Hashable, Sendable {
     /// The user whose data the database holds, empty while it is no
     /// one's: a new install's, or once erased.
     public let owner: String
-    /// Each calendar the switch is on for, by its id.
-    public let calendars: [CalendarID: OwnCalendar]
+    /// Each calendar the switch is on for, in their order.
+    public let calendars: [IdentifiedCalendar]
 
-    public static let empty = Value(owner: "", calendars: [:])
+    public static let empty = Value(owner: "", calendars: [])
   }
 
   public let reading: CalendarSwitch
@@ -65,17 +76,49 @@ public struct SwitchedCalendarsRequest: FetchKeyRequest, Hashable {
   }
 
   public func fetch(_ db: Database) throws -> Value {
-    var calendars: [CalendarID: OwnCalendar] = [:]
-    for kept in try OwnValues.calendars(in: db) {
-      let on =
-        switch reading {
-        case .remind: kept.reminds
-        case .deviceCalendar: kept.addsToDeviceCalendar
-        }
-      if on {
-        calendars[kept.id] = try OwnCalendar(db, of: kept.id)
+    let calendars = try OwnValues.calendars(in: db).filter { kept in
+      switch reading {
+      case .remind: kept.reminds
+      case .deviceCalendar: kept.addsToDeviceCalendar
       }
     }
-    return Value(owner: try SyncState.find(1).fetchOne(db)?.owner ?? "", calendars: calendars)
+    return Value(
+      owner: try SyncState.find(1).fetchOne(db)?.owner ?? "",
+      calendars: try calendars.map {
+        IdentifiedCalendar(id: $0.id, calendar: try OwnCalendar(db, of: $0.id))
+      })
+  }
+}
+
+/// The person's calendars and the one カレンダー shows, its days with it,
+/// read in one transaction, so the calendar shown is always one listed
+/// (spec/calendar.md, Calendars): `picked` while it is listed, else the
+/// first of their order.
+public struct ShownCalendarRequest: FetchKeyRequest, Hashable {
+  public struct Value: Hashable, Sendable {
+    /// The person's calendars in their order.
+    public let calendars: [KeptCalendar]
+    /// The calendar shown.
+    public let id: CalendarID
+    public let calendar: OwnCalendar
+
+    public static let empty = Value(calendars: [], id: "", calendar: .empty)
+
+    /// The calendar shown as listed.
+    public var shown: KeptCalendar? {
+      calendars.first { $0.id == id }
+    }
+  }
+
+  public let picked: CalendarID?
+
+  public init(picked: CalendarID?) {
+    self.picked = picked
+  }
+
+  public func fetch(_ db: Database) throws -> Value {
+    let calendars = try OwnValues.calendars(in: db)
+    let id = pickedCalendar(picked, of: calendars.map(\.id)) ?? ""
+    return Value(calendars: calendars, id: id, calendar: try OwnCalendar(db, of: id))
   }
 }

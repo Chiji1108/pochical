@@ -11,11 +11,9 @@ struct SettingsScreen: View {
   @Environment(Settings.self) private var settings
   @Environment(\.themeColors) private var colors
   @Environment(\.openURL) private var openURL
-  @FetchAll(PatternRow.base) private var patterns: [PatternRow]
-  @FetchAll(PatternOrderRow.base) private var patternOrder: [PatternOrderRow]
+  @Environment(ShownCalendars.self) private var calendars
   @FetchAll(GroupRow.order(by: \.joinedAtMs)) private var groups
   @FetchAll private var coworkerRows: [CoworkerRow]
-  @Fetch(RepeatOrdersRequest()) private var orders: [RepeatOrder] = []
   @Fetch(ChatNotificationsRequest()) private var notifications = ChatNotificationState()
   /// The icon in use, read again as the page comes back from changing it.
   @State private var appIcon = AppIconChoice.current
@@ -42,7 +40,7 @@ struct SettingsScreen: View {
         PageLink {
           RepeatPage()
         } label: {
-          LabeledContent("繰り返し", value: repeatSummary(orders))
+          LabeledContent("繰り返し", value: repeatSummary(calendars.calendar.orders))
         }
         PageLink {
           CoworkersPage()
@@ -188,8 +186,9 @@ struct SettingsScreen: View {
     return theme.isAlwaysDark ? "ダーク（\(theme.name)）" : settings.device.appearance.name
   }
 
+  /// The calendar shown's patterns, in their order.
   private var ownPatterns: [Pattern] {
-    OwnCalendar(days: [], patterns: patterns, patternOrder: patternOrder, orders: []).patterns
+    calendars.calendar.patterns
   }
 
   private var styleName: String {
@@ -330,15 +329,12 @@ private struct SchemeChoice: View {
 }
 
 /// The calendar's frame (/design's カレンダー page): 週の始まり and 色を
-/// つける日, then シフトの期間, what each page holds, and 入れていない日,
-/// what a page counts its blank days as. Only this person's screens
-/// change, but 入れていない日, the calendar's own, which goes with it to
-/// their devices (spec/calendar.md, Days left blank).
+/// つける日, then シフトの期間, what each page holds. Only this person's
+/// screens change; what a calendar's blank days count as is that
+/// calendar's own, in カレンダーの設定 (spec/calendar.md, Calendars).
 private struct CalendarSettings: View {
   @Environment(Settings.self) private var settings
   @Environment(\.themeColors) private var colors
-  @Environment(\.write) private var write
-  @Fetch(BlanksRequest()) private var blanks = Blank.unentered
   @State private var picked: ColorScheme?
 
   var body: some View {
@@ -424,32 +420,9 @@ private struct CalendarSettings: View {
         Text("シフトが15日から翌月14日の分で出るなら「15日〜翌月14日」に。カレンダーの1ページ、お休みの数、画像と端末カレンダーへの保存が、この期間になります。")
       }
       .settingsRows()
-      // A calendar of shifts' alone: a calendar of plans' 何もない is chosen
-      // as it is made.
-      if blanks != .nothing {
-        Section {
-          Picker("入れていない日", selection: Binding(get: { blanks }, set: setBlanks)) {
-            Text("未入力として扱う").tag(Blank.unentered)
-            Text("休みとして扱う").tag(Blank.off)
-          }
-          .pickerStyle(.segmented)
-          .labelsHidden()
-          .settingsOnPage()
-        } header: {
-          Text("入れていない日")
-        } footer: {
-          Text("休みとして扱うと、最初に入れた日から最後に入れた日までの空いた日を休みとして数え、入力を終えたときに「お休みですか？」と聞きません。")
-        }
-      }
     }
     .settingsList()
     .navigationTitle("カレンダー")
-  }
-
-  /// The calendar's value, sent whole; nothing on the days changes.
-  private func setBlanks(_ blank: Blank) {
-    let now = Int64(Date.now.timeIntervalSince1970 * 1000)
-    write { try OwnValues.setBlanks(blank, now: now, in: $0) }
   }
 
   /// A day's name after a dot of the color it takes.

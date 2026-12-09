@@ -21,7 +21,9 @@ struct CalendarScreen: View {
   /// detail stands in a pane beside it (spec/calendar.md, On a wide
   /// screen).
   @Environment(\.horizontalSizeClass) private var sizeClass
-  @Fetch(OwnCalendarRequest()) private var calendar = OwnCalendar.empty
+  @Environment(ShownCalendars.self) private var calendars
+  /// The calendar shown, which the page reads and enters.
+  private var calendar: OwnCalendar { calendars.calendar }
   @State private var today = Day.today
   /// The month naming the page shown; none for the page holding today,
   /// which the calendar opens on.
@@ -322,7 +324,8 @@ struct CalendarScreen: View {
     }
     .sheet(item: $addingToCalendar, id: \.self) { month in
       DeviceCalendarSheet(
-        page: period.page(month), byPeriod: period.byPeriod, calendar: calendar)
+        page: period.page(month), byPeriod: period.byPeriod, ownCalendarID: calendars.id,
+        calendar: calendar)
     }
     .onChange(of: gaps) { _, gaps in
       if gaps.isEmpty {
@@ -518,10 +521,10 @@ struct CalendarScreen: View {
           day: day, entry: entry, note: calendar.note(on: day), patterns: calendar.patterns,
           coworkers: calendar.coworkers,
           onChange: { entry in
-            keep { db, now in try OwnValues.set(day, to: entry, now: now, in: db) }
+            keep { db, now in try OwnValues.set(day, to: entry, of: calendars.id, now: now, in: db) }
           },
           onNoteChange: { note in
-            keep { db, now in try OwnValues.setNote(day, to: note, now: now, in: db) }
+            keep { db, now in try OwnValues.setNote(day, to: note, of: calendars.id, now: now, in: db) }
           },
           // Someone added from a day is on that day too, while it takes
           // one more, counting those still listed as the day's list does.
@@ -533,7 +536,7 @@ struct CalendarScreen: View {
               }
               guard var entry, fitsDayPeople(listed + [id]) else { return false }
               entry.people = listed + [id]
-              return try OwnValues.set(day, to: entry, now: now, in: db)
+              return try OwnValues.set(day, to: entry, of: calendars.id, now: now, in: db)
             }
           },
           // While entering, ‹ › move the day being entered, as a day tapped
@@ -718,7 +721,7 @@ struct CalendarScreen: View {
       page: Bindable(place).trayPage,
       onEnter: { shift in
         // A shift not kept leaves the day to enter again.
-        guard keep({ db, now in try OwnValues.enter(shift, on: day, now: now, in: db) }) else {
+        guard keep({ db, now in try OwnValues.enter(shift, on: day, of: calendars.id, now: now, in: db) }) else {
           return
         }
         lastEntered = day
@@ -822,10 +825,10 @@ struct CalendarScreen: View {
       days: gaps, pageFirst: gapsPageFirst, offPatterns: offPatterns, picked: $gapFill,
       openedLook: settings.device.look.options
     ) { off in
-      keep { db, now in try OwnValues.fill(gaps, with: off.id, now: now, in: db) }
+      keep { db, now in try OwnValues.fill(gaps, with: off.id, of: calendars.id, now: now, in: db) }
     } onAlwaysOff: {
       write { db in
-        try OwnValues.setBlanks(.off, now: Int64(Date.now.timeIntervalSince1970 * 1000), in: db)
+        try OwnValues.setBlanks(.off, of: calendars.id, now: Int64(Date.now.timeIntervalSince1970 * 1000), in: db)
       }
     }
   }

@@ -95,3 +95,36 @@ nonisolated struct MemberQuery: EntityQuery {
     }
   }
 }
+
+/// One of the person's calendars, as a widget's editing lists them
+/// (spec/widgets.md, Which calendar): none picked, or one since deleted,
+/// is the first of their order.
+nonisolated struct CalendarEntity: AppEntity {
+  static let typeDisplayRepresentation: TypeDisplayRepresentation = "カレンダー"
+  static let defaultQuery = CalendarQuery()
+
+  /// The calendar's id, "" for the account's first.
+  let id: String
+  let name: String
+
+  var displayRepresentation: DisplayRepresentation {
+    DisplayRepresentation(title: "\(name)")
+  }
+}
+
+/// The person's calendars in their order, as the database holds them.
+nonisolated struct CalendarQuery: EntityQuery {
+  private static func all() -> [CalendarEntity] {
+    let kept = (try? readWidgetDatabase { try OwnValues.calendars(in: $0) }) ?? []
+    return kept.map { CalendarEntity(id: $0.id, name: $0.name) }
+  }
+
+  func entities(for identifiers: [String]) async throws -> [CalendarEntity] {
+    let all = Self.all()
+    return identifiers.compactMap { id in all.first { $0.id == id } }
+  }
+
+  func suggestedEntities() async throws -> [CalendarEntity] {
+    Self.all()
+  }
+}

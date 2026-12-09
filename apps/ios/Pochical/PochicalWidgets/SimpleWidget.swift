@@ -7,7 +7,9 @@ import WidgetKit
 /// Views): today alone, large, and beside tomorrow in the medium one.
 struct SimpleWidget: Widget {
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: "simple", provider: DayTimeline()) { moment in
+    AppIntentConfiguration(
+      kind: "simple", intent: CalendarIntent.self, provider: ChosenTimeline<CalendarIntent>()
+    ) { moment in
       WidgetLook(settings: moment.settings) {
         SimpleView(entry: moment.entry, names: moment.settings.look.options.names)
       }

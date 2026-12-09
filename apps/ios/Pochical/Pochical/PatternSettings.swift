@@ -19,11 +19,6 @@ private func nowMs() -> Int64 {
   Int64(Date.now.timeIntervalSince1970 * 1000)
 }
 
-/// The person's patterns in their order.
-private func ownPatterns(_ rows: [PatternRow], _ order: [PatternOrderRow]) -> [Pattern] {
-  OwnCalendar(days: [], patterns: rows, patternOrder: order, orders: []).patterns
-}
-
 /// Said where パターンを追加 stays off: the person keeps as many patterns
 /// as the server takes (`fitsPatternOrder`).
 let patternsFull = "シフトパターンは\(SyncLimits.patterns)個までです"
@@ -36,13 +31,11 @@ let jobKeepsPatterns = "前の日までに入っているパターンも残る�
 struct PatternsPage: View {
   @Environment(\.themeColors) private var colors
   @Environment(\.write) private var write
-  @FetchAll(PatternRow.base) private var rows: [PatternRow]
-  @FetchAll(PatternOrderRow.base) private var order: [PatternOrderRow]
-  @FetchAll(RepeatOrderRow.base) private var repeatOrders: [RepeatOrderRow]
+  @Environment(ShownCalendars.self) private var calendars
   @State private var editMode = EditMode.inactive
 
   var body: some View {
-    let all = ownPatterns(rows, order)
+    let all = calendars.calendar.patterns
     // Those still used, the keys' own; the archived go under their own
     // heading (spec/shift-patterns.md, Patterns no longer used).
     let patterns = all.inUse
@@ -51,7 +44,7 @@ struct PatternsPage: View {
     // Archived ones count too: they stay in the order.
     let full = all.count >= SyncLimits.patterns
     // 新しい仕事にする puts in one more order.
-    let ordersAreFull = repeatOrders.count >= SyncLimits.orders
+    let ordersAreFull = calendars.calendar.orders.count >= SyncLimits.orders
     List {
       ForEach(Array(patterns.enumerated()), id: \.element.id) { index, pattern in
         // ポチポチ入力 shows them a page at a time: where each page starts,
@@ -71,7 +64,7 @@ struct PatternsPage: View {
         var ids = patterns.map(\.id)
         ids.move(fromOffsets: from, toOffset: to)
         let order = ids + archived.map(\.id)
-        write { try OwnValues.order(order, now: nowMs(), in: $0) }
+        write { try OwnValues.order(order, of: calendars.id, now: nowMs(), in: $0) }
       }
       .settingsRows()
 
@@ -177,6 +170,7 @@ private struct AddPatternPage: View {
   @Environment(\.themeColors) private var colors
   @Environment(\.dismiss) private var dismiss
   @Environment(\.write) private var write
+  @Environment(ShownCalendars.self) private var calendars
   /// Every pattern in the order, archived ones too: one is there, so not
   /// offered again, and the added ones join them.
   let patterns: [Pattern]
@@ -243,7 +237,7 @@ private struct AddPatternPage: View {
     let now = nowMs()
     let kept = write { db in
       for pattern in added {
-        try OwnValues.save(pattern, now: now, in: db)
+        try OwnValues.save(pattern, of: calendars.id, now: now, in: db)
       }
     }
     if kept { dismiss() }
@@ -276,9 +270,7 @@ struct PatternEditor: View {
   @Environment(\.dismiss) private var dismiss
   @Dependency(\.defaultDatabase) private var database
   @Environment(\.write) private var write
-  @FetchAll(PatternRow.base) private var rows: [PatternRow]
-  @FetchAll(PatternOrderRow.base) private var order: [PatternOrderRow]
-  @FetchAll(RepeatOrderRow.base.order(by: \.position)) private var repeatOrders
+  @Environment(ShownCalendars.self) private var calendars
   let initial: Pattern
   let isNew: Bool
   /// Kept: said to the page that opened it.
@@ -308,7 +300,7 @@ struct PatternEditor: View {
 
   var body: some View {
     // The next day's choices: patterns in use, and the one it names.
-    let others = ownPatterns(rows, order).filter {
+    let others = calendars.calendar.patterns.filter {
       $0.id != draft.id && (!$0.archived || $0.id == draft.nextDay)
     }
     Form {
@@ -454,7 +446,7 @@ struct PatternEditor: View {
   /// Whether a repeating order in use or to come has it, kept as the
   /// orders change: it cannot be deleted until then.
   private var repeating: Bool {
-    repeats(initial.id, in: repeatOrders.compactMap(\.order))
+    repeats(initial.id, in: calendars.calendar.orders)
   }
 
   /// The mark as the person's スタイル draws it, and the color it is drawn
@@ -478,8 +470,8 @@ struct PatternEditor: View {
   /// refuses it, against how it is saved now.
   private var archivingRefused: Bool {
     refusesArchiving(
-      initial.id, archived: rows.first { $0.id == initial.id }?.archived ?? false,
-      orders: repeatOrders.compactMap(\.order))
+      initial.id, archived: calendars.calendar.patternsByID[initial.id]?.archived ?? false,
+      orders: calendars.calendar.orders)
   }
 
   /// The name, its mark's parts not picked by hand guessed from it.
@@ -497,7 +489,7 @@ struct PatternEditor: View {
 
   private func save() {
     let pattern = shaped
-    guard write({ try OwnValues.save(pattern, now: nowMs(), in: $0) }, refused: { refusal = $0 })
+    guard write({ try OwnValues.save(pattern, of: calendars.id, now: nowMs(), in: $0) }, refused: { refusal = $0 })
     else { return }
     onSaved()
     dismiss()
@@ -505,7 +497,7 @@ struct PatternEditor: View {
 
   /// Deletes at once when no day shows it; else asks, saying how many.
   private func askToDelete() {
-    let days = (try? database.read { try OwnValues.daysShowing(initial.id, in: $0) }) ?? 0
+    let days = (try? database.read { try OwnValues.daysShowing(initial.id, of: calendars.id, in: $0) }) ?? 0
     if days == 0 {
       delete()
     } else {
@@ -514,7 +506,7 @@ struct PatternEditor: View {
   }
 
   private func delete() {
-    if write({ try OwnValues.deletePattern(initial.id, now: nowMs(), in: $0) }, refused: { refusal = $0 }) {
+    if write({ try OwnValues.deletePattern(initial.id, of: calendars.id, now: nowMs(), in: $0) }, refused: { refusal = $0 }) {
       dismiss()
     }
   }

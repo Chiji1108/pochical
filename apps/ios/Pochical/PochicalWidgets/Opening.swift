@@ -66,7 +66,7 @@ struct OpenPlaceIntent: AppIntent {
   func perform() async throws -> some IntentResult {
     // Worked out from the days as the device holds them now, so it never
     // opens a day that has gone by.
-    let entry = currentWidgetEntry(choice: nil, DeviceSettings.kept())
+    let entry = currentWidgetEntry(DeviceSettings.kept())
     await opener.open(place.link(in: entry))
     return .result()
   }

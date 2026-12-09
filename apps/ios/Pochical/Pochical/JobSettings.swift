@@ -34,6 +34,7 @@ struct JobChangePage: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.write) private var write
   @Environment(Settings.self) private var settings
+  @Environment(ShownCalendars.self) private var calendars
   @State private var start = Day.today.firstOfMonth.addingMonths(1)
   /// The day a period starting mid-month starts on, as picked.
   @State private var periodStart = PeriodQuestion.firstPick
@@ -330,7 +331,7 @@ struct JobChangePage: View {
       {
         try OwnValues.changeJob(
           to: incoming, sequence: sequence, start: start, anchor: anchor,
-          holidayCountry: HolidayCountry.current, now: now, in: $0)
+          holidayCountry: HolidayCountry.current, of: calendars.id, now: now, in: $0)
       },
       refused: { (_: Unfit) in tooMany = true })
     guard kept else { return }

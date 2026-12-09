@@ -525,7 +525,43 @@ func calendarSwitchesOn(_ vector: CalendarsVectors.SwitchesCase) throws {
     let shifts = try OwnValues.calendars(in: db)[2].id
     let reminded = try SwitchedCalendarsRequest(.remind).fetch(db).calendars
     let reflected = try SwitchedCalendarsRequest(.deviceCalendar).fetch(db).calendars
-    #expect(Set(reminded.keys) == ["", shifts])
-    #expect(Set(reflected.keys) == [""])
+    #expect(reminded.map(\.id) == ["", shifts])
+    #expect(reflected.map(\.id) == [""])
   }
+}
+
+/// The calendar shown is the one picked while it is listed, else the first
+/// of the order, read with its days.
+@Test func theCalendarShownIsOneListed() throws {
+  let database = try appDatabase()
+  let other = try database.write { db in
+    try OwnValues.makeCalendar(named: "推し活", plans: PlanSet.all[0], now: 1_000, in: db)
+  }
+  try database.read { db in
+    let picked = try ShownCalendarRequest(picked: other).fetch(db)
+    #expect(picked.id == other)
+    #expect(picked.shown?.name == "推し活")
+    #expect(picked.calendar.patterns.map(\.id) == PlanSet.all[0].patterns.map(\.id))
+    #expect(try ShownCalendarRequest(picked: "gone").fetch(db).id == "")
+    #expect(try ShownCalendarRequest(picked: nil).fetch(db).calendars.map(\.id) == ["", other])
+  }
+}
+
+/// A day of two calendars reminded of is reminded of once for each, and a
+/// pattern both have is listed once.
+@Test func aDayOfTwoRemindedCalendarsIsRemindedOfForEach() throws {
+  let database = try appDatabase()
+  let days = try database.write { db in
+    try Sync.take(calendarChanges("", shift: "off", cursor: 1), in: db)
+    try Sync.take(calendarChanges("side", shift: "off", cursor: 10), in: db)
+    return RemindedDays([
+      IdentifiedCalendar(id: "", calendar: try OwnCalendar(db, of: "")),
+      IdentifiedCalendar(id: "side", calendar: try OwnCalendar(db, of: "side")),
+    ])
+  }
+  #expect(days.patterns.map(\.id) == ["off"])
+  let day = Day("2026-10-01")!
+  let firings = days.firings(of: Reminder.defaults[0], from: day, through: day)
+  #expect(firings.map(\.calendar) == ["", "side"])
+  #expect(firings.allSatisfy { $0.firing.shiftDay == day && $0.firing.title == "明日はoff" })
 }

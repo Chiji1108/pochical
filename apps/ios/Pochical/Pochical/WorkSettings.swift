@@ -20,30 +20,11 @@ private var nextMonthStart: Day {
 }
 
 
-/// The person's patterns and orders, read again as they change.
-private struct WorkValues: FetchKeyRequest, Hashable {
-  struct Value: Hashable, Sendable {
-    var patterns: [Pattern] = []
-    var orders: [RepeatOrder] = []
-  }
-
-  func fetch(_ db: Database) throws -> Value {
-    Value(patterns: try OwnValues.patterns(in: db), orders: try OwnValues.repeatOrders(in: db))
-  }
-}
-
 extension [RepeatOrder] {
   /// The period in use today, while it repeats.
   var current: RepeatOrder? {
     let today = Day.today
     return last { $0.start <= today }.flatMap { $0.sequence.isEmpty ? nil : $0 }
-  }
-}
-
-/// The person's repeating orders, read again as they change.
-struct RepeatOrdersRequest: FetchKeyRequest, Hashable {
-  func fetch(_ db: Database) throws -> [RepeatOrder] {
-    try OwnValues.repeatOrders(in: db)
   }
 }
 
@@ -69,7 +50,9 @@ let ordersFull = "繰り返しの期間は\(SyncLimits.orders)個までです"
 /// moved or taken out (spec/shift-patterns.md, Repeating orders).
 struct RepeatPage: View {
   @Environment(\.themeColors) private var colors
-  @Fetch(WorkValues()) private var values = WorkValues.Value()
+  @Environment(ShownCalendars.self) private var calendars
+  /// The calendar shown's patterns and orders.
+  private var values: OwnCalendar { calendars.calendar }
 
   var body: some View {
     let orders = values.orders
@@ -208,7 +191,9 @@ private struct RepeatPeriodPage: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.say) private var say
   @Environment(\.write) private var write
-  @Fetch(WorkValues()) private var values = WorkValues.Value()
+  @Environment(ShownCalendars.self) private var calendars
+  /// The calendar shown's patterns and orders.
+  private var values: OwnCalendar { calendars.calendar }
   @State var start: Day
   @State private var removing = false
 
@@ -298,18 +283,18 @@ private struct RepeatPeriodPage: View {
     var moved = order
     moved.anchor = order.anchor ?? order.start
     moved.start = day
-    guard write({ try OwnValues.put(moved, replacing: order.start, now: nowMs(), in: $0) }) else {
+    guard write({ try OwnValues.put(moved, replacing: order.start, of: calendars.id, now: nowMs(), in: $0) }) else {
       return
     }
     start = day
   }
 
   private func setHolidaysOff(_ on: Bool, picking: PatternID? = nil) {
-    write { try OwnValues.setHolidaysOff(on, picking: picking, from: start, now: nowMs(), in: $0) }
+    write { try OwnValues.setHolidaysOff(on, picking: picking, from: start, of: calendars.id, now: nowMs(), in: $0) }
   }
 
   private func remove() {
-    if write({ try OwnValues.remove(start, now: nowMs(), in: $0) }) { dismiss() }
+    if write({ try OwnValues.remove(start, of: calendars.id, now: nowMs(), in: $0) }) { dismiss() }
   }
 }
 
@@ -477,9 +462,11 @@ private struct RepeatEditor: View {
   @Environment(\.themeColors) private var colors
   @Environment(\.dismiss) private var dismiss
   @Environment(\.write) private var write
-  @Fetch(WorkValues()) private var values = WorkValues.Value()
+  @Environment(ShownCalendars.self) private var calendars
+  /// The calendar shown's patterns and orders.
+  private var values: OwnCalendar { calendars.calendar }
   /// The days as they show now, for those the order leaves.
-  @Fetch(OwnCalendarRequest()) private var shown = OwnCalendar.empty
+  private var shown: OwnCalendar { calendars.calendar }
   let mode: RepeatMode
   @State private var sequence: [PatternID]?
   @State private var day: Day?
@@ -589,7 +576,7 @@ private struct RepeatEditor: View {
       // period's page does.
       holidayShift: shift,
       holidayCountry: fixing?.holidayCountry ?? HolidayCountry.current)
-    if write({ try OwnValues.put(order, now: nowMs(), in: $0) }) {
+    if write({ try OwnValues.put(order, of: calendars.id, now: nowMs(), in: $0) }) {
       dismiss()
     }
   }
@@ -600,7 +587,9 @@ private struct RepeatEditor: View {
 private struct StopRepeatPage: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.write) private var write
-  @Fetch(WorkValues()) private var values = WorkValues.Value()
+  @Environment(ShownCalendars.self) private var calendars
+  /// The calendar shown's patterns and orders.
+  private var values: OwnCalendar { calendars.calendar }
   @State private var day = nextMonthStart
 
   var body: some View {
@@ -625,7 +614,7 @@ private struct StopRepeatPage: View {
         Button {
           let order = RepeatOrder(
             sequence: [], start: day, holidayCountry: HolidayCountry.current)
-          if write({ try OwnValues.put(order, now: nowMs(), in: $0) }) { dismiss() }
+          if write({ try OwnValues.put(order, of: calendars.id, now: nowMs(), in: $0) }) { dismiss() }
         } label: {
           HStack(spacing: 6) {
             Text("\(day.slashText)から繰り返しをやめる")

@@ -13,8 +13,7 @@ import SwiftUI
 struct StylePreview: View {
   @Environment(Settings.self) private var settings
   @Environment(\.colorScheme) private var colorScheme
-  @FetchAll(PatternRow.base) private var patterns: [PatternRow]
-  @FetchAll(PatternOrderRow.base) private var patternOrder: [PatternOrderRow]
+  @Environment(ShownCalendars.self) private var calendars
   var heading = false
   /// The light or dark picked by its ☀︎ / ☾, kept by the page, which may
   /// show more in it (スタイル's テーマ cards); the screen's until picked.
@@ -34,7 +33,7 @@ struct StylePreview: View {
     let shown = Binding { picked ?? colorScheme } set: { picked = $0 }
     let preview = PreviewDays(
       today: Day.today, week: settings.device.week,
-      calendar: OwnCalendar(days: [], patterns: patterns, patternOrder: patternOrder, orders: []))
+      calendar: calendars.calendar.patternsAlone)
     VStack(spacing: 4) {
       SwipePages(count: Self.pageNames.count, current: $page) { index in
         Group {
