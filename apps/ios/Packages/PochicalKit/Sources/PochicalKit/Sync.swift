@@ -27,11 +27,12 @@ public enum Sync {
   /// `calendar_id`, `Member.shown_calendars`), which the server sends only
   /// to apps of protocol 3 (#1314): this app, of protocol 2, is sent none,
   /// so the app that reads them raises it again. 13: calendars read, as
-  /// this app of protocol 3 is sent them.
+  /// this app of protocol 3 is sent them. 14: a calendar's `remind` and
+  /// `add_to_device_calendar`, kept in the calendar as it comes.
   /// `mise run sync:check` fails when `Change`'s messages in proto/ change
   /// while this stays, and its `--write` records each raise in
   /// `sync-wire.json`.
-  static let schema = 13
+  static let schema = 14
 
   /// A device that took its values under an older schema moves every
   /// cursor back to the start, its User DO's and every place's, so its

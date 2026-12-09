@@ -36,9 +36,10 @@ import app.pochical.v1.RepeatOrdersEdits
  * of protocol 3 (#1314): this app, of protocol 2, is sent none, so the app that reads them raises it
  * again. 11: calendars kept (protocol 3): the user's `CalendarValue`, `CalendarOrder` and
  * `CalendarShares`, each value's `calendar_id`, a member's `MemberCalendar` and `shown_calendars`.
+ * 12: a calendar's `remind` and `add_to_device_calendar`, kept in the calendar as it comes.
  * `mise run sync:check` fails when `Change`'s messages in proto/ change while this stays.
  */
-const val SYNC_SCHEMA = 11
+const val SYNC_SCHEMA = 12
 
 // What the user's socket brings into the device's database (spec/sync-protocol.md, Sockets; Change
 // log and cursor), each in one transaction with the cursor it moves.

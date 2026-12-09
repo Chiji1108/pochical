@@ -1124,6 +1124,28 @@ public nonisolated struct Pochical_V1_Calendar: Sendable {
   /// own key, an id (syncLimits.idLength); empty for none.
   public var planSet: String = String()
 
+  /// Its shifts are reminded of (spec/calendar.md, Reminders), and kept in
+  /// the device's calendar while 自動で反映 is on (Reflecting
+  /// automatically). Unset: on, but for a calendar of blanks NONE, off
+  /// (spec/vectors/calendars.json, switches).
+  public var remind: Bool {
+    get {_remind ?? false}
+    set {_remind = newValue}
+  }
+  /// Returns true if `remind` has been explicitly set.
+  public var hasRemind: Bool {self._remind != nil}
+  /// Clears the value of `remind`. Subsequent reads from it will return its default value.
+  public mutating func clearRemind() {self._remind = nil}
+
+  public var addToDeviceCalendar: Bool {
+    get {_addToDeviceCalendar ?? false}
+    set {_addToDeviceCalendar = newValue}
+  }
+  /// Returns true if `addToDeviceCalendar` has been explicitly set.
+  public var hasAddToDeviceCalendar: Bool {self._addToDeviceCalendar != nil}
+  /// Clears the value of `addToDeviceCalendar`. Subsequent reads from it will return its default value.
+  public mutating func clearAddToDeviceCalendar() {self._addToDeviceCalendar = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   /// What a day with nothing entered means.
@@ -1176,6 +1198,8 @@ public nonisolated struct Pochical_V1_Calendar: Sendable {
   public init() {}
 
   fileprivate var _notifyChanges: Bool? = nil
+  fileprivate var _remind: Bool? = nil
+  fileprivate var _addToDeviceCalendar: Bool? = nil
 }
 
 /// One of the user's calendars as a device set it, whole: one
@@ -1190,7 +1214,8 @@ public nonisolated struct Pochical_V1_CalendarValue: Sendable {
   /// calendars.
   public var id: String = String()
 
-  /// Unset: deleted, or passed on (moved_to_group, moved_to_user).
+  /// Unset: deleted, or passed on (moved_to_group, moved_to_user); either
+  /// is for good, its days, patterns and orders cleared with it.
   public var calendar: Pochical_V1_Calendar {
     get {_calendar ?? Pochical_V1_Calendar()}
     set {_calendar = newValue}
@@ -1224,7 +1249,9 @@ public nonisolated struct Pochical_V1_CalendarValue: Sendable {
   fileprivate var _hlc: Pochical_V1_Hlc? = nil
 }
 
-/// The order the user's calendars are shown in: one last-writer-wins value.
+/// The order the user's calendars are shown in: one last-writer-wins value,
+/// calendar ids each once, syncLimits.calendars at most. One it does not
+/// name is shown after those it does (spec/vectors/calendars.json, shown).
 public nonisolated struct Pochical_V1_CalendarOrder: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -4900,7 +4927,7 @@ nonisolated extension Pochical_V1_Change: SwiftProtobuf.Message, SwiftProtobuf._
 
 nonisolated extension Pochical_V1_Calendar: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Calendar"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{1}blanks\0\u{3}notify_changes\0\u{3}plan_set\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{1}blanks\0\u{3}notify_changes\0\u{3}plan_set\0\u{1}remind\0\u{3}add_to_device_calendar\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -4912,6 +4939,8 @@ nonisolated extension Pochical_V1_Calendar: SwiftProtobuf.Message, SwiftProtobuf
       case 2: try { try decoder.decodeSingularEnumField(value: &self.blanks) }()
       case 3: try { try decoder.decodeSingularBoolField(value: &self._notifyChanges) }()
       case 4: try { try decoder.decodeSingularStringField(value: &self.planSet) }()
+      case 5: try { try decoder.decodeSingularBoolField(value: &self._remind) }()
+      case 6: try { try decoder.decodeSingularBoolField(value: &self._addToDeviceCalendar) }()
       default: break
       }
     }
@@ -4934,6 +4963,12 @@ nonisolated extension Pochical_V1_Calendar: SwiftProtobuf.Message, SwiftProtobuf
     if !self.planSet.isEmpty {
       try visitor.visitSingularStringField(value: self.planSet, fieldNumber: 4)
     }
+    try { if let v = self._remind {
+      try visitor.visitSingularBoolField(value: v, fieldNumber: 5)
+    } }()
+    try { if let v = self._addToDeviceCalendar {
+      try visitor.visitSingularBoolField(value: v, fieldNumber: 6)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -4942,6 +4977,8 @@ nonisolated extension Pochical_V1_Calendar: SwiftProtobuf.Message, SwiftProtobuf
     if lhs.blanks != rhs.blanks {return false}
     if lhs._notifyChanges != rhs._notifyChanges {return false}
     if lhs.planSet != rhs.planSet {return false}
+    if lhs._remind != rhs._remind {return false}
+    if lhs._addToDeviceCalendar != rhs._addToDeviceCalendar {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
