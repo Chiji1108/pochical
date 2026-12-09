@@ -286,10 +286,17 @@ fun CalendarScreen(
   var entered by rememberSaveable { mutableStateOf(false) }
   // From 完了 until its question about the blank days has closed too, as long as the work that asks it.
   var finishing by remember { mutableStateOf(false) }
-  // ポチポチ入力 and 完了's question are of the calendar shown as they started: another shown, picked
-  // or that one deleted here or on another device, ends them, so their keys never enter on a
-  // calendar they did not start on; a memo being written is kept in its own as its field goes
-  // (spec/calendar.md, Calendars).
+  // A day closed at once, as a table's has no fold to go back through.
+  fun closeDay() {
+    scope.launch { fold.snapTo(0f) }
+    openedKey = null
+    foldedKey = null
+  }
+
+  // The day open, ポチポチ入力 and 完了's question are of the calendar shown as they started: another
+  // shown, picked or that one deleted here or on another device, closes and ends them, so nothing in
+  // them, a dialog of the day's among them, writes in a calendar they did not start on; a memo being
+  // written is kept in its own as its field goes (spec/calendar.md, Calendars).
   var enteringOn by rememberSaveable { mutableStateOf(calendar.id) }
   fun follow(shown: String) {
     if (shown == enteringOn) return
@@ -302,6 +309,8 @@ fun CalendarScreen(
     lastEnteredKey = null
     entered = false
     memoWriting.draft = null
+    peopleOpen = false
+    closeDay()
   }
   LaunchedEffect(calendar.id) { follow(calendar.id) }
   // The day the pane shows on a wide window: the day being entered while entering, else the day open,
@@ -493,13 +502,6 @@ fun CalendarScreen(
       enteringKey = firstBlank(month).toString()
       said = null
     }
-  }
-
-  // A day closed at once, as a table's has no fold to go back through.
-  fun closeDay() {
-    scope.launch { fold.snapTo(0f) }
-    openedKey = null
-    foldedKey = null
   }
 
   suspend fun unfold() {

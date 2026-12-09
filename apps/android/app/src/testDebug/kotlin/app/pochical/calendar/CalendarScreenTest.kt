@@ -40,6 +40,7 @@ import app.pochical.kit.DeviceSettings
 import app.pochical.notifications.LocalNotificationAsking
 import app.pochical.notifications.NotificationAsking
 import app.pochical.v1.pattern
+import androidx.compose.ui.test.hasClickAction
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.runBlocking
@@ -213,6 +214,27 @@ class CalendarScreenTest {
     compose.onNodeWithContentDescription("閉じる").performClick()
     compose.waitForIdle()
     assertEquals("早めに出る", test.awaitCalendar(compose) { it.note(day) != null }.note(day))
+  }
+
+  /**
+   * spec/calendar.md, Calendars: the day open is of the calendar it opened on; another shown in its
+   * place closes it, a dialog of it with it, and nothing is written in the other.
+   */
+  @Test
+  fun anotherCalendarShownClosesTheDayOpenAndItsDialog() {
+    val other = checkNotNull(runBlocking { test.edits.makeCalendar("推し活", ReadyPatterns.planSets.first()) })
+    show()
+    val day = today.withDayOfMonth(8)
+    tap(day)
+    compose.onAllNodes(hasText(":", substring = true) and hasClickAction()).onFirst().performClick()
+    compose.onNodeWithText("OK").assertIsDisplayed()
+
+    days.show(other)
+    test.awaitCalendar(compose) { it.id == other }
+    compose.waitForIdle()
+    compose.onNodeWithText("OK").assertDoesNotExist()
+    compose.onNodeWithText(day.fullText).assertDoesNotExist()
+    assertTrue(days.calendar.value.shown(day, day).isEmpty())
   }
 
   @Test

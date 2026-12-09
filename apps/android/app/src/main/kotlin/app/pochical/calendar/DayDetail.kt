@@ -114,29 +114,33 @@ fun DayDetail(
   reduceMotion: Boolean,
   modifier: Modifier = Modifier,
 ) {
-  // Above the keyboard, so the memo being written scrolls into sight.
-  Column(modifier.imePadding().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-      Text(
-        day.fullText,
-        Modifier.weight(1f).semantics { heading() },
-        style = MaterialTheme.typography.titleMedium,
-      )
-      val before = stringResource(R.string.day_before)
-      val after = stringResource(R.string.day_after)
-      Tip(before) { IconButton(onClick = { onStep(-1) }, enabled = canStep(-1)) { Icon(painterResource(R.drawable.ic_chevron_left), before) } }
-      Tip(after) { IconButton(onClick = { onStep(1) }, enabled = canStep(1)) { Icon(painterResource(R.drawable.ic_chevron_right), after) } }
-      if (onClose != null) {
-        val close = stringResource(R.string.close)
-        Tip(close) { IconButton(onClick = onClose) { Icon(painterResource(R.drawable.ic_close), close) } }
+  // Of its calendar alone: another shown in its place starts it afresh, so nothing open in it, a
+  // dialog or a picker, goes on to change the other's days.
+  key(calendar.id) {
+    // Above the keyboard, so the memo being written scrolls into sight.
+    Column(modifier.imePadding().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
+      Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+          day.fullText,
+          Modifier.weight(1f).semantics { heading() },
+          style = MaterialTheme.typography.titleMedium,
+        )
+        val before = stringResource(R.string.day_before)
+        val after = stringResource(R.string.day_after)
+        Tip(before) { IconButton(onClick = { onStep(-1) }, enabled = canStep(-1)) { Icon(painterResource(R.drawable.ic_chevron_left), before) } }
+        Tip(after) { IconButton(onClick = { onStep(1) }, enabled = canStep(1)) { Icon(painterResource(R.drawable.ic_chevron_right), after) } }
+        if (onClose != null) {
+          val close = stringResource(R.string.close)
+          Tip(close) { IconButton(onClick = onClose) { Icon(painterResource(R.drawable.ic_close), close) } }
+        }
       }
-    }
-    // Another day's crossfades in under the bar, as iOS's, the bar and its ‹ › staying put; with
-    // reduced motion it just changes.
-    holds.AnimatedContent(
-      transitionSpec = { if (reduceMotion) EnterTransition.None togetherWith ExitTransition.None else fadeIn() togetherWith fadeOut() },
-    ) { shown ->
-      DayHolds(shown, calendar, writing, days, peopleOpen, onPeopleOpenChange, onPickShift)
+      // Another day's crossfades in under the bar, as iOS's, the bar and its ‹ › staying put; with
+      // reduced motion it just changes.
+      holds.AnimatedContent(
+        transitionSpec = { if (reduceMotion) EnterTransition.None togetherWith ExitTransition.None else fadeIn() togetherWith fadeOut() },
+      ) { shown ->
+        DayHolds(shown, calendar, writing, days, peopleOpen, onPeopleOpenChange, onPickShift)
+      }
     }
   }
 }
