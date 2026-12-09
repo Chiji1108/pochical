@@ -1,29 +1,23 @@
 import { createContext, useContext } from "react";
 
-import { OWN_CALENDAR } from "../lib/design-calendars";
 import { isInPeriod, pageMonthOf, periodOf } from "../lib/design-days";
 import { useSettings } from "../lib/design-settings-store";
 import { designToday } from "../lib/design-today";
 import { periodDatesFrom, useWeek } from "./design-week";
 
-// Each calendar of shifts has its own シフトの期間 (#1314): the person's
-// own keeps the one in the settings, the others' are home's, by id.
+// Each calendar's シフトの期間 (#1314), by id: its own, else the
+// account's, else the month; plans by the month (periodStartOf).
 export const CalendarPeriodsContext = createContext<{
   of: (id: string) => number;
   set: (id: string, start: number) => void;
 }>({ of: () => 1, set: () => undefined });
 
-// The calendar on screen's シフトの期間, where it is not the person's own.
+// The calendar on screen's シフトの期間; without it, the account's.
 export const ShownPeriodContext = createContext<number | undefined>(undefined);
 
 // A calendar's シフトの期間 and the way to change it.
 export function useCalendarPeriod(id: string) {
-  const own = useSettings((state) => state.device.periodStart);
-  const setOwn = useSettings((state) => state.setPeriodStart);
   const periods = useContext(CalendarPeriodsContext);
-  if (id === OWN_CALENDAR) {
-    return { set: setOwn, start: own };
-  }
   return {
     set: (start: number) => {
       periods.set(id, start);

@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import {
   canEnter,
@@ -83,11 +83,9 @@ type Api = {
   // A group's people besides the one looking.
   othersIn: (groupId: string) => Member[] | undefined;
   openCalendar: (id: string) => void;
-  // A calendar's settings, the main of what openCalendar opens, drawn
-  // under a page's heading (カレンダー's detail, #1314): its steps, as
-  // 編集できる人 or 持ち主を変える, still open in the sheet over it.
-  // Deleting it calls onDeleted, for the page to go back.
-  settingsOf: (id: string, onDeleted: () => void) => ReactNode;
+  // What a calendar's settings are drawn with, the main of what
+  // openCalendar opens (OwnedCalendarSettings).
+  settingsOf: (id: string) => SettingsProps | undefined;
   // Hiding a calendar from one's own home, or showing it again, and the
   // list of those hidden, to show again.
   setHidden: (id: string, hidden: boolean) => void;
@@ -104,6 +102,41 @@ type Api = {
 };
 
 const OwnersContext = createContext<Api | undefined>(undefined);
+
+type SettingsProps = Omit<
+  ComponentProps<typeof CalendarSheet>,
+  "onClose" | "onGive" | "step"
+>;
+
+// A calendar's settings, the main of what openCalendar opens, drawn
+// under a page's heading (カレンダー's detail, #1314): its steps, as
+// 編集できる人 or 持ち主を変える, still open in the sheet over it.
+// Deleting it calls onDeleted, for the page to go back.
+export function OwnedCalendarSettings({
+  id,
+  onDeleted,
+}: {
+  id: string;
+  onDeleted: () => void;
+}) {
+  const props = useCalendarOwners()?.settingsOf(id);
+  if (!props) {
+    return null;
+  }
+  return (
+    <CalendarSheet
+      {...props}
+      heading={false}
+      onClose={() => undefined}
+      onDelete={() => {
+        props.onDelete();
+        onDeleted();
+      }}
+      onGive={() => undefined}
+      step={{ name: "main" }}
+    />
+  );
+}
 
 export function useCalendarOwners() {
   return useContext(OwnersContext);
@@ -443,28 +476,9 @@ export function CalendarOwners({
     othersIn,
     owners,
     receive,
-    settingsOf: (id, onDeleted) => {
+    settingsOf: (id) => {
       const calendar = calendarOf(id);
-      if (!calendar) {
-        return null;
-      }
-      const props = settingsProps(calendar);
-      return (
-        <CalendarSheet
-          {...props}
-          heading={false}
-          onClose={() => undefined}
-          onDelete={() => {
-            props.onDelete();
-            onDeleted();
-          }}
-          onGive={() => undefined}
-          onStep={(step) => {
-            setOpened({ id, kind: "calendar", step });
-          }}
-          step={{ name: "main" }}
-        />
-      );
+      return calendar && settingsProps(calendar);
     },
     rowsOf,
     setHidden,
@@ -508,6 +522,9 @@ export function CalendarOwners({
     },
     onHidden: (hidden: boolean) => {
       setHidden(calendar.id, hidden);
+    },
+    onStep: (step: Step) => {
+      setOpened({ id: calendar.id, kind: "calendar", step });
     },
     photoOf,
   });
@@ -565,9 +582,6 @@ export function CalendarOwners({
                   }
                 }
                 close();
-              }}
-              onStep={(step) => {
-                setOpened({ id: calendar.id, kind: "calendar", step });
               }}
               step={opened.step}
             />
@@ -891,6 +905,9 @@ function CalendarSheet({
           />
         </List>
         {!mine && <Note>{onlyOwner}</Note>}
+        {mine && calendar.kind === "shift" && (
+          <PeriodSection id={calendar.id} />
+        )}
         {groups.map((groupId) => (
           <Section key={groupId} title={groupName(groupId)}>
             {shareRows(groupId)}
@@ -913,9 +930,6 @@ function CalendarSheet({
               }}
             />
           </List>
-        )}
-        {mine && calendar.kind === "shift" && (
-          <PeriodSection id={calendar.id} />
         )}
         {calendar.id !== MINE && (
           <List>

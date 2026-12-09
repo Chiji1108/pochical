@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import {
   BlanksContext,
   blanksOfKind,
+  periodStartOf,
   newCalendar,
   OWN_CALENDAR,
   sampleCalendars,
@@ -18,6 +19,7 @@ import {
   presetPatterns,
 } from "../lib/design-patterns";
 import type { PatternBook } from "../lib/design-patterns";
+import { useSettings } from "../lib/design-settings-store";
 import {
   UserStoreContext,
   useShownDays,
@@ -171,11 +173,12 @@ export function DesignApp({
   // What each calendar's blank days mean, set apart from what its kind
   // starts with by 空いた日はいつも休み.
   const [blanksSet, setBlanksSet] = useState<Record<string, Blanks>>({});
-  // Each calendar of shifts' シフトの期間 but the person's own, which is in
-  // the settings (#1314).
+  // Each calendar of shifts' own シフトの期間 (#1314), the person's own
+  // among them; one with none follows the account's, in the settings.
   const [periods, setPeriods] = useState<Record<string, number>>({});
+  const accountPeriod = useSettings((state) => state.device.periodStart);
   const calendarPeriods = {
-    of: (id: string) => periods[id] ?? 1,
+    of: (id: string) => periodStartOf(blanksOf(id), periods[id], accountPeriod),
     set: (id: string, start: number) => {
       setPeriods((now) => ({ ...now, [id]: start }));
     },
@@ -345,13 +348,7 @@ export function DesignApp({
                       order={order}
                       picked={picked}
                     >
-                      <ShownPeriodContext
-                        value={
-                          picked[0] === OWN_CALENDAR
-                            ? undefined
-                            : calendarPeriods.of(picked[0])
-                        }
-                      >
+                      <ShownPeriodContext value={calendarPeriods.of(picked[0])}>
                         <BlanksContext value={blanksFor(picked[0])}>
                           {added && (
                             <UserStoreContext

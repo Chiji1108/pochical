@@ -32,6 +32,15 @@ export const useBlanks = () => useContext(BlanksContext);
 export const blanksOfKind = (kind: CalendarKind): Blanks =>
   kind === "plans" ? "none" : "unentered";
 
+// The day a calendar's pages start (spec/vectors/calendars.json,
+// period): its own シフトの期間, else the account's, chosen before
+// calendars had their own, else the month. Plans always go by the month.
+export const periodStartOf = (
+  blanks: Blanks,
+  own: number | undefined,
+  account: number
+) => (blanks === "none" ? 1 : (own ?? account));
+
 export const blankWordOf = (blanks: Blanks) => {
   if (blanks === "off") {
     return "休み";

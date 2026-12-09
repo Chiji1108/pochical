@@ -20,6 +20,7 @@ import type { Group, Member, Profile } from "../lib/design-group-data";
 import type { Pattern } from "../lib/design-patterns";
 import { designToday } from "../lib/design-today";
 import {
+  OwnedCalendarSettings,
   RemoveCalendarRow,
   useCalendarOwners,
   useGroupCalendars,
@@ -454,7 +455,10 @@ export function CalendarSettingsPage({
           </List>
         </div>
       ) : (
-        owners?.settingsOf(id === OWN_CALENDAR ? MINE : id, onBack)
+        <OwnedCalendarSettings
+          id={id === OWN_CALENDAR ? MINE : id}
+          onDeleted={onBack}
+        />
       )}
     </>
   );
