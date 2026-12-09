@@ -28,7 +28,13 @@ import {
 const madeAt = (
   journal: { entries: { idx: number; when: number }[] },
   idx: number
-): number => journal.entries.find((entry) => entry.idx === idx)?.when ?? 0;
+): number => {
+  const entry = journal.entries.find((each) => each.idx === idx);
+  if (entry === undefined) {
+    throw new Error(`No migration ${idx} in the journal`);
+  }
+  return entry.when;
+};
 
 /** The calendars each of `tables`' rows are of. */
 const calendarsIn = (sql: SqlStorage, tables: string[]): string[] =>
