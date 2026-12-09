@@ -43,6 +43,11 @@ export type Member = {
   // blank days mean something (#1314): 休み, or nothing at all; 未入力
   // without.
   blankWord?: string;
+  // A calendar's row rather than a person's (#1314): who enters it, said
+  // under its name, and whether the one looking does, whose taps on its
+  // days enter them.
+  note?: string;
+  enters?: boolean;
   // Their days changed that you have not seen yet (#1316), by date key: a
   // dot by each in 一覧 and 1人ずつ, kept as the page opened.
   changed?: string[];
@@ -169,6 +174,9 @@ export type MessageContent =
       decided?: string;
     }
   | { kind: "notice"; text: string }
+  // A calendar handed from one person to another (#1314), its card kept
+  // by id with the handover it says.
+  | { kind: "handover"; id: string }
   | { kind: "unsent" };
 
 export type Poll = Extract<MessageContent, { kind: "poll" }>;

@@ -1,9 +1,10 @@
 import { Menu } from "@ark-ui/react";
 import { css, cx } from "@pochical/styled-system/css";
-import { Check, Plus } from "lucide-react";
+import { Check, Plus, Settings } from "lucide-react";
 import { useEffect, useReducer, useState } from "react";
 import type { ReactNode } from "react";
 
+import { MINE } from "../lib/design-calendar-owners";
 import { blankWordOf, OWN_CALENDAR, planSets } from "../lib/design-calendars";
 import type {
   AddedCalendar,
@@ -16,6 +17,7 @@ import type { Schedule } from "../lib/design-days";
 import { memberPatternOf, meFrom } from "../lib/design-group-data";
 import type { Group, Member, Profile } from "../lib/design-group-data";
 import type { Pattern } from "../lib/design-patterns";
+import { useCalendarOwners } from "./design-calendar-owners";
 import { PhotoAvatar } from "./design-group-parts";
 import { DayRow, DayRowsTable, densityOf } from "./design-group-shifts-days";
 import { menuStyle } from "./design-menu";
@@ -118,6 +120,9 @@ export function CalendarMenu({
       <PhotoAvatar name={nameOf(calendars, id)} size={size} />
     );
   const shown = ids.filter((id) => picked.includes(id));
+  // Who owns the calendar shown and who enters it (#1314), in its
+  // settings.
+  const owners = useCalendarOwners();
   const one = shown.length === 1 ? shown[0] : undefined;
   const others = ids.filter((id) => id !== one);
   return (
@@ -195,6 +200,19 @@ export function CalendarMenu({
             </>
           )}
           <Menu.Separator className={menuStyle.separator} />
+          {one === OWN_CALENDAR && owners && (
+            <Menu.Item
+              className={menuStyle.item}
+              closeOnSelect
+              onSelect={() => {
+                owners.openCalendar(MINE);
+              }}
+              value="settings"
+            >
+              <Settings aria-hidden="true" size={20} />
+              <Menu.ItemText>カレンダーの設定</Menu.ItemText>
+            </Menu.Item>
+          )}
           <Menu.Item
             className={menuStyle.item}
             closeOnSelect

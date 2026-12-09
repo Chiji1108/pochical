@@ -18,6 +18,7 @@ import type { Pattern } from "../lib/design-patterns";
 import { sampleShiftNotice } from "../lib/design-shift-notice";
 import { useUser } from "../lib/design-user-store";
 import { endDay, endNotice, today } from "../lib/group-end";
+import { GroupCalendars, useCalendarOwners } from "./design-calendar-owners";
 import type { InviteLook } from "./design-chat-cards";
 import type { PhotoFetch, PhotoSend } from "./design-chat-screen";
 import { GroupChatPage } from "./design-group-chat";
@@ -174,9 +175,12 @@ export function DesignGroup({
     const shown = found ? profileIn(found, profile) : profile;
     return meFrom(schedule, patterns, shown.photo, shown.name);
   };
+  // The calendars' owners' sample (#1314) has the people of its groups,
+  // and rows of calendars rather than people for their tables.
+  const owners = useCalendarOwners();
   const membersOf = (id: string): Member[] => [
     meIn(id),
-    ...sampleOthers(id).slice(0, others),
+    ...(owners?.othersIn(id) ?? sampleOthers(id)).slice(0, others),
   ];
   const chatOf = (id: string, chatId: string): Chat =>
     chats[chatKey(id, chatId)] ?? { messages: [], unread: 0 };
@@ -575,7 +579,9 @@ export function DesignGroup({
               chat={chatOf(group.id, groupChat)}
               group={{
                 ...group,
-                members: group.members.map((member) => ({
+                members: (
+                  owners?.rowsOf(group.id, meIn(group.id)) ?? group.members
+                ).map((member) => ({
                   ...member,
                   changed: page.changed?.[member.id],
                 })),
@@ -600,6 +606,10 @@ export function DesignGroup({
           {page.name === "settings" && (
             <SettingsLists>
               <GroupSettingsPage
+                askBeforeLeaving={(leave) =>
+                  owners?.askBeforeLeaving(group.id, leave) ?? false
+                }
+                calendars={<GroupCalendars groupId={group.id} />}
                 group={group}
                 freeColor={nextGroupColor(
                   groups

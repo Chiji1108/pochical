@@ -28,6 +28,7 @@ import type { DesignVariants } from "../lib/design-variants";
 import { useWorkChanges } from "../lib/design-work-changes";
 import { DesignCalendar } from "./design-calendar";
 import type { Entering } from "./design-calendar";
+import { CalendarOwners } from "./design-calendar-owners";
 import {
   AddCalendarSheet,
   CalendarMenu,
@@ -230,97 +231,104 @@ export function DesignApp({
           <PhoneContext value={phoneRef}>
             <ToastContext value={toast}>
               <Phone fullScreen={fullScreen} ref={phoneRef} style={themeStyle}>
-                {tab === "settings" && (
-                  <DesignSettings
-                    initialPage={initialSettingsPage}
-                    onChangeJob={changeJob}
-                    onPutRule={putOrder}
-                    onRemoveRule={removeOrder}
-                    onProfile={setProfile}
-                    onTab={setTab}
-                    patterns={ownPatterns}
-                    profile={profile}
-                    rules={rules}
-                    schedule={schedule}
-                  />
-                )}
-                {tab === "group" && (
-                  <DesignGroup
-                    initialGroupId={openGroup}
-                    initialPage={initialGroupPage}
-                    others={groupOthers}
-                    photoFetch={variants.photoFetch}
-                    photoSend={variants.photoSend}
-                    scanResult={variants.scanResult}
-                    onTab={setTab}
-                    patterns={ownPatterns}
-                    profile={profile}
-                    schedule={schedule}
-                  />
-                )}
-                {joining && (
-                  <SettingsLists>
-                    <JoinScreen
-                      onClose={() => {
-                        setJoining(false);
-                      }}
-                      onJoin={(joined) => {
-                        setGroups([...groups, joined]);
-                        setJoining(false);
-                        setOpenGroup(joined.id);
-                        setTab("group");
-                        toast(`「${joined.name}」に参加しました`);
-                      }}
+                <CalendarOwners
+                  key={`${variants.shopViewer}-${variants.handoverSample}`}
+                  rowLabel={variants.rowLabel}
+                  sample={variants.handoverSample}
+                  viewer={variants.shopViewer}
+                >
+                  {tab === "settings" && (
+                    <DesignSettings
+                      initialPage={initialSettingsPage}
+                      onChangeJob={changeJob}
+                      onPutRule={putOrder}
+                      onRemoveRule={removeOrder}
+                      onProfile={setProfile}
+                      onTab={setTab}
+                      patterns={ownPatterns}
                       profile={profile}
-                    />
-                  </SettingsLists>
-                )}
-                <BlanksContext value={blanksFor(picked[0])}>
-                  {added ? (
-                    <UserStoreContext key={added.id} value={added.store}>
-                      <AddedCalendarScreen {...calendarProps} />
-                    </UserStoreContext>
-                  ) : (
-                    <DesignCalendar
-                      {...calendarProps}
-                      entering={entering}
-                      initialCalendarAdd={initialCalendarAdd}
-                      initialDetail={initialDetail}
-                      key={OWN_CALENDAR}
+                      rules={rules}
                       schedule={schedule}
                     />
                   )}
-                </BlanksContext>
-                {sideBySide && tab === "calendar" && (
-                  <SideBySide
-                    blanksOf={blanksOf}
-                    calendars={calendars}
-                    onMonth={setMonth}
-                    switcher={switcher}
-                    month={month}
-                    patterns={ownPatterns}
-                    picked={picked}
-                    profile={profile}
-                    schedule={schedule}
+                  {tab === "group" && (
+                    <DesignGroup
+                      initialGroupId={openGroup}
+                      initialPage={initialGroupPage}
+                      others={groupOthers}
+                      photoFetch={variants.photoFetch}
+                      photoSend={variants.photoSend}
+                      scanResult={variants.scanResult}
+                      onTab={setTab}
+                      patterns={ownPatterns}
+                      profile={profile}
+                      schedule={schedule}
+                    />
+                  )}
+                  {joining && (
+                    <SettingsLists>
+                      <JoinScreen
+                        onClose={() => {
+                          setJoining(false);
+                        }}
+                        onJoin={(joined) => {
+                          setGroups([...groups, joined]);
+                          setJoining(false);
+                          setOpenGroup(joined.id);
+                          setTab("group");
+                          toast(`「${joined.name}」に参加しました`);
+                        }}
+                        profile={profile}
+                      />
+                    </SettingsLists>
+                  )}
+                  <BlanksContext value={blanksFor(picked[0])}>
+                    {added ? (
+                      <UserStoreContext key={added.id} value={added.store}>
+                        <AddedCalendarScreen {...calendarProps} />
+                      </UserStoreContext>
+                    ) : (
+                      <DesignCalendar
+                        {...calendarProps}
+                        entering={entering}
+                        initialCalendarAdd={initialCalendarAdd}
+                        initialDetail={initialDetail}
+                        key={OWN_CALENDAR}
+                        schedule={schedule}
+                      />
+                    )}
+                  </BlanksContext>
+                  {sideBySide && tab === "calendar" && (
+                    <SideBySide
+                      blanksOf={blanksOf}
+                      calendars={calendars}
+                      onMonth={setMonth}
+                      switcher={switcher}
+                      month={month}
+                      patterns={ownPatterns}
+                      picked={picked}
+                      profile={profile}
+                      schedule={schedule}
+                    />
+                  )}
+                  <AddCalendarSheet
+                    onAdd={(name, kind, set) => {
+                      const calendar: AddedCalendar = newCalendar(
+                        `added-${calendars.length}`,
+                        name,
+                        kind,
+                        {},
+                        set
+                      );
+                      setCalendars([...calendars, calendar]);
+                      setPicked([calendar.id]);
+                      setAdding(false);
+                      toast(`「${name}」を追加しました`);
+                    }}
+                    onOpenChange={setAdding}
+                    open={adding}
                   />
-                )}
-                <AddCalendarSheet
-                  onAdd={(name, kind, set) => {
-                    const calendar: AddedCalendar = newCalendar(
-                      `added-${calendars.length}`,
-                      name,
-                      kind,
-                      {},
-                      set
-                    );
-                    setCalendars([...calendars, calendar]);
-                    setPicked([calendar.id]);
-                    setAdding(false);
-                    toast(`「${name}」を追加しました`);
-                  }}
-                  onOpenChange={setAdding}
-                  open={adding}
-                />
+                </CalendarOwners>
                 <PhoneToasts toaster={toaster} />
               </Phone>
             </ToastContext>

@@ -44,6 +44,9 @@ export function lastLineOf(
   if (content.kind === "unsent") {
     return unsentLine(writer);
   }
+  if (content.kind === "handover") {
+    return summaryOf(last, nameOf);
+  }
   if (blocked) {
     return blockedLine;
   }
@@ -64,6 +67,9 @@ export function summaryOf(message: Message, nameOf: (id: string) => string) {
   switch (content.kind) {
     case "unsent": {
       return "取り消されたメッセージ";
+    }
+    case "handover": {
+      return "🗓️ カレンダーの受け渡し";
     }
     case "photos": {
       return content.photos.length > 1

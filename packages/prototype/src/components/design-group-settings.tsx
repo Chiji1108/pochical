@@ -12,6 +12,7 @@ import { fitsGroupName } from "@pochical/design/values";
 import { css } from "@pochical/styled-system/css";
 import { UserPlus, X } from "lucide-react";
 import { useContext, useState } from "react";
+import type { ReactNode } from "react";
 
 import { groupChat, isMuted } from "../lib/design-group-data";
 import type {
@@ -103,7 +104,14 @@ export function GroupSettingsPage({
   onBack,
   onMember,
   onLeave,
+  calendars,
+  askBeforeLeaving,
 }: {
+  // The calendars shown to the group (#1314), over its members.
+  calendars?: ReactNode;
+  // Asks about the calendars of yours others enter here before leaving,
+  // in place of the usual question; false when there are none.
+  askBeforeLeaving?: (leave: () => void) => boolean;
   group: Group;
   // The first color the user's other groups do not use, for its mark.
   freeColor: number;
@@ -263,9 +271,12 @@ export function GroupSettingsPage({
           />
         </List>
       </Section>
+      {calendars}
       <DestructiveButton
         onClick={() => {
-          setLeaving(true);
+          if (!askBeforeLeaving?.(onLeave)) {
+            setLeaving(true);
+          }
         }}
       >
         このグループから抜ける
