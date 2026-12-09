@@ -4,7 +4,7 @@ import { Check, Plus, Settings } from "lucide-react";
 import { useEffect, useReducer, useState } from "react";
 import type { ReactNode } from "react";
 
-import { MINE } from "../lib/design-calendar-owners";
+import { editableBy, MINE, ownerPeople } from "../lib/design-calendar-owners";
 import { OWN_CALENDAR, planSets } from "../lib/design-calendars";
 import type {
   AddedCalendar,
@@ -50,6 +50,9 @@ const styles = {
     padding: "4px 12px",
   }),
   menuText: css({ flex: 1 }),
+  // A calendar hidden from one's own screens, dimmed until shown again.
+  hidden: css({ "& > :not(:last-child)": { opacity: 0.5 } }),
+  action: css({ color: "accent.default", fontSize: "13px" }),
   trigger: css({ minWidth: "touch", paddingInline: "4px", width: "auto" }),
   field: css({
     bg: "background.secondary",
@@ -125,6 +128,10 @@ export function CalendarMenu({
   const owners = useCalendarOwners();
   const one = shown.length === 1 ? shown[0] : undefined;
   const others = ids.filter((id) => id !== one);
+  // The groups' calendars that are yours or that you edit, each
+  // hidden from your own screens or shown again here: yours alone to
+  // say, the owner and the groups seeing no change.
+  const editable = owners ? editableBy(owners.owners) : [];
   return (
     <Menu.Root
       closeOnSelect={false}
@@ -197,6 +204,45 @@ export function CalendarMenu({
                   </Menu.RadioItem>
                 ))}
               </Menu.RadioItemGroup>
+            </>
+          )}
+          {owners && editable.length > 0 && (
+            <>
+              <Menu.Separator className={menuStyle.separator} />
+              <Menu.ItemGroup>
+                <Menu.ItemGroupLabel className={styles.menuLabel}>
+                  編集できるカレンダー
+                </Menu.ItemGroupLabel>
+                {editable.map((calendar) => {
+                  const hidden = owners.owners.hidden.includes(calendar.id);
+                  return (
+                    <Menu.Item
+                      className={cx(menuStyle.item, hidden && styles.hidden)}
+                      key={calendar.id}
+                      onSelect={() => {
+                        owners.setHidden(calendar.id, !hidden);
+                      }}
+                      value={`hide-${calendar.id}`}
+                    >
+                      <PhotoAvatar
+                        name={calendar.name}
+                        photo={
+                          calendar.owner === owners.owners.me
+                            ? undefined
+                            : ownerPeople[calendar.owner]?.photo
+                        }
+                        size={24}
+                      />
+                      <Menu.ItemText className={styles.menuText}>
+                        {calendar.name}
+                      </Menu.ItemText>
+                      <span className={styles.action}>
+                        {hidden ? "表示する" : "非表示にする"}
+                      </span>
+                    </Menu.Item>
+                  );
+                })}
+              </Menu.ItemGroup>
             </>
           )}
           <Menu.Separator className={menuStyle.separator} />

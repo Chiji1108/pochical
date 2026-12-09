@@ -19,7 +19,6 @@ import {
   shownIn,
   withCalendar,
   withHandover,
-  withoutEditor,
   withOwner,
   withShare,
   withShown,
@@ -67,6 +66,8 @@ type Api = {
   // A group's people besides the one looking.
   othersIn: (groupId: string) => Member[] | undefined;
   openCalendar: (id: string) => void;
+  // Hiding a calendar from one's own screens, or showing it again.
+  setHidden: (id: string, hidden: boolean) => void;
   openShare: (id: string, groupId: string) => void;
   // Asks first when leaving would leave others entering a calendar of
   // yours: false when there is nothing to ask.
@@ -131,8 +132,7 @@ type Step =
   | { name: "main" }
   | { name: "editors"; groupIds: string[]; back: Step }
   | { name: "share"; groupId: string }
-  | { name: "owner"; to?: string; asked?: string }
-  | { name: "quit" };
+  | { name: "owner"; to?: string; asked?: string };
 
 export function CalendarOwners({
   viewer,
@@ -234,9 +234,11 @@ export function CalendarOwners({
     if (!covers(groupId)) {
       return;
     }
-    return shownIn(owners, groupId).map((calendar) =>
-      calendar.id === MINE ? mine : memberOf(calendar, groupId)
-    );
+    return shownIn(owners, groupId)
+      .filter((calendar) => !owners.hidden.includes(calendar.id))
+      .map((calendar) =>
+        calendar.id === MINE ? mine : memberOf(calendar, groupId)
+      );
   };
   const othersIn = (groupId: string) => {
     if (!covers(groupId)) {
@@ -334,6 +336,20 @@ export function CalendarOwners({
   const openShare = (id: string, groupId: string) => {
     setOpened({ id, kind: "calendar", step: { groupId, name: "share" } });
   };
+  const setHidden = (id: string, hidden: boolean) => {
+    setOwners((now) => ({
+      ...now,
+      hidden: hidden
+        ? [...now.hidden, id]
+        : now.hidden.filter((one) => one !== id),
+    }));
+    const name = calendarOf(id)?.name ?? "";
+    toast(
+      hidden
+        ? `「${name}」を非表示にしました。自分の画面だけで、編集はこれまでどおりできます`
+        : `「${name}」を表示しました`
+    );
+  };
   const api: Api = {
     askBeforeLeaving,
     cancel,
@@ -345,6 +361,7 @@ export function CalendarOwners({
     owners,
     receive,
     rowsOf,
+    setHidden,
   };
 
   const close = () => {
@@ -384,11 +401,6 @@ export function CalendarOwners({
               editorsAfter={editorsAfter}
               nameIn={nameIn}
               photoOf={photoOf}
-              onQuit={() => {
-                change(calendar.id, (now) => withoutEditor(now, me, me));
-                toast(`「${calendar.name}」の編集をやめました`);
-                close();
-              }}
               onAsk={() => {
                 const groupId = groupFor(calendar, me);
                 if (groupId) {
@@ -454,26 +466,24 @@ export function CalendarOwners({
           handover={receiving}
           calendar={receiving && calendarOf(receiving.calendar)}
           editorsAfter={editorsAfter}
-          // Nothing of their own entered yet: the one they take is what
-          // the widgets and notifications go by.
-          firstOwn={
-            !owners.calendars.some(
-              (one) =>
-                one.owner === me &&
-                one.own === true &&
-                (Object.keys(one.days).length > 0 ||
-                  (one.round?.length ?? 0) > 0)
-            )
-          }
           onClose={close}
-          onReceive={(useForWidgets) => {
+          onReceive={() => {
             if (receiving) {
               finish(receiving);
               const name = calendarOf(receiving.calendar)?.name ?? "";
+              // Each widget reads the calendar picked in its own editing,
+              // so someone with nothing of their own entered yet is told
+              // once how to show the one they took.
+              const nothingEntered = !owners.calendars.some(
+                (one) =>
+                  one.owner === me &&
+                  (Object.keys(one.days).length > 0 ||
+                    (one.round?.length ?? 0) > 0)
+              );
               toast(
-                useForWidgets
-                  ? `「${name}」をウィジェットや通知に使います`
-                  : `「${name}」を受け取りました`
+                nothingEntered
+                  ? `ウィジェットに出すときは、ウィジェットの編集で「${name}」を選んでください`
+                  : `「${name}」の持ち主になりました`
               );
             }
             close();
@@ -570,7 +580,6 @@ function CalendarSheet({
   onChange,
   onGive,
   onAsk,
-  onQuit,
   onDelete,
   onClose,
 }: {
@@ -586,7 +595,6 @@ function CalendarSheet({
   onChange: (edit: (calendar: OwnedCalendar) => OwnedCalendar) => void;
   onGive: (to: string) => void;
   onAsk: () => void;
-  onQuit: () => void;
   onDelete: () => void;
   onClose: () => void;
 }) {
@@ -617,40 +625,6 @@ function CalendarSheet({
         }}
         onClose={onClose}
       />
-    );
-  }
-  if (step.name === "quit") {
-    return (
-      <>
-        <SheetHeading
-          eyebrow={calendar.name}
-          onBack={() => {
-            onStep({ name: "main" });
-          }}
-          onClose={onClose}
-          title="編集をやめる"
-        />
-        <div className={styles.body}>
-          <p className={sheetLead}>
-            「{calendar.name}
-            」の編集をやめますか？見ることはこれまでどおりできます。
-          </p>
-          <Note>
-            また編集するときは、持ち主の{ownerName}に入れてもらいます。
-          </Note>
-          <div className={styles.actions}>
-            <Button onClick={onQuit}>編集をやめる</Button>
-            <Button
-              onClick={() => {
-                onStep({ name: "main" });
-              }}
-              variant="quiet"
-            >
-              やめない
-            </Button>
-          </div>
-        </div>
-      </>
     );
   }
   if (step.name === "owner") {
@@ -741,10 +715,6 @@ function CalendarSheet({
     (calendar.name === nameIn(me, anyGroup) ||
       shown.some((groupId) => canEnter(calendar, groupId, me)));
   const ownable = mine && calendar.id !== MINE;
-  // Someone who enters it and is not its owner may stop of their own
-  // accord.
-  const entersHere =
-    !mine && shown.some((groupId) => canEnter(calendar, groupId, me));
   return (
     <>
       <SheetHeading onClose={onClose} title={calendar.name} />
@@ -779,15 +749,6 @@ function CalendarSheet({
               onStep({ back: step, groupIds: shown, name: "editors" });
             }}
           />
-          {entersHere && (
-            <ListRow
-              danger
-              label="編集をやめる"
-              onClick={() => {
-                onStep({ name: "quit" });
-              }}
-            />
-          )}
         </List>
         {!mine && <Note>{onlyOwner}</Note>}
         {groups.map((groupId) => (
@@ -795,6 +756,24 @@ function CalendarSheet({
             {shareRows(groupId)}
           </Section>
         ))}
+        {mine && (
+          <List>
+            <SwitchRow
+              checked={calendar.remind}
+              label="リマインド"
+              onChange={(remind) => {
+                onChange((now) => ({ ...now, remind }));
+              }}
+            />
+            <SwitchRow
+              checked={calendar.addToDevice}
+              label="端末カレンダーに追加"
+              onChange={(addToDevice) => {
+                onChange((now) => ({ ...now, addToDevice }));
+              }}
+            />
+          </List>
+        )}
         <Section title="カレンダー">
           <List>
             {mayAsk && (
@@ -1145,7 +1124,7 @@ function ChangeOwnerStep({
         <EditorsAfterList editors={editors} />
         <Note>
           {nameIn(calendar.owner, groupId)}
-          は編集できる人として残ります。編集をやめるときは、変えたあとにカレンダーの設定からできます。
+          は編集できる人として残ります（新しい持ち主が外せます）。
           {!asked &&
             "全体チャットにカードが出て、相手が受け取ると持ち主が変わります。"}
         </Note>
@@ -1161,26 +1140,21 @@ function ChangeOwnerStep({
   );
 }
 
-// 受け取る, from the card in the chat: becoming its owner, who enters it
-// then (the same people, whom the new owner may take off later), and
-// whether the widgets and notifications go by it, on when nothing of
-// one's own is entered.
+// 受け取る, from the card in the chat: becoming its owner, and who
+// edits it then (the same people, whom the new owner may take off later).
 function ReceiveSheet({
   handover,
   calendar,
   editorsAfter,
-  firstOwn,
   onReceive,
   onClose,
 }: {
   handover?: Handover;
   calendar?: OwnedCalendar;
   editorsAfter: EditorsAfter;
-  firstOwn: boolean;
-  onReceive: (useForWidgets: boolean) => void;
+  onReceive: () => void;
   onClose: () => void;
 }) {
-  const [widgets, setWidgets] = useState(firstOwn);
   return (
     <Sheet
       label="受け取る"
@@ -1197,21 +1171,7 @@ function ReceiveSheet({
           <p className={sheetLead}>「{calendar.name}」の持ち主になります。</p>
           <EditorsAfterList editors={editorsAfter(calendar, handover.to)} />
           <Note>編集できる人は、持ち主になってから変えられます。</Note>
-          <List>
-            <SwitchRow
-              checked={widgets}
-              detail="次の休み・リマインド・端末カレンダーも"
-              label="ウィジェットや通知に使う"
-              onChange={setWidgets}
-            />
-          </List>
-          <Button
-            onClick={() => {
-              onReceive(widgets);
-            }}
-          >
-            受け取る
-          </Button>
+          <Button onClick={onReceive}>受け取る</Button>
         </div>
       )}
     </Sheet>

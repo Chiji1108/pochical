@@ -32,6 +32,11 @@ export type OwnedCalendar = {
   name: string;
   // シフト, whose blank days are 未入力 or 休み, or 予定, whose are nothing.
   kind: "shift" | "plans";
+  // Its owner's own say over it, each calendar its own (no one calendar
+  // the others go by): whether リマインド tells of its days and whether
+  // its days go to the device's calendar, on for shifts and off for plans.
+  remind: boolean;
+  addToDevice: boolean;
   owner: string;
   // The owner's own shifts, which the groups know by the owner's face and
   // name, rather than one kept for someone else.
@@ -62,6 +67,9 @@ export type Owners = {
   me: string;
   calendars: OwnedCalendar[];
   handovers: Handover[];
+  // The calendars the one looking has hidden from their own screens: the
+  // owner, the groups and who edits them are none the wiser.
+  hidden: string[];
 };
 
 export type OwnerPerson = { id: string; name: string; photo?: string };
@@ -105,6 +113,12 @@ export function patternsOf(calendar: OwnedCalendar): Pattern[] {
   return calendar.kind === "plans" ? planPatterns : shiftPatterns;
 }
 
+// A new calendar's リマインド and 端末カレンダーに追加: on for shifts, off
+// for plans.
+export function ownerSays(kind: OwnedCalendar["kind"]) {
+  return { addToDevice: kind === "shift", remind: kind === "shift" };
+}
+
 const shift = (notify = true): Share => ({ editors: [], notify });
 
 // The change of owner the shop's chat starts with, as /demo picks: none,
@@ -124,6 +138,7 @@ export function sampleOwners(
     days: {},
     id: person === me ? MINE : `own-${person}`,
     kind: "shift",
+    ...ownerSays("shift"),
     name: person === me ? "自分のシフト" : ownerPeople[person].name,
     own: true,
     owner: person,
@@ -141,6 +156,7 @@ export function sampleOwners(
         days: {},
         id: "for-a",
         kind: "shift",
+        ...ownerSays("shift"),
         name: "Aさん",
         owner: "tencho",
         round: ["off", "late", "late", "off", "early", "early", "off"],
@@ -148,13 +164,15 @@ export function sampleOwners(
       },
       own("b", ["late", "off", "late", "late", "early", "off", "off"]),
       ...(me === "a" ? [own("a", [])] : []),
-      // The couple's plans, kept by the one looking and entered by both.
+      // The couple's plans, kept by the partner and edited by both as
+      // everyone in the couple.
       {
         days: {},
         id: "together",
         kind: "plans",
+        ...ownerSays("plans"),
         name: "ふたりの予定",
-        owner: me,
+        owner: "partner",
         round: ["", "", "", "", "", "drinks", "date"],
         shares: { [COUPLE]: { editors: "everyone", notify: false } },
       },
@@ -173,6 +191,7 @@ export function sampleOwners(
               to: "a",
             },
           ],
+    hidden: [],
     me,
   };
 }
@@ -229,6 +248,19 @@ export function editorsIn(
   );
 }
 
+// The calendars the one looking has besides their own shifts: theirs,
+// and those they edit, which they may hide from their own screens.
+export function editableBy(owners: Owners) {
+  return owners.calendars.filter(
+    (calendar) =>
+      calendar.id !== MINE &&
+      (calendar.owner === owners.me ||
+        Object.keys(calendar.shares).some((groupId) =>
+          canEnter(calendar, groupId, owners.me)
+        ))
+  );
+}
+
 // The calendars a group is shown.
 export function shownIn(owners: Owners, groupId: string) {
   return owners.calendars.filter((calendar) => groupId in calendar.shares);
@@ -276,30 +308,6 @@ export function withShare(
     ...calendar,
     shares: { ...calendar.shares, [groupId]: { ...now, ...share } },
   };
-}
-
-// The calendar with someone who is not its owner no longer entering it,
-// as they choose themselves (編集をやめる): taken off every group's picked
-// people, and a group whose everyone entered it now has everyone else
-// picked, since 「みんな」 would take them in again.
-export function withoutEditor(
-  calendar: OwnedCalendar,
-  person: string,
-  me: string
-): OwnedCalendar {
-  const shares = Object.fromEntries(
-    Object.entries(calendar.shares).map(([groupId, share]) => {
-      const picked =
-        share.editors === "everyone"
-          ? peopleIn(groupId, me).filter((one) => one !== calendar.owner)
-          : share.editors;
-      return [
-        groupId,
-        { ...share, editors: picked.filter((one) => one !== person) },
-      ];
-    })
-  );
-  return { ...calendar, shares };
 }
 
 // The calendar with another owner, who enters it as its owner always
