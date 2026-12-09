@@ -67,7 +67,8 @@ import type {
 // The owner's edits as the User DO takes them (spec/sync-protocol.md,
 // Shifts): each value written at a cursor of its own (`nextCursor`) when its
 // clock is newer than the one stored, checked against what it may hold
-// first.
+// first. Days, patterns and orders are each within one calendar
+// (`calendarId`), as are the floors and the cap on patterns.
 
 /**
  * The clock a value is written with: the edit's own when the value fits,
@@ -81,7 +82,7 @@ const writeDay = (db: DrizzleSqliteDODatabase, row: DayRow): Change => {
     .values(row)
     .onConflictDoUpdate({
       set: row,
-      target: [dayFields.date, dayFields.field],
+      target: [dayFields.calendarId, dayFields.date, dayFields.field],
     })
     .run();
   return dayChange(row);
@@ -89,11 +90,13 @@ const writeDay = (db: DrizzleSqliteDODatabase, row: DayRow): Change => {
 
 export const applyDay = (
   db: DrizzleSqliteDODatabase,
+  calendarId: string,
   edit: DayValue,
   nextCursor: () => number,
   floors: readonly Floor[]
 ): Change | undefined => {
   const key = and(
+    eq(dayFields.calendarId, calendarId),
     eq(dayFields.date, edit.date),
     eq(dayFields.field, edit.field)
   );
@@ -109,6 +112,7 @@ export const applyDay = (
   if (floor) {
     return writeDay(db, {
       ...clockColumns(floor.clock),
+      calendarId,
       cursor: nextCursor(),
       date: edit.date,
       field: edit.field,
@@ -118,6 +122,7 @@ export const applyDay = (
   const fits = fitsField(edit.field, edit.value);
   const row: DayRow = {
     ...clockColumns(writtenClock(clock, fits)),
+    calendarId,
     cursor: nextCursor(),
     date: edit.date,
     field: edit.field,
@@ -128,22 +133,26 @@ export const applyDay = (
 };
 
 /**
- * Whether the user keeps syncLimits.patterns patterns already, so that two
- * devices adding patterns apart never keep more than an order of them can
- * hold.
+ * Whether the calendar keeps syncLimits.patterns patterns already, so that
+ * two devices adding patterns apart never keep more than an order of them
+ * can hold.
  */
-const patternsFull = (db: DrizzleSqliteDODatabase): boolean => {
+const patternsFull = (
+  db: DrizzleSqliteDODatabase,
+  calendarId: string
+): boolean => {
   const kept =
     db
       .select({ kept: count() })
       .from(patterns)
-      .where(isNotNull(patterns.data))
+      .where(and(eq(patterns.calendarId, calendarId), isNotNull(patterns.data)))
       .get()?.kept ?? 0;
   return kept >= syncLimits.patterns;
 };
 
 export const applyPattern = (
   db: DrizzleSqliteDODatabase,
+  calendarId: string,
   edit: PatternValue,
   nextCursor: () => number
 ): Change | undefined => {
@@ -153,7 +162,7 @@ export const applyPattern = (
   const stored = db
     .select()
     .from(patterns)
-    .where(eq(patterns.id, edit.id))
+    .where(and(eq(patterns.calendarId, calendarId), eq(patterns.id, edit.id)))
     .get();
   const clock = clockOfHlc(edit.hlc);
   if (!isNewer(clock, stored)) {
@@ -164,33 +173,43 @@ export const applyPattern = (
   const adding = edit.pattern !== undefined && (stored?.data ?? null) === null;
   const fits =
     edit.pattern === undefined ||
-    (fitsPattern(edit.id, edit.pattern) && !(adding && patternsFull(db)));
+    (fitsPattern(edit.id, edit.pattern) &&
+      !(adding && patternsFull(db, calendarId)));
   let data = stored?.data ?? null;
   if (fits) {
     data = edit.pattern === undefined ? null : encodePattern(edit.pattern);
   }
   const row: PatternRow = {
     ...clockColumns(writtenClock(clock, fits)),
+    calendarId,
     cursor: nextCursor(),
     data,
     id: edit.id,
   };
   db.insert(patterns)
     .values(row)
-    .onConflictDoUpdate({ set: row, target: patterns.id })
+    .onConflictDoUpdate({
+      set: row,
+      target: [patterns.calendarId, patterns.id],
+    })
     .run();
   return patternChange(row);
 };
 
 export const applyPatternOrder = (
   db: DrizzleSqliteDODatabase,
+  calendarId: string,
   edit: PatternOrder,
   nextCursor: () => number
 ): Change | undefined => {
   if (!hasDeviceClock(edit)) {
     return undefined;
   }
-  const stored = db.select().from(patternOrder).get();
+  const stored = db
+    .select()
+    .from(patternOrder)
+    .where(eq(patternOrder.calendarId, calendarId))
+    .get();
   const clock = clockOfHlc(edit.hlc);
   if (!isNewer(clock, stored)) {
     return undefined;
@@ -199,29 +218,34 @@ export const applyPatternOrder = (
   const ids = fits ? edit.ids : parseIds(stored?.ids ?? "[]");
   const row: OrderRow = {
     ...clockColumns(writtenClock(clock, fits)),
+    calendarId,
     cursor: nextCursor(),
-    id: 1,
     ids: JSON.stringify(ids),
   };
   db.insert(patternOrder)
     .values(row)
-    .onConflictDoUpdate({ set: row, target: patternOrder.id })
+    .onConflictDoUpdate({ set: row, target: patternOrder.calendarId })
     .run();
   return orderChange(row);
 };
 
-/** Where taken orders cleared the user's days, and when. */
-export const orderFloors = (db: DrizzleSqliteDODatabase): Floor[] =>
+/** Where taken orders cleared the calendar's days, and when. */
+export const orderFloors = (
+  db: DrizzleSqliteDODatabase,
+  calendarId: string
+): Floor[] =>
   db
     .select()
     .from(orderClears)
+    .where(eq(orderClears.calendarId, calendarId))
     .all()
     .map((row) => ({ clock: clockOfRow(row), from: row.fromDate }));
 
 /**
- * Clears the own pattern and times of the days from `from` set before
- * the orders, each at a cursor of its own, and keeps where they cleared, so
- * an edit made before them that arrives later cannot bring them back.
+ * Clears the own pattern and times of the orders' calendar's days from
+ * `from` set before the orders, each at a cursor of its own, and keeps
+ * where they cleared, so an edit made before them that arrives later
+ * cannot bring them back.
  */
 const giveDaysToOrders = (
   db: DrizzleSqliteDODatabase,
@@ -229,17 +253,26 @@ const giveDaysToOrders = (
   orders: RepeatOrdersRow,
   nextCursor: () => number
 ): Change[] => {
+  const { calendarId } = orders;
   const floor: Floor = { clock: clockOfRow(orders), from };
   const stored = db
     .select()
     .from(orderClears)
-    .where(eq(orderClears.fromDate, from))
+    .where(
+      and(
+        eq(orderClears.calendarId, calendarId),
+        eq(orderClears.fromDate, from)
+      )
+    )
     .get();
   if (isNewer(floor.clock, stored)) {
-    const row = { ...clockColumns(floor.clock), fromDate: from };
+    const row = { ...clockColumns(floor.clock), calendarId, fromDate: from };
     db.insert(orderClears)
       .values(row)
-      .onConflictDoUpdate({ set: row, target: orderClears.fromDate })
+      .onConflictDoUpdate({
+        set: row,
+        target: [orderClears.calendarId, orderClears.fromDate],
+      })
       .run();
   }
   const owned = db
@@ -247,6 +280,7 @@ const giveDaysToOrders = (
     .from(dayFields)
     .where(
       and(
+        eq(dayFields.calendarId, calendarId),
         gte(dayFields.date, from),
         inArray(dayFields.field, ORDER_FIELDS),
         isNotNull(dayFields.value)
@@ -258,6 +292,7 @@ const giveDaysToOrders = (
   return owned.map((kept) => {
     const row: DayRow = {
       ...clockColumns(floor.clock),
+      calendarId,
       cursor: nextCursor(),
       date: kept.date,
       field: kept.field,
@@ -265,7 +300,13 @@ const giveDaysToOrders = (
     };
     db.update(dayFields)
       .set(row)
-      .where(and(eq(dayFields.date, row.date), eq(dayFields.field, row.field)))
+      .where(
+        and(
+          eq(dayFields.calendarId, calendarId),
+          eq(dayFields.date, row.date),
+          eq(dayFields.field, row.field)
+        )
+      )
       .run();
     return dayChange(row);
   });
@@ -279,13 +320,18 @@ const giveDaysToOrders = (
  */
 export const applyRepeatOrders = (
   db: DrizzleSqliteDODatabase,
+  calendarId: string,
   { clearFrom, orders: edit }: RepeatOrdersEdit,
   nextCursor: () => number
 ): Change[] => {
   if (!hasDeviceClock(edit)) {
     return [];
   }
-  const stored = db.select().from(repeatOrders).get();
+  const stored = db
+    .select()
+    .from(repeatOrders)
+    .where(eq(repeatOrders.calendarId, calendarId))
+    .get();
   const clock = clockOfHlc(edit.hlc);
   if (!isNewer(clock, stored)) {
     return [];
@@ -298,13 +344,13 @@ export const applyRepeatOrders = (
   }
   const row: RepeatOrdersRow = {
     ...clockColumns(writtenClock(clock, fits)),
+    calendarId,
     cursor: nextCursor(),
     data: encodeOrders(kept),
-    id: 1,
   };
   db.insert(repeatOrders)
     .values(row)
-    .onConflictDoUpdate({ set: row, target: repeatOrders.id })
+    .onConflictDoUpdate({ set: row, target: repeatOrders.calendarId })
     .run();
   const changes = [repeatOrdersChange(row)];
   if (fits && clearFrom !== undefined) {

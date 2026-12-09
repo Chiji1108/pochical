@@ -25,6 +25,7 @@ import type { OwnNumbers } from "./admin-numbers";
 import { Alarm } from "./alarm";
 import { deleteOrphans } from "./bucket-audit";
 import type { Orphan, OwnerCleanup } from "./bucket-audit";
+import { OWN_CALENDAR } from "./calendars";
 import { hasKey, isDate, SHARED_DAY_FIELDS } from "./day-values";
 import {
   ChangesSchema,
@@ -127,8 +128,12 @@ import {
   unreadCountChange,
 } from "./user-do-values";
 
-/** A day with a shift entered: not one cleared, or with only times or a memo. */
+/**
+ * A day of the own calendar with a shift entered: not one cleared, or with
+ * only times or a memo.
+ */
 const SHIFT_ENTERED = and(
+  eq(dayFields.calendarId, OWN_CALENDAR),
   eq(dayFields.field, DayField.PATTERN),
   isNotNull(dayFields.value),
   ne(dayFields.value, "")
@@ -465,7 +470,11 @@ export class UserDO extends DurableObject<Env> {
         .where(isNull(memberships.leftAt))
         .all()
     );
-    const order = this.db.select().from(repeatOrders).get();
+    const order = this.db
+      .select()
+      .from(repeatOrders)
+      .where(eq(repeatOrders.calendarId, OWN_CALENDAR))
+      .get();
     // Set when its timeline holds any order at all.
     const repeating = order !== undefined && /\[\s*\{/u.test(order.data);
     return { coworkers: named, groups, repeating, shiftDays };
@@ -810,7 +819,11 @@ export class UserDO extends DurableObject<Env> {
       .where(SHIFT_ENTERED)
       .all()
       .map((row) => row.month);
-    const order = this.db.select().from(repeatOrders).get();
+    const order = this.db
+      .select()
+      .from(repeatOrders)
+      .where(eq(repeatOrders.calendarId, OWN_CALENDAR))
+      .get();
     const orders = order === undefined ? [] : ordersOfRow(order).orders;
     // Each order runs up to the start of the one after it; one with an
     // empty sequence ends the repeating, and gives no shifts.
@@ -1366,7 +1379,8 @@ export class UserDO extends DurableObject<Env> {
    * Every kind of value the user owns, in one list so catch-up and the
    * pushes to groups cover the same ones: its rows changed after a cursor
    * as changes (only what groups see, when asked), and whether groups see
-   * it at all.
+   * it at all. Of days, patterns and orders, the own calendar's alone, the
+   * one the wire carries.
    */
   private logs(): SyncedLog[] {
     const { db } = this;
@@ -1378,6 +1392,7 @@ export class UserDO extends DurableObject<Env> {
             .from(dayFields)
             .where(
               and(
+                eq(dayFields.calendarId, OWN_CALENDAR),
                 gt(dayFields.cursor, cursor),
                 // Only the fields groups see: memos and people, and any
                 // field not named there, stay with their owner.
@@ -1395,7 +1410,12 @@ export class UserDO extends DurableObject<Env> {
           db
             .select()
             .from(patterns)
-            .where(gt(patterns.cursor, cursor))
+            .where(
+              and(
+                eq(patterns.calendarId, OWN_CALENDAR),
+                gt(patterns.cursor, cursor)
+              )
+            )
             .all()
             .map(patternChange),
         shared: true,
@@ -1405,7 +1425,12 @@ export class UserDO extends DurableObject<Env> {
           db
             .select()
             .from(patternOrder)
-            .where(gt(patternOrder.cursor, cursor))
+            .where(
+              and(
+                eq(patternOrder.calendarId, OWN_CALENDAR),
+                gt(patternOrder.cursor, cursor)
+              )
+            )
             .all()
             .map(orderChange),
         shared: false,
@@ -1415,7 +1440,12 @@ export class UserDO extends DurableObject<Env> {
           db
             .select()
             .from(repeatOrders)
-            .where(gt(repeatOrders.cursor, cursor))
+            .where(
+              and(
+                eq(repeatOrders.calendarId, OWN_CALENDAR),
+                gt(repeatOrders.cursor, cursor)
+              )
+            )
             .all()
             .map(repeatOrdersChange),
         shared: true,
@@ -1697,13 +1727,15 @@ export class UserDO extends DurableObject<Env> {
    */
   private takeDayEdits(ws: WebSocket, { edits }: DayEdits): void {
     // Read once a frame: no day edit lays a floor.
-    const floors = orderFloors(this.db);
+    const floors = orderFloors(this.db, OWN_CALENDAR);
     this.takeEdits(
       ws,
       edits,
       ({ value }) => value?.hlc,
       ({ value }, nextCursor) =>
-        hasKey(value) ? applyDay(this.db, value, nextCursor, floors) : undefined
+        hasKey(value)
+          ? applyDay(this.db, OWN_CALENDAR, value, nextCursor, floors)
+          : undefined
     );
   }
 
@@ -1715,10 +1747,15 @@ export class UserDO extends DurableObject<Env> {
       ({ kind }) => kind.value?.hlc,
       ({ kind }, nextCursor) => {
         if (kind.case === "pattern") {
-          return applyPattern(this.db, kind.value, nextCursor);
+          return applyPattern(this.db, OWN_CALENDAR, kind.value, nextCursor);
         }
         if (kind.case === "order") {
-          return applyPatternOrder(this.db, kind.value, nextCursor);
+          return applyPatternOrder(
+            this.db,
+            OWN_CALENDAR,
+            kind.value,
+            nextCursor
+          );
         }
         return undefined;
       }
@@ -1734,7 +1771,8 @@ export class UserDO extends DurableObject<Env> {
       ws,
       edits,
       ({ orders }) => orders?.hlc,
-      (edit, nextCursor) => applyRepeatOrders(this.db, edit, nextCursor)
+      (edit, nextCursor) =>
+        applyRepeatOrders(this.db, OWN_CALENDAR, edit, nextCursor)
     );
   }
 
