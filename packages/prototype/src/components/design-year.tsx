@@ -136,7 +136,7 @@ function YearSection({
   // The calendar's days through the year's end, and how each is marked.
   // A tint always means 休み: a day-off pattern's day, a blank one too
   // where blanks are days off. A calendar of plans has no days off, so
-  // a day with a plan takes a dot under its date instead.
+  // a day with a plan takes a short bar under its date instead.
   const schedule = useShownDays(new Date(year, 11, 1));
   const patterns = useUser((state) => state.patterns);
   const { blanks } = useBlanks();
@@ -284,18 +284,18 @@ const styles = {
     position: "relative",
   }),
   off: css({ bg: "calendar.offTint" }),
-  // A plan's dot, under the date in the row's own room.
+  // A plan's short bar, the same under every date, in the row's own room.
   plan: css({
     _after: {
       bg: "accent.default",
       borderRadius: "full",
-      bottom: "-2px",
+      bottom: "-1px",
       content: '""',
-      height: "3px",
+      height: "2px",
       left: "50%",
       position: "absolute",
       transform: "translateX(-50%)",
-      width: "3px",
+      width: "8px",
     },
   }),
   today: css({ color: "accent.default", fontWeight: 800 }),

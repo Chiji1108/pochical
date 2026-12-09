@@ -84,7 +84,15 @@ export const heading = {
   }),
   title: css({ flexShrink: 0, fontWeight: 400, margin: 0 }),
   // Under a year page, the month's large heading under the bar (#1314).
-  large: css({ flexShrink: 0, padding: "0 8px 12px" }),
+  // On its right, the calendar shown, 〔📅 推し活 ▾〕.
+  large: css({
+    alignItems: "center",
+    display: "flex",
+    flexShrink: 0,
+    gap: "8px",
+    justifyContent: "space-between",
+    padding: "0 8px 12px",
+  }),
 };
 
 // 今月のお休み, or 10月のお休み away from this month. The month and the
@@ -230,7 +238,7 @@ export function MonthHeading({
 // screen readers, as a native calendar's accessibility actions, showing
 // only while the keyboard is on them.
 export function HeadingActions({
-  calendarMenu,
+  grouped = false,
   mode,
   month,
   detailDate,
@@ -244,9 +252,9 @@ export function HeadingActions({
   progress,
   swiped,
 }: {
-  // Which calendars are shown, beside the save menu in one piece of glass
-  // (#1314).
-  calendarMenu?: ReactNode;
+  // Under a year page (#1314): on the month, 今月 and the save menu in one
+  // piece of glass, 今月 there only while away, taking no room otherwise.
+  grouped?: boolean;
   mode: "view" | "edit" | "week";
   month: Date;
   detailDate: Date | undefined;
@@ -332,8 +340,9 @@ export function HeadingActions({
           {back}
         </TodayCorner>
       }
-      calendarMenu={calendarMenu}
       closeLabel={closeLabel}
+      grouped={grouped}
+      today={atToday ? undefined : back}
       mode={mode}
       next={next}
       saveLabel={
@@ -355,7 +364,8 @@ export function HeadingActions({
 // the eye to leaving rather than to the day. The month showing someone's
 // days has × too, as it is a view to leave, not a month to save.
 function SwipeCorner({
-  calendarMenu,
+  grouped,
+  today,
   saveLabel,
   closeLabel,
   mode,
@@ -366,7 +376,9 @@ function SwipeCorner({
   onCalendar,
   onDone,
 }: {
-  calendarMenu?: ReactNode;
+  grouped: boolean;
+  // 今月 while away from this month, for the glass it shares.
+  today?: ReactNode;
   saveLabel: string;
   closeLabel?: string;
   mode: "view" | "edit" | "week";
@@ -378,6 +390,7 @@ function SwipeCorner({
   onDone: () => void;
 }) {
   const saves = useAppFeatures().has("save");
+  const groupedView = grouped && mode === "view" && closeLabel === undefined;
   const saveMenu = (
     <IconMenu
       icon={<Download aria-hidden="true" size={21} />}
@@ -407,14 +420,14 @@ function SwipeCorner({
           {next}
         </div>
       )}
-      {mode !== "edit" && back}
-      {mode === "view" && closeLabel === undefined && calendarMenu ? (
+      {mode !== "edit" && !groupedView && back}
+      {groupedView && (today !== undefined || saves) ? (
         <BarGroup>
-          {calendarMenu}
+          {today}
           {saves && saveMenu}
         </BarGroup>
       ) : null}
-      {mode === "view" && closeLabel === undefined && !calendarMenu && saves
+      {mode === "view" && closeLabel === undefined && !grouped && saves
         ? saveMenu
         : null}
       {mode === "edit" && <DoneButton onClick={onDone} />}

@@ -31,7 +31,6 @@ import { inlineMonthTitle } from "./design-month-name";
 import { Sheet, SheetHeading } from "./design-sheet";
 import {
   barCapsule,
-  iconButtonStyle,
   OptionCard,
   Screen,
   ScreenScroll,
@@ -98,10 +97,9 @@ function nameOf(calendars: AddedCalendar[], id: string) {
   return calendars.find((calendar) => calendar.id === id)?.name ?? OWN_NAME;
 }
 
-// Which calendars the calendar tab shows (#1314), from a trailing button
-// beside the save menu, the two in one piece of glass as iOS 26 groups a
-// bar's neighbors: 〔📅 推し活 ▾〕 naming the calendar shown, its icon
-// alone while there is one. Its menu only picks:
+// Which calendars the calendar tab shows (#1314), from a button at the
+// end of the month's row, 〔📅 推し活 ▾〕 naming the calendar shown, none
+// while there is only one. Its menu only picks:
 // each calendar of one's own and of the groups' one edits on or off (one
 // on shows its month, more lay them out side by side, the last one
 // staying on), one to set beside the month's days (添えて見る), the
@@ -136,10 +134,11 @@ export function CalendarMenu({
   ].filter((id) => id !== one);
   const hidden = owners?.owners.hidden.length ?? 0;
   const groupShown = groupCalendars.some((calendar) => calendar.id === one);
-  // The button names the calendar shown once there is more than one, cut
-  // short with … when long: 〔📅 推し活 ▾〕; with one, its icon alone.
-  const several = ids.length > 1;
+  // The calendar shown, cut short with … when long.
   const shownNames = shown.map((id) => nameOf(all, id)).join("・");
+  if (ids.length === 1) {
+    return null;
+  }
   return (
     <Menu.Root
       closeOnSelect={false}
@@ -147,19 +146,11 @@ export function CalendarMenu({
     >
       <Menu.Trigger
         aria-label={`表示するカレンダー: ${shownNames}`}
-        className={several ? cx(barCapsule, styles.named) : iconButtonStyle()}
+        className={cx(barCapsule, styles.named)}
       >
         <CalendarDays aria-hidden="true" className={styles.icon} size={21} />
-        {several && (
-          <>
-            <span className={styles.name}>{shownNames}</span>
-            <ChevronDown
-              aria-hidden="true"
-              className={styles.chevron}
-              size={16}
-            />
-          </>
-        )}
+        <span className={styles.name}>{shownNames}</span>
+        <ChevronDown aria-hidden="true" className={styles.chevron} size={16} />
       </Menu.Trigger>
       <Menu.Positioner>
         <Menu.Content className={menuStyle.content}>

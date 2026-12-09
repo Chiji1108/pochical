@@ -95,8 +95,8 @@ export function DesignCalendar({
   // The person's own shifts, which the reminders are for; an added
   // calendar is not (#1314).
   ownShifts?: boolean;
-  // Which calendars are shown, a trailing button beside the save menu,
-  // where there are several (#1314).
+  // Which calendars are shown: a button on the month's row, at its end
+  // (#1314).
   switcher?: ReactNode;
   // Another calendar set beside the month's days (添えて見る, #1314): what
   // it holds on a day, drawn small in the day's corner.
@@ -441,7 +441,7 @@ export function DesignCalendar({
               )
             : monthHeading}
           <HeadingActions
-            calendarMenu={switcher}
+            grouped={underYear}
             closeLabel={
               shown.person === undefined
                 ? undefined
@@ -468,7 +468,12 @@ export function DesignCalendar({
             swiped={swipedTo === dateKey(month)}
           />
         </div>
-        {underYear && <div className={heading.large}>{monthHeading}</div>}
+        {underYear && (
+          <div className={heading.large}>
+            {monthHeading}
+            {headingMode === "view" && switcher}
+          </div>
+        )}
         {/* The open week and the day's details under it can be pulled
         down to unfold the month again. */}
         <div className={calendarPage.pull} ref={pullRef}>
