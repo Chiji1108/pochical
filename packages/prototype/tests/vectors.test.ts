@@ -14,6 +14,7 @@ import { widgetRules } from "@pochical/design/widgets";
 import { rgbaToThumbHash, thumbHashToRGBA } from "thumbhash";
 import { describe, expect, test } from "vitest";
 
+import calendarVectors from "../../../spec/vectors/calendars.json";
 // The cases every platform checks its own code against (spec/vectors);
 // the native apps' tests read the same files.
 import chatText from "../../../spec/vectors/chat-text.json";
@@ -102,6 +103,7 @@ import {
   textParts,
   withMentions,
 } from "../src/lib/chat-text";
+import { periodStartOf } from "../src/lib/design-calendars";
 import {
   addDays,
   dateKey,
@@ -678,6 +680,20 @@ const periodOfVector = ([first, last]: readonly string[]): Period => ({
   last: dayOf(last ?? ""),
 });
 const keysOf = ({ first, last }: Period) => [dateKey(first), dateKey(last)];
+
+describe("spec/vectors/calendars.json", () => {
+  test.each(calendarVectors.period)(
+    "period: $name",
+    ({ blanks, periodStartDay, account, expected }) => {
+      const kind = (["unentered", "off", "none"] as const).find(
+        (one) => one === blanks
+      );
+      expect(
+        kind && periodStartOf(kind, periodStartDay ?? undefined, account ?? 1)
+      ).toBe(expected);
+    }
+  );
+});
 
 describe("spec/vectors/periods.json", () => {
   for (const { name, start, day, expected } of periods.containing) {

@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 
-import { dateKey } from "./design-days";
+import { dateKey, periodStarts } from "./design-days";
 import type { OwnDays } from "./design-days";
 import { presetList } from "./design-patterns";
 import type { Pattern } from "./design-patterns";
@@ -34,12 +34,18 @@ export const blanksOfKind = (kind: CalendarKind): Blanks =>
 
 // The day a calendar's pages start (spec/vectors/calendars.json,
 // period): its own シフトの期間, else the account's, chosen before
-// calendars had their own, else the month. Plans always go by the month.
+// calendars had their own, else the month. One no month is sure to have
+// is read as none. Plans always go by the month.
 export const periodStartOf = (
   blanks: Blanks,
   own: number | undefined,
   account: number
-) => (blanks === "none" ? 1 : (own ?? account));
+) => {
+  if (blanks === "none") {
+    return 1;
+  }
+  return own !== undefined && periodStarts.includes(own) ? own : account;
+};
 
 export const blankWordOf = (blanks: Blanks) => {
   if (blanks === "off") {
