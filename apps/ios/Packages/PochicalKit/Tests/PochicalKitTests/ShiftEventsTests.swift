@@ -247,13 +247,12 @@ func eventsReflected(_ vector: DeviceCalendarVectors.ReflectionCase) throws {
   #expect(openedDay(of: try #require(URL(string: EventMark(day: day, user: "u7Hk2Qx", calendar: "oshi").link))) == day)
 }
 
-/// A widget's link opens its day in its calendar, the `""` one by naming
-/// none.
+/// A widget's link opens its day in its calendar, the `""` one too.
 @Test func aWidgetsLinkOpensItsDayInItsCalendar() throws {
   let day = try #require(Day("2026-09-24"))
   for calendar in ["", "oshi"] {
     let link = dayLink(day, calendar: calendar)
     #expect(openedDay(of: link) == day)
-    #expect(openedCalendar(of: link) == (calendar.isEmpty ? nil : calendar))
+    #expect(openedCalendar(of: link) == calendar)
   }
 }
