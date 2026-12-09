@@ -84,8 +84,8 @@ struct RootView: View {
     .modifier(WidgetReloads())
     // The shape the user's groups draw their marks in.
     .modifier(MarkLookSync())
-    .task(id: settings.device.shownCalendar) {
-      await calendars.show(settings.device.shownCalendar)
+    .onChange(of: settings.device.shownCalendar) { _, picked in
+      calendars.show(picked)
     }
     .task(id: meID) {
       guard let meID else { return }

@@ -22,7 +22,9 @@ struct CalendarScreen: View {
   /// screen).
   @Environment(\.horizontalSizeClass) private var sizeClass
   @Environment(ShownCalendars.self) private var calendars
-  /// The calendar shown, which the page reads and enters.
+  /// The calendar shown, which the page reads and enters. An edit goes to
+  /// the calendar its day, tray or question was drawn for, should another
+  /// be shown before it is kept, as a memo kept as its day goes.
   private var calendar: OwnCalendar { calendars.calendar }
   @State private var today = Day.today
   /// The month naming the page shown; none for the page holding today,
@@ -37,6 +39,8 @@ struct CalendarScreen: View {
     nonmutating set { place.entering = newValue }
   }
   @State private var gaps: [Day] = []
+  /// The calendar the gaps are of.
+  @State private var gapsOf: CalendarID?
   /// The first day of the page the gaps are on.
   @State private var gapsPageFirst = Day.today
   /// The pattern picked in the gap sheet to fill them with.
@@ -323,10 +327,13 @@ struct CalendarScreen: View {
         page: period.page(month), byPeriod: period.byPeriod, calendar: calendar)
     }
     .sheet(item: $addingToCalendar, id: \.self) { month in
-      DeviceCalendarSheet(
-        page: period.page(month), byPeriod: period.byPeriod, ownCalendarID: calendars.id,
-        calendar: calendar)
+      CalendarBound(calendars.bound) {
+        DeviceCalendarSheet(page: period.page(month), byPeriod: period.byPeriod, own: $0)
+      }
     }
+    // 完了's question is of the page of the calendar entered: it closes as
+    // another is shown, that one deleted included.
+    .onChange(of: calendars.id) { gaps = [] }
     .onChange(of: gaps) { _, gaps in
       if gaps.isEmpty {
         gapFill = nil
@@ -513,6 +520,8 @@ struct CalendarScreen: View {
   /// goes, and must not take itself for the one coming.
   private func detail(_ calendar: OwnCalendar, of day: Day, inPane: Bool) -> some View {
     let entry = calendar.shown(from: day, through: day)[day]
+    // Kept as the detail goes, should another calendar be shown by then.
+    let id = calendars.id
     // One day gives way to the next however it is opened, by a tap,
     // ‹ ›, 今週 or a swipe.
     return DayNavigation { lists in
@@ -521,10 +530,10 @@ struct CalendarScreen: View {
           day: day, entry: entry, note: calendar.note(on: day), patterns: calendar.patterns,
           coworkers: calendar.coworkers,
           onChange: { entry in
-            keep { db, now in try OwnValues.set(day, to: entry, of: calendars.id, now: now, in: db) }
+            keep { db, now in try OwnValues.set(day, to: entry, of: id, now: now, in: db) }
           },
           onNoteChange: { note in
-            keep { db, now in try OwnValues.setNote(day, to: note, of: calendars.id, now: now, in: db) }
+            keep { db, now in try OwnValues.setNote(day, to: note, of: id, now: now, in: db) }
           },
           // Someone added from a day is on that day too, while it takes
           // one more, counting those still listed as the day's list does.
@@ -536,7 +545,7 @@ struct CalendarScreen: View {
               }
               guard var entry, fitsDayPeople(listed + [id]) else { return false }
               entry.people = listed + [id]
-              return try OwnValues.set(day, to: entry, of: calendars.id, now: now, in: db)
+              return try OwnValues.set(day, to: entry, of: id, now: now, in: db)
             }
           },
           // While entering, ‹ › move the day being entered, as a day tapped
@@ -550,7 +559,7 @@ struct CalendarScreen: View {
           },
           closes: !inPane, entering: entering != nil, handover: handover, lists: lists
         )
-        .id(PaneShowing(day: day, time: paneShowing))
+        .id(PaneShowing(day: day, time: paneShowing, calendar: id))
       }
       .animation(folding, value: day)
     }
@@ -714,6 +723,7 @@ struct CalendarScreen: View {
     let shown = calendar.shown(from: day, through: day)
     // Entering stays on the page of the day entered, to its last day.
     let last = Period(holding: day, start: period.start).last
+    let id = calendars.id
     return EntryTray(
       day: day, week: settings.device.week, patterns: calendar.patterns.inUse,
       canClear: shown[day] != nil,
@@ -721,7 +731,7 @@ struct CalendarScreen: View {
       page: Bindable(place).trayPage,
       onEnter: { shift in
         // A shift not kept leaves the day to enter again.
-        guard keep({ db, now in try OwnValues.enter(shift, on: day, of: calendars.id, now: now, in: db) }) else {
+        guard keep({ db, now in try OwnValues.enter(shift, on: day, of: id, now: now, in: db) }) else {
           return
         }
         lastEntered = day
@@ -804,6 +814,7 @@ struct CalendarScreen: View {
     }
     let page = Period(holding: day, start: period.start)
     gapsPageFirst = page.first
+    gapsOf = calendars.id
     gaps = gapDays(in: page, days: pageDays(page, calendar), blanks: calendar.blanks.blanks)
     if gaps.isEmpty { openLastEntered() }
   }
@@ -820,15 +831,15 @@ struct CalendarScreen: View {
   /// and a pattern that counts as off to fill them with.
   private func gapSheet(_ calendar: OwnCalendar) -> GapSheet? {
     let offPatterns = calendar.patterns.inUse.filter(\.countsAsOff)
-    guard !offPatterns.isEmpty, !gaps.isEmpty else { return nil }
+    guard !offPatterns.isEmpty, !gaps.isEmpty, let id = gapsOf else { return nil }
     return GapSheet(
       days: gaps, pageFirst: gapsPageFirst, offPatterns: offPatterns, picked: $gapFill,
       openedLook: settings.device.look.options
     ) { off in
-      keep { db, now in try OwnValues.fill(gaps, with: off.id, of: calendars.id, now: now, in: db) }
+      keep { db, now in try OwnValues.fill(gaps, with: off.id, of: id, now: now, in: db) }
     } onAlwaysOff: {
       write { db in
-        try OwnValues.setBlanks(.off, of: calendars.id, now: Int64(Date.now.timeIntervalSince1970 * 1000), in: db)
+        try OwnValues.setBlanks(.off, of: id, now: Int64(Date.now.timeIntervalSince1970 * 1000), in: db)
       }
     }
   }
@@ -1045,6 +1056,8 @@ struct CalendarScreen: View {
 private struct PaneShowing: Hashable {
   let day: Day
   let time: Int
+  /// The calendar it is of: another shown makes the detail afresh.
+  let calendar: CalendarID
 }
 
 /// A fold dividing the calendar side by side, as iPhone Duo's does half

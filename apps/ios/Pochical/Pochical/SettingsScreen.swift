@@ -23,7 +23,7 @@ struct SettingsScreen: View {
       // repeating order is made of them.
       Section("シフト") {
         PageLink {
-          PatternsPage()
+          CalendarBound(calendars.bound) { PatternsPage(calendar: $0) }
         } label: {
           LabeledContent("シフトパターン") {
             HStack(spacing: 8) {
@@ -38,7 +38,7 @@ struct SettingsScreen: View {
           .accessibilityValue("\(ownPatterns.count)つ")
         }
         PageLink {
-          RepeatPage()
+          CalendarBound(calendars.bound) { RepeatPage(calendar: $0) }
         } label: {
           LabeledContent("繰り返し", value: repeatSummary(calendars.calendar.orders))
         }

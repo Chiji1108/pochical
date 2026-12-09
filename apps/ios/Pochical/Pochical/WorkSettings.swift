@@ -50,9 +50,9 @@ let ordersFull = "繰り返しの期間は\(SyncLimits.orders)個までです"
 /// moved or taken out (spec/shift-patterns.md, Repeating orders).
 struct RepeatPage: View {
   @Environment(\.themeColors) private var colors
-  @Environment(ShownCalendars.self) private var calendars
-  /// The calendar shown's patterns and orders.
-  private var values: OwnCalendar { calendars.calendar }
+  let calendar: BoundCalendar
+  /// The calendar's patterns and orders.
+  private var values: OwnCalendar { calendar.calendar }
 
   var body: some View {
     let orders = values.orders
@@ -64,7 +64,7 @@ struct RepeatPage: View {
       if orders.isEmpty {
         Section {
           PageLink {
-            RepeatEditor(mode: .first)
+            RepeatEditor(calendar: calendar, mode: .first)
           } label: {
             LabeledContent("繰り返しを設定する", value: "なし")
           }
@@ -78,14 +78,14 @@ struct RepeatPage: View {
         let full = orders.count >= SyncLimits.orders
         Section {
           PageLink {
-            RepeatEditor(mode: .switch)
+            RepeatEditor(calendar: calendar, mode: .switch)
           } label: {
             Label("新しい繰り返しを追加", systemImage: "plus")
               .foregroundStyle(full ? colors.textDisabled : colors.accentDefault)
           }
           .disabled(full)
           PageLink {
-            StopRepeatPage()
+            StopRepeatPage(calendar: calendar)
           } label: {
             Label {
               Text("繰り返しをやめる")
@@ -108,6 +108,7 @@ struct RepeatPage: View {
       }
     }
     .settingsList()
+    .bound(to: calendar)
     .navigationTitle("繰り返し")
   }
 
@@ -120,7 +121,7 @@ struct RepeatPage: View {
           let order = values.orders[index]
           // The card draws its own arrow.
           PageLink(indicator: false) {
-            RepeatPeriodPage(start: order.start)
+            RepeatPeriodPage(calendar: calendar, start: order.start)
           } label: {
             OrderCard(order: order, period: periodText(values.orders, index), patterns: byID)
           }
@@ -191,81 +192,84 @@ private struct RepeatPeriodPage: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.say) private var say
   @Environment(\.write) private var write
-  @Environment(ShownCalendars.self) private var calendars
-  /// The calendar shown's patterns and orders.
-  private var values: OwnCalendar { calendars.calendar }
+  let calendar: BoundCalendar
+  /// The calendar's patterns and orders.
+  private var values: OwnCalendar { calendar.calendar }
   @State var start: Day
   @State private var removing = false
 
   var body: some View {
     let orders = values.orders
     let byID = Dictionary(values.patterns.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-    if let index = orders.firstIndex(where: { $0.start == start }) {
-      let order = orders[index]
-      let repeats = !order.sequence.isEmpty
-      List {
-        if repeats {
-          Section {
-            VStack(alignment: .leading, spacing: 12) {
-              HStack(alignment: .firstTextBaseline) {
-                Text("並び").font(.footnote.weight(.semibold))
-                Spacer()
-                Text("\(order.sequence.count)日ごと")
-                  .font(.footnote)
-                  .foregroundStyle(colors.textTertiary)
+    Group {
+      if let index = orders.firstIndex(where: { $0.start == start }) {
+        let order = orders[index]
+        let repeats = !order.sequence.isEmpty
+        List {
+          if repeats {
+            Section {
+              VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .firstTextBaseline) {
+                  Text("並び").font(.footnote.weight(.semibold))
+                  Spacer()
+                  Text("\(order.sequence.count)日ごと")
+                    .font(.footnote)
+                    .foregroundStyle(colors.textTertiary)
+                }
+                SequenceTiles(sequence: order.sequence, patterns: byID)
               }
-              SequenceTiles(sequence: order.sequence, patterns: byID)
+              .padding(.vertical, 6)
+              PageLink("カレンダーで直す") {
+                RepeatEditor(calendar: calendar, mode: .fix(start))
+              }
             }
-            .padding(.vertical, 6)
-            PageLink("カレンダーで直す") {
-              RepeatEditor(mode: .fix(start))
-            }
+            .settingsRows()
+          }
+          Section {
+            DatePicker(
+              "始まる日",
+              selection: Binding {
+                start.date(in: .current)
+              } set: { move(order, index: index, to: Day($0, in: .current)) },
+              displayedComponents: .date)
+          } footer: {
+            Text(
+              repeats
+                ? "並びを直しても、自分で入れた日は、そのまま残ります。"
+                : "この期間は繰り返さず、カレンダーで1日ずつ入れます。")
+          }
+          .settingsRows()
+          if repeats {
+            HolidayChoice(
+              patterns: values.patterns.inUse,
+              setting: holidaySetting(
+                of: values.patterns.inUse, on: order.holidaysOff, kept: order.holidayShift),
+              on: Binding(get: { order.holidaysOff }, set: { setHolidaysOff($0) }),
+              shift: Binding(
+                get: { order.holidayShift },
+                set: { setHolidaysOff(true, picking: $0) }))
+          }
+          Section {
+            Button("この期間を削除", role: .destructive) { removing = true }
+              .frame(maxWidth: .infinity)
           }
           .settingsRows()
         }
-        Section {
-          DatePicker(
-            "始まる日",
-            selection: Binding {
-              start.date(in: .current)
-            } set: { move(order, index: index, to: Day($0, in: .current)) },
-            displayedComponents: .date)
-        } footer: {
+        .settingsList()
+        .navigationTitle(periodText(orders, index))
+        .navigationBarTitleDisplayMode(.inline)
+        .alert("この期間を削除しますか？", isPresented: $removing) {
+          Button("キャンセル", role: .cancel) {}
+          Button("削除", role: .destructive) { remove() }
+        } message: {
           Text(
-            repeats
-              ? "並びを直しても、自分で入れた日は、そのまま残ります。"
-              : "この期間は繰り返さず、カレンダーで1日ずつ入れます。")
+            index > 0
+              ? "前の期間の繰り返しが、そのまま続きます。自分で入れた日は、そのまま残ります。"
+              : "この期間には、繰り返しのシフトが入らなくなります。自分で入れた日は、そのまま残ります。")
         }
-        .settingsRows()
-        if repeats {
-          HolidayChoice(
-            patterns: values.patterns.inUse,
-            setting: holidaySetting(
-              of: values.patterns.inUse, on: order.holidaysOff, kept: order.holidayShift),
-            on: Binding(get: { order.holidaysOff }, set: { setHolidaysOff($0) }),
-            shift: Binding(
-              get: { order.holidayShift },
-              set: { setHolidaysOff(true, picking: $0) }))
-        }
-        Section {
-          Button("この期間を削除", role: .destructive) { removing = true }
-            .frame(maxWidth: .infinity)
-        }
-        .settingsRows()
-      }
-      .settingsList()
-      .navigationTitle(periodText(orders, index))
-      .navigationBarTitleDisplayMode(.inline)
-      .alert("この期間を削除しますか？", isPresented: $removing) {
-        Button("キャンセル", role: .cancel) {}
-        Button("削除", role: .destructive) { remove() }
-      } message: {
-        Text(
-          index > 0
-            ? "前の期間の繰り返しが、そのまま続きます。自分で入れた日は、そのまま残ります。"
-            : "この期間には、繰り返しのシフトが入らなくなります。自分で入れた日は、そのまま残ります。")
       }
     }
+    .bound(to: calendar)
   }
 
   /// A new start, kept between the periods around it; its first shift
@@ -283,18 +287,18 @@ private struct RepeatPeriodPage: View {
     var moved = order
     moved.anchor = order.anchor ?? order.start
     moved.start = day
-    guard write({ try OwnValues.put(moved, replacing: order.start, of: calendars.id, now: nowMs(), in: $0) }) else {
+    guard write({ try OwnValues.put(moved, replacing: order.start, of: calendar.id, now: nowMs(), in: $0) }) else {
       return
     }
     start = day
   }
 
   private func setHolidaysOff(_ on: Bool, picking: PatternID? = nil) {
-    write { try OwnValues.setHolidaysOff(on, picking: picking, from: start, of: calendars.id, now: nowMs(), in: $0) }
+    write { try OwnValues.setHolidaysOff(on, picking: picking, from: start, of: calendar.id, now: nowMs(), in: $0) }
   }
 
   private func remove() {
-    if write({ try OwnValues.remove(start, of: calendars.id, now: nowMs(), in: $0) }) { dismiss() }
+    if write({ try OwnValues.remove(start, of: calendar.id, now: nowMs(), in: $0) }) { dismiss() }
   }
 }
 
@@ -462,11 +466,11 @@ private struct RepeatEditor: View {
   @Environment(\.themeColors) private var colors
   @Environment(\.dismiss) private var dismiss
   @Environment(\.write) private var write
-  @Environment(ShownCalendars.self) private var calendars
-  /// The calendar shown's patterns and orders.
-  private var values: OwnCalendar { calendars.calendar }
+  let calendar: BoundCalendar
+  /// The calendar's patterns and orders.
+  private var values: OwnCalendar { calendar.calendar }
   /// The days as they show now, for those the order leaves.
-  private var shown: OwnCalendar { calendars.calendar }
+  private var shown: OwnCalendar { calendar.calendar }
   let mode: RepeatMode
   @State private var sequence: [PatternID]?
   @State private var day: Day?
@@ -501,6 +505,7 @@ private struct RepeatEditor: View {
       before: shown, holidayShift: holidays ? offShift : nil, holidayCountry: HolidayCountry.current
     )
     .background(colors.backgroundBase)
+    .bound(to: calendar)
     .navigationTitle(mode.title)
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
@@ -576,7 +581,7 @@ private struct RepeatEditor: View {
       // period's page does.
       holidayShift: shift,
       holidayCountry: fixing?.holidayCountry ?? HolidayCountry.current)
-    if write({ try OwnValues.put(order, of: calendars.id, now: nowMs(), in: $0) }) {
+    if write({ try OwnValues.put(order, of: calendar.id, now: nowMs(), in: $0) }) {
       dismiss()
     }
   }
@@ -587,9 +592,9 @@ private struct RepeatEditor: View {
 private struct StopRepeatPage: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.write) private var write
-  @Environment(ShownCalendars.self) private var calendars
-  /// The calendar shown's patterns and orders.
-  private var values: OwnCalendar { calendars.calendar }
+  let calendar: BoundCalendar
+  /// The calendar's patterns and orders.
+  private var values: OwnCalendar { calendar.calendar }
   @State private var day = nextMonthStart
 
   var body: some View {
@@ -614,7 +619,7 @@ private struct StopRepeatPage: View {
         Button {
           let order = RepeatOrder(
             sequence: [], start: day, holidayCountry: HolidayCountry.current)
-          if write({ try OwnValues.put(order, of: calendars.id, now: nowMs(), in: $0) }) { dismiss() }
+          if write({ try OwnValues.put(order, of: calendar.id, now: nowMs(), in: $0) }) { dismiss() }
         } label: {
           HStack(spacing: 6) {
             Text("\(day.slashText)から繰り返しをやめる")
@@ -627,6 +632,7 @@ private struct StopRepeatPage: View {
       }
     }
     .settingsList()
+    .bound(to: calendar)
     .navigationTitle("繰り返しをやめる")
     .navigationBarTitleDisplayMode(.inline)
   }

@@ -53,7 +53,7 @@ struct CalendarActions: View {
     }
     .sheet(isPresented: $setting) {
       NavigationStack {
-        CalendarSettingsPage(calendars.id)
+        CalendarBound(calendars.bound) { CalendarSettingsPage(bound: $0) }
       }
     }
   }
@@ -225,20 +225,13 @@ struct CalendarSettingsPage: View {
   @Environment(Settings.self) private var settings
   @Environment(ShownCalendars.self) private var calendars
   /// The calendar the page opened on: another shown meanwhile does not
-  /// change what the page edits under the person's hands, and the page
-  /// goes once this one is gone, deleted on another device too.
-  @State private var id: CalendarID
+  /// change what the page edits, and the page goes once it is gone.
+  let bound: BoundCalendar
   @State private var name = ""
   @State private var deleting = false
 
-  init(_ id: CalendarID) {
-    _id = State(initialValue: id)
-  }
-
   /// The calendar the page edits, while it is kept.
-  private var calendar: KeptCalendar? {
-    calendars.all.first { $0.id == id }
-  }
+  private var calendar: KeptCalendar? { bound.kept }
 
   var body: some View {
     List {
@@ -315,12 +308,9 @@ struct CalendarSettingsPage: View {
         Button("閉じる", systemImage: "xmark", role: .close) { dismiss() }
       }
     }
-    .onChange(of: calendar == nil, initial: true) { _, gone in
-      if gone {
-        dismiss()
-      } else {
-        name = calendar?.ownName ?? ""
-      }
+    .bound(to: bound)
+    .onChange(of: calendar?.id, initial: true) {
+      name = calendar?.ownName ?? ""
     }
     .alert("「\(calendar?.name ?? "")」を消しますか？", isPresented: $deleting) {
       Button("消す", role: .destructive) { delete() }
@@ -345,9 +335,10 @@ struct CalendarSettingsPage: View {
   }
 
   /// Gone from every device with what it held; the first of the order is
-  /// calendar in its place while it was the one calendar, and the page goes as
+  /// shown in its place while it was the one shown, and the page goes as
   /// it is gone.
   private func delete() {
+    let id = bound.id
     guard write({ try OwnValues.deleteCalendar(id, now: nowMs(), in: $0) }) else { return }
     if settings.device.shownCalendar == id {
       settings.device.shownCalendar = nil

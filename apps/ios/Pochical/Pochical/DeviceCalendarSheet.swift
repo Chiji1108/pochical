@@ -297,9 +297,9 @@ struct DeviceCalendarSheet: View {
   let page: Period
   /// A シフトの期間's page, named by its days wherever the month would be.
   let byPeriod: Bool
-  /// The person's calendar shown, whose page goes in.
-  let ownCalendarID: CalendarID
-  let calendar: OwnCalendar
+  /// The person's calendar shown as the sheet opened, whose page goes in.
+  let own: BoundCalendar
+  private var calendar: OwnCalendar { own.calendar }
   @State private var calendars = DeviceCalendars()
   @State private var calendarID: String?
   /// The device's calendars were read, so none picked is none to pick.
@@ -328,8 +328,8 @@ struct DeviceCalendarSheet: View {
     let putting = settings.device.calendarAdd
     let shown = calendar.shown(from: page.first, through: page.last)
     let listed = listed(shown)
-    let picked = putting.shown(of: calendar.patterns, in: ownCalendarID)
-    let events = calendar.shiftEvents(in: page, of: ownCalendarID, putting: putting)
+    let picked = putting.shown(of: calendar.patterns, in: own.id)
+    let events = calendar.shiftEvents(in: page, of: own.id, putting: putting)
     // A switch only when it would put something in: a memo goes in any
     // day, those on a day only in its shift's event.
     let offers = (
@@ -426,6 +426,7 @@ struct DeviceCalendarSheet: View {
         Text("シフトを変えると、「\(calendarName)」の予定も変わります。\(Days.reflectedMonthsAhead)か月先の分まで入ります。")
       }
     }
+    .bound(to: own)
     .task {
       if calendars.access == .notAsked {
         await calendars.ask()
@@ -435,7 +436,7 @@ struct DeviceCalendarSheet: View {
         pick()
         read = true
         if let meID {
-          put = await CalendarWriter.shared.count(in: page, by: meID, of: ownCalendarID)
+          put = await CalendarWriter.shared.count(in: page, by: meID, of: own.id)
         }
       }
     }
@@ -521,7 +522,7 @@ struct DeviceCalendarSheet: View {
     let switches = offers.notes || offers.people
     Section {
       NavigationLink {
-        PatternsPicked(patterns: listed, all: calendar.patterns, calendar: ownCalendarID)
+        PatternsPicked(patterns: listed, all: calendar.patterns, calendar: own.id)
       } label: {
         // What is left out under it, as メモも入れる says what it does, so
         // every name shows rather than one cut off at the row's end.
@@ -632,7 +633,7 @@ struct DeviceCalendarSheet: View {
       defer { writing = false }
       do {
         try await CalendarWriter.shared.put(
-          [ownCalendarID: events], in: page, by: meID, to: calendarID)
+          [own.id: events], in: page, by: meID, to: calendarID)
         let calendarName = calendars.calendar(calendarID)?.title ?? ""
         var device = settings.device
         device.deviceCalendar = calendarID
@@ -660,7 +661,7 @@ struct DeviceCalendarSheet: View {
     Task {
       defer { writing = false }
       do {
-        let removed = try await CalendarWriter.shared.remove(page, by: meID, of: ownCalendarID)
+        let removed = try await CalendarWriter.shared.remove(page, by: meID, of: own.id)
         withAnimation {
           done = ("消しました", "ポチカルで入れた\(name)の予定を\(removed)件消しました。")
         }
