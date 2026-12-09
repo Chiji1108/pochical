@@ -67,8 +67,10 @@ export type Owners = {
   me: string;
   calendars: OwnedCalendar[];
   handovers: Handover[];
-  // The calendars the one looking has hidden from their own screens: the
-  // owner, the groups and who edits them are none the wiser.
+  // The calendars the one looking has hidden for themselves: left off
+  // home and its changes not told to them, while the groups' tables and
+  // chats, the shared place, show them as for everyone. Who owns and
+  // edits them is unchanged.
   hidden: string[];
 };
 

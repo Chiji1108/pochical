@@ -234,11 +234,9 @@ export function CalendarOwners({
     if (!covers(groupId)) {
       return;
     }
-    return shownIn(owners, groupId)
-      .filter((calendar) => !owners.hidden.includes(calendar.id))
-      .map((calendar) =>
-        calendar.id === MINE ? mine : memberOf(calendar, groupId)
-      );
+    return shownIn(owners, groupId).map((calendar) =>
+      calendar.id === MINE ? mine : memberOf(calendar, groupId)
+    );
   };
   const othersIn = (groupId: string) => {
     if (!covers(groupId)) {
@@ -346,7 +344,7 @@ export function CalendarOwners({
     const name = calendarOf(id)?.name ?? "";
     toast(
       hidden
-        ? `「${name}」を非表示にしました。自分の画面だけで、編集はこれまでどおりできます`
+        ? `「${name}」を非表示にしました。ホームに出ず、変更のお知らせも届きません。グループの表には出ます`
         : `「${name}」を表示しました`
     );
   };

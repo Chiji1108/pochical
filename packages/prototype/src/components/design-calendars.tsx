@@ -128,9 +128,9 @@ export function CalendarMenu({
   const owners = useCalendarOwners();
   const one = shown.length === 1 ? shown[0] : undefined;
   const others = ids.filter((id) => id !== one);
-  // The groups' calendars that are yours or that you edit, each
-  // hidden from your own screens or shown again here: yours alone to
-  // say, the owner and the groups seeing no change.
+  // The groups' calendars that are yours or that you edit, each hidden
+  // for you or shown again here: off home and its changes untold to you,
+  // the groups' tables and chats showing it as ever.
   const editable = owners ? editableBy(owners.owners) : [];
   return (
     <Menu.Root
