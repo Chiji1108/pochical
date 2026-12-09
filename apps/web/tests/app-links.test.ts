@@ -3,6 +3,8 @@ import { expect, test } from "vitest";
 import {
   appleAppSiteAssociation,
   assetLinks,
+  dayPath,
+  linkedCalendar,
   linkedDay,
   openInApp,
 } from "../src/lib/app-links";
@@ -72,4 +74,26 @@ test("a day's link naming no day names none", () => {
   for (const text of ["2026-02-30", "2026-13-01", "2026-1-2", "20261102", ""]) {
     expect(linkedDay(text)).toBeUndefined();
   }
+});
+
+test("a day opens in the calendar its link names", () => {
+  expect(linkedCalendar("#by=u7Hk2Qx&calendar=oshi")).toBe("oshi");
+  expect(linkedCalendar("#calendar=")).toBe("");
+  expect(linkedCalendar("#by=u7Hk2Qx")).toBeUndefined();
+  expect(linkedCalendar("")).toBeUndefined();
+  expect(openInApp(dayPath("2026-11-02", "oshi"), iphone)).toBe(
+    "pochical://day/2026-11-02#calendar=oshi"
+  );
+  expect(openInApp(dayPath("2026-11-02", "oshi"), pixel)).toBe(
+    "intent://day/2026-11-02#calendar=oshi#Intent;scheme=pochical;package=app.pochical;end"
+  );
+  expect(openInApp(dayPath("2026-11-02"), iphone)).toBe(
+    "pochical://day/2026-11-02"
+  );
+});
+
+test("a calendar named cannot reach past the app's link", () => {
+  expect(dayPath("2026-11-02", "x#Intent;scheme=https;end")).toBe(
+    "day/2026-11-02#calendar=x%23Intent%3Bscheme%3Dhttps%3Bend"
+  );
 });

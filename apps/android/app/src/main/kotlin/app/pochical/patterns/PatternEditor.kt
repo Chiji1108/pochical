@@ -39,7 +39,6 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pochical.ConfirmAction
 import app.pochical.Footnote
 import app.pochical.LimitedTextField
@@ -55,6 +54,7 @@ import app.pochical.SettingsSwitchRow
 import app.pochical.ShiftMark
 import app.pochical.calendar.HourButton
 import app.pochical.calendar.LocalOwnDays
+import app.pochical.calendar.boundCalendar
 import app.pochical.calendar.Pattern
 import app.pochical.calendar.PatternValue
 import app.pochical.calendar.TimeDialog
@@ -90,9 +90,9 @@ enum class LookPart {
  * goes back to the list past パターンを追加.
  */
 @Composable
-fun PatternEditor(id: String, isNew: Boolean, navigation: PageNavigation) {
+fun PatternEditor(calendarId: String, id: String, isNew: Boolean, navigation: PageNavigation) {
   val days = LocalOwnDays.current
-  val calendar by days.calendar.collectAsStateWithLifecycle()
+  val calendar = boundCalendar(calendarId) ?: return
   val colors = LocalThemeColors.current
   val saved = calendar.patterns.find { it.id == id }
   val initial =
@@ -168,7 +168,7 @@ fun PatternEditor(id: String, isNew: Boolean, navigation: PageNavigation) {
         onClick = {
           val pattern = shaped()
           // As the button is off for, should the tap come before it is drawn so.
-          if (fitsPattern(pattern.row)) scope.launch { kept(days.savePattern(pattern)) { if (isNew) navigation.back(2) else navigation.back() } }
+          if (fitsPattern(pattern.row)) scope.launch { kept(days.savePattern(calendarId, pattern)) { if (isNew) navigation.back(2) else navigation.back() } }
         },
         // Only what the server takes, so a pattern saved stays once sent.
         enabled = fitsPattern(shaped().row),
@@ -277,8 +277,8 @@ fun PatternEditor(id: String, isNew: Boolean, navigation: PageNavigation) {
             TextButton(
               onClick = {
                 scope.launch {
-                  val shown = days.daysShowing(id)
-                  if (shown == 0) kept(days.deletePattern(id), navigation::back) else deletingDays = shown
+                  val shown = days.daysShowing(calendarId, id)
+                  if (shown == 0) kept(days.deletePattern(calendarId, id), navigation::back) else deletingDays = shown
                 }
               },
               modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -317,7 +317,7 @@ fun PatternEditor(id: String, isNew: Boolean, navigation: PageNavigation) {
         TextButton(
           onClick = {
             deletingDays = null
-            scope.launch { kept(days.deletePattern(id), navigation::back) }
+            scope.launch { kept(days.deletePattern(calendarId, id), navigation::back) }
           },
           colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
         ) {

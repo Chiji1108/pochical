@@ -89,35 +89,44 @@ actor CalendarWriter {
   /// sees no calendar.
   private lazy var store = EKEventStore()
 
-  /// Puts the events of the days of `span` in the calendar, writing only
-  /// what differs (`ShiftEvents.reflection`). Those Pochical put in for
-  /// its days before are found by the mark on a line of each one's notes
-  /// (`EventMark`), from any device and any calendar, whichever app,
+  /// Puts the events of the days of each of the person's calendars in
+  /// `pages`, each its own span, in the device's calendar `calendarID`, writing
+  /// only what differs (`ShiftEvents.reflection`), all in one write.
+  /// Those Pochical put in for a calendar's days before are found by the
+  /// mark on a line of each one's notes (`EventMark`), which names the
+  /// person's calendar, from any device and any calendar, whichever app,
   /// iOS's or Android's, put them in: one in the calendar that says the
   /// same stays, the others go, so days added again are never there
-  /// twice, whatever was reinstalled or synced since. The mark's link
+  /// twice, whatever was reinstalled or synced since, and another of the
+  /// person's calendars' events are left as they are. The mark's link
   /// goes in the event's URL too, which Calendar opens the day by, but
   /// which a calendar's sync need not keep. A call put aside by a newer
   /// one writes nothing.
-  func put(_ events: [ShiftEvent], in span: Period, by user: String, to calendarID: String) throws {
+  func put(_ pages: [CalendarID: ReflectedDays], by user: String, to calendarID: String) throws {
     try Task.checkCancellation()
     guard EKEventStore.authorizationStatus(for: .event) == .fullAccess,
       let target = store.calendar(withIdentifier: calendarID), target.allowsContentModifications
     else { throw NoCalendar() }
-    let old = marked(span, by: user)
-    let changes = ShiftEvents.reflection(
-      of: events, by: user,
-      over: old.enumerated().map { index, found in
-        PutEvent(
-          id: index, inTarget: found.event.calendar.calendarIdentifier == calendarID,
-          event: said(found.event, on: found.day))
-      })
-    guard !changes.remove.isEmpty || !changes.add.isEmpty else { return }
+    var removing: [EKEvent] = []
+    var adding: [(calendar: CalendarID, event: ShiftEvent)] = []
+    for (own, wanted) in pages {
+      let old = marked(wanted.span, by: user, of: own)
+      let changes = ShiftEvents.reflection(
+        of: wanted.events, by: user, calendar: own,
+        over: old.enumerated().map { index, found in
+          PutEvent(
+            id: index, inTarget: found.event.calendar.calendarIdentifier == calendarID,
+            event: said(found.event, on: found.day))
+        })
+      removing += changes.remove.map { old[$0].event }
+      adding += changes.add.map { (own, $0) }
+    }
+    guard !removing.isEmpty || !adding.isEmpty else { return }
     do {
-      for index in changes.remove {
-        try store.remove(old[index].event, span: .thisEvent, commit: false)
+      for event in removing {
+        try store.remove(event, span: .thisEvent, commit: false)
       }
-      for shift in changes.add {
+      for (own, shift) in adding {
         let event = EKEvent(eventStore: store)
         event.calendar = target
         event.title = shift.title
@@ -129,7 +138,7 @@ actor CalendarWriter {
           event.startDate = shift.day.date(at: 0, in: .current)
           event.endDate = shift.day.date(at: 0, in: .current)
         }
-        let mark = EventMark(day: shift.day, user: user)
+        let mark = EventMark(day: shift.day, user: user, calendar: own)
         event.url = URL(string: mark.link)
         event.notes = mark.appended(to: shift.notes)
         try store.save(event, span: .thisEvent, commit: false)
@@ -142,17 +151,18 @@ actor CalendarWriter {
     }
   }
 
-  /// How many events Pochical put in for the days of `span` as the
-  /// user's are in a calendar, for ポチカルで入れた〇月の予定を消す.
-  func count(in span: Period, by user: String) -> Int {
+  /// How many events Pochical put in for the days of `span` of the user's
+  /// calendar `own` are in a calendar, for ポチカルで入れた〇月の予定を消す.
+  func count(in span: Period, by user: String, of own: CalendarID) -> Int {
     guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return 0 }
-    return marked(span, by: user).count
+    return marked(span, by: user, of: own).count
   }
 
-  /// Takes out the events Pochical put in for the days of `span` as the
-  /// user's, all at once or none, and says how many went.
-  func remove(_ span: Period, by user: String) throws -> Int {
-    let old = marked(span, by: user)
+  /// Takes out the events Pochical put in for the days of `span` of the
+  /// user's calendar `own`, or of every calendar of theirs for none, all
+  /// at once or none, and says how many went.
+  func remove(_ span: Period, by user: String, of own: CalendarID?) throws -> Int {
+    let old = marked(span, by: user, of: own)
     do {
       for found in old {
         try store.remove(found.event, span: .thisEvent, commit: false)
@@ -165,10 +175,13 @@ actor CalendarWriter {
     return old.count
   }
 
-  /// The events Pochical put in for the days of `span` as the user's, in
-  /// any calendar that takes changes, each with its mark's day: those
-  /// adding again replaces, and ポチカルで入れた〇月の予定を消す takes out.
-  private func marked(_ span: Period, by user: String) -> [(event: EKEvent, day: Day)] {
+  /// The events Pochical put in for the days of `span` of the user's
+  /// calendar `own`, or of every calendar of theirs for none, in any
+  /// calendar that takes changes, each with its mark's day: those adding
+  /// again replaces, and ポチカルで入れた〇月の予定を消す takes out.
+  private func marked(_ span: Period, by user: String, of own: CalendarID?)
+    -> [(event: EKEvent, day: Day)]
+  {
     // From the first day to two past the last: a night's event ends the
     // day after it.
     let range = store.predicateForEvents(
@@ -176,7 +189,7 @@ actor CalendarWriter {
       end: span.last.date(at: 2 * 24 * 60, in: .current), calendars: nil)
     return store.events(matching: range).compactMap { event in
       guard let mark = EventMark(notes: event.notes), mark.user == user, span.contains(mark.day),
-        event.calendar.allowsContentModifications
+        own.map({ mark.calendar == $0 }) ?? true, event.calendar.allowsContentModifications
       else { return nil }
       return (event, mark.day)
     }
@@ -204,7 +217,8 @@ actor CalendarWriter {
 }
 
 /// 自動で反映 (spec/calendar.md, Reflecting automatically): while it is on,
-/// the days from today's page through the pages ahead are kept in the
+/// the days from today's page through the pages ahead of each of the
+/// person's calendars whose 端末カレンダーに追加 is on are kept in the
 /// device's calendar, written anew whenever what would be put in changes,
 /// the days, patterns and orders, sync's changes among them, and what
 /// 端末カレンダーに追加 is set to put in, and each time the app comes back,
@@ -215,38 +229,48 @@ struct CalendarReflection: ViewModifier {
   @Environment(\.scenePhase) private var scenePhase
   /// The days with the user they are of, read together, so one user's
   /// days never go in under another's mark while the account changes.
-  @Fetch(OwnedCalendarRequest()) private var own = OwnedCalendarRequest.Value.empty
+  @Fetch(SwitchedCalendarsRequest(.deviceCalendar)) private var own =
+    SwitchedCalendarsRequest.Value.empty
 
   private struct Key: Hashable {
     let on: Bool
-    let events: [ShiftEvent]
-    let span: Period
+    let pages: [CalendarID: ReflectedDays]
     let user: String
     let target: String?
   }
 
   func body(content: Content) -> some View {
     let device = settings.device
-    // A database with no patterns holds nothing of the person's to go by,
-    // as one erased and not yet synced again: with none, or while it is
-    // no one's, nothing is written, so what was put in stays.
+    // A calendar with no patterns holds nothing of the person's to go by,
+    // as one erased and not yet synced again: it is left untouched, as one
+    // whose switch is off is, so what was put in stays; with none to
+    // write, or while the database is no one's, nothing is.
+    let holding = own.calendars.filter { !$0.calendar.patterns.isEmpty }
     let on =
-      device.calendarReflects && scenePhase == .active && !own.owner.isEmpty
-      && !own.calendar.patterns.isEmpty
-    let span = device.period.reflected(from: .today)
+      device.calendarReflects && scenePhase == .active && !own.owner.isEmpty && !holding.isEmpty
+    // Each calendar's days from its own today's page, by its シフトの期間.
     // Keyed by what would be put in, so a change that leaves it the same,
     // a pattern's color or the days of another month, reads no calendar.
-    let events = on ? own.calendar.shiftEvents(in: span, putting: device.calendarAdd) : []
+    let pages: [CalendarID: ReflectedDays] =
+      on
+      ? Dictionary(
+        holding.map { own in
+          let span = own.kept.period(account: device.period).reflected(from: .today)
+          let events = own.calendar.shiftEvents(in: span, of: own.id, putting: device.calendarAdd)
+          return (own.id, ReflectedDays(span: span, events: events))
+        }, uniquingKeysWith: { first, _ in first }) : [:]
     let user = own.owner
     let target = device.deviceCalendar
-    content.task(id: Key(on: on, events: events, span: span, user: user, target: target)) {
+    content.task(id: Key(on: on, pages: pages, user: user, target: target)) {
       guard on, let target else { return }
       do {
-        try await CalendarWriter.shared.put(events, in: span, by: user, to: target)
+        try await CalendarWriter.shared.put(pages, by: user, to: target)
         // The device was another user's when it last reflected: theirs
-        // go from the days kept, which would else show each day twice.
+        // go from the days kept, every calendar's, which would else show
+        // each day twice.
         if let before = device.calendarReflectedBy, before != user {
-          _ = try await CalendarWriter.shared.remove(span, by: before)
+          _ = try await CalendarWriter.shared.remove(
+            .reflectedByAnyone(pages.values.map(\.span), from: .today), by: before, of: nil)
         }
         if settings.device.calendarReflectedBy != user {
           settings.device.calendarReflectedBy = user
@@ -260,6 +284,13 @@ struct CalendarReflection: ViewModifier {
   }
 }
 
+/// The days of one of the person's calendars that go in the device's
+/// calendar, and their events.
+struct ReflectedDays: Hashable, Sendable {
+  let span: Period
+  let events: [ShiftEvent]
+}
+
 /// 端末カレンダーに追加 (/design's SaveSheet, its calendar step): the
 /// page's shifts, a month's or a シフトの期間's, put in the device's
 /// calendar a day each, into the one picked, days off only of the patterns
@@ -270,10 +301,15 @@ struct DeviceCalendarSheet: View {
   @Environment(\.openURL) private var openURL
   @Environment(\.meID) private var meID
   @Environment(Settings.self) private var settings
-  let page: Period
-  /// A シフトの期間's page, named by its days wherever the month would be.
-  let byPeriod: Bool
-  let calendar: OwnCalendar
+  /// The month naming the page that goes in.
+  let month: Day
+  /// The person's calendar shown as the sheet opened, whose page goes in.
+  let own: BoundCalendar
+  private var calendar: OwnCalendar { own.calendar }
+  /// The calendar's シフトの期間, which its pages hold.
+  private var period: ShiftPeriod { own.period(account: settings.device.period) }
+  /// The page that goes in, a month's or a シフトの期間's.
+  private var page: Period { period.page(month) }
   @State private var calendars = DeviceCalendars()
   @State private var calendarID: String?
   /// The device's calendars were read, so none picked is none to pick.
@@ -302,8 +338,8 @@ struct DeviceCalendarSheet: View {
     let putting = settings.device.calendarAdd
     let shown = calendar.shown(from: page.first, through: page.last)
     let listed = listed(shown)
-    let picked = putting.shown(of: calendar.patterns)
-    let events = calendar.shiftEvents(in: page, putting: putting)
+    let picked = putting.shown(of: calendar.patterns, in: own.id)
+    let events = calendar.shiftEvents(in: page, of: own.id, putting: putting)
     // A switch only when it would put something in: a memo goes in any
     // day, those on a day only in its shift's event.
     let offers = (
@@ -400,6 +436,7 @@ struct DeviceCalendarSheet: View {
         Text("シフトを変えると、「\(calendarName)」の予定も変わります。\(Days.reflectedMonthsAhead)か月先の分まで入ります。")
       }
     }
+    .bound(to: own)
     .task {
       if calendars.access == .notAsked {
         await calendars.ask()
@@ -409,7 +446,7 @@ struct DeviceCalendarSheet: View {
         pick()
         read = true
         if let meID {
-          put = await CalendarWriter.shared.count(in: page, by: meID)
+          put = await CalendarWriter.shared.count(in: page, by: meID, of: own.id)
         }
       }
     }
@@ -420,9 +457,9 @@ struct DeviceCalendarSheet: View {
     }
   }
 
-  /// The days 自動で反映 keeps in the calendar.
+  /// The days 自動で反映 keeps of the calendar.
   private var kept: Period {
-    settings.device.period.reflected(from: .today)
+    period.reflected(from: .today)
   }
 
   /// The one picked stays while it still takes events, else the first pick.
@@ -495,7 +532,7 @@ struct DeviceCalendarSheet: View {
     let switches = offers.notes || offers.people
     Section {
       NavigationLink {
-        PatternsPicked(patterns: listed, all: calendar.patterns)
+        PatternsPicked(patterns: listed, all: calendar.patterns, calendar: own.id)
       } label: {
         // What is left out under it, as メモも入れる says what it does, so
         // every name shows rather than one cut off at the row's end.
@@ -574,7 +611,7 @@ struct DeviceCalendarSheet: View {
 
   /// The month, or the period by its days: 10月, 10/15〜11/14.
   private var name: String {
-    byPeriod ? page.text : page.month.monthText
+    period.byPeriod ? page.text : page.month.monthText
   }
 
   /// The patterns to pick from: those in use, and a pattern left that
@@ -605,7 +642,8 @@ struct DeviceCalendarSheet: View {
     Task {
       defer { writing = false }
       do {
-        try await CalendarWriter.shared.put(events, in: page, by: meID, to: calendarID)
+        try await CalendarWriter.shared.put(
+          [own.id: ReflectedDays(span: page, events: events)], by: meID, to: calendarID)
         let calendarName = calendars.calendar(calendarID)?.title ?? ""
         var device = settings.device
         device.deviceCalendar = calendarID
@@ -633,7 +671,7 @@ struct DeviceCalendarSheet: View {
     Task {
       defer { writing = false }
       do {
-        let removed = try await CalendarWriter.shared.remove(page, by: meID)
+        let removed = try await CalendarWriter.shared.remove(page, by: meID, of: own.id)
         withAnimation {
           done = ("消しました", "ポチカルで入れた\(name)の予定を\(removed)件消しました。")
         }
@@ -670,15 +708,18 @@ private struct PatternsPicked: View {
   let patterns: [Pattern]
   /// Every pattern, which the first pick is worked out from.
   let all: [Pattern]
+  /// The person's calendar whose patterns they are, which keeps its own
+  /// picks.
+  let calendar: CalendarID
 
   var body: some View {
-    let shown = settings.device.calendarAdd.shown(of: all)
+    let shown = settings.device.calendarAdd.shown(of: all, in: calendar)
     Form {
       Section {
         ForEach(patterns) { pattern in
           let on = shown.contains(pattern.id)
           Button {
-            settings.device.calendarAdd.pick(pattern.id, !on, of: all)
+            settings.device.calendarAdd.pick(pattern.id, !on, of: all, in: calendar)
           } label: {
             // As a day's 勤務 picker lists them, its time beside each.
             HStack(spacing: 12) {

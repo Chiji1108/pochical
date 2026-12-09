@@ -2,6 +2,7 @@ import { iconSections } from "@pochical/design/mark-icon-names";
 import type { IconSection } from "@pochical/design/mark-icon-names";
 import { characterCount, isEmoji } from "@pochical/design/text";
 import {
+  fitsCalendarOrder,
   fitsCoworkerName,
   fitsDayPeople,
   fitsGroupName,
@@ -541,6 +542,11 @@ describe("spec/vectors/fits.json", () => {
   }
   // Ids separated by single spaces, "" for none.
   const idsOf = (spaced: string) => (spaced === "" ? [] : spaced.split(" "));
+  for (const { name, ids, expected } of fits.calendarOrder) {
+    test(`calendarOrder: ${name}`, () => {
+      expect(fitsCalendarOrder(ids)).toBe(expected);
+    });
+  }
   for (const { name, ids, expected } of fits.patternOrder) {
     test(`patternOrder: ${name}`, () => {
       expect(fitsPatternOrder(idsOf(ids))).toBe(expected);

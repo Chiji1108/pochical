@@ -13,6 +13,7 @@ private data class DeviceCalendarVectors(
   val marks: List<Marking>,
   val marksRead: List<Reading>,
   val daysOpened: List<Opening>,
+  val calendarsOpened: List<Opening>,
   val reflected: List<Reflected>,
   val reflections: List<Reflecting>,
 ) {
@@ -89,10 +90,17 @@ private data class DeviceCalendarVectors(
   ) : VectorCase
 
   @Serializable
-  data class Marking(override val name: String, val day: String, val user: String, val notes: String? = null, val expected: String) :
-    VectorCase
+  data class Marking(
+    override val name: String,
+    val day: String,
+    val user: String,
+    val calendar: String = ORIGINAL_CALENDAR,
+    val notes: String? = null,
+    val expected: String,
+  ) : VectorCase
 
-  @Serializable data class Mark(val day: String, val user: String)
+  /** A mark read, its calendar left out for "". */
+  @Serializable data class Mark(val day: String, val user: String, val calendar: String = ORIGINAL_CALENDAR)
 
   @Serializable data class Reading(override val name: String, val notes: String, val expected: Mark?) : VectorCase
 
@@ -129,19 +137,20 @@ class ShiftEventsTest {
   fun picks() =
     cases.picks.checkEach({ DeviceCalendarVectors.Kept(it.expectedChosen, it.expectedShown.sorted()) }) { case ->
       val patterns = rows(case.patterns)
-      val start = ChosenCalendarAdd(chosen = case.chosen)
-      val picked = case.pick?.let { start.picking(it.id, it.on, patterns) } ?: start
-      DeviceCalendarVectors.Kept(picked.chosen, picked.resolved.shown(patterns).sorted())
+      // The picks of one calendar, as each calendar's are its own.
+      val start = ChosenCalendarAdd(calendars = mapOf(ORIGINAL_CALENDAR to case.chosen).filterValues { it.isNotEmpty() })
+      val picked = case.pick?.let { start.picking(ORIGINAL_CALENDAR, it.id, it.on, patterns) } ?: start
+      DeviceCalendarVectors.Kept(picked.calendars[ORIGINAL_CALENDAR].orEmpty(), picked.resolved.shown(ORIGINAL_CALENDAR, patterns).sorted())
     }
 
   @Test
   fun marks() =
-    cases.marks.checkEach({ it.expected }) { EventMark(LocalDate.parse(it.day), it.user).appendedTo(it.notes) }
+    cases.marks.checkEach({ it.expected }) { EventMark(LocalDate.parse(it.day), it.user, it.calendar).appendedTo(it.notes) }
 
   @Test
   fun marksRead() =
     cases.marksRead.checkEach({ it.expected }) { case ->
-      EventMark.inNotes(case.notes)?.let { DeviceCalendarVectors.Mark(it.day.toString(), it.user) }
+      EventMark.inNotes(case.notes)?.let { DeviceCalendarVectors.Mark(it.day.toString(), it.user, it.calendar) }
     }
 
   @Test
@@ -160,11 +169,13 @@ class ShiftEventsTest {
         case.there.map {
           PutEvent(it.id, it.calendar == case.calendar, ShiftEvent(LocalDate.parse(it.day), it.title, it.start, it.end, it.notes))
         }
-      reflection(wanted, case.user, there).let { changes ->
+      reflection(wanted, case.user, ORIGINAL_CALENDAR, there).let { changes ->
         DeviceCalendarVectors.Changes(changes.remove, changes.add.map { it.day.toString() })
       }
     }
 
   @Test
   fun daysOpened() = cases.daysOpened.checkEach({ it.expected }) { (appLink(it.url) as? AppLink.Day)?.day?.toString() }
+
+  @Test fun calendarsOpened() = cases.calendarsOpened.checkEach({ it.expected }) { (appLink(it.url) as? AppLink.Day)?.calendar }
 }

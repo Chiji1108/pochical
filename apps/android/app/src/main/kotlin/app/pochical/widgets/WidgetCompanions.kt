@@ -69,6 +69,14 @@ sealed interface WidgetChoice {
   }
 }
 
+/**
+ * Which of the person's calendars a widget reads (spec/widgets.md, カレンダー), kept in its own Glance
+ * state by id; none, or one deleted, reads the first of their order.
+ */
+object WidgetCalendar {
+  val KEY = stringPreferencesKey("calendar")
+}
+
 /** Who [choice] is now, with their days around [today]; null once the person or they have left that group. */
 @OptIn(ExperimentalCoroutinesApi::class)
 fun Values.companion(choice: WidgetChoice, today: LocalDate): Flow<WidgetCompanion?> =

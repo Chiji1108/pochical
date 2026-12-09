@@ -1,4 +1,5 @@
 import OSLog
+import PochicalKit
 import SQLiteData
 import SwiftUI
 import UIKit
@@ -7,6 +8,8 @@ import UIKit
 /// the outbox for sync (spec/sync-protocol.md, Outbox), and says when that
 /// fails rather than losing it; true when kept. Not tried again by itself:
 /// the device's own write fails the same way until something there changes.
+/// An edit of a calendar gone since its screen opened keeps nothing and
+/// says nothing: the screen goes with the calendar (`BoundCalendar`).
 struct WriteAction {
   let failed: @MainActor () -> Void
 
@@ -41,6 +44,8 @@ struct WriteAction {
     do {
       try keep()
       return true
+    } catch is CalendarGone {
+      return false
     } catch {
       Logger.edits.error("Could not keep an edit: \(error)")
       ReviewPrompt.troubled = true

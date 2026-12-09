@@ -29,6 +29,7 @@ import app.pochical.groups.GroupsActions
 import app.pochical.groups.NoGroups
 import app.pochical.kit.AccountState
 import app.pochical.kit.DeviceSettings
+import app.pochical.kit.ORIGINAL_CALENDAR
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -95,7 +96,7 @@ class WindowSizesTest {
   @Test
   fun aTabletOnItsSideOpensTheShiftListInTheCalendarsPane() {
     window("w1280dp-h800dp")
-    tabWithAPage(RootTab.Calendar, RootPage.ShiftChoice("2026-11-20"))
+    tabWithAPage(RootTab.Calendar, RootPage.ShiftChoice(ORIGINAL_CALENDAR, "2026-11-20"))
     val tabs = compose.onNodeWithText("tabs").assertIsDisplayed().getUnclippedBoundsInRoot()
     val page = compose.onNodeWithText("page").assertIsDisplayed().getUnclippedBoundsInRoot()
     // The list as wide as the calendar's own pane, the tabs taking the rest (spec/calendar.md, On a wide screen).
@@ -107,7 +108,7 @@ class WindowSizesTest {
   @Test
   fun aTabletUprightPushesTheShiftListOverTheCalendar() {
     window("w800dp-h1280dp")
-    tabWithAPage(RootTab.Calendar, RootPage.ShiftChoice("2026-11-20"))
+    tabWithAPage(RootTab.Calendar, RootPage.ShiftChoice(ORIGINAL_CALENDAR, "2026-11-20"))
     compose.onNodeWithText("page").assertIsDisplayed()
     compose.onNodeWithText("tabs").assertDoesNotExist()
   }

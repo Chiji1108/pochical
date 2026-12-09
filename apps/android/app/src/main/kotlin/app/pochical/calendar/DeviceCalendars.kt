@@ -107,15 +107,16 @@ class DeviceCalendars(private val context: Context) {
     calendars.find { it.id == last } ?: if (reflecting) null else calendars.find { it.primary } ?: calendars.firstOrNull()
 
   /**
-   * The events Pochical put in for the days of [span] as [user]'s, in any calendar that takes
-   * changes, each as it is there now: those adding again replaces, and ポチカルで入れた〇月の予定を消す
-   * takes out. Found by the mark on a line of each one's description, so they are found whichever
-   * device put them in. An event's hours are counted from its mark's day's midnight by the clock,
-   * none for one all day on that day.
+   * The events Pochical put in for the days of [span] as [user]'s of their calendar [calendar], in
+   * any calendar of the device that takes changes, each as it is there now: those adding again
+   * replaces, and ポチカルで入れた〇月の予定を消す takes out. Found by the mark on a line of each one's
+   * description, so they are found whichever device put them in. An event's hours are counted from
+   * its mark's day's midnight by the clock, none for one all day on that day.
    */
-  fun marked(span: Period, user: String): List<PutEvent<Long>> = marked(span, user, target = null)
+  fun marked(span: Period, user: String, calendar: String): List<PutEvent<Long>> = marked(span, user, calendar, target = null)
 
-  private fun marked(span: Period, user: String, target: Long?): List<PutEvent<Long>> {
+  /** The events of [marked], of any of the user's calendars when [calendar] is none. */
+  private fun marked(span: Period, user: String, calendar: String?, target: Long?): List<PutEvent<Long>> {
     // From the day before the first to two past the last, at midnight in UTC, which all-day events
     // keep: a night's event ends the day after it, and a timed one's start is the device's clock.
     val from = span.first.minusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
@@ -134,7 +135,7 @@ class DeviceCalendars(private val context: Context) {
         while (rows.moveToNext()) {
           val notes = rows.getString(1)
           val mark = EventMark.inNotes(notes) ?: continue
-          if (mark.user != user || mark.day !in span) continue
+          if (mark.user != user || mark.day !in span || (calendar != null && mark.calendar != calendar)) continue
           // All-day events are kept at midnight in UTC, the others by the device's clock.
           val allDay = rows.getInt(6) == 1
           val zone = if (allDay) ZoneOffset.UTC else ZoneId.systemDefault()
@@ -152,23 +153,33 @@ class DeviceCalendars(private val context: Context) {
   }
 
   /**
-   * Puts [events], those of the days of [span], in [calendar], writing only what differs
-   * ([reflection]): of the events Pochical put in for those days as [user]'s, from any calendar,
-   * one in [calendar] that says the same stays and the others go, so days added again are never
-   * there twice. All in one batch, which the provider writes whole or not at all; the marks are
-   * read and the batch written under [writing], so two writes never both take out the same events
-   * and both put theirs in. Without the calendar or its access ([NoCalendar]) nothing is written.
+   * Puts [events], each of the user's calendars' by its id, of the days of its own span, in the
+   * device's [calendar], writing only what differs ([reflection]): of the events Pochical put in
+   * for those days as [user]'s of each, from any calendar, one in [calendar] that says the same
+   * stays and the others go, so days added again are never there twice, and another calendar's
+   * are left. Every calendar's in one batch, which the provider writes whole or not at all; the
+   * marks are read and the batch written under [writing], so two writes never both take out the
+   * same events and both put theirs in. Without the calendar or its access ([NoCalendar]) nothing
+   * is written.
    */
-  suspend fun put(events: List<ShiftEvent>, span: Period, user: String, calendar: Long) = write {
+  suspend fun put(events: Map<String, CalendarEvents>, user: String, calendar: Long) = write {
     if (!allowed || calendars().none { it.id == calendar }) throw NoCalendar()
+    val operations = ArrayList<ContentProviderOperation>()
+    for ((of, wanted) in events) operations += putting(wanted.events, wanted.span, user, of, calendar)
+    if (operations.isNotEmpty()) resolver.applyBatch(CalendarContract.AUTHORITY, operations)
+    Unit
+  }
+
+  /** What putting in [events] of the user's calendar [of] writes, as [put] does. */
+  private fun putting(events: List<ShiftEvent>, span: Period, user: String, of: String, calendar: Long): List<ContentProviderOperation> {
     val zone = ZoneId.systemDefault()
-    val changes = reflection(events, user, marked(span, user, calendar))
+    val changes = reflection(events, user, of, marked(span, user, of, calendar))
     val operations = ArrayList<ContentProviderOperation>()
     changes.remove.mapTo(operations) { ContentProviderOperation.newDelete(eventUri(it)).build() }
     for (event in changes.add) {
       val start = event.start
       val end = event.end
-      val mark = EventMark(event.day, user)
+      val mark = EventMark(event.day, user, of)
       val insert =
         ContentProviderOperation.newInsert(Events.CONTENT_URI)
           .withValue(Events.CALENDAR_ID, calendar)
@@ -190,13 +201,15 @@ class DeviceCalendars(private val context: Context) {
       }
       operations += insert.build()
     }
-    if (operations.isNotEmpty()) resolver.applyBatch(CalendarContract.AUTHORITY, operations)
-    Unit
+    return operations
   }
 
-  /** Takes out the events Pochical put in for the page as [user]'s, all at once or none, and says how many went. */
-  suspend fun remove(page: Period, user: String): Int = write {
-    val old = marked(page, user)
+  /**
+   * Takes out the events Pochical put in for the page as [user]'s of their calendar [of], or of any
+   * with none, all at once or none, and says how many went.
+   */
+  suspend fun remove(page: Period, user: String, of: String?): Int = write {
+    val old = marked(page, user, of, target = null)
     resolver.applyBatch(CalendarContract.AUTHORITY, old.mapTo(ArrayList()) { ContentProviderOperation.newDelete(eventUri(it.id)).build() })
     old.size
   }
@@ -227,3 +240,9 @@ class DeviceCalendars(private val context: Context) {
     val PERMISSIONS = arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
   }
 }
+
+/**
+ * One of the person's calendars' events of the days of [span], its own pages' (spec/calendar.md,
+ * The shift period): what [DeviceCalendars.put] keeps of it.
+ */
+data class CalendarEvents(val span: Period, val events: List<ShiftEvent>)

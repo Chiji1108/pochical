@@ -43,6 +43,7 @@ import app.pochical.SettingsSection
 import app.pochical.ShiftMark
 import app.pochical.SortToggle
 import app.pochical.calendar.LocalOwnDays
+import app.pochical.calendar.boundCalendar
 import app.pochical.calendar.Pattern
 import app.pochical.design.PATTERNS_PER_PAGE
 import app.pochical.design.SyncLimits
@@ -60,9 +61,9 @@ import sh.calvin.reorderable.ReorderableItem
  * is picked up, passes another and is let go (spec/haptics.md).
  */
 @Composable
-fun PatternsPage(navigation: PageNavigation) {
+fun PatternsPage(calendarId: String, navigation: PageNavigation) {
   val days = LocalOwnDays.current
-  val calendar by days.calendar.collectAsStateWithLifecycle()
+  val calendar = boundCalendar(calendarId) ?: return
   val inUse = calendar.patterns.filterNot { it.archived }
   val archived = calendar.patterns.filter { it.archived }
   // Archived ones count too: they stay in the order (spec/vectors/fits.json, patternOrder).
@@ -71,7 +72,7 @@ fun PatternsPage(navigation: PageNavigation) {
   val ordersAreFull = calendar.orders.size >= SyncLimits.orders
   var sorting by rememberSaveable { mutableStateOf(false) }
   val list = rememberLazyListState()
-  val order = rememberDragOrder(inUse, { it.id }, list) { ids -> days.orderPatterns(ids + archived.map { it.id }) }
+  val order = rememberDragOrder(inUse, { it.id }, list) { ids -> days.orderPatterns(calendarId, ids + archived.map { it.id }) }
   val rows = order.rows
   LaunchedEffect(inUse.size) { if (inUse.size < 2) sorting = false }
   SettingsPage(
@@ -94,7 +95,7 @@ fun PatternsPage(navigation: PageNavigation) {
               pattern,
               // ポチポチ入力 shows them a page at a time: where each page starts, over its first pattern.
               keyPage = if (index > 0 && index % PATTERNS_PER_PAGE == 0) index / PATTERNS_PER_PAGE + 1 else null,
-              onClick = if (sorting) null else ({ navigation.open(RootPage.PatternEditor(pattern.id)) }),
+              onClick = if (sorting) null else ({ navigation.open(RootPage.PatternEditor(calendarId, pattern.id)) }),
               handle = if (sorting) ({ order.Handle(this, stringResource(R.string.patterns_move, pattern.name)) }) else null,
             )
           }
@@ -108,7 +109,7 @@ fun PatternsPage(navigation: PageNavigation) {
             SettingsRow(
               stringResource(R.string.patterns_add),
               R.drawable.ic_add,
-              onClick = { navigation.open(RootPage.AddPattern) },
+              onClick = { navigation.open(RootPage.AddPattern(calendarId)) },
               end = RowEnd.None,
               // Off, saying why, once the list takes no more.
               supporting = if (full) stringResource(R.string.patterns_full, SyncLimits.patterns) else null,
@@ -120,7 +121,7 @@ fun PatternsPage(navigation: PageNavigation) {
           item {
             SettingsSection(stringResource(R.string.patterns_archived), footnote = stringResource(R.string.patterns_archived_note)) {
               for (pattern in archived) {
-                row { PatternRow(pattern, keyPage = null, onClick = { navigation.open(RootPage.PatternEditor(pattern.id)) }, handle = null) }
+                row { PatternRow(pattern, keyPage = null, onClick = { navigation.open(RootPage.PatternEditor(calendarId, pattern.id)) }, handle = null) }
               }
             }
           }
@@ -132,7 +133,7 @@ fun PatternsPage(navigation: PageNavigation) {
               SettingsRow(
                 stringResource(R.string.job_change),
                 R.drawable.ic_badge,
-                onClick = { navigation.open(RootPage.JobChange) },
+                onClick = { navigation.open(RootPage.JobChange(calendarId)) },
                 supporting =
                   if (ordersAreFull) stringResource(R.string.repeat_orders_full, SyncLimits.orders) else stringResource(R.string.job_change_note),
                 enabled = !ordersAreFull,
@@ -168,7 +169,7 @@ fun PatternsRow(open: (RootPage) -> Unit) {
   SettingsRow(
     stringResource(R.string.patterns),
     R.drawable.ic_work,
-    onClick = { open(RootPage.Patterns) },
+    onClick = { open(RootPage.Patterns(calendar.id)) },
     valueContent = {
       // The count after the marks, whole however many there are; the marks take what room is left.
       Row(Modifier.widthIn(max = 168.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {

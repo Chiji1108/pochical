@@ -145,8 +145,8 @@ class Drawn(val entry: WidgetEntry, val settings: DeviceSettings, val faces: Wid
   /** Shift names under the marks, as the person's calendar shows them. */
   val named = look.options.names
 
-  /** Where a day opens: the group's table set to someone or a group, else the calendar. */
-  fun link(day: LocalDate): String = entry.with?.let { groupLink(it.groupId, day) } ?: dayLink(day)
+  /** Where a day opens: the group's table set to someone or a group, else the calendar the widget reads. */
+  fun link(day: LocalDate): String = entry.with?.let { groupLink(it.groupId, day) } ?: dayLink(day, entry.calendar)
 }
 
 
@@ -216,16 +216,19 @@ abstract class PochicalWidget(
     val country = holidayCountry()
     // What is there now, so the first drawing is whole; then again as it changes, while the
     // session runs.
-    val calendar = sources.calendar.first()
+    val state = getAppWidgetState(context, stateDefinition, id)
+    val calendar = sources.calendar(state[WidgetCalendar.KEY]).first()
     val settings = sources.settings.first()
-    val firstChoice = choiceIn(getAppWidgetState(context, stateDefinition, id))
+    val firstChoice = choiceIn(state)
     val firstRead = Companion(firstChoice, firstChoice?.let { sources.values.companion(it, LocalDate.now()).first() })
     provideContent {
-      val shownCalendar by sources.calendar.collectAsState(calendar)
+      // The calendar picked for it (spec/widgets.md, カレンダー), read again as it is picked anew.
+      val picked = currentState<Preferences>()[WidgetCalendar.KEY]
+      val shownCalendar by remember(picked) { sources.calendar(picked) }.collectAsState(calendar)
       // The next turn, asked for again as the calendar changes while the session runs.
-      LaunchedEffect(shownCalendar) { WidgetDayReceiver.schedule(context, shownCalendar) }
+      LaunchedEffect(shownCalendar) { WidgetDayReceiver.schedule(context, sources.everyCalendar.first()) }
       val shownSettings by sources.settings.collectAsState(settings)
-      val at by remember(shownCalendar) { moments { turn(shownCalendar, it) } }.collectAsState(ZonedDateTime.now())
+      val at by remember(shownCalendar) { moments { turn(shownCalendar.days, it) } }.collectAsState(ZonedDateTime.now())
       val today = at.toLocalDate()
       val choice = choiceIn(currentState())
       val read by
@@ -252,8 +255,8 @@ abstract class PochicalWidget(
   }
 
   /** The entry at the moment it is drawn, whatever brought it, with [companion] whom the widget is set to. */
-  internal fun entryNow(calendar: OwnCalendar, settings: DeviceSettings, country: String, companion: WidgetCompanion?): WidgetEntry =
-    calendar.widgetEntry(ZonedDateTime.now(), settings.week, { it.holidayName(country) != null }, companion)
+  internal fun entryNow(calendar: PickedCalendar, settings: DeviceSettings, country: String, companion: WidgetCompanion?): WidgetEntry =
+    calendar.days.widgetEntry(calendar.id, ZonedDateTime.now(), settings.week, { it.holidayName(country) != null }, companion)
 
   /** The picker's generated preview (Android 15 on): the sample week, in the person's settings. */
   override val previewSizeMode = SizeMode.Responsive(previews)
@@ -407,7 +410,7 @@ fun Words(text: String, color: ColorProvider, size: TextUnit, bold: Boolean = fa
 /** Before anything is entered: where the days will come from, in the middle of the widget's room. */
 @Composable
 fun FirstRun(drawn: Drawn) {
-  Box(GlanceModifier.fillMaxSize().opening(dayLink(drawn.entry.date)), contentAlignment = Alignment.Center) {
+  Box(GlanceModifier.fillMaxSize().opening(dayLink(drawn.entry.date, drawn.entry.calendar)), contentAlignment = Alignment.Center) {
     Words(drawn.words.firstRun, drawn.colors.secondary, 13.sp, center = true, maxLines = 2)
   }
 }

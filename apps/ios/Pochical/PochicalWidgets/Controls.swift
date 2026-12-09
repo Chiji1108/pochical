@@ -64,7 +64,7 @@ struct NextOffValue {
     func currentValue() async throws -> NextOffValue {
       let settings = DeviceSettings.kept()
       return NextOffValue(
-        currentWidgetEntry(choice: nil, settings), english: settings.heading.english)
+        currentWidgetEntry(settings), english: settings.heading.english)
     }
   }
 }

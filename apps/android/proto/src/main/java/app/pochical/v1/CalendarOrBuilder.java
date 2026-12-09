@@ -85,4 +85,67 @@ public interface CalendarOrBuilder extends
    */
   com.google.protobuf.ByteString
       getPlanSetBytes();
+
+  /**
+   * <pre>
+   * Its shifts are reminded of (spec/calendar.md, Reminders), and kept in
+   * the device's calendar while 自動で反映 is on (Reflecting
+   * automatically). Unset: on, but for a calendar of blanks NONE, off
+   * (spec/vectors/calendars.json, switches).
+   * </pre>
+   *
+   * <code>optional bool remind = 5 [json_name = "remind"];</code>
+   * @return Whether the remind field is set.
+   */
+  boolean hasRemind();
+  /**
+   * <pre>
+   * Its shifts are reminded of (spec/calendar.md, Reminders), and kept in
+   * the device's calendar while 自動で反映 is on (Reflecting
+   * automatically). Unset: on, but for a calendar of blanks NONE, off
+   * (spec/vectors/calendars.json, switches).
+   * </pre>
+   *
+   * <code>optional bool remind = 5 [json_name = "remind"];</code>
+   * @return The remind.
+   */
+  boolean getRemind();
+
+  /**
+   * <code>optional bool add_to_device_calendar = 6 [json_name = "addToDeviceCalendar"];</code>
+   * @return Whether the addToDeviceCalendar field is set.
+   */
+  boolean hasAddToDeviceCalendar();
+  /**
+   * <code>optional bool add_to_device_calendar = 6 [json_name = "addToDeviceCalendar"];</code>
+   * @return The addToDeviceCalendar.
+   */
+  boolean getAddToDeviceCalendar();
+
+  /**
+   * <pre>
+   * シフトの期間 (spec/calendar.md, The shift period), a calendar of
+   * shifts' alone: the day of the month its pages start on, 1 for the
+   * month itself (1日〜末日), or 2 to 28. Unset: the account's period.v2
+   * (PeriodPreferenceV2), which every calendar had before calendars had
+   * their own (spec/vectors/calendars.json, period).
+   * </pre>
+   *
+   * <code>optional int32 period_start_day = 7 [json_name = "periodStartDay"];</code>
+   * @return Whether the periodStartDay field is set.
+   */
+  boolean hasPeriodStartDay();
+  /**
+   * <pre>
+   * シフトの期間 (spec/calendar.md, The shift period), a calendar of
+   * shifts' alone: the day of the month its pages start on, 1 for the
+   * month itself (1日〜末日), or 2 to 28. Unset: the account's period.v2
+   * (PeriodPreferenceV2), which every calendar had before calendars had
+   * their own (spec/vectors/calendars.json, period).
+   * </pre>
+   *
+   * <code>optional int32 period_start_day = 7 [json_name = "periodStartDay"];</code>
+   * @return The periodStartDay.
+   */
+  int getPeriodStartDay();
 }

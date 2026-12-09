@@ -155,12 +155,13 @@ final class StoreScreenshotTests: XCTestCase {
     try measure("04-chat", ["poll": lines[0].frame.union(lines[1].frame)])
   }
 
-  /// A month that runs from the 15th: シフトの期間 set in 設定's カレンダー,
-  /// the page holding today photographed, and the month put back.
+  /// A month that runs from the 15th: シフトの期間 set in the calendar's
+  /// カレンダーの設定, the page holding today photographed, and the month put
+  /// back.
   @MainActor
   func test04Period() throws {
     launch()
-    pick(period: "15日〜翌月14日")
+    try pick(period: "15日〜翌月14日")
     // The page's heading and its first week.
     let now = Calendar.current.dateComponents([.year, .month, .day], from: .now)
     let first = DateComponents(year: now.year, month: now.month! - (now.day! < 15 ? 1 : 0), day: 15)
@@ -170,7 +171,7 @@ final class StoreScreenshotTests: XCTestCase {
     try snap(
       "tile-period", from: heading.frame.minY,
       until: rowTop(first, after: 7), across: week(first))
-    pick(period: "1日〜末日")
+    try pick(period: "1日〜末日")
   }
 
   @MainActor
@@ -621,15 +622,24 @@ final class StoreScreenshotTests: XCTestCase {
       self.day(month, day, holding: shift).waitForExistence(timeout: 5), "\(day)日 is \(shift)")
   }
 
-  /// Picks `period` as 設定's カレンダー's シフトの期間, and comes back to the
-  /// calendar in it.
-  @MainActor private func pick(period: String) {
-    app.tab("設定").tap()
-    open(page: "カレンダー")
-    // The list's last row, below the page as it opens.
+  /// Picks `period` as the calendar's シフトの期間 in its カレンダーの設定, and
+  /// comes back to the calendar in it.
+  @MainActor private func pick(period: String) throws {
+    app.tab("カレンダー").tap()
+    // The heading's calendar button, beside the save menu on its line, not
+    // the tab of the name.
+    let save = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'のシフトを保存'")).firstMatch
+    XCTAssertTrue(save.waitForExistence(timeout: 5), "the calendar's heading shows")
+    let calendarButton = app.buttons
+      .matching(NSPredicate(format: "label BEGINSWITH 'カレンダー'")).allElementsBoundByIndex
+      .first { abs($0.frame.midY - save.frame.midY) < 4 && $0.frame.minX >= save.frame.maxX - 4 }
+    try XCTUnwrap(calendarButton, "the calendar button is beside the save menu").tap()
+    app.buttons["カレンダーの設定"].tap()
+    let settingsBar = app.navigationBars["カレンダーの設定"]
+    XCTAssertTrue(settingsBar.waitForExistence(timeout: 5), "カレンダーの設定 opens")
     let row = app.descendants(matching: .any)
       .matching(NSPredicate(format: "label CONTAINS '1ページの期間'")).firstMatch
-    for _ in 0..<4 where !(row.exists && row.isHittable) { swipeUp(on: app.navigationBars["カレンダー"]) }
+    for _ in 0..<4 where !(row.exists && row.isHittable) { swipeUp(on: settingsBar) }
     row.tap()
     // The menu opens on the period in use, the others over it or under it as the screen has
     // room: the month is its first.
@@ -654,8 +664,7 @@ final class StoreScreenshotTests: XCTestCase {
     for _ in 0..<16 where !(choice.exists && choice.isHittable) { scroll(1) }
     for _ in 0..<16 where !(choice.exists && choice.isHittable) { scroll(-1) }
     choice.tap()
-    back(from: "カレンダー")
-    app.tab("カレンダー").tap()
+    button("閉じる", of: settingsBar).tap()
     XCTAssertTrue(app.buttons["ポチポチ入力"].waitForExistence(timeout: 5), "the calendar shows")
   }
 

@@ -13,6 +13,7 @@ import type { Change } from "./gen/pochical/v1/sync_pb";
 import { chatHead, chatLineChanges, GROUP_THREAD } from "./group-chat";
 import {
   chatLines,
+  memberCalendars,
   memberDays,
   memberPatterns,
   memberRepeatOrders,
@@ -158,13 +159,47 @@ const shownPattern = (
   return id === undefined || data === undefined ? undefined : { data, id };
 };
 
+/** What is kept of the member, let go. */
+const letGo = (db: DrizzleSqliteDODatabase, userId: string): void => {
+  db.delete(shiftChangeBefore)
+    .where(eq(shiftChangeBefore.userId, userId))
+    .run();
+  db.delete(shiftChangeBeforePatterns)
+    .where(eq(shiftChangeBeforePatterns.userId, userId))
+    .run();
+  db.delete(shiftChangeBeforeOrders)
+    .where(eq(shiftChangeBeforeOrders.userId, userId))
+    .run();
+};
+
+/** Whether the member deleted their own calendar, as the group holds it. */
+const ownCalendarGone = (
+  db: DrizzleSqliteDODatabase,
+  userId: string
+): boolean => {
+  const row = db
+    .select({ data: memberCalendars.data })
+    .from(memberCalendars)
+    .where(
+      and(
+        eq(memberCalendars.userId, userId),
+        eq(memberCalendars.calendarId, OWN_CALENDAR)
+      )
+    )
+    .get();
+  return row !== undefined && row.data === null;
+};
+
 /**
  * Keeps what a member's pushed change is about to change as it was when
  * they began entering, unless kept already since their last line: a
  * day's pattern as the day shows it, by their orders and patterns as they
  * were then, a pattern, or their orders. Notes the push's time on it, the
  * latest of theirs being when the alarm in place of a finish counts from.
- * Only the own calendar's are kept, as only it says shifts changed.
+ * Only the own calendar's are kept, as only it says shifts changed. A
+ * calendar deleted is no change of shifts: its deletion lets go of what
+ * was kept, and the clears that follow it keep nothing, so no line says
+ * its days went (spec/chat.md, Shifts changed).
  */
 export const keepBefore = (
   db: DrizzleSqliteDODatabase,
@@ -172,7 +207,13 @@ export const keepBefore = (
   kind: Change["kind"],
   now: Date
 ): void => {
-  if (calendarOf(kind) !== OWN_CALENDAR) {
+  if (kind.case === "calendar") {
+    if (kind.value.id === OWN_CALENDAR && kind.value.calendar === undefined) {
+      letGo(db, userId);
+    }
+    return;
+  }
+  if (calendarOf(kind) !== OWN_CALENDAR || ownCalendarGone(db, userId)) {
     return;
   }
   if (kind.case === "day" && kind.value.field === DayField.PATTERN) {
@@ -217,19 +258,6 @@ export const keepBefore = (
       })
       .run();
   }
-};
-
-/** What is kept of the member, let go. */
-const letGo = (db: DrizzleSqliteDODatabase, userId: string): void => {
-  db.delete(shiftChangeBefore)
-    .where(eq(shiftChangeBefore.userId, userId))
-    .run();
-  db.delete(shiftChangeBeforePatterns)
-    .where(eq(shiftChangeBeforePatterns.userId, userId))
-    .run();
-  db.delete(shiftChangeBeforeOrders)
-    .where(eq(shiftChangeBeforeOrders.userId, userId))
-    .run();
 };
 
 /**

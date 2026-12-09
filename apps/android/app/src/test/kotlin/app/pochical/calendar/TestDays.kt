@@ -3,7 +3,7 @@ package app.pochical.calendar
 import app.pochical.kit.AppDatabase
 import app.pochical.kit.OwnEdits
 import app.pochical.kit.firstCharacter
-import app.pochical.kit.ownCalendar
+import app.pochical.kit.calendars
 import app.pochical.v1.Pattern
 import app.pochical.v1.PatternKt
 import app.pochical.v1.pattern
@@ -15,6 +15,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -34,7 +35,9 @@ class TestDays : Closeable {
   val database = AppDatabase.open(RuntimeEnvironment.getApplication(), inMemory = true)
   val edits = OwnEdits(database)
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-  val days: OwnDays = SyncedDays(database, edits, database.ownCalendar(), scope)
+  /** The calendar picked to show, kept on the device; none shows the first of the order. */
+  val picked = MutableStateFlow<String?>(null)
+  val days: OwnDays = SyncedDays(database, edits, database.calendars(), picked, { picked.value = it }, scope)
 
   init {
     // Read from the start, as the app's screens read it, so there is a calendar to wait on.

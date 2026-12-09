@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import app.pochical.LocalDeviceSettings
 import app.pochical.LocalThemeColors
 import app.pochical.design.PochicalTextStyles
+import app.pochical.kit.ShiftPeriod
 import app.pochical.kit.byPeriod
 import app.pochical.kit.page
 import java.time.YearMonth
@@ -39,15 +40,14 @@ import kotlin.math.sign
  * down from above, and the year rolls only when it changes. With reduced
  * motion they just change. `pages` is where the pages are, 3.4 being four
  * tenths of the way from the fourth to the fifth, each page named by the
- * month it starts in. With a シフトの期間 a page is named by its days rather
- * than its month (spec/calendar.md, The shift period): its first large,
+ * month it starts in. With a シフトの期間, the calendar's [period], a page is
+ * named by its days rather than its month (spec/calendar.md, The shift period): its first large,
  * 10/15, its last after it as small as 月, 〜11/14, under the year of its
  * first day and of its last when that is another.
  */
 @Composable
-fun MonthName(pages: Float, monthAt: (Int) -> YearMonth, reduceMotion: Boolean, modifier: Modifier = Modifier) {
+fun MonthName(pages: Float, monthAt: (Int) -> YearMonth, period: ShiftPeriod, reduceMotion: Boolean, modifier: Modifier = Modifier) {
   val colors = LocalThemeColors.current
-  val period = LocalDeviceSettings.current.device.period
   val english = LocalDeviceSettings.current.device.heading.english
   val page = pages.roundToInt()
   // From the nearest page, so a month comes in whole as its page lands.

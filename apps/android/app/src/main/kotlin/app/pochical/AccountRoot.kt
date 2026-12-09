@@ -110,8 +110,8 @@ internal fun ErasingScreen(erasing: AccountState.Erasing, retry: () -> Unit) = P
 @Composable
 private fun FirstRunOrTabs() {
   val firstRun = LocalFirstRun.current
-  val calendar by LocalOwnDays.current.calendar.collectAsStateWithLifecycle()
-  val holds = calendar.patterns.isNotEmpty()
+  // Of any calendar: one of plans, or one of shifts not shown, ends it too.
+  val holds = LocalOwnDays.current.holdsPatterns.collectAsStateWithLifecycle().value == true
   LaunchedEffect(holds, firstRun.done) { if (holds && !firstRun.done) firstRun.kit.finish() }
   if (firstRun.done || holds) RootScreen(rememberRootNavigator()) else Onboarding()
 }

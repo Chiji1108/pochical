@@ -159,7 +159,7 @@ class DatabaseTest {
     }
     assertEquals(listOf("家族"), database.values().groups().first().map { it.name })
     assertEquals(
-      listOf(MemberDayRow("g", "u", "2026-10-01", pattern = "night")),
+      listOf(MemberDayRow("g", "u", "2026-10-01", pattern = "night", calendarId = ORIGINAL_CALENDAR)),
       database.values().memberDays("g", "2026-10-01", "2026-10-31").first(),
     )
 

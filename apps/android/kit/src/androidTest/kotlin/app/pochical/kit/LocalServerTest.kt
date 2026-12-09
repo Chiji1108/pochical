@@ -44,7 +44,7 @@ class LocalServerTest {
     val edits = OwnEdits(database)
     val account = SyncAccount(database, sessions, server, lazyOf(http), scope, linePhotos = linePhotos(context, http, server, name))
 
-    suspend fun note(date: String) = database.values().days(date, date).first().singleOrNull()?.note
+    suspend fun note(date: String) = database.values().days(ORIGINAL_CALENDAR, date, date).first().singleOrNull()?.note
   }
 
   init {
@@ -72,7 +72,7 @@ class LocalServerTest {
     val session = phone.sessions.read()!!
     Log.i(TAG, "Phone signed in as ${session.userId}, socket current")
 
-    phone.edits.setDay(date, DayField.DAY_FIELD_NOTE, "電話から")
+    phone.edits.setDay(ORIGINAL_CALENDAR, date, DayField.DAY_FIELD_NOTE, "電話から")
     withTimeout(20_000) { phone.database.sync().lastWaiting().first { it == null } }
     val cursor = phone.database.write { state().cursor }
     Log.i(TAG, "Phone's edit acknowledged; shown as the server's at cursor $cursor")
@@ -84,7 +84,7 @@ class LocalServerTest {
     withTimeout(20_000) { while (tablet.note(date) != "電話から") delay(50) }
     Log.i(TAG, "Tablet caught up with the phone's edit")
 
-    tablet.edits.setDay(date, DayField.DAY_FIELD_NOTE, "タブレットから")
+    tablet.edits.setDay(ORIGINAL_CALENDAR, date, DayField.DAY_FIELD_NOTE, "タブレットから")
     withTimeout(20_000) { while (phone.note(date) != "タブレットから") delay(50) }
     Log.i(TAG, "Phone took the tablet's edit while open")
   }
@@ -96,20 +96,20 @@ class LocalServerTest {
     val phone = Device("entering")
     phone.account.foreground()
     withTimeout(20_000) { phone.account.userSocket.first { it == SocketState.Current } }
-    phone.edits.savePattern("night", pattern {
+    phone.edits.savePattern(ORIGINAL_CALENDAR, "night", pattern {
       name = "夜勤"
       emoji = "🌙"
       symbol = "夜"
       icon = "moon"
       nextDay = "after"
     })
-    phone.edits.savePattern("after", pattern {
+    phone.edits.savePattern(ORIGINAL_CALENDAR, "after", pattern {
       name = "明け"
       emoji = "🌅"
       symbol = "明"
       icon = "sunHorizon"
     })
-    phone.edits.enter("night", night)
+    phone.edits.enter(ORIGINAL_CALENDAR, "night", night)
     withTimeout(20_000) { phone.database.sync().lastWaiting().first { it == null } }
     Log.i(TAG, "Phone entered 夜勤 on $night, its 明け with it, acknowledged")
 
@@ -118,7 +118,7 @@ class LocalServerTest {
     tablet.account.foreground()
     val shown =
       withTimeout(20_000) {
-        tablet.database.ownCalendar().first { it.shown(night, after).size == 2 }.shown(night, after)
+        tablet.database.ownCalendar(ORIGINAL_CALENDAR).first { it.shown(night, after).size == 2 }.shown(night, after)
       }
     assertEquals(mapOf(night to ShownDay("night"), after to ShownDay("after")), shown)
     Log.i(TAG, "Tablet shows 夜勤 and 明け")
@@ -130,7 +130,7 @@ class LocalServerTest {
     phone.account.foreground()
     withTimeout(20_000) { phone.account.userSocket.first { it == SocketState.Current } }
     for (ready in readyCopies(listOf("day", "night", "after", "off"))) {
-      phone.edits.savePattern(ready.id, pattern {
+      phone.edits.savePattern(ORIGINAL_CALENDAR, ready.id, pattern {
         name = ready.name
         emoji = ready.emoji
         symbol = ready.symbol
@@ -139,8 +139,8 @@ class LocalServerTest {
         ready.nextDay?.let { nextDay = it }
       })
     }
-    phone.edits.orderPatterns(listOf("off", "day", "night", "after"))
-    phone.edits.savePattern("after", pattern {
+    phone.edits.orderPatterns(ORIGINAL_CALENDAR, listOf("off", "day", "night", "after"))
+    phone.edits.savePattern(ORIGINAL_CALENDAR, "after", pattern {
       name = "明け"
       emoji = "🌅"
       symbol = "明"
@@ -153,7 +153,7 @@ class LocalServerTest {
     val tablet = Device("patterns-tablet")
     tablet.sessions.write(phone.sessions.read()!!)
     tablet.account.foreground()
-    val patterns = withTimeout(20_000) { tablet.database.values().patterns().first { it.size == 4 } }
+    val patterns = withTimeout(20_000) { tablet.database.values().patterns(ORIGINAL_CALENDAR).first { it.size == 4 } }
     assertEquals(listOf("off" to false, "day" to false, "night" to false, "after" to true), patterns.map { it.id to it.archived })
     Log.i(TAG, "Tablet lists them in the phone's order, 明け archived")
   }
@@ -165,15 +165,15 @@ class LocalServerTest {
     withTimeout(20_000) { phone.account.userSocket.first { it == SocketState.Current } }
     val ids = listOf("duty", "offDuty", "off")
     val start = LocalDate.parse("2026-11-01")
-    phone.edits.changeJob(readyCopies(ids), ids, start, start, "JP")
-    phone.edits.setHolidaysOff(true, start = start)
+    phone.edits.changeJob(ORIGINAL_CALENDAR, readyCopies(ids), ids, start, start, "JP")
+    phone.edits.setHolidaysOff(ORIGINAL_CALENDAR, true, start = start)
     withTimeout(20_000) { phone.database.sync().lastWaiting().first { it == null } }
     Log.i(TAG, "Phone changed jobs to 当番・非番・休み from $start, holidays off, acknowledged")
 
     val tablet = Device("orders-tablet")
     tablet.sessions.write(phone.sessions.read()!!)
     tablet.account.foreground()
-    val calendar = withTimeout(20_000) { tablet.database.ownCalendar().first { it.orders.isNotEmpty() && it.patterns.size == 3 } }
+    val calendar = withTimeout(20_000) { tablet.database.ownCalendar(ORIGINAL_CALENDAR).first { it.orders.isNotEmpty() && it.patterns.size == 3 } }
     val shown = calendar.shown(start, start.plusDays(3))
     assertEquals(listOf("duty", "offDuty", "off", "duty"), (0L..3L).map { shown.getValue(start.plusDays(it)).shift })
     assertEquals(listOf(true to "off"), calendar.orders.map { it.holidaysOff to it.holidayShift })
@@ -228,7 +228,7 @@ class LocalServerTest {
     phone.account.foreground()
     withTimeout(20_000) { phone.account.userSocket.first { it == SocketState.Current } }
     val session = phone.sessions.read()!!
-    phone.edits.setDay(date, DayField.DAY_FIELD_PATTERN, "night")
+    phone.edits.setDay(ORIGINAL_CALENDAR, date, DayField.DAY_FIELD_PATTERN, "night")
 
     // GroupService's calls come with the screens that make groups (POC-209); Connect takes JSON too.
     val created =

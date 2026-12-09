@@ -1,5 +1,6 @@
 package app.pochical.reminders
 
+import app.pochical.kit.ORIGINAL_CALENDAR
 import android.Manifest
 import android.app.AlarmManager
 import android.app.Application
@@ -47,7 +48,7 @@ class ReminderAlarmsTest {
   private fun TestScope.alarms() =
     ReminderAlarms(
       application,
-      flowOf(calendar),
+      flowOf(mapOf(ORIGINAL_CALENDAR to calendar)),
       flowOf(listOf(Reminder("evening", kind = Reminder.Kind.DayBefore("21:00")))),
       MutableStateFlow(true),
       this,
@@ -90,7 +91,7 @@ class ReminderAlarmsTest {
   @Test
   fun aReminderChangedBeforeItsAlarmMovesTheAlarm() = runTest {
     val reminders = MutableStateFlow(listOf(Reminder("evening", kind = Reminder.Kind.DayBefore("21:00"))))
-    val alarms = ReminderAlarms(application, flowOf(calendar), reminders, MutableStateFlow(true), backgroundScope, clock = { now })
+    val alarms = ReminderAlarms(application, flowOf(mapOf(ORIGINAL_CALENDAR to calendar)), reminders, MutableStateFlow(true), backgroundScope, clock = { now })
     alarms.start()
     runCurrent()
     assertEquals(at(2026, 11, 1, 21, 0), nextAlarm)

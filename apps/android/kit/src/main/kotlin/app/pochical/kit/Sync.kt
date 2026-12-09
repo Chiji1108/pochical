@@ -36,9 +36,11 @@ import app.pochical.v1.RepeatOrdersEdits
  * of protocol 3 (#1314): this app, of protocol 2, is sent none, so the app that reads them raises it
  * again. 11: calendars kept (protocol 3): the user's `CalendarValue`, `CalendarOrder` and
  * `CalendarShares`, each value's `calendar_id`, a member's `MemberCalendar` and `shown_calendars`.
+ * 12: a calendar's `remind` and `add_to_device_calendar`, kept in the calendar as it comes. 13: a
+ * calendar's `period_start_day`, its own シフトの期間.
  * `mise run sync:check` fails when `Change`'s messages in proto/ change while this stays.
  */
-const val SYNC_SCHEMA = 11
+const val SYNC_SCHEMA = 13
 
 // What the user's socket brings into the device's database (spec/sync-protocol.md, Sockets; Change
 // log and cursor), each in one transaction with the cursor it moves.
@@ -146,7 +148,7 @@ internal suspend fun SyncDao.restamp(now: Long) {
   }
   upsert(state.withLast(last))
   // A waiting new job's order with its new clock may take back more.
-  showDays(edits.mapNotNull { it.clearFrom })
+  showDays(edits)
 }
 
 /**
@@ -181,7 +183,8 @@ private val Change.frameKind: ClientFrame.KindCase?
       KindCase.COWORKER_ORDER -> ClientFrame.KindCase.COWORKER_EDITS
       KindCase.PREFERENCE -> ClientFrame.KindCase.PREFERENCE_EDITS
       KindCase.ENTRY_FINISHED -> ClientFrame.KindCase.ENTRY_FINISHED
-      KindCase.CALENDAR -> ClientFrame.KindCase.CALENDAR_EDITS
+      KindCase.CALENDAR,
+      KindCase.CALENDAR_ORDER -> ClientFrame.KindCase.CALENDAR_EDITS
       else -> null
     }
 
@@ -227,7 +230,9 @@ private fun frameOf(kind: ClientFrame.KindCase, changes: List<Pair<OutboxEdit, C
     ClientFrame.KindCase.CALENDAR_EDITS ->
       frame.setCalendarEdits(
         CalendarEdits.newBuilder().addAllEdits(changes.map { (edit, change) ->
-          CalendarEdit.newBuilder().setOpId(edit.opId).setCalendar(change.calendar).build()
+          CalendarEdit.newBuilder().setOpId(edit.opId).apply {
+            if (change.kindCase == KindCase.CALENDAR) setCalendar(change.calendar) else setOrder(change.calendarOrder)
+          }.build()
         })
       )
     ClientFrame.KindCase.ENTRY_FINISHED -> {

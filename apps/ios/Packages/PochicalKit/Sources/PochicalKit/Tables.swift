@@ -19,7 +19,7 @@ public struct DayRow: Hashable, Sendable {
   /// Coworker ids separated by spaces, in the order they were added.
   public var people: String?
   /// The calendar the day is of (spec/sync-protocol.md, Calendars).
-  public var calendarID = ""
+  public var calendarID: String
 }
 
 @Table("patterns")
@@ -36,7 +36,7 @@ public struct PatternRow: Hashable, Sendable {
   public var nextDay: String?
   public var archived = false
   /// The calendar the pattern is of: each calendar has patterns of its own.
-  public var calendarID = ""
+  public var calendarID: String
 }
 
 /// The order a calendar's patterns are shown in, one row a place.
@@ -44,7 +44,7 @@ public struct PatternRow: Hashable, Sendable {
 public struct PatternOrderRow: Hashable, Sendable {
   public var position: Int
   public var patternID: String
-  public var calendarID = ""
+  public var calendarID: String
 }
 
 /// A calendar's repeating orders, one row an order, in their timeline's
@@ -59,7 +59,7 @@ public struct RepeatOrderRow: Hashable, Sendable {
   public var holidaysOff: Bool
   public var holidayShift: String?
   public var holidayCountry: String
-  public var calendarID = ""
+  public var calendarID: String
 }
 
 @Table("coworkers")

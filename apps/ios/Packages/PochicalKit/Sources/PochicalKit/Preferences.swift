@@ -313,14 +313,19 @@ extension DeviceSettings.Heading {
 extension CalendarAdd {
   init(_ message: Pochical_V1_CalendarAddPreferenceV2) {
     self.init()
-    chosen = message.chosen
+    calendars = message.calendars.mapValues(\.chosen)
+    // The picks 1.7.0's test builds kept before calendars, never written
+    // again: the "" calendar's while it has none of its own.
+    if calendars[""] == nil, !message.chosen.isEmpty {
+      calendars[""] = message.chosen
+    }
     chosenNotes = message.hasNotes ? message.notes : nil
     chosenPeople = message.hasPeople ? message.people : nil
   }
 
   var message: Pochical_V1_CalendarAddPreferenceV2 {
     .with {
-      $0.chosen = chosen
+      $0.calendars = calendars.mapValues { chosen in .with { $0.chosen = chosen } }
       if let chosenNotes { $0.notes = chosenNotes }
       if let chosenPeople { $0.people = chosenPeople }
     }
@@ -451,7 +456,10 @@ extension CalendarAdd {
   /// Its picks held only what differed from the first pick: each chosen.
   init(v1 message: Pochical_V1_CalendarAddPreference) {
     self.init()
-    chosen = message.chosen
+    // From before calendars: those of the "" calendar.
+    if !message.chosen.isEmpty {
+      calendars[""] = message.chosen
+    }
     chosenNotes = message.notes
     chosenPeople = message.people
     unchooseV1Defaults()

@@ -218,7 +218,98 @@ export const readyPatterns = {
   },
 } satisfies Record<string, ReadyPattern>;
 
+// The plans the ready-made sets of plans hold (planSets): all day, never
+// a day off.
+const readyPlans = {
+  live: {
+    color: 6,
+    emoji: "🎤",
+    icon: "microphone",
+    name: "ライブ",
+    symbol: "ラ",
+  },
+  stream: {
+    color: 3,
+    emoji: "📺",
+    icon: "videoCamera",
+    name: "配信",
+    symbol: "配",
+  },
+  event: {
+    color: 5,
+    emoji: "🎫",
+    icon: "ticket",
+    name: "イベント",
+    symbol: "イ",
+  },
+  release: {
+    color: 2,
+    emoji: "💿",
+    icon: "music",
+    name: "発売日",
+    symbol: "発",
+  },
+  lottery: { color: 4, emoji: "🍀", icon: "star", name: "抽選", symbol: "抽" },
+  expedition: {
+    color: 8,
+    emoji: "✈️",
+    icon: "plane",
+    name: "遠征",
+    symbol: "遠",
+  },
+  birthday: {
+    color: 9,
+    emoji: "🎂",
+    icon: "cake",
+    name: "誕生日",
+    symbol: "誕",
+  },
+  gym: { color: 3, emoji: "🏋️", icon: "dumbbell", name: "ジム", symbol: "ジ" },
+  yoga: { color: 4, emoji: "🧘", icon: "leaf", name: "ヨガ", symbol: "ヨ" },
+  lesson: {
+    color: 6,
+    emoji: "🎨",
+    icon: "palette",
+    name: "習いごと",
+    symbol: "習",
+  },
+  practice: { color: 2, emoji: "🏃", icon: "run", name: "練習", symbol: "練" },
+  match: { color: 5, emoji: "🏆", icon: "trophy", name: "試合", symbol: "試" },
+  travel: {
+    color: 8,
+    emoji: "🧳",
+    icon: "suitcase",
+    name: "旅行",
+    symbol: "旅",
+  },
+  clinic: {
+    color: 1,
+    emoji: "🏥",
+    icon: "hospital",
+    name: "通院",
+    symbol: "通",
+  },
+  salon: {
+    color: 6,
+    emoji: "✂️",
+    icon: "scissors",
+    name: "美容院",
+    symbol: "美",
+  },
+  drinks: { color: 5, emoji: "🍻", icon: "beer", name: "飲み会", symbol: "飲" },
+  date: { color: 9, emoji: "💕", icon: "heart", name: "デート", symbol: "デ" },
+  anniversary: {
+    color: 4,
+    emoji: "🎁",
+    icon: "gift",
+    name: "記念日",
+    symbol: "記",
+  },
+  errand: { color: 2, emoji: "📌", icon: "mapPin", name: "用事", symbol: "用" },
+} satisfies Record<string, ReadyPattern>;
+
 export type ReadyPatternId = keyof typeof readyPatterns;
+export type ReadyPlanId = keyof typeof readyPlans;
 
 // The ready-made patterns パターンを追加 and the setup questions offer,
 // under headings: shifts through the day from early to late, then the
@@ -626,5 +717,60 @@ export const rotationTemplates: readonly JobTemplate[] = [
     patternKeys: ["off"],
     sequence: [],
     title: "自分で作る",
+  },
+];
+
+// A ready-made set of plans (spec/calendar.md, Calendars: カレンダーを追加):
+// a calendar of plans starts with the patterns of the one picked, then
+// its own to change as any, as a job's are for shifts. Its id is what the
+// calendar keeps as `plan_set`.
+export type PlanSet = {
+  id: string;
+  title: string;
+  note: string;
+  emoji: string;
+  patterns: readonly (ReadyPattern & { id: ReadyPlanId })[];
+};
+
+const plansOf = (ids: readonly ReadyPlanId[]) =>
+  ids.map((id) => ({ ...readyPlans[id], id }));
+
+// The sets カレンダーを追加 offers, in its order.
+export const planSets: readonly PlanSet[] = [
+  {
+    emoji: "🎤",
+    id: "oshi",
+    note: "ライブ・配信・発売日・遠征",
+    patterns: plansOf([
+      "live",
+      "stream",
+      "event",
+      "release",
+      "lottery",
+      "expedition",
+      "birthday",
+    ]),
+    title: "推し活",
+  },
+  {
+    emoji: "🏃",
+    id: "hobby",
+    note: "ジム・習いごと・練習・旅行",
+    patterns: plansOf(["gym", "yoga", "lesson", "practice", "match", "travel"]),
+    title: "趣味・習いごと",
+  },
+  {
+    emoji: "🏠",
+    id: "life",
+    note: "通院・美容院・飲み会・記念日",
+    patterns: plansOf([
+      "clinic",
+      "salon",
+      "drinks",
+      "date",
+      "anniversary",
+      "errand",
+    ]),
+    title: "くらし",
   },
 ];

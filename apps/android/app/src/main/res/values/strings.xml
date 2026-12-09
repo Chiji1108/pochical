@@ -62,10 +62,9 @@
   <string name="period_page">1ページの期間</string>
   <string name="period_month">1日〜末日</string>
   <string name="period_from">%1$d日〜翌月%2$d日</string>
-  <string name="period_short">%1$d日〜</string>
-  <string name="period_note">シフトが15日から翌月14日の分で出るなら「15日〜翌月14日」に。カレンダーの1ページ、お休みの数、画像と端末カレンダーへの保存が、この期間になります。</string>
+  <string name="period_note">シフトが15日から翌月14日の分で出るなら「15日〜翌月14日」に。このカレンダーの1ページ、お休みの数、画像と端末カレンダーへの保存が、この期間になります。</string>
   <string name="period_question_title">シフト表は、いつからいつまでの分が出ますか？</string>
-  <string name="period_question_note">カレンダーの1ページを、この期間にします。あとから設定の「カレンダー」で変えられます。</string>
+  <string name="period_question_note">カレンダーの1ページを、この期間にします。あとからカレンダーの設定で変えられます。</string>
   <string name="period_question_month">毎月1日から末日まで</string>
   <string name="period_question_month_note">月ごとに出る</string>
   <string name="period_question_mid_month">月の途中から始まる</string>

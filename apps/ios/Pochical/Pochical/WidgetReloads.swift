@@ -6,7 +6,8 @@ import WidgetKit
 
 /// Asks the widgets for new entries, and the controls for their values,
 /// at once as what they show changes on the device: the person's days,
-/// patterns or repeating orders, what their blank days mean, their groups,
+/// patterns or repeating orders, their calendars and their order (a widget
+/// with none picked reads the first), what their blank days mean, their groups,
 /// who is in them and what those members' blank days mean, or the settings they are drawn in (spec/widgets.md,
 /// When an entry is made).
 struct WidgetReloads: ViewModifier {
@@ -23,7 +24,7 @@ struct WidgetReloads: ViewModifier {
         // their groups' for the widgets set to someone.
         let observation = DatabaseRegionObservation(
           tracking: [
-            "days", "patterns", "patternOrder", "repeatOrders", "calendars", "groups",
+            "days", "patterns", "patternOrder", "repeatOrders", "calendars", "calendarOrder", "groups",
             "groupMembers",
             "memberDays", "memberPatterns", "memberOrders", "memberCalendars",
           ].map {

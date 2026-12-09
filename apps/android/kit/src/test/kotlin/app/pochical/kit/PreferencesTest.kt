@@ -3,6 +3,7 @@ package app.pochical.kit
 import app.pochical.v1.MarkStyle as MarkStyleMessage
 import app.pochical.v1.OffLook as OffLookMessage
 import app.pochical.v1.MarkOptionsV2
+import app.pochical.v1.calendarAddPicks
 import app.pochical.v1.calendarAddPreference
 import app.pochical.v1.calendarAddPreferenceV2
 import app.pochical.v1.headingPreference
@@ -34,6 +35,7 @@ private data class PreferenceVectors(
   val messagesV1: Map<String, String>,
   val defaults: Map<String, JsonObject>,
   val roundTrips: List<Case>,
+  val takenAs: List<V1Case>,
   val unreadable: List<Case>,
   val fromV1: List<V1Case>,
   val unreadableV1: List<Case>,
@@ -95,7 +97,11 @@ private fun messageV2(key: String, json: JsonObject): MessageLite? =
     "picture.v2" -> optionsV2(json)
     "calendarAdd.v2" ->
       calendarAddPreferenceV2 {
-        chosen.putAll(json.map("chosen").mapValues { it.value.jsonPrimitive.boolean })
+        // As the test builds of 1.7.0 kept the picks, before calendars.
+        @Suppress("DEPRECATION") chosen.putAll(json.map("chosen").mapValues { it.value.jsonPrimitive.boolean })
+        for ((calendar, picks) in json.map("calendars")) {
+          calendars.put(calendar, calendarAddPicks { chosen.putAll(picks.jsonObject.map("chosen").mapValues { it.value.jsonPrimitive.boolean }) })
+        }
         json.bool("notes")?.let { notes = it }
         json.bool("people")?.let { people = it }
       }
@@ -166,6 +172,14 @@ class PreferencesTest {
   fun aPreferenceTakenIsHeldAgain() {
     preferenceVectors.roundTrips.checkEach(
       expected = { expected(preferenceVectors.defaults + (it.key to it.value)) },
+      actual = { held(DeviceSettings().adopting(mapOf(it.key to encoded(it.key, it.value)))) },
+    )
+  }
+
+  @Test
+  fun aPreferenceIsHeldAsItIsTaken() {
+    preferenceVectors.takenAs.checkEach(
+      expected = { expected(preferenceVectors.defaults + (it.key to it.expected)) },
       actual = { held(DeviceSettings().adopting(mapOf(it.key to encoded(it.key, it.value)))) },
     )
   }

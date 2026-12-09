@@ -20,14 +20,17 @@ public enum OwnValues {
     guard let key = change.valueKey else {
       return
     }
+    if let calendar = change.ownCalendarID, try isGone(calendar, in: db) {
+      throw CalendarGone()
+    }
     let data = try change.serializedData()
     try OutboxEdit.insert {
       OutboxEdit.Draft(opID: opID, key: key, change: data, clearFrom: clearFrom?.key)
     }
     .execute(db)
     try show(change, floors: try waitingFloors(in: db), in: db)
-    if let clearFrom {
-      try showDays(from: [clearFrom.key], in: db)
+    if let clearFrom, case .repeatOrders(let orders) = change.kind {
+      try showDays(from: [(orders.calendarID, clearFrom.key)], in: db)
     }
   }
 
@@ -61,7 +64,7 @@ public enum OwnValues {
       let change = try Pochical_V1_Change(serializedBytes: server?.change ?? edit.change)
       try show(server == nil ? change.cleared : change, floors: floors, in: db)
     }
-    try showDays(from: acked.compactMap(\.clearFrom), in: db)
+    try showDays(from: try clearing(acked), in: db)
   }
 
   /// A Reset: the server's values go, and the outbox stays.
@@ -87,28 +90,46 @@ public enum OwnValues {
     try OutboxEdit.where { $0.key.eq(key) }.fetchCount(db) > 0
   }
 
-  /// Shows again each of the base calendar's day values from the earliest
-  /// of `starts`, "YYYY-MM-DD", the latest waiting edit's, else the
-  /// server's: what a new job's order waiting takes back changes there as
-  /// it starts or stops waiting, or as its clock moves (Sync.restamp). The
-  /// device edits no other calendar's orders.
-  static func showDays(from starts: [String], in db: Database) throws {
-    guard let from = starts.min() else { return }
+  /// Where each of `edits` that is a new job's order takes the days back
+  /// from: its calendar, and the day, "YYYY-MM-DD".
+  static func clearing(_ edits: [OutboxEdit]) throws -> [(CalendarID, String)] {
+    try edits.compactMap { edit in
+      guard let from = edit.clearFrom,
+        case .repeatOrders(let orders) = try Pochical_V1_Change(serializedBytes: edit.change).kind
+      else { return nil }
+      return (orders.calendarID, from)
+    }
+  }
+
+  /// Shows again each of a calendar's day values from the earliest of its
+  /// `starts`, "YYYY-MM-DD", the latest waiting edit's, else the server's:
+  /// what a new job's order waiting takes back changes there as it starts
+  /// or stops waiting, or as its clock moves (Sync.restamp).
+  static func showDays(from starts: [(CalendarID, String)], in db: Database) throws {
+    var earliest: [CalendarID: String] = [:]
+    for (calendar, from) in starts {
+      earliest[calendar] = min(earliest[calendar] ?? from, from)
+    }
+    guard !earliest.isEmpty else { return }
     let floors = try waitingFloors(in: db)
-    // Keys of day values run "day/YYYY-MM-DD/field"; "0" comes after "/".
-    let first = "day/\(from)"
-    var shown: [String: Data] = [:]
-    for value in try ServerValue.where({ $0.key >= first && $0.key < "day0" }).fetchAll(db) {
-      shown[value.key] = value.change
-    }
-    // In outbox order, so each value ends at its latest waiting edit.
-    for edit in try OutboxEdit.where({ $0.key >= first && $0.key < "day0" }).order(by: \.id)
-      .fetchAll(db)
-    {
-      shown[edit.key] = edit.change
-    }
-    for data in shown.values {
-      try show(Pochical_V1_Change(serializedBytes: data), floors: floors, in: db)
+    for (calendar, from) in earliest {
+      // Keys of day values run "day/YYYY-MM-DD/field" under the
+      // calendar's; "0" comes after "/".
+      let first = Pochical_V1_Change.key("day/\(from)", of: calendar)
+      let end = Pochical_V1_Change.key("day0", of: calendar)
+      var shown: [String: Data] = [:]
+      for value in try ServerValue.where({ $0.key >= first && $0.key < end }).fetchAll(db) {
+        shown[value.key] = value.change
+      }
+      // In outbox order, so each value ends at its latest waiting edit.
+      for edit in try OutboxEdit.where({ $0.key >= first && $0.key < end }).order(by: \.id)
+        .fetchAll(db)
+      {
+        shown[edit.key] = edit.change
+      }
+      for data in shown.values {
+        try show(Pochical_V1_Change(serializedBytes: data), floors: floors, in: db)
+      }
     }
   }
 
@@ -172,8 +193,7 @@ public enum OwnValues {
     case .repeatOrders(let orders):
       try RepeatOrderRow.where { $0.calendarID.eq(orders.calendarID) }.delete().execute(db)
       for (position, order) in orders.orders.enumerated() {
-        var row = RepeatOrderRow(position: position, order)
-        row.calendarID = orders.calendarID
+        let row = RepeatOrderRow(position: position, order, of: orders.calendarID)
         try RepeatOrderRow.insert { row }.execute(db)
       }
     case .calendar(let value):
@@ -251,7 +271,20 @@ extension Pochical_V1_Change {
     }
   }
 
-  private static func key(_ key: String, of calendarID: String) -> String {
+  /// The person's calendar the value is of, or is: nil for a value of
+  /// no one calendar.
+  var ownCalendarID: CalendarID? {
+    switch kind {
+    case .day(let value): value.calendarID
+    case .pattern(let value): value.calendarID
+    case .patternOrder(let order): order.calendarID
+    case .repeatOrders(let orders): orders.calendarID
+    case .calendar(let value): value.id
+    default: nil
+    }
+  }
+
+  static func key(_ key: String, of calendarID: String) -> String {
     calendarID.isEmpty ? key : "calendar/\(calendarID)/\(key)"
   }
 
@@ -280,9 +313,11 @@ extension Pochical_V1_Change {
     case .calendar(var value):
       value.clearCalendar()
       change.calendar = value
-    // The device edits neither, so neither is ever shown without the
+    case .calendarOrder:
+      change.calendarOrder = Pochical_V1_CalendarOrder()
+    // The device edits none of these, so none is ever shown without the
     // server's.
-    case .calendarOrder, .calendarShares, .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
+    case .calendarShares, .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
       .chatLine, .readMark, .entryFinished, .memberCalendar, nil:
@@ -293,7 +328,7 @@ extension Pochical_V1_Change {
 }
 
 extension DayRow {
-  init(date: String, calendarID: String = baseCalendarID) {
+  init(date: String, calendarID: CalendarID) {
     self.init(
       date: date, pattern: nil, start: nil, end: nil, note: nil, people: nil,
       calendarID: calendarID)
@@ -301,7 +336,7 @@ extension DayRow {
 }
 
 extension PatternRow {
-  init(id: String, _ pattern: Pochical_V1_Pattern, calendarID: String = baseCalendarID) {
+  init(id: String, _ pattern: Pochical_V1_Pattern, calendarID: CalendarID) {
     self.init(
       id: id, name: pattern.name, emoji: pattern.emoji, symbol: pattern.symbol,
       icon: pattern.icon, color: Int(pattern.color),
@@ -312,11 +347,11 @@ extension PatternRow {
 }
 
 extension RepeatOrderRow {
-  init(position: Int, _ order: Pochical_V1_RepeatOrder) {
+  init(position: Int, _ order: Pochical_V1_RepeatOrder, of calendarID: CalendarID) {
     self.init(
       position: position, start: order.start, anchor: order.hasAnchor ? order.anchor : nil,
       sequence: order.sequence.joined(separator: " "), holidaysOff: order.holidaysOff,
       holidayShift: order.hasHolidayShift ? order.holidayShift : nil,
-      holidayCountry: order.holidayCountry)
+      holidayCountry: order.holidayCountry, calendarID: calendarID)
   }
 }

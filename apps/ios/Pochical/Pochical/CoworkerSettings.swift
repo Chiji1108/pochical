@@ -23,8 +23,9 @@ struct CoworkersPage: View {
   @Environment(\.write) private var write
   @FetchAll private var rows: [CoworkerRow]
   @FetchAll private var order: [CoworkerOrderRow]
-  /// The days that note anyone, to count each person's.
-  @FetchAll(DayRow.base.where { $0.people.isNot(nil) }) private var days: [DayRow]
+  /// The days that note anyone, of every calendar, to count each
+  /// person's: the coworkers are the account's.
+  @FetchAll(DayRow.where { $0.people.isNot(nil) }) private var days: [DayRow]
   @State private var editMode = EditMode.inactive
   @State private var adding = false
   @State private var newName = ""

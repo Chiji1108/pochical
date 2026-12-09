@@ -10,57 +10,58 @@ extension OwnValues {
   /// time in milliseconds. True when a day changed.
   @discardableResult
   public static func enter(
-    _ shift: PatternID?, on day: Day, now: Int64, in db: Database
+    _ shift: PatternID?, on day: Day, of id: CalendarID, now: Int64, in db: Database
   ) throws -> Bool {
     let next = day.adding(days: 1)
-    let calendar = try OwnCalendar(db, days: day...next)
+    let calendar = try OwnCalendar(db, of: id, days: day...next)
     let shown = calendar.shown(from: day, through: next)
     let entered = enteringShift(shift, on: day, in: shown, patterns: calendar.patternsByID)
     var edits: [Day: DayEntry?] = [:]
     for changed in [day, next] where entered[changed] != shown[changed] {
       edits[changed] = entered[changed]
     }
-    return try setShown(edits, calendar: calendar, now: now, in: db)
+    return try setShown(edits, calendar: calendar, of: id, now: now, in: db)
   }
 
   /// Puts `shift` on each of `days`, as filling the blanks 完了 asks about
   /// does (spec/shift-patterns.md, Blanks when entering ends). True when a
   /// day changed.
   @discardableResult
-  public static func fill(_ days: [Day], with shift: PatternID, now: Int64, in db: Database)
-    throws -> Bool
-  {
+  public static func fill(
+    _ days: [Day], with shift: PatternID, of id: CalendarID, now: Int64, in db: Database
+  ) throws -> Bool {
     guard let first = days.min(), let last = days.max() else {
       return false
     }
-    let calendar = try OwnCalendar(db, days: first...last)
+    let calendar = try OwnCalendar(db, of: id, days: first...last)
     let edits = Dictionary(
       days.map { ($0, Optional(DayEntry(shift: shift))) }, uniquingKeysWith: { _, new in new })
-    return try setShown(edits, calendar: calendar, now: now, in: db)
+    return try setShown(edits, calendar: calendar, of: id, now: now, in: db)
   }
 
   /// Sets a day to show `entry`, or nothing, as its detail changes it.
   /// True when it changed.
   @discardableResult
-  public static func set(_ day: Day, to entry: DayEntry?, now: Int64, in db: Database) throws
-    -> Bool
-  {
-    let calendar = try OwnCalendar(db, days: day...day)
-    return try setShown([day: entry], calendar: calendar, now: now, in: db)
+  public static func set(
+    _ day: Day, to entry: DayEntry?, of id: CalendarID, now: Int64, in db: Database
+  ) throws -> Bool {
+    let calendar = try OwnCalendar(db, of: id, days: day...day)
+    return try setShown([day: entry], calendar: calendar, of: id, now: now, in: db)
   }
 
   /// Sets a day's memo, whether it has a shift or not; "" clears it
   /// (spec/shift-patterns.md, A day's memo). One the server would refuse
   /// is not kept (`Unfit`). True when it changed.
   @discardableResult
-  public static func setNote(_ day: Day, to note: String, now: Int64, in db: Database) throws
-    -> Bool
-  {
-    let stored = try DayRow.base.where { $0.date.eq(day.key) }.fetchOne(db)?.note
+  public static func setNote(
+    _ day: Day, to note: String, of id: CalendarID, now: Int64, in db: Database
+  ) throws -> Bool {
+    let stored = try DayRow.of(id).where { $0.date.eq(day.key) }.fetchOne(db)?.note
     let kept = note.isEmpty ? nil : note
     guard kept != stored else { return false }
     guard fitsDayField(.note, kept) else { throw Unfit() }
     var dayValue = Pochical_V1_DayValue()
+    dayValue.calendarID = id
     dayValue.date = day.key
     dayValue.field = .note
     if let kept {
@@ -101,7 +102,8 @@ extension OwnValues {
   /// whose own values change. A field the server would refuse keeps
   /// every day as it was (`Unfit`). True when a day changed.
   private static func setShown(
-    _ edits: [Day: DayEntry?], calendar: OwnCalendar, now: Int64, in db: Database
+    _ edits: [Day: DayEntry?], calendar: OwnCalendar, of id: CalendarID, now: Int64,
+    in db: Database
   ) throws -> Bool {
     guard let first = edits.keys.min(), let last = edits.keys.max() else {
       return false
@@ -115,6 +117,7 @@ extension OwnValues {
     guard changes.allSatisfy({ fitsDayField($0.1, $0.2) }) else { throw Unfit() }
     for (day, field, value) in changes {
       var dayValue = Pochical_V1_DayValue()
+      dayValue.calendarID = id
       dayValue.date = day.key
       dayValue.field = field
       if let value {

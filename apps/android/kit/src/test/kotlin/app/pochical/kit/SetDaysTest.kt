@@ -23,9 +23,9 @@ class SetDaysTest {
 
   /** The person's patterns and an order of 日勤 every day from October. */
   private suspend fun everyDayADayShift() {
-    edits.savePattern("day", markedPattern("日勤"))
-    edits.savePattern("night", markedPattern("夜勤"))
-    edits.setRepeatOrders(listOf(RepeatOrder(listOf("day"), LocalDate.parse("2026-10-01"), holidayCountry = "JP")))
+    edits.savePattern(ORIGINAL_CALENDAR, "day", markedPattern("日勤"))
+    edits.savePattern(ORIGINAL_CALENDAR, "night", markedPattern("夜勤"))
+    edits.setRepeatOrders(ORIGINAL_CALENDAR, listOf(RepeatOrder(listOf("day"), LocalDate.parse("2026-10-01"), holidayCountry = "JP")))
   }
 
   /** The day edits waiting to be sent, each its field and value. */
@@ -40,7 +40,7 @@ class SetDaysTest {
   @Test
   fun aDayGivenAnotherShiftShowsItAndSendsItsFields() = runTest {
     everyDayADayShift()
-    edits.setDays(mapOf(day to ShownDay("night", end = "10:00", people = listOf("a", "b"))))
+    edits.setDays(ORIGINAL_CALENDAR, mapOf(day to ShownDay("night", end = "10:00", people = listOf("a", "b"))))
     assertEquals(ShownDay("night", end = "10:00", people = listOf("a", "b")), calendar().shown(day, day)[day])
     assertEquals(
       listOf(
@@ -55,8 +55,8 @@ class SetDaysTest {
   @Test
   fun aDayShowingItsOrdersShiftKeepsNoneOfItsOwn() = runTest {
     everyDayADayShift()
-    edits.setDays(mapOf(day to ShownDay("night")))
-    edits.setDays(mapOf(day to ShownDay("day")))
+    edits.setDays(ORIGINAL_CALENDAR, mapOf(day to ShownDay("night")))
+    edits.setDays(ORIGINAL_CALENDAR, mapOf(day to ShownDay("day")))
     assertEquals(ShownDay("day"), calendar().shown(day, day)[day])
     assertEquals(listOf(DayField.DAY_FIELD_PATTERN to "night", DayField.DAY_FIELD_PATTERN to null), sentDays())
   }
@@ -64,8 +64,8 @@ class SetDaysTest {
   @Test
   fun aClearedDayShowsNothingAndKeepsItsMemo() = runTest {
     everyDayADayShift()
-    edits.setDay(day.toString(), DayField.DAY_FIELD_NOTE, "研修")
-    edits.setDays(mapOf(day to null))
+    edits.setDay(ORIGINAL_CALENDAR, day.toString(), DayField.DAY_FIELD_NOTE, "研修")
+    edits.setDays(ORIGINAL_CALENDAR, mapOf(day to null))
     val calendar = calendar()
     assertNull(calendar.shown(day, day)[day])
     assertEquals("研修", calendar.note(day))
@@ -75,7 +75,7 @@ class SetDaysTest {
   @Test
   fun whatADayAlreadyShowsSendsNothing() = runTest {
     everyDayADayShift()
-    edits.setDays(mapOf(day to ShownDay("day")))
+    edits.setDays(ORIGINAL_CALENDAR, mapOf(day to ShownDay("day")))
     assertEquals(emptyList<Pair<DayField, String?>>(), sentDays())
   }
 

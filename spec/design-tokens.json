@@ -3196,6 +3196,7 @@
     "shiftChangeLines": 4,
     "shiftChangeSettleMinutes": 30,
     "sync": {
+      "calendars": 50,
       "changesPerFrame": 500,
       "clockAheadMs": 300000,
       "editsPerFrame": 500,

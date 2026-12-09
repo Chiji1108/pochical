@@ -1,8 +1,8 @@
 package app.pochical
 
 import app.pochical.calendar.TestDays
-import app.pochical.kit.ChosenPeriod
 import app.pochical.kit.DeviceSettings
+import app.pochical.kit.ORIGINAL_CALENDAR
 import app.pochical.kit.ShiftPeriod
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineStart
@@ -29,7 +29,13 @@ class OnboardingTest {
       // anything after the write resumes there.
       val page =
         launch(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
-          beginFirstRun(test.days, { change -> settings = change(settings) }, listOf("duty", "offDuty", "off"), listOf("duty", "offDuty", "off"), LocalDate.now())
+          beginFirstRun(
+            { ids, sequence, anchor, period -> test.days.begin(ORIGINAL_CALENDAR, ids, sequence, anchor, period) },
+            { change -> settings = change(settings) },
+            listOf("duty", "offDuty", "off"),
+            listOf("duty", "offDuty", "off"),
+            LocalDate.now(),
+          )
         }
       withTimeout(5_000) { test.days.calendar.first { it.patterns.isNotEmpty() } }
       page.cancelAndJoin()
@@ -39,17 +45,26 @@ class OnboardingTest {
   }
 
   @Test
-  fun aRostersPeriodIsKeptThoughThePageGoesAsThePatternsLand() = runBlocking {
+  fun aRostersPeriodIsTheCalendarsKeptWithItsPatterns() = runBlocking {
     TestDays().use { test ->
       var settings = DeviceSettings()
       val page =
         launch(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
-          beginFirstRun(test.days, { change -> settings = change(settings) }, listOf("day", "off"), emptyList(), LocalDate.now(), ChosenPeriod() to ChosenPeriod(15))
+          beginFirstRun(
+            { ids, sequence, anchor, period -> test.days.begin(ORIGINAL_CALENDAR, ids, sequence, anchor, period) },
+            { change -> settings = change(settings) },
+            listOf("day", "off"),
+            emptyList(),
+            LocalDate.now(),
+            ShiftPeriod(15),
+          )
         }
-      withTimeout(5_000) { test.days.calendar.first { it.patterns.isNotEmpty() } }
+      val calendar = withTimeout(5_000) { test.days.calendar.first { it.patterns.isNotEmpty() } }
       page.cancelAndJoin()
 
-      assertEquals(ShiftPeriod(15), settings.period)
+      // Kept in the same write as the patterns, the calendar's own over the account's.
+      assertEquals(ShiftPeriod(15), calendar.period(ShiftPeriod(21)))
+      assertEquals(DeviceSettings(), settings)
     }
   }
 }

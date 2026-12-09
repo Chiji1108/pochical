@@ -7,11 +7,11 @@ import java.time.LocalDate
 // spec/vectors/blanks.json), as iOS's Blanks.swift.
 
 /**
- * The calendar every reader of the person's own days reads (基準のカレンダー): 次の休み, 今月のお休み,
- * the widgets, the reminders and 端末カレンダーに追加. Always the "" calendar, the one there was
- * before calendars, until the person can pick it (#1314).
+ * The id of the calendar there was before calendars (spec/sync-protocol.md, Calendars): every day,
+ * pattern and order kept before them is of it. Otherwise one of the person's calendars as any other,
+ * and groups are shown it alone so far.
  */
-const val BASE_CALENDAR = ""
+const val ORIGINAL_CALENDAR = ""
 
 /** What a day that shows no shift means, the calendar's (`Calendar.blanks`); also what one blank day is. */
 enum class Blanks {

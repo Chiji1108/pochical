@@ -30,7 +30,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -55,10 +54,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pochical.calendar.DayCell
 import app.pochical.calendar.DayLook
-import app.pochical.calendar.LocalOwnDays
+import app.pochical.calendar.boundCalendar
 import app.pochical.calendar.OwnCalendar
 import app.pochical.calendar.Pattern
 import app.pochical.calendar.SchemeSwitch
@@ -80,15 +78,16 @@ import kotlinx.coroutines.launch
 
 /**
  * 画像で保存 (spec/calendar.md, Saving a month as a picture; iOS's MonthPicturePage): the page
- * [month] names, the month or the シフトの期間 starting in it, as a picture in the calendar's own ground, with the look it goes out in, shared through Android's share
+ * [month] names of the calendar [calendarId], bound to as it opens ([boundCalendar]), the month or
+ * its シフトの期間 starting in it, as a picture in the calendar's own ground, with the look it goes out in, shared through Android's share
  * sheet or saved to the phone's pictures. Light or dark is the picture's alone, kept on the device;
  * シフト名 and 休みの見せ方 are the picture's own, kept with the account; the app's スタイル stays.
  */
 @Composable
-fun MonthPicturePage(month: YearMonth, onBack: () -> Unit) {
+fun MonthPicturePage(calendarId: String, month: YearMonth, onBack: () -> Unit) {
   val settings = LocalDeviceSettings.current
   val device = settings.device
-  val calendar by LocalOwnDays.current.calendar.collectAsStateWithLifecycle()
+  val calendar = boundCalendar(calendarId) ?: return
   val context = LocalContext.current
   val resources = LocalResources.current
   val haptics = LocalHapticFeedback.current
@@ -98,7 +97,7 @@ fun MonthPicturePage(month: YearMonth, onBack: () -> Unit) {
   // Until picked, the screen's light or dark; an always-dark テーマ saves its dark.
   val dark = device.theme.isAlwaysDark || (device.picture.dark ?: isDark(device, isSystemInDarkTheme()))
   // A period is named by its days wherever the month would be (spec/calendar.md, The shift period).
-  val period = device.period
+  val period = calendar.period(device.accountPeriod)
   val page = period.page(month)
   val named = if (period.byPeriod) page.title(english = false) else month.yearMonthText
   val title = stringResource(R.string.picture_title, named)
@@ -246,13 +245,14 @@ private fun changeOptions(settings: DeviceSettingsState, change: (ChosenMarkOpti
  * its days as the calendar draws them in the picture's look and the テーマ's colors, light or dark as
  * [dark] says, and ポチカル with the app's icon, so whoever gets it can find the app by the same dog.
  * Days outside the page are faded with nothing on them, and there is no today or memo: the picture
- * is for any day. A period is titled by its days, its month's 1st dated 11/1 as on the page.
+ * is for any day. A period, the calendar's シフトの期間, is titled by its days, its month's 1st dated
+ * 11/1 as on the page.
  */
 @Composable
 fun MonthPicture(month: YearMonth, calendar: OwnCalendar, device: DeviceSettings, dark: Boolean, modifier: Modifier = Modifier) {
   val week = device.week
   val look = device.look.withOptions { device.picture.options }
-  val period = device.period
+  val period = calendar.period(device.accountPeriod)
   val page = period.page(month)
   val weeks = remember(page, week.start) { page.weeks(week.start) }
   val shown = remember(calendar, page) { calendar.shown(page.first, page.last) }
