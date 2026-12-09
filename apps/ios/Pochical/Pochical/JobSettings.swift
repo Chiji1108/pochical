@@ -191,7 +191,7 @@ struct JobChangePage: View {
       let month = PeriodQuestion.month
       let midMonth = PeriodQuestion.midMonth
       option(month.icon, month.title, month.note) {
-        finish(patterns, sequence: [], anchor: start, period: ShiftPeriod())
+        finish(patterns, sequence: [], anchor: start, period: ShiftPeriod(start: 1))
       }
       option(midMonth.icon, midMonth.title, midMonth.note) { go(.periodDay(patterns)) }
     }

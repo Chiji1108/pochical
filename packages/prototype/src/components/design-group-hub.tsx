@@ -19,7 +19,12 @@ import {
   dayMilliseconds,
   formatDay,
 } from "../lib/design-days";
-import { everyoneOff, groupChat, isMuted } from "../lib/design-group-data";
+import {
+  everyoneOff,
+  groupChat,
+  isMuted,
+  sharesDaysOff,
+} from "../lib/design-group-data";
 import type { Chat, Group, Member } from "../lib/design-group-data";
 import { misaki, mother, partner } from "../lib/design-group-samples";
 import { designToday } from "../lib/design-today";
@@ -362,7 +367,8 @@ export function GroupHub({
   const nextOff = Array.from({ length: 60 }, (_, index) =>
     addDays(designToday, index)
   ).find(
-    (date) => group.members.length > 1 && everyoneOff(group.members, date)
+    (date) =>
+      sharesDaysOff(group.members, date) && everyoneOff(group.members, date)
   );
   const blocked = useUser((state) => state.blocked);
   // Blocked members have no one-to-one chat with you.

@@ -5,7 +5,10 @@ import SwiftUI
 /// What 完了 asks when the month has blank days before its last entered
 /// one: whether they are days off, made so all at once with the button
 /// (spec/shift-patterns.md, Blanks when entering ends). Asked, not
-/// explained: a blank day is most often a day off not entered.
+/// explained: a blank day is most often a day off not entered. Under the
+/// button, 入れていない日はいつも休み（次から聞かない） makes the calendar's
+/// blank days off instead, filling nothing (spec/calendar.md, Days left
+/// blank).
 struct GapSheet: View {
   @Environment(\.themeColors) private var colors
   @Environment(\.dismiss) private var dismiss
@@ -18,6 +21,8 @@ struct GapSheet: View {
   /// which fills the days, the first to begin with.
   let offPatterns: [Pattern]
   let onFill: (Pattern) -> Bool
+  /// The calendar's blank days become days off from now on.
+  let onAlwaysOff: () -> Bool
   /// The pattern picked to fill with, shared with the calendar behind,
   /// which shows it faint on the days; none for the first.
   @Binding var picked: PatternID?
@@ -32,13 +37,15 @@ struct GapSheet: View {
 
   init(
     days: [Day], pageFirst: Day, offPatterns: [Pattern], picked: Binding<PatternID?>,
-    openedLook: MarkOptions, onFill: @escaping (Pattern) -> Bool
+    openedLook: MarkOptions, onFill: @escaping (Pattern) -> Bool,
+    onAlwaysOff: @escaping () -> Bool
   ) {
     self.days = days
     self.pageFirst = pageFirst
     _picked = picked
     self.offPatterns = offPatterns
     self.onFill = onFill
+    self.onAlwaysOff = onAlwaysOff
     _blankAtOpen = State(
       initialValue: Set(
         offPatterns.map(\.id).filter { openedLook.offLook(of: $0) == .blank }))
@@ -93,22 +100,33 @@ struct GapSheet: View {
       .scrollBounceBehavior(.basedOnSize)
       // The answer stays at the foot, whatever scrolls above it.
       .safeAreaInset(edge: .bottom) {
-        Button {
-          guard onFill(offPattern) else { return }
-          if blank && !blankAtOpen.contains(offPattern.id) {
-            settings.device.look.setOffLook(
-              .blank, of: offPattern.id, offPatterns: offPatterns.map(\.id))
+        VStack(spacing: 4) {
+          Button {
+            guard onFill(offPattern) else { return }
+            if blank && !blankAtOpen.contains(offPattern.id) {
+              settings.device.look.setOffLook(
+                .blank, of: offPattern.id, offPatterns: offPatterns.map(\.id))
+            }
+            dismiss()
+          } label: {
+            Text("\(offPattern.name)にする")
+              .font(.headline)
+              .frame(maxWidth: .infinity, minHeight: Metrics.control)
           }
-          dismiss()
-        } label: {
-          Text("\(offPattern.name)にする")
-            .font(.headline)
-            .frame(maxWidth: .infinity, minHeight: Metrics.control)
+          .buttonStyle(.borderedProminent)
+          .buttonBorderShape(.capsule)
+          .tint(colors.accentFill)
+          .foregroundStyle(colors.accentOnFill)
+          // Fills nothing and leaves every look as it was: the days are
+          // off as they are.
+          Button("入れていない日はいつも休み（次から聞かない）") {
+            guard onAlwaysOff() else { return }
+            dismiss()
+          }
+          .font(.subheadline)
+          .tint(colors.accentDefault)
+          .frame(minHeight: Metrics.control)
         }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.capsule)
-        .tint(colors.accentFill)
-        .foregroundStyle(colors.accentOnFill)
         .padding(.horizontal, 24)
         .padding(.bottom, 8)
       }

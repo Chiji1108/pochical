@@ -104,6 +104,7 @@ internal suspend fun SyncDao.resetGroup(groupId: String) {
   deleteGroupDays(groupId)
   deleteGroupPatterns(groupId)
   deleteGroupOrders(groupId)
+  deleteGroupCalendars(groupId)
   deleteGroupCursor(groupId)
   deleteGroupEnd(groupId)
   resetChats(groupId)
@@ -126,6 +127,7 @@ private suspend fun SyncDao.take(change: Change, groupId: String) {
         deleteMemberDays(groupId, member.userId)
         deleteMemberPatterns(groupId, member.userId)
         deleteMemberOrders(groupId, member.userId)
+        deleteMemberCalendars(groupId, member.userId)
       }
       upsert(
         GroupMemberRow(
@@ -140,6 +142,7 @@ private suspend fun SyncDao.take(change: Change, groupId: String) {
           ownPhoto = member.ownPhoto,
           markStyle = if (member.hasMarkLook()) member.markLook.style else "",
           markFill = if (member.hasMarkLook()) member.markLook.fill else true,
+          shownCalendars = if (member.hasShownCalendars()) calendarIdsJson(member.shownCalendars.idsList) else null,
         )
       )
     }
@@ -148,19 +151,25 @@ private suspend fun SyncDao.take(change: Change, groupId: String) {
       val userId = change.memberPattern.userId
       val value = change.memberPattern.pattern
       if (value.hasPattern()) {
-        upsert(MemberPatternRow(groupId, userId, value.pattern.row(value.id)))
+        upsert(MemberPatternRow(groupId, userId, value.pattern.row(value.id, value.calendarId)))
       } else {
-        deleteMemberPattern(groupId, userId, value.id)
+        deleteMemberPattern(groupId, userId, value.calendarId, value.id)
       }
     }
     KindCase.MEMBER_REPEAT_ORDERS -> {
       val userId = change.memberRepeatOrders.userId
-      deleteMemberOrders(groupId, userId)
-      insertMemberOrders(
-        change.memberRepeatOrders.orders.ordersList.mapIndexed { position, order ->
-          MemberOrderRow(groupId, userId, order.row(position))
-        }
-      )
+      val orders = change.memberRepeatOrders.orders
+      deleteMemberCalendarOrders(groupId, userId, orders.calendarId)
+      insertMemberOrders(orders.ordersList.mapIndexed { position, order -> MemberOrderRow(groupId, userId, order.row(position, orders.calendarId)) })
+    }
+    KindCase.MEMBER_CALENDAR -> {
+      val userId = change.memberCalendar.userId
+      val value = change.memberCalendar.calendar
+      if (value.hasCalendar()) {
+        upsert(MemberCalendarRow(groupId, userId, value.id, value.calendar.toByteArray()))
+      } else {
+        deleteMemberCalendar(groupId, userId, value.id)
+      }
     }
     else -> return
   }
@@ -168,8 +177,8 @@ private suspend fun SyncDao.take(change: Change, groupId: String) {
 
 /** One field of a member's day; a day with none left has no row. A group never holds the memo or the people. */
 private suspend fun SyncDao.takeDay(value: DayValue, userId: String, groupId: String) {
-  val empty = MemberDayRow(groupId, userId, value.date)
-  val row = memberDay(groupId, userId, value.date) ?: empty
+  val empty = MemberDayRow(groupId, userId, value.date, calendarId = value.calendarId)
+  val row = memberDay(groupId, userId, value.calendarId, value.date) ?: empty
   val field = if (value.hasValue()) value.value else null
   val shown =
     when (value.field) {
@@ -178,7 +187,7 @@ private suspend fun SyncDao.takeDay(value: DayValue, userId: String, groupId: St
       DayField.DAY_FIELD_END -> row.copy(end = field)
       else -> return
     }
-  if (shown == empty) deleteMemberDay(groupId, userId, value.date) else upsert(shown)
+  if (shown == empty) deleteMemberDay(groupId, userId, value.calendarId, value.date) else upsert(shown)
 }
 
 internal val GroupMark.value

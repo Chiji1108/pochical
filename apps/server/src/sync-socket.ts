@@ -10,6 +10,7 @@ import {
   ServerFrameSchema,
 } from "./gen/pochical/v1/sync_pb";
 import type {
+  CalendarEdits,
   Change,
   ChatEdits,
   ChatPageRequest,
@@ -19,12 +20,13 @@ import type {
   CoworkerEdits,
   DayEdits,
   EntryFinishedEdit,
+  Hello,
   PatternEdits,
   PreferenceEdits,
   RepeatOrdersEdits,
   Typing,
 } from "./gen/pochical/v1/sync_pb";
-import { MIN_PROTOCOL_VERSION } from "./protocol";
+import { MIN_PROTOCOL_VERSION, readsChange } from "./protocol";
 import { maybe } from "./schema";
 
 // The sync sockets User DOs and Group DOs share (spec/sync-protocol.md):
@@ -55,6 +57,7 @@ type ServerFrameKind = MessageInitShape<typeof ServerFrameSchema>["kind"];
 
 // The frames of the owner's edits of what they own, by their kind.
 type EditFrames = {
+  calendarEdits: CalendarEdits;
   dayEdits: DayEdits;
   entryFinished: EntryFinishedEdit;
   patternEdits: PatternEdits;
@@ -92,9 +95,9 @@ type SyncHandlers = EditHandlers &
     // Whether the socket's user may still use it: a Group DO's members
     // alone. Every frame asks, Hello first, before anything is sent.
     admits?: (userId: string) => boolean;
-    // Hello was accepted: send Welcome and every change after `cursor`
+    // Hello was accepted: send Welcome and every change after its cursor
     // that the socket's user may see.
-    welcome: (ws: WebSocket, cursor: bigint, userId: string) => void;
+    welcome: (ws: WebSocket, hello: Hello, userId: string) => void;
   };
 
 const GROUP_SOCKET_ONLY = "Chats go to a group's socket";
@@ -154,9 +157,10 @@ export const rejectAndClose = (
 const handleHello = (
   ws: WebSocket,
   attachment: SocketAttachment,
-  { protocolVersion, cursor }: { protocolVersion: number; cursor: bigint },
+  hello: Hello,
   handlers: SyncHandlers
 ): void => {
+  const { protocolVersion } = hello;
   if (protocolVersion < MIN_PROTOCOL_VERSION) {
     rejectAndClose(
       ws,
@@ -169,15 +173,23 @@ const handleHello = (
     ...attachment,
     protocolVersion,
   } satisfies SocketAttachment);
-  handlers.welcome(ws, cursor, attachment.userId);
+  handlers.welcome(ws, hello, attachment.userId);
 };
 
-/** Changes in cursor order, as frames of up to syncLimits.changesPerFrame. */
-const sendChanges = (ws: WebSocket, changes: Change[]): void => {
-  for (let at = 0; at < changes.length; at += syncLimits.changesPerFrame) {
+/**
+ * Changes in cursor order, as frames of up to syncLimits.changesPerFrame:
+ * those the socket's app reads, by the protocol its Hello said.
+ */
+const sendChanges = (
+  ws: WebSocket,
+  protocolVersion: number,
+  changes: Change[]
+): void => {
+  const read = changes.filter((change) => readsChange(protocolVersion, change));
+  for (let at = 0; at < read.length; at += syncLimits.changesPerFrame) {
     send(ws, {
       case: "changes",
-      value: { changes: changes.slice(at, at + syncLimits.changesPerFrame) },
+      value: { changes: read.slice(at, at + syncLimits.changesPerFrame) },
     });
   }
 };
@@ -194,17 +206,17 @@ export const byCursor = (changes: Change[]): Change[] =>
  */
 export const welcome = (
   ws: WebSocket,
-  cursor: bigint,
+  { cursor, protocolVersion }: Hello,
   head: number,
   changesAfter: (cursor: number) => Change[]
 ): void => {
   sendWelcome(ws, head);
   if (cursor > BigInt(head)) {
     send(ws, { case: "reset", value: {} });
-    sendChanges(ws, changesAfter(0));
+    sendChanges(ws, protocolVersion, changesAfter(0));
     return;
   }
-  sendChanges(ws, changesAfter(Number(cursor)));
+  sendChanges(ws, protocolVersion, changesAfter(Number(cursor)));
 };
 
 /**
@@ -267,9 +279,7 @@ export const broadcastChanges = (
       forReader === undefined
         ? visible
         : visible.map((change) => forReader(change, attachment.userId));
-    if (seen.length > 0) {
-      sendChanges(socket, seen);
-    }
+    sendChanges(socket, attachment.protocolVersion, seen);
   }
 };
 
@@ -440,6 +450,7 @@ export const handleSyncMessage = (
       send(ws, { case: "pong", value: { nonce: kind.value.nonce } });
       return;
     }
+    case "calendarEdits":
     case "dayEdits":
     case "entryFinished":
     case "patternEdits":

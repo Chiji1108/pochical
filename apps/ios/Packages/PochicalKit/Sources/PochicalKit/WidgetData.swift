@@ -19,17 +19,6 @@ public func readWidgetDatabase<T>(_ read: (Database) throws -> T?) throws -> T? 
   }
 }
 
-extension DeviceSettings {
-  /// The settings as the app last kept them, its defaults before then.
-  public static func kept(
-    store: UserDefaults = UserDefaults(suiteName: appGroup) ?? .standard
-  ) -> DeviceSettings {
-    store.data(forKey: Settings.storeKey).flatMap {
-      try? JSONDecoder().decode(DeviceSettings.self, from: $0)
-    } ?? DeviceSettings()
-  }
-}
-
 /// The signed-in user's id as their groups know them, for the widgets and
 /// the notification service, which have no session of their own:
 /// AccountSession's, kept in the App Group by it alone as it changes.

@@ -1,5 +1,6 @@
 package app.pochical.kit
 
+import androidx.room3.ColumnInfo
 import androidx.room3.Embedded
 import androidx.room3.Entity
 import androidx.room3.Index
@@ -7,16 +8,18 @@ import androidx.room3.PrimaryKey
 
 // The user's own values as the device shows them: the latest of its edits still waiting in the
 // outbox, else the server's (OwnValues.kt). Each table holds a value's fields as the wire carries
-// them, as iOS's Tables.swift does.
+// them, as iOS's Tables.swift does. A day, a pattern and the orders are each of one calendar
+// (spec/sync-protocol.md, Calendars), "" for the one there was before calendars, which every row
+// kept before them is of: the screens read the base calendar alone, "" for now (BASE_CALENDAR).
 
 /**
  * A day's own values (spec/sync-protocol.md, On the wire): a null field is unset, and a day with
  * every field unset has no row.
  */
-@Entity(tableName = "days")
+@Entity(tableName = "days", primaryKeys = ["calendarId", "date"])
 data class DayRow(
   /** "YYYY-MM-DD". */
-  @PrimaryKey val date: String,
+  val date: String,
   /** A pattern's id, or `Days.noShift` for a day cleared on purpose. */
   val pattern: String? = null,
   val start: String? = null,
@@ -24,11 +27,13 @@ data class DayRow(
   val note: String? = null,
   /** Coworker ids separated by spaces, in the order they were added. */
   val people: String? = null,
+  @ColumnInfo(defaultValue = "") val calendarId: String = BASE_CALENDAR,
 )
 
-@Entity(tableName = "patterns")
+/** One of a calendar's patterns, also a member's, embedded in [MemberPatternRow] with its calendar. */
+@Entity(tableName = "patterns", primaryKeys = ["calendarId", "id"])
 data class PatternRow(
-  @PrimaryKey val id: String,
+  val id: String,
   val name: String,
   val emoji: String,
   val symbol: String,
@@ -39,16 +44,20 @@ data class PatternRow(
   val countsAsOff: Boolean,
   val nextDay: String?,
   val archived: Boolean,
+  @ColumnInfo(defaultValue = "") val calendarId: String = BASE_CALENDAR,
 )
 
-/** The order the patterns are shown in, one row a place. */
-@Entity(tableName = "patternOrder")
-data class PatternOrderRow(@PrimaryKey val position: Int, val patternId: String)
+/** The order a calendar's patterns are shown in, one row a place. */
+@Entity(tableName = "patternOrder", primaryKeys = ["calendarId", "position"])
+data class PatternOrderRow(val position: Int, val patternId: String, @ColumnInfo(defaultValue = "") val calendarId: String = BASE_CALENDAR)
 
-/** The repeating orders, one row an order, in their timeline's order. */
-@Entity(tableName = "repeatOrders")
+/**
+ * A calendar's repeating orders, one row an order, in their timeline's order; also a member's,
+ * embedded in [MemberOrderRow] with its calendar.
+ */
+@Entity(tableName = "repeatOrders", primaryKeys = ["calendarId", "position"])
 data class RepeatOrderRow(
-  @PrimaryKey val position: Int,
+  val position: Int,
   val start: String,
   val anchor: String?,
   /** Pattern ids separated by spaces, one a day. */
@@ -56,7 +65,28 @@ data class RepeatOrderRow(
   val holidaysOff: Boolean,
   val holidayShift: String?,
   val holidayCountry: String,
+  @ColumnInfo(defaultValue = "") val calendarId: String = BASE_CALENDAR,
 )
+
+/**
+ * One of the user's calendars (spec/sync-protocol.md, Calendars): its `pochical.v1.Calendar`
+ * encoded, as the server last sent it or a waiting edit set it, so an edit of one field sends the
+ * rest as kept, those this app does not read yet among them. A calendar with no row is as one with
+ * nothing set: the "" calendar's blank days not entered.
+ */
+@Entity(tableName = "calendars")
+class CalendarRow(@PrimaryKey val id: String, val calendar: ByteArray)
+
+/** The order the user's calendars are shown in, one row a place. */
+@Entity(tableName = "calendarOrder")
+data class CalendarOrderRow(@PrimaryKey val position: Int, val calendarId: String)
+
+/**
+ * Which of the user's calendars a group is shown (`CalendarShares`): their ids as a JSON array,
+ * which may be empty. A group with no row is shown the "" calendar alone.
+ */
+@Entity(tableName = "calendarShares")
+data class CalendarSharesRow(@PrimaryKey val groupId: String, val calendarIds: String)
 
 @Entity(tableName = "coworkers")
 data class CoworkerRow(@PrimaryKey val id: String, val name: String)
@@ -202,10 +232,12 @@ data class GroupMemberRow(
   /** The shape they draw their marks in; empty before it is known. */
   val markStyle: String,
   val markFill: Boolean,
+  /** The ids of their calendars they show the group, as a JSON array; null, the "" calendar alone. */
+  val shownCalendars: String? = null,
 )
 
 /** A member's day as the group sees it: its pattern and times only. */
-@Entity(tableName = "memberDays", primaryKeys = ["groupId", "userId", "date"])
+@Entity(tableName = "memberDays", primaryKeys = ["groupId", "userId", "calendarId", "date"])
 data class MemberDayRow(
   val groupId: String,
   val userId: String,
@@ -213,15 +245,23 @@ data class MemberDayRow(
   val pattern: String? = null,
   val start: String? = null,
   val end: String? = null,
+  @ColumnInfo(defaultValue = "") val calendarId: String = BASE_CALENDAR,
 )
 
-/** One of a member's patterns, so the group can draw their marks: as the member's own row holds it. */
-@Entity(tableName = "memberPatterns", primaryKeys = ["groupId", "userId", "id"])
+/**
+ * One of a member's patterns, so the group can draw their marks: as the member's own row holds it,
+ * its calendar with it.
+ */
+@Entity(tableName = "memberPatterns", primaryKeys = ["groupId", "userId", "calendarId", "id"])
 data class MemberPatternRow(val groupId: String, val userId: String, @Embedded val pattern: PatternRow)
 
-/** One of a member's repeating orders, in their timeline's order, as the member's own row holds it. */
-@Entity(tableName = "memberOrders", primaryKeys = ["groupId", "userId", "position"])
+/** One of a member's repeating orders, in their timeline's order, as the member's own row holds it, its calendar with it. */
+@Entity(tableName = "memberOrders", primaryKeys = ["groupId", "userId", "calendarId", "position"])
 data class MemberOrderRow(val groupId: String, val userId: String, @Embedded val order: RepeatOrderRow)
+
+/** One of a member's calendars the group is shown (`MemberCalendar`): its `pochical.v1.Calendar` encoded. */
+@Entity(tableName = "memberCalendars", primaryKeys = ["groupId", "userId", "calendarId"])
+class MemberCalendarRow(val groupId: String, val userId: String, val calendarId: String, val calendar: ByteArray)
 
 /**
  * When a group ends for everyone (spec/sync-protocol.md, A group's end), in ms since the epoch, as

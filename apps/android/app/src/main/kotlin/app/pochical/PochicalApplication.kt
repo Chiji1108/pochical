@@ -48,7 +48,7 @@ interface AppGraph : MetroAppComponentProviders {
   @SingleIn(AppScope::class)
   fun settings(application: Application, kit: PochicalKit): SyncedSettings =
     SyncedSettings(
-      deviceSettingsStore({ application.dataStoreFile("device-settings.json") }),
+      deviceSettingsStore(application::dataStoreFile),
       kit.database,
       kit.edits,
       CoroutineScope(SupervisorJob() + Dispatchers.Default),

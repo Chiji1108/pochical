@@ -4,6 +4,7 @@ package app.pochical.design
 
 /** How long free text may be, in characters as a reader sees them, by what it is (spec/text-limits.md). */
 object TextLimits {
+  const val calendarName = 20
   const val chatMessage = 1000
   const val dayNote = 100
   const val groupMark = 2

@@ -173,7 +173,7 @@ func repeatOrders(_ vector: FitsVectors.Orders) {
     }
   }
   #expect(try database.read { try OutboxEdit.all.fetchCount($0) } == kept)
-  #expect(try database.read { try PatternRow.find("one-more").fetchOne($0) } == nil)
+  #expect(try database.read { try PatternRow.base.where { $0.id.eq("one-more") }.fetchOne($0) } == nil)
 }
 
 @Test func aNewJobPastThePatternsWithThoseKeptForTheDaysBeforeIsNotWritten() throws {

@@ -90,11 +90,16 @@ public enum Profile {
   /// preferences, never a device's own before it has taken the account's.
   /// Unset, the account's is the app's default.
   public static func markLookToSend(in db: Database) throws -> MarkLook? {
-    guard let row = try PreferenceRow.where({ $0.key.eq("look") }).fetchOne(db),
-      let look = try? Look(Pochical_V1_LookPreference(serializedBytes: row.value))
+    let part = DeviceSettings.lookPart
+    let rows = try PreferenceRow.where { [part.key, part.keyV1].contains($0.key) }.fetchAll(db)
+    var settings = DeviceSettings()
+    guard
+      (try? part.take(
+        from: Dictionary(rows.map { ($0.key, $0.value) }, uniquingKeysWith: { _, new in new }),
+        into: &settings)) == true
     else { return nil }
     let kept = try markLook(in: db) ?? Look().markLook
-    return look.markLook == kept ? nil : look.markLook
+    return settings.look.markLook == kept ? nil : settings.look.markLook
   }
 
   /// The shape the account last said the user's marks are drawn in, nil

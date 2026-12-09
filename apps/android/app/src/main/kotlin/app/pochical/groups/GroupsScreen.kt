@@ -222,6 +222,7 @@ private fun SampleDays(modifier: Modifier) {
           day,
           members,
           group.shifts.map { it[day] },
+          members.indices.map { group.blank(it, day) },
           together = day in group.together.days,
           picked = false,
           today = today,

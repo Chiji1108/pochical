@@ -10,7 +10,6 @@ import SQLiteData
 @Table("days")
 public struct DayRow: Hashable, Sendable {
   /// "YYYY-MM-DD".
-  @Column(primaryKey: true)
   public var date: String
   /// A pattern's id, or `Days.noShift` for a day cleared on purpose.
   public var pattern: String?
@@ -19,11 +18,12 @@ public struct DayRow: Hashable, Sendable {
   public var note: String?
   /// Coworker ids separated by spaces, in the order they were added.
   public var people: String?
+  /// The calendar the day is of (spec/sync-protocol.md, Calendars).
+  public var calendarID = ""
 }
 
 @Table("patterns")
 public struct PatternRow: Hashable, Sendable {
-  @Column(primaryKey: true)
   public var id: String
   public var name: String
   public var emoji: String
@@ -35,20 +35,22 @@ public struct PatternRow: Hashable, Sendable {
   public var countsAsOff: Bool
   public var nextDay: String?
   public var archived = false
+  /// The calendar the pattern is of: each calendar has patterns of its own.
+  public var calendarID = ""
 }
 
-/// The order the patterns are shown in, one row a place.
+/// The order a calendar's patterns are shown in, one row a place.
 @Table("patternOrder")
 public struct PatternOrderRow: Hashable, Sendable {
-  @Column(primaryKey: true)
   public var position: Int
   public var patternID: String
+  public var calendarID = ""
 }
 
-/// The repeating orders, one row an order, in their timeline's order.
+/// A calendar's repeating orders, one row an order, in their timeline's
+/// order.
 @Table("repeatOrders")
 public struct RepeatOrderRow: Hashable, Sendable {
-  @Column(primaryKey: true)
   public var position: Int
   public var start: String
   public var anchor: String?
@@ -57,6 +59,7 @@ public struct RepeatOrderRow: Hashable, Sendable {
   public var holidaysOff: Bool
   public var holidayShift: String?
   public var holidayCountry: String
+  public var calendarID = ""
 }
 
 @Table("coworkers")

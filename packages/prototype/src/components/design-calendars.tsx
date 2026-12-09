@@ -5,7 +5,7 @@ import { useEffect, useReducer, useState } from "react";
 import type { ReactNode } from "react";
 
 import { MINE } from "../lib/design-calendar-owners";
-import { blankWordOf, OWN_CALENDAR, planSets } from "../lib/design-calendars";
+import { OWN_CALENDAR, planSets } from "../lib/design-calendars";
 import type {
   AddedCalendar,
   Blanks,
@@ -247,7 +247,7 @@ export function useFollow(calendars: AddedCalendar[]) {
 function memberOf(calendar: AddedCalendar, blanks: Blanks): Member {
   const { patterns, schedule } = calendar.store.getState();
   return {
-    blankWord: blankWordOf(blanks),
+    blankOn: () => blanks,
     id: calendar.id,
     name: calendar.name,
     patterns: patterns.map(memberPatternOf),
@@ -283,7 +283,7 @@ export function SideBySide({
   useFollow(calendars);
   const mine = {
     ...meFrom(schedule, patterns, profile.photo),
-    blankWord: blankWordOf(blanksOf(OWN_CALENDAR)),
+    blankOn: () => blanksOf(OWN_CALENDAR),
     name: OWN_NAME,
   };
   const [swipeFrom, setSwipeFrom] = useState<number>();

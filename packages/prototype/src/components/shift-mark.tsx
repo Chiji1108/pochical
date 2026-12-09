@@ -123,7 +123,7 @@ export type OffLooks = {
 export const noOffLooks: OffLooks["offs"] = {};
 
 export const OffLooksContext = createContext<OffLooks>({
-  off: "highlight",
+  off: "mark",
   offs: noOffLooks,
 });
 

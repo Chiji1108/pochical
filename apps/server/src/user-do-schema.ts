@@ -63,7 +63,84 @@ export const groupRequests = sqliteTable("group_requests", {
   requestId: text("request_id").primaryKey(),
 });
 
-// The user's own days, a row for each field of each day as a
+// The calendar a day, pattern or order is of (#1314): "" for the user's
+// own calendar, which every row from before calendars is of.
+const calendarId = () => text("calendar_id").notNull().default("");
+
+// The user's calendars (#1314), each one last-writer-wins value: the
+// calendar as pochical.v1.Calendar's JSON, or none once deleted or moved
+// to a group (kept, so an older edit cannot bring it back). The own
+// calendar is "", and has a row only once something of it is set.
+// Cursors are shared with day_fields.
+export const calendars = sqliteTable(
+  "calendars",
+  {
+    cursor: integer().notNull(),
+    data: text(),
+    hlcCounter: integer("hlc_counter").notNull(),
+    hlcDevice: text("hlc_device").notNull(),
+    hlcMs: integer("hlc_ms").notNull(),
+    id: text().primaryKey(),
+    // The group it was moved to, once it was.
+    movedToGroup: text("moved_to_group"),
+  },
+  (table) => [uniqueIndex("calendars_cursor").on(table.cursor)]
+);
+
+// The order the user's calendars are shown in: one row, one value.
+export const calendarOrder = sqliteTable(
+  "calendar_order",
+  {
+    cursor: integer().notNull(),
+    hlcCounter: integer("hlc_counter").notNull(),
+    hlcDevice: text("hlc_device").notNull(),
+    hlcMs: integer("hlc_ms").notNull(),
+    id: integer().primaryKey(),
+    // The calendar ids in order, as JSON.
+    ids: text().notNull(),
+  },
+  (table) => [
+    check("calendar_order_single_row", sql`${table.id} = 1`),
+    uniqueIndex("calendar_order_cursor").on(table.cursor),
+  ]
+);
+
+// Which of the user's calendars each group is shown, one last-writer-wins
+// value a group; a group with no row is shown the own calendar alone.
+// Cursors are shared with day_fields.
+export const calendarShares = sqliteTable(
+  "calendar_shares",
+  {
+    cursor: integer().notNull(),
+    groupId: text("group_id").primaryKey(),
+    hlcCounter: integer("hlc_counter").notNull(),
+    hlcDevice: text("hlc_device").notNull(),
+    hlcMs: integer("hlc_ms").notNull(),
+    // The calendar ids shown, as JSON; may be none.
+    ids: text().notNull(),
+  },
+  (table) => [uniqueIndex("calendar_shares_cursor").on(table.cursor)]
+);
+
+// Calendars newly shown to a group, still to be pushed to it whole, as on
+// joining. Only the server keeps them, so no cursor.
+export const calendarPushes = sqliteTable(
+  "calendar_pushes",
+  {
+    calendarId: text("calendar_id").notNull(),
+    groupId: text("group_id").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.groupId, table.calendarId] })]
+);
+
+// Calendars on their way to a group, until the group holds them. Only the
+// server keeps them, so no cursor.
+export const calendarMoves = sqliteTable("calendar_moves", {
+  calendarId: text("calendar_id").primaryKey(),
+  groupId: text("group_id").notNull(),
+});
+
+// The user's days, a row for each field of each day of each calendar as a
 // last-writer-wins value (spec/sync-protocol.md, Shifts): the HLC that set
 // it, and the cursor it got when it last changed. Kept once cleared, with
 // no value, so an older edit cannot bring it back; and "every change after
@@ -71,6 +148,7 @@ export const groupRequests = sqliteTable("group_requests", {
 export const dayFields = sqliteTable(
   "day_fields",
   {
+    calendarId: calendarId(),
     cursor: integer().notNull(),
     date: text().notNull(),
     // DayField's number in proto/pochical/v1/sync.proto.
@@ -81,57 +159,62 @@ export const dayFields = sqliteTable(
     value: text(),
   },
   (table) => [
-    primaryKey({ columns: [table.date, table.field] }),
+    primaryKey({ columns: [table.calendarId, table.date, table.field] }),
     uniqueIndex("day_fields_cursor").on(table.cursor),
   ]
 );
 
-// The user's patterns, each one last-writer-wins value: the pattern as
-// pochical.v1.Pattern's JSON, or none once deleted (kept, so an older
-// edit cannot bring it back). Cursors are shared with day_fields, so a
-// device catches up on both in one order.
+// The user's patterns, each calendar's own, each one last-writer-wins
+// value: the pattern as pochical.v1.Pattern's JSON, or none once deleted
+// (kept, so an older edit cannot bring it back). Cursors are shared with
+// day_fields, so a device catches up on both in one order.
 export const patterns = sqliteTable(
   "patterns",
   {
+    calendarId: calendarId(),
     cursor: integer().notNull(),
     data: text(),
     hlcCounter: integer("hlc_counter").notNull(),
     hlcDevice: text("hlc_device").notNull(),
     hlcMs: integer("hlc_ms").notNull(),
-    id: text().primaryKey(),
+    id: text().notNull(),
   },
-  (table) => [uniqueIndex("patterns_cursor").on(table.cursor)]
+  (table) => [
+    primaryKey({ columns: [table.calendarId, table.id] }),
+    uniqueIndex("patterns_cursor").on(table.cursor),
+  ]
 );
 
-// The order the user's patterns are shown in: one row, one value.
+// The order each calendar's patterns are shown in: one value a calendar.
 export const patternOrder = sqliteTable(
   "pattern_order",
   {
+    calendarId: calendarId().primaryKey(),
     cursor: integer().notNull(),
     hlcCounter: integer("hlc_counter").notNull(),
     hlcDevice: text("hlc_device").notNull(),
     hlcMs: integer("hlc_ms").notNull(),
-    id: integer().primaryKey(),
     // The pattern ids in order, as JSON.
     ids: text().notNull(),
   },
-  (table) => [check("pattern_order_single_row", sql`${table.id} = 1`)]
+  (table) => [uniqueIndex("pattern_order_cursor").on(table.cursor)]
 );
 
-// The user's repeating orders: one row, one value (spec/sync-protocol.md,
-// Repeating orders), the timeline as pochical.v1.RepeatOrders' JSON
-// without its clock. Cursors are shared with day_fields.
+// Each calendar's repeating orders, one value a calendar
+// (spec/sync-protocol.md, Repeating orders): the timeline as
+// pochical.v1.RepeatOrders' JSON without its clock. Cursors are shared
+// with day_fields.
 export const repeatOrders = sqliteTable(
   "repeat_orders",
   {
+    calendarId: calendarId().primaryKey(),
     cursor: integer().notNull(),
     data: text().notNull(),
     hlcCounter: integer("hlc_counter").notNull(),
     hlcDevice: text("hlc_device").notNull(),
     hlcMs: integer("hlc_ms").notNull(),
-    id: integer().primaryKey(),
   },
-  (table) => [check("repeat_orders_single_row", sql`${table.id} = 1`)]
+  (table) => [uniqueIndex("repeat_orders_cursor").on(table.cursor)]
 );
 
 // The user's coworkers, each one last-writer-wins value: a name, or none
@@ -188,17 +271,22 @@ export const preferences = sqliteTable(
   (table) => [uniqueIndex("preferences_cursor").on(table.cursor)]
 );
 
-// Where taken repeating orders cleared the user's days: from each
-// clear_from, the clock of the orders that cleared it (the newest, when
-// orders cleared from the same day twice). An edit of a pattern or time on
-// a day from there with an older clock arrived late and is corrected
-// (spec/sync-protocol.md, Repeating orders).
-export const orderClears = sqliteTable("order_clears", {
-  fromDate: text("from_date").primaryKey(),
-  hlcCounter: integer("hlc_counter").notNull(),
-  hlcDevice: text("hlc_device").notNull(),
-  hlcMs: integer("hlc_ms").notNull(),
-});
+// Where taken repeating orders cleared the days of each calendar: from
+// each clear_from, the clock of the orders that cleared it (the newest,
+// when orders cleared from the same day twice). An edit of a pattern or
+// time on a day from there with an older clock arrived late and is
+// corrected (spec/sync-protocol.md, Repeating orders).
+export const orderClears = sqliteTable(
+  "order_clears",
+  {
+    calendarId: calendarId(),
+    fromDate: text("from_date").notNull(),
+    hlcCounter: integer("hlc_counter").notNull(),
+    hlcDevice: text("hlc_device").notNull(),
+    hlcMs: integer("hlc_ms").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.calendarId, table.fromDate] })]
+);
 
 // How many lines of each chat in the user's groups they have not read, as
 // the group last said, so their devices badge every group without a

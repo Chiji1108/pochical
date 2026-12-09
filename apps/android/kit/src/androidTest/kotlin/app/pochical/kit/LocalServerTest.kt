@@ -182,27 +182,29 @@ class LocalServerTest {
 
   @Test
   fun preferencesReachTheUsersOtherDeviceAndItsOwnStayHome() = runBlocking<Unit> {
-    fun Device.settings() =
-      SyncedSettings(
-        deviceSettingsStore({ java.io.File(settingsFiles, "${java.util.UUID.randomUUID()}.json") }, scope),
+    fun Device.settings(): SyncedSettings {
+      val folder = java.io.File(settingsFiles, java.util.UUID.randomUUID().toString())
+      return SyncedSettings(
+        deviceSettingsStore({ java.io.File(folder, it) }, scope),
         database,
         edits,
         scope,
       )
+    }
     val phone = Device("preferences")
     val phoneSettings = phone.settings()
     phone.account.foreground()
     withTimeout(20_000) { phone.account.userSocket.first { it == SocketState.Current } }
     phoneSettings.change {
       it.copy(
-        themeId = "zen",
+        chosenThemeId = "zen",
         appearance = Appearance.Dark,
-        week = it.week.copy(start = 1, saturday = false),
-        heading = it.heading.copy(english = true),
-        look = it.look.copy(style = MarkStyle.Emoji).withOffLook(OffLook.Blank, "off", listOf("off")),
+        chosenWeek = it.chosenWeek.copy(start = 1, saturday = false),
+        chosenHeading = it.chosenHeading.copy(english = true),
+        chosenLook = it.chosenLook.copy(style = MarkStyle.Emoji).withOffLook(OffLook.Blank, "off", listOf("off")),
       )
     }
-    val sent = setOf("heading", "look", "theme", "week")
+    val sent = setOf("heading.v2", "look.v2", "theme.v2", "week.v2")
     withTimeout(20_000) { phone.database.values().preferences().first { rows -> rows.map { it.key }.toSet() == sent } }
     withTimeout(20_000) { phone.database.sync().lastWaiting().first { it == null } }
     Log.i(TAG, "Phone set 禅, Monday weeks, English headings and emoji with 休み blank, acknowledged")
@@ -211,7 +213,7 @@ class LocalServerTest {
     val tabletSettings = tablet.settings()
     tablet.sessions.write(phone.sessions.read()!!)
     tablet.account.foreground()
-    val taken = withTimeout(20_000) { tabletSettings.settings.first { it.themeId == "zen" } }
+    val taken = withTimeout(20_000) { tabletSettings.settings.first { it.chosenThemeId == "zen" } }
     assertEquals(Week(start = 1, saturday = false), taken.week)
     assertEquals(true, taken.heading.english)
     assertEquals(OffLook.Blank, taken.look.options.offLook("off"))

@@ -1,5 +1,5 @@
 {
-  "about": "みんな休み: the days of `dates` (from `from` to `to`) on which every member's pattern counts as a day off. Each member's `days` give, by date, \"off\" (a pattern counting as off) or \"work\"; a date missing is not entered yet and never counts as off. `unsure` says some day may yet be one: no one who has entered it works, but someone has not entered it, so a month without one says 未入力の日あり rather than none.",
+  "about": "みんな休み: the days of `dates` (from `from` to `to`) on which every member is off. Each member's `days` give, by date, \"off\" (a pattern counting as off) or \"work\"; a date missing is blank. What a blank day is follows the member's calendar's `blanks` (spec/vectors/blanks.json; spec/shift-patterns.md, What a blank day means): under `unentered`, the default when absent, it is not entered yet and never counts as off; under `off` it is a day off when it lies within the member's stretch, from the first to the last date of their `days` (which list every day their calendar shows a shift), and not entered outside it; under `none`, a calendar of plans, the member is left out, their days neither making nor stopping a day everyone is off, and nothing waited on them. `unsure` says some day may yet be one: no one who has entered it, or whose blank day is off, works, but someone has not entered it, so a month without one says 未入力の日あり rather than none. A group's screens count none for fewer than two members left in; that is theirs, not these vectors'.",
   "together": [
     {
       "name": "a day everyone is off",
@@ -99,6 +99,154 @@
       "expected": {
         "days": ["2026-10-03"],
         "unsure": true
+      }
+    },
+    {
+      "name": "a member's blank day off counts, inside what they have entered",
+      "members": [
+        {
+          "blanks": "off",
+          "days": {
+            "2026-10-01": "work",
+            "2026-10-04": "work"
+          }
+        },
+        {
+          "days": {
+            "2026-10-02": "off",
+            "2026-10-03": "work"
+          }
+        }
+      ],
+      "from": "2026-10-01",
+      "to": "2026-10-04",
+      "expected": {
+        "days": ["2026-10-02"],
+        "unsure": false
+      }
+    },
+    {
+      "name": "outside what a member has entered, their blank day is not entered, and leaves it unsure",
+      "members": [
+        {
+          "blanks": "off",
+          "days": {
+            "2026-10-02": "work"
+          }
+        },
+        {
+          "days": {
+            "2026-10-01": "off",
+            "2026-10-03": "off"
+          }
+        }
+      ],
+      "from": "2026-10-01",
+      "to": "2026-10-03",
+      "expected": {
+        "days": [],
+        "unsure": true
+      }
+    },
+    {
+      "name": "under 未入力 a blank day between entered days is still not entered",
+      "members": [
+        {
+          "blanks": "unentered",
+          "days": {
+            "2026-10-01": "work",
+            "2026-10-03": "work"
+          }
+        },
+        {
+          "days": {
+            "2026-10-02": "off"
+          }
+        }
+      ],
+      "from": "2026-10-02",
+      "to": "2026-10-02",
+      "expected": {
+        "days": [],
+        "unsure": true
+      }
+    },
+    {
+      "name": "members whose blank days are off are off together between their days at work",
+      "members": [
+        {
+          "blanks": "off",
+          "days": {
+            "2026-10-01": "work",
+            "2026-10-05": "work"
+          }
+        },
+        {
+          "blanks": "off",
+          "days": {
+            "2026-10-02": "work",
+            "2026-10-06": "work"
+          }
+        }
+      ],
+      "from": "2026-10-03",
+      "to": "2026-10-04",
+      "expected": {
+        "days": ["2026-10-03", "2026-10-04"],
+        "unsure": false
+      }
+    },
+    {
+      "name": "a member's calendar of plans is left out, a plan stopping no day",
+      "members": [
+        {
+          "blanks": "none",
+          "days": {
+            "2026-10-01": "work"
+          }
+        },
+        {
+          "days": {
+            "2026-10-01": "off",
+            "2026-10-02": "off"
+          }
+        },
+        {
+          "days": {
+            "2026-10-01": "off"
+          }
+        }
+      ],
+      "from": "2026-10-01",
+      "to": "2026-10-02",
+      "expected": {
+        "days": ["2026-10-01"],
+        "unsure": true
+      }
+    },
+    {
+      "name": "nothing is waited on a member whose calendar is one of plans",
+      "members": [
+        {
+          "blanks": "none",
+          "days": {}
+        },
+        {
+          "days": {
+            "2026-10-01": "off"
+          }
+        },
+        {
+          "days": {
+            "2026-10-01": "off"
+          }
+        }
+      ],
+      "from": "2026-10-01",
+      "to": "2026-10-01",
+      "expected": {
+        "days": ["2026-10-01"],
+        "unsure": false
       }
     }
   ]

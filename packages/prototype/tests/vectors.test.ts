@@ -142,6 +142,7 @@ import {
   togetherIn,
 } from "../src/lib/design-group-data";
 import type {
+  Blank,
   Chat,
   DraftTarget,
   GroupMark,
@@ -757,13 +758,33 @@ describe("spec/vectors/together.json", () => {
   const work = { id: "work", off: false } as Member["patterns"][number];
   for (const { name, members, from, to, expected } of together.together) {
     test(name, () => {
-      const group = members.map((member, index): Member => ({
-        id: `member-${index}`,
-        name: `member-${index}`,
-        patterns: [off, work],
-        shiftOn: (date) =>
-          (member.days as Record<string, string | undefined>)[dateKey(date)],
-      }));
+      const group = members.map((member, index): Member => {
+        const days: Record<string, string | undefined> = member.days;
+        // Their days list every day their calendar shows a shift, so their
+        // stretch runs from the first to the last.
+        const [first, last] = [
+          Object.keys(days).toSorted().at(0),
+          Object.keys(days).toSorted().at(-1),
+        ];
+        const given = "blanks" in member ? member.blanks : undefined;
+        const blanks: Blank =
+          given === "off" || given === "none" ? given : "unentered";
+        return {
+          blankOn: (date) => {
+            const key = dateKey(date);
+            const inside =
+              first !== undefined &&
+              last !== undefined &&
+              key >= first &&
+              key <= last;
+            return blanks === "off" && !inside ? "unentered" : blanks;
+          },
+          id: `member-${index}`,
+          name: `member-${index}`,
+          patterns: [off, work],
+          shiftOn: (date) => days[dateKey(date)],
+        };
+      });
       const dates: Date[] = [];
       for (
         let date = dayOf(from);

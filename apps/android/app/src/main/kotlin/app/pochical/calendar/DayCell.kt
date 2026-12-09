@@ -37,6 +37,7 @@ import app.pochical.ShiftMark
 import app.pochical.design.Radius
 import app.pochical.kit.Look
 import app.pochical.kit.MarkStyle
+import app.pochical.kit.Blanks
 import app.pochical.kit.OffLook
 import app.pochical.kit.dayName
 import app.pochical.kit.hoursText
@@ -76,6 +77,8 @@ data class DayLook(
   val framesToday: Boolean = true,
   /** A blank day drawn faint with the pattern 完了's question would fill it with, still read as 未入力. */
   val preview: Pattern? = null,
+  /** What the day is without a shift, which only a screen reader says: 未入力, 休み, or nothing (spec/calendar.md, Days left blank). */
+  val blank: Blanks = Blanks.Unentered,
   /** Its shift drawn faint, as an order being typed comes round past the days typed. */
   val faint: Boolean = false,
   /** How a day off the look leaves blank (休みの見せ方 空白) shows here. */
@@ -246,7 +249,13 @@ private fun Modifier.changedDot(color: androidx.compose.ui.graphics.Color): Modi
 @Composable
 private fun description(look: DayLook): String = buildList {
   add(look.day.spokenText(stringResource(R.string.today).takeIf { look.isToday }, look.holiday))
-  add(look.pattern?.name ?: stringResource(R.string.day_unentered))
+  val blank =
+    when (look.blank) {
+      Blanks.Unentered -> stringResource(R.string.day_unentered)
+      Blanks.Off -> stringResource(R.string.day_blank_off)
+      Blanks.None -> null
+    }
+  (look.pattern?.name ?: blank)?.let(::add)
   val pattern = look.pattern
   val entry = look.entry
   val change = if (pattern != null && entry != null) timeChange(entry.start, entry.end, pattern.time) else null

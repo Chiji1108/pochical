@@ -7,8 +7,9 @@ package app.pochical.v1;
 
 /**
  * <pre>
- * The owner's repeating orders as one last-writer-wins value: a timeline,
- * starts in increasing order, each taking over from the one before.
+ * A calendar's repeating orders as one last-writer-wins value: a
+ * timeline, starts in increasing order, each taking over from the one
+ * before.
  * </pre>
  *
  * Protobuf type {@code pochical.v1.RepeatOrders}
@@ -21,6 +22,7 @@ public  final class RepeatOrders extends
     RepeatOrdersOrBuilder {
   private RepeatOrders() {
     orders_ = emptyProtobufList();
+    calendarId_ = "";
   }
   private int bitField0_;
   public static final int ORDERS_FIELD_NUMBER = 1;
@@ -164,6 +166,73 @@ public  final class RepeatOrders extends
     bitField0_ = (bitField0_ & ~0x00000001);
   }
 
+  public static final int CALENDAR_ID_FIELD_NUMBER = 3;
+  private java.lang.String calendarId_;
+  /**
+   * <pre>
+   * The calendar it is of, as a DayValue's.
+   * </pre>
+   *
+   * <code>string calendar_id = 3 [json_name = "calendarId"];</code>
+   * @return The calendarId.
+   */
+  @java.lang.Override
+  public java.lang.String getCalendarId() {
+    return calendarId_;
+  }
+  /**
+   * <pre>
+   * The calendar it is of, as a DayValue's.
+   * </pre>
+   *
+   * <code>string calendar_id = 3 [json_name = "calendarId"];</code>
+   * @return The bytes for calendarId.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getCalendarIdBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(calendarId_);
+  }
+  /**
+   * <pre>
+   * The calendar it is of, as a DayValue's.
+   * </pre>
+   *
+   * <code>string calendar_id = 3 [json_name = "calendarId"];</code>
+   * @param value The calendarId to set.
+   */
+  private void setCalendarId(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    calendarId_ = value;
+  }
+  /**
+   * <pre>
+   * The calendar it is of, as a DayValue's.
+   * </pre>
+   *
+   * <code>string calendar_id = 3 [json_name = "calendarId"];</code>
+   */
+  private void clearCalendarId() {
+
+    calendarId_ = getDefaultInstance().getCalendarId();
+  }
+  /**
+   * <pre>
+   * The calendar it is of, as a DayValue's.
+   * </pre>
+   *
+   * <code>string calendar_id = 3 [json_name = "calendarId"];</code>
+   * @param value The bytes for calendarId to set.
+   */
+  private void setCalendarIdBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    calendarId_ = value.toStringUtf8();
+
+  }
+
   public static app.pochical.v1.RepeatOrders parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -249,8 +318,9 @@ public  final class RepeatOrders extends
 
   /**
    * <pre>
-   * The owner's repeating orders as one last-writer-wins value: a timeline,
-   * starts in increasing order, each taking over from the one before.
+   * A calendar's repeating orders as one last-writer-wins value: a
+   * timeline, starts in increasing order, each taking over from the one
+   * before.
    * </pre>
    *
    * Protobuf type {@code pochical.v1.RepeatOrders}
@@ -415,6 +485,75 @@ public  final class RepeatOrders extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The calendar it is of, as a DayValue's.
+     * </pre>
+     *
+     * <code>string calendar_id = 3 [json_name = "calendarId"];</code>
+     * @return The calendarId.
+     */
+    @java.lang.Override
+    public java.lang.String getCalendarId() {
+      return instance.getCalendarId();
+    }
+    /**
+     * <pre>
+     * The calendar it is of, as a DayValue's.
+     * </pre>
+     *
+     * <code>string calendar_id = 3 [json_name = "calendarId"];</code>
+     * @return The bytes for calendarId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getCalendarIdBytes() {
+      return instance.getCalendarIdBytes();
+    }
+    /**
+     * <pre>
+     * The calendar it is of, as a DayValue's.
+     * </pre>
+     *
+     * <code>string calendar_id = 3 [json_name = "calendarId"];</code>
+     * @param value The calendarId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setCalendarId(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setCalendarId(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The calendar it is of, as a DayValue's.
+     * </pre>
+     *
+     * <code>string calendar_id = 3 [json_name = "calendarId"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearCalendarId() {
+      copyOnWrite();
+      instance.clearCalendarId();
+      return this;
+    }
+    /**
+     * <pre>
+     * The calendar it is of, as a DayValue's.
+     * </pre>
+     *
+     * <code>string calendar_id = 3 [json_name = "calendarId"];</code>
+     * @param value The bytes for calendarId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setCalendarIdBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setCalendarIdBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:pochical.v1.RepeatOrders)
   }
   @java.lang.Override
@@ -435,10 +574,11 @@ public  final class RepeatOrders extends
             "orders_",
             app.pochical.v1.RepeatOrder.class,
             "hlc_",
+            "calendarId_",
           };
           java.lang.String info =
-              "\u0000\u0002\u0000\u0001\u0001\u0002\u0002\u0000\u0001\u0000\u0001\u001b\u0002\u1009" +
-              "\u0000";
+              "\u0000\u0003\u0000\u0001\u0001\u0003\u0003\u0000\u0001\u0000\u0001\u001b\u0002\u1009" +
+              "\u0000\u0003\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

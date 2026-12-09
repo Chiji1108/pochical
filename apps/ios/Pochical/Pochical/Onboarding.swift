@@ -12,7 +12,7 @@ import SwiftUI
 /// Whether the device holds any pattern, read again as that changes.
 private struct HasPatternsRequest: FetchKeyRequest, Hashable {
   func fetch(_ db: Database) throws -> Bool {
-    try PatternRow.fetchCount(db) > 0
+    try PatternRow.base.fetchCount(db) > 0
   }
 }
 
@@ -164,7 +164,7 @@ struct Onboarding: View {
             OrderStep(template: template, patternIDs: patterns)
           case .period(let patterns):
             PeriodStep {
-              start(roster: patterns, period: ShiftPeriod())
+              start(roster: patterns, period: ShiftPeriod(start: 1))
             } onMidMonth: {
               path.append(.periodDay(patterns))
             }

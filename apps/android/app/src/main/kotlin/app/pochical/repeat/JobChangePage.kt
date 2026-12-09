@@ -66,6 +66,7 @@ import app.pochical.design.JobTemplate
 import app.pochical.design.Metrics
 import app.pochical.design.ReadyPatterns
 import app.pochical.design.SyncLimits
+import app.pochical.kit.ChosenPeriod
 import app.pochical.kit.ShiftPeriod
 import app.pochical.kit.firstPick
 import app.pochical.kit.readyCopies
@@ -166,7 +167,7 @@ fun JobChangePage(navigation: PageNavigation) {
         return@launch
       }
       // A roster's pages become the period its shifts come for, once its patterns are kept.
-      period?.let { picked -> settings.change { it.copy(period = picked) } }
+      period?.let { picked -> settings.change { it.copy(chosenPeriod = ChosenPeriod(picked.start)) } }
       // The order fills the days without ポチポチ入力: the calendar offers the reminders as it shows.
       if (sequence.isNotEmpty()) settings.change { it.copy(reminderOfferWaiting = true) }
       navigation.back()

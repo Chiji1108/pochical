@@ -39,10 +39,11 @@ export type Member = {
   // 早出 and 残業, shared with the group like the shift itself, with the
   // day's actual hours.
   changeOn?: (date: Date) => TimeChange | undefined;
-  // What a day with nothing entered says in 一覧, where the calendar's
-  // blank days mean something (#1314): 休み, or nothing at all; 未入力
-  // without.
-  blankWord?: string;
+  // What a day of theirs with no shift is, by what their calendar's blank
+  // days mean (spec/shift-patterns.md, What a blank day means): 未入力,
+  // the default, 休み, or nothing on a calendar of plans, which leaves
+  // them out of みんな休み.
+  blankOn?: (date: Date) => Blank;
   // A calendar's row rather than a person's (#1314): who enters it, said
   // under its name, and whether the one looking does, whose taps on its
   // days enter them.
@@ -123,16 +124,35 @@ export function patternOn(member: Member, date: Date) {
   return member.patterns.find((item) => item.id === id);
 }
 
+// What a day with no shift is: not entered, a day off, or nothing.
+export type Blank = "unentered" | "off" | "none";
+
 // Whether each member is off on the day, undefined where they have not
-// entered it.
+// entered it; a member whose calendar is one of plans is left out
+// (spec/vectors/together.json).
 function offsOn(members: Member[], date: Date) {
-  return members.map((member) => patternOn(member, date)?.off);
+  return members.flatMap((member) => {
+    const blank = member.blankOn?.(date) ?? "unentered";
+    if (blank === "none") {
+      return [];
+    }
+    const pattern = patternOn(member, date);
+    return [pattern ? pattern.off : blank === "off" || undefined];
+  });
 }
 
-// Everyone has a pattern that counts as a day off. An unfilled day does
-// not count, since nobody knows yet.
+// Everyone counted is off. An unfilled day does not count, since nobody
+// knows yet, and with no one counted there is no day everyone is off.
 export function everyoneOff(members: Member[], date: Date) {
-  return allOff(offsOn(members, date));
+  const offs = offsOn(members, date);
+  return offs.length > 0 && allOff(offs);
+}
+
+// Whether the group's days off can be shared ones: two members or more
+// counted, as one person's days off are not (spec/shift-patterns.md, Days
+// everyone is off).
+export function sharesDaysOff(members: Member[], date: Date) {
+  return offsOn(members, date).length > 1;
 }
 
 // A month's days everyone is off, and whether days not entered yet may

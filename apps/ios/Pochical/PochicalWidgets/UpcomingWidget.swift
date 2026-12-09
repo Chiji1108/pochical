@@ -175,7 +175,7 @@ private struct ColumnDay: View {
       // The mark in the middle of the room under the date, and what
       // changed hanging under it, so the marks stay level.
       Color.clear.frame(maxHeight: .infinity)
-      if off.mark != .none || day.pattern == nil {
+      if off.mark != .none || day.blank == .unentered {
         WidgetMark(day: day, size: size, faint: off.mark == .faint, named: named, reserve: true)
       }
       Color.clear
@@ -298,8 +298,7 @@ private struct PairColumn: View {
       cell(shown.theirs)
         .marks(drawnAs: theirLook)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(
-          "\(name)\(english ? ", " : "さん、")\(shown.theirs?.pattern?.name ?? (english ? "not entered" : "未入力"))")
+        .accessibilityLabel(theirWords)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     // A day both are off: one band down the column.
@@ -310,6 +309,11 @@ private struct PairColumn: View {
           .padding(.horizontal, 3)
       }
     }
+  }
+
+  /// Their day read aloud, as Android's WidgetWords.spokenTheirs says it.
+  private var theirWords: String {
+    WidgetWords(english: english).theirs(name: name, day: shown.theirs)
   }
 
   /// A day's mark and its one line in the middle of its cell, on the
@@ -332,7 +336,8 @@ private struct PairColumn: View {
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background {
-      if let day, day.off, !shown.together {
+      // A blank day off is never tinted (spec/widgets.md).
+      if let day, day.pattern != nil, day.off, !shown.together {
         RoundedRectangle(cornerRadius: Radius.sm)
           .fill(tint)
           .padding(3)

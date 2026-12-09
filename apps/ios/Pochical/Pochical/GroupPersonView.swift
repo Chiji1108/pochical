@@ -145,13 +145,15 @@ struct GroupPersonView: View {
 
   private func grid(_ month: Day, person: GroupMember, me: GroupMember?) -> some View {
     let weeks = monthWeeks(month, weekStart: settings.device.week.start)
-    let shown = person.calendar.shown(from: weeks[0][0], through: weeks[weeks.count - 1][6])
-    let mine = me.map { $0.offDays(from: weeks[0][0], through: weeks[weeks.count - 1][6]) } ?? [:]
+    let first = weeks[0][0]
+    let last = weeks[weeks.count - 1][6]
+    let shown = person.calendar.shown(from: first, through: last)
+    // Each off on a day, a blank day off among them.
+    let theirs = person.calendar.offDays(from: first, through: last)
+    let mine = me.map { $0.calendar.offDays(from: first, through: last) } ?? [:]
     // Their marks in their own shape, with names and days off shown.
     var theirLook = look.drawing(person.markLook)
-    theirLook.options.names = true
-    theirLook.options.off = .highlight
-    theirLook.options.offs = [:]
+    theirLook.options = MarkOptions(.init(names: true, off: .highlight))
     return VStack(spacing: 4) {
       ForEach(weeks, id: \.self) { week in
         HStack(spacing: 4) {
@@ -160,13 +162,13 @@ struct GroupPersonView: View {
             let entry = outside ? nil : shown[day]
             let pattern = entry.flatMap { person.calendar.patternsByID[$0.shift] }
             let bothOff =
-              !outside && person.userID != me?.userID && pattern?.countsAsOff == true
-              && mine[day] == true
+              !outside && person.userID != me?.userID && theirs[day] == true && mine[day] == true
             DayCell(
               day: day, entry: entry, note: nil, pattern: pattern, outside: outside,
               isToday: day == Day.today,
               isHoliday: day.holidayName != nil,
               colorsHoliday: settings.device.week.holiday, isSelected: day == picked,
+              blankMeaning: person.calendar.blanks.blank(on: day),
               changed: !outside && changed?.dotted(day, of: person.userID) == true,
               onSelect: outside ? nil : pickDay
             )

@@ -40,13 +40,40 @@ nonisolated struct WidgetWords {
   }
 }
 
+nonisolated extension WidgetWords {
+  /// What a day is: its shift's name, else what its blank is (spec/calendar.md,
+  /// Days left blank): `unentered` where nothing is entered, 休み (Day off)
+  /// for a blank day off, nothing for a day of a calendar of plans.
+  func shift(_ day: WidgetDay, unentered: String) -> String? {
+    if let pattern = day.pattern { return pattern.name }
+    switch day.blank {
+    case .unentered, nil: return unentered
+    case .off: return english ? "Day off" : "休み"
+    case .nothing: return nil
+    }
+  }
+
+  /// A day's shift in words, 予定なし (No shift) where nothing is entered.
+  func shift(_ day: WidgetDay) -> String? {
+    shift(day, unentered: english ? "No shift" : "予定なし")
+  }
+
+  /// Someone's day beside the person's read aloud: their name and its
+  /// shift, 未入力 (not entered) where they have not entered it.
+  func theirs(name: String, day: WidgetDay?) -> String {
+    let notEntered = english ? "not entered" : "未入力"
+    let shift = day.map { shift($0, unentered: notEntered) } ?? notEntered
+    return joined([english ? name : "\(name)さん", shift])
+  }
+}
+
 nonisolated extension WidgetDay {
   /// The whole day read aloud: its date, the shift and its hours, in the
   /// language its date is shown in (Sat, Oct 10).
   func spoken(english: Bool) -> String {
     let words = WidgetWords(english: english)
     let memo = noted ? (english ? "memo" : "メモあり") : nil
-    return words.joined([words.date(date), pattern?.name ?? "予定なし", time, memo])
+    return words.joined([words.date(date), words.shift(self), time, memo])
   }
 }
 
@@ -61,6 +88,8 @@ nonisolated func noOffWords(_ none: WidgetNoOff?, words: WidgetWords) -> String 
     return words.english ? "No days off together yet" : "重なる休みはまだありません"
   case .alone:
     return words.english ? "No one else in the group yet" : "ほかのメンバーがまだいません"
+  case .uncounted:
+    return words.english ? "No one else counts days off" : "休みを数えるメンバーがいません"
   case .notEntered, nil:
     return words.nothingYet
   }

@@ -162,4 +162,25 @@ public interface MemberOrBuilder extends
    */
   com.google.protobuf.ByteString
       getRemovedByBytes();
+
+  /**
+   * <pre>
+   * The ids of their calendars they show the group (CalendarShares), in
+   * their order; unset, the "" calendar alone.
+   * </pre>
+   *
+   * <code>.pochical.v1.CalendarIds shown_calendars = 11 [json_name = "shownCalendars"];</code>
+   * @return Whether the shownCalendars field is set.
+   */
+  boolean hasShownCalendars();
+  /**
+   * <pre>
+   * The ids of their calendars they show the group (CalendarShares), in
+   * their order; unset, the "" calendar alone.
+   * </pre>
+   *
+   * <code>.pochical.v1.CalendarIds shown_calendars = 11 [json_name = "shownCalendars"];</code>
+   * @return The shownCalendars.
+   */
+  app.pochical.v1.CalendarIds getShownCalendars();
 }

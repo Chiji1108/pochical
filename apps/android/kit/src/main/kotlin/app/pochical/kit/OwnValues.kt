@@ -63,8 +63,11 @@ internal suspend fun SyncDao.resetOwn() {
   deleteServerValues()
   deleteDays()
   deletePatterns()
-  deletePatternOrder()
-  deleteRepeatOrders()
+  deleteAllPatternOrders()
+  deleteAllRepeatOrders()
+  deleteCalendars()
+  deleteCalendarOrder()
+  deleteCalendarShares()
   deleteCoworkers()
   deleteCoworkerOrder()
   deletePreferences()
@@ -94,18 +97,24 @@ internal suspend fun SyncDao.waitingFloors(): List<OrderFloor> =
     OrderFloor(edit.clearFrom ?: return@mapNotNull null, Clock.of(hlc))
   }
 
+/** The base calendar's day [date], as the person's own days read it. */
+internal suspend fun SyncDao.day(date: String): DayRow? = day(BASE_CALENDAR, date)
+
 /**
- * Writes a value into the tables that show it; a day's shift or time that gives way to one of
- * [floors] shows cleared until the server settles it.
+ * Writes a value into the tables that show it, in the calendar it is of; a day's shift or time
+ * that gives way to one of [floors], the base calendar's waiting orders, shows cleared until the
+ * server settles it.
  */
 private suspend fun SyncDao.show(change: Change, floors: List<OrderFloor>) {
   when (change.kindCase) {
     KindCase.DAY -> {
       val value = change.day
+      val calendarId = value.calendarId
       val takenBack =
-        value.hasHlc() && floors.any { givesWay(value.date, value.field, Clock.of(value.hlc), it) }
+        calendarId == BASE_CALENDAR && value.hasHlc() && floors.any { givesWay(value.date, value.field, Clock.of(value.hlc), it) }
       val field = if (value.hasValue() && !takenBack) value.value else null
-      val row = day(value.date) ?: DayRow(value.date)
+      val empty = DayRow(value.date, calendarId = calendarId)
+      val row = day(calendarId, value.date) ?: empty
       val shown =
         when (value.field) {
           DayField.DAY_FIELD_PATTERN -> row.copy(pattern = field)
@@ -117,19 +126,33 @@ private suspend fun SyncDao.show(change: Change, floors: List<OrderFloor>) {
           DayField.UNRECOGNIZED,
           null -> return
         }
-      if (shown == DayRow(value.date)) deleteDay(value.date) else upsert(shown)
+      if (shown == empty) deleteDay(calendarId, value.date) else upsert(shown)
     }
     KindCase.PATTERN -> {
       val value = change.pattern
-      if (value.hasPattern()) upsert(value.pattern.row(value.id)) else deletePattern(value.id)
+      if (value.hasPattern()) upsert(value.pattern.row(value.id, value.calendarId)) else deletePattern(value.calendarId, value.id)
     }
     KindCase.PATTERN_ORDER -> {
-      deletePatternOrder()
-      insertPatternOrder(change.patternOrder.idsList.mapIndexed(::PatternOrderRow))
+      val order = change.patternOrder
+      deletePatternOrder(order.calendarId)
+      insertPatternOrder(order.idsList.mapIndexed { position, id -> PatternOrderRow(position, id, order.calendarId) })
     }
     KindCase.REPEAT_ORDERS -> {
-      deleteRepeatOrders()
-      insertRepeatOrders(change.repeatOrders.ordersList.mapIndexed { position, order -> order.row(position) })
+      val orders = change.repeatOrders
+      deleteRepeatOrders(orders.calendarId)
+      insertRepeatOrders(orders.ordersList.mapIndexed { position, order -> order.row(position, orders.calendarId) })
+    }
+    KindCase.CALENDAR -> {
+      val value = change.calendar
+      if (value.hasCalendar()) upsert(CalendarRow(value.id, value.calendar.toByteArray())) else deleteCalendar(value.id)
+    }
+    KindCase.CALENDAR_ORDER -> {
+      deleteCalendarOrder()
+      insertCalendarOrder(change.calendarOrder.idsList.mapIndexed(::CalendarOrderRow))
+    }
+    KindCase.CALENDAR_SHARES -> {
+      val shares = change.calendarShares
+      upsert(CalendarSharesRow(shares.groupId, calendarIdsJson(shares.calendarIdsList)))
     }
     KindCase.COWORKER -> {
       val value = change.coworker
@@ -154,9 +177,11 @@ private suspend fun SyncDao.show(change: Change, floors: List<OrderFloor>) {
 internal const val ENTRY_FINISHED = "entryFinished"
 
 /**
- * Which of the user's own values the change is of: one a day's field, a pattern, a coworker or a
- * preference, and one each for the orders. Null for what is not the user's own. Day values' keys run
- * "day/YYYY-MM-DD/field", so a day's range is a range of keys.
+ * Which of the user's own values the change is of: one a day's field, a pattern, a coworker, a
+ * preference, a calendar or a group's share of them, and one each for the orders. Null for what is
+ * not the user's own. The base calendar's day values' keys run "day/YYYY-MM-DD/field", so a day's
+ * range is a range of keys; another calendar's days, patterns and orders are kept under
+ * "calendar/{id}/" before the same.
  */
 internal val Change.valueKey: String?
   get() =
@@ -166,16 +191,22 @@ internal val Change.valueKey: String?
           DayField.DAY_FIELD_UNSPECIFIED,
           DayField.UNRECOGNIZED,
           null -> null
-          else -> "day/${day.date}/${day.field.number}"
+          else -> inCalendar(day.calendarId, "day/${day.date}/${day.field.number}")
         }
-      KindCase.PATTERN -> "pattern/${pattern.id}"
-      KindCase.PATTERN_ORDER -> "patternOrder"
-      KindCase.REPEAT_ORDERS -> "repeatOrders"
+      KindCase.PATTERN -> inCalendar(pattern.calendarId, "pattern/${pattern.id}")
+      KindCase.PATTERN_ORDER -> inCalendar(patternOrder.calendarId, "patternOrder")
+      KindCase.REPEAT_ORDERS -> inCalendar(repeatOrders.calendarId, "repeatOrders")
       KindCase.COWORKER -> "coworker/${coworker.id}"
       KindCase.COWORKER_ORDER -> "coworkerOrder"
       KindCase.PREFERENCE -> "preference/${preference.key}"
+      KindCase.CALENDAR -> "calendar/${calendar.id}"
+      KindCase.CALENDAR_ORDER -> "calendarOrder"
+      KindCase.CALENDAR_SHARES -> "calendarShares/${calendarShares.groupId}"
       else -> null
     }
+
+/** The key of a value of [calendarId], [key] as the base calendar's keeps it. */
+private fun inCalendar(calendarId: String, key: String) = if (calendarId == BASE_CALENDAR) key else "calendar/$calendarId/$key"
 
 /** The clock of the user's own value the change carries. */
 internal val Change.hlc: Hlc?
@@ -188,6 +219,9 @@ internal val Change.hlc: Hlc?
       KindCase.COWORKER -> coworker.takeIf { it.hasHlc() }?.hlc
       KindCase.COWORKER_ORDER -> coworkerOrder.takeIf { it.hasHlc() }?.hlc
       KindCase.PREFERENCE -> preference.takeIf { it.hasHlc() }?.hlc
+      KindCase.CALENDAR -> calendar.takeIf { it.hasHlc() }?.hlc
+      KindCase.CALENDAR_ORDER -> calendarOrder.takeIf { it.hasHlc() }?.hlc
+      KindCase.CALENDAR_SHARES -> calendarShares.takeIf { it.hasHlc() }?.hlc
       else -> null
     }
 
@@ -203,6 +237,7 @@ internal fun Change.withHlc(hlc: Hlc): Change =
         KindCase.COWORKER -> setCoworker(coworker.toBuilder().setHlc(hlc))
         KindCase.COWORKER_ORDER -> setCoworkerOrder(coworkerOrder.toBuilder().setHlc(hlc))
         KindCase.PREFERENCE -> setPreference(preference.toBuilder().setHlc(hlc))
+        KindCase.CALENDAR -> setCalendar(calendar.toBuilder().setHlc(hlc))
         else -> {}
       }
     }
@@ -213,15 +248,16 @@ private fun Change.cleared(): Change =
   when (kindCase) {
     KindCase.DAY -> change { day = this@cleared.day.toBuilder().clearValue().build() }
     KindCase.PATTERN -> change { pattern = this@cleared.pattern.toBuilder().clearPattern().build() }
-    KindCase.PATTERN_ORDER -> change { patternOrder = patternOrder {} }
-    KindCase.REPEAT_ORDERS -> change { repeatOrders = repeatOrders {} }
+    KindCase.PATTERN_ORDER -> change { patternOrder = patternOrder { calendarId = this@cleared.patternOrder.calendarId } }
+    KindCase.REPEAT_ORDERS -> change { repeatOrders = repeatOrders { calendarId = this@cleared.repeatOrders.calendarId } }
     KindCase.COWORKER -> change { coworker = this@cleared.coworker.toBuilder().clearName().build() }
     KindCase.COWORKER_ORDER -> change { coworkerOrder = coworkerOrder {} }
     KindCase.PREFERENCE -> change { preference = this@cleared.preference.toBuilder().clearMessage().build() }
+    KindCase.CALENDAR -> change { calendar = this@cleared.calendar.toBuilder().clearCalendar().build() }
     else -> this
   }
 
-internal fun Pattern.row(id: String) =
+internal fun Pattern.row(id: String, calendarId: String = BASE_CALENDAR) =
   PatternRow(
     id = id,
     name = name,
@@ -234,6 +270,7 @@ internal fun Pattern.row(id: String) =
     countsAsOff = countsAsOff,
     nextDay = if (hasNextDay()) nextDay else null,
     archived = archived,
+    calendarId = calendarId,
   )
 
 /** The pattern as the wire carries it, its id aside. */
@@ -252,7 +289,7 @@ internal val PatternRow.wire: Pattern
       archived = this@wire.archived
     }
 
-internal fun RepeatOrder.row(position: Int) =
+internal fun RepeatOrder.row(position: Int, calendarId: String = BASE_CALENDAR) =
   RepeatOrderRow(
     position = position,
     start = start,
@@ -261,4 +298,5 @@ internal fun RepeatOrder.row(position: Int) =
     holidaysOff = holidaysOff,
     holidayShift = if (hasHolidayShift()) holidayShift else null,
     holidayCountry = holidayCountry,
+    calendarId = calendarId,
   )

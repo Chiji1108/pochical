@@ -29,7 +29,7 @@ private data class MonthVectors(
 
   @Serializable data class Count(val id: String, val days: Int)
 
-  @Serializable data class Expected(val daysOff: Int, val counts: List<Count>, val unfilled: Int)
+  @Serializable data class Expected(val daysOff: Int?, val counts: List<Count>, val unfilled: Int)
 
   @Serializable
   data class Summary(

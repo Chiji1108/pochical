@@ -1,6 +1,7 @@
 package app.pochical.calendar
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import app.pochical.kit.Blanks
 import app.pochical.kit.PageSummary
 import app.pochical.kit.PatternRefusal
 import app.pochical.kit.Reminder
@@ -63,6 +64,12 @@ interface OwnCalendar {
   /** What 今月のお休み and 今月の内訳 count on the page from `first` through `last`. */
   fun summary(first: LocalDate, last: LocalDate): PageSummary
 
+  /** What the calendar's blank days mean (spec/calendar.md, Days left blank). */
+  val blanks: Blanks
+
+  /** What `day` is when it shows no shift: not entered, a day off, or nothing. */
+  fun blank(day: LocalDate): Blanks
+
   /**
    * The day 次の休み opens from `today`, not set to anyone: the next day off, today on one, else
    * today (spec/shortcuts.md).
@@ -109,6 +116,9 @@ interface OwnDays {
 
   /** Puts `shift` on each of `days`, the blank days 完了 asks about. */
   fun fill(days: List<LocalDate>, shift: String)
+
+  /** Sets what the calendar's blank days mean (設定 › カレンダー's 入れていない日), writing nothing on the days. */
+  fun setBlanks(blanks: Blanks)
 
   /**
    * The person finished entering (spec/chat.md, Shifts changed): ポチポチ入力 and its question closed,

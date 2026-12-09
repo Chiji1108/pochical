@@ -7,6 +7,8 @@
 // How long free text may be, in characters as a reader sees them
 // (grapheme clusters), by what it is.
 export const textLimits = {
+  // A calendar's name (spec/sync-protocol.md, Calendars).
+  calendarName: 20,
   // A message in a group chat or a one-to-one chat.
   chatMessage: 1000,
   // A day's memo.

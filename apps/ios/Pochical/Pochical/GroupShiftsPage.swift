@@ -570,7 +570,6 @@ private struct DaySheet: View {
   let onShare: () -> Void
 
   var body: some View {
-    let offs = members.map { $0.offDays(from: day, through: day)[day] }
     NavigationStack {
       List(members) { member in
         let entry = member.calendar.shown(from: day, through: day)[day]
@@ -599,8 +598,12 @@ private struct DaySheet: View {
               .marks(drawnAs: member.markLook)
               .accessibilityHidden(true)
           }
-          Text(pattern?.name ?? "未入力")
-            .foregroundStyle(pattern == nil ? colors.textTertiary : colors.textSecondary)
+          // A blank day in quiet words: 未入力 or 休み, nothing for a
+          // calendar of plans' (spec/calendar.md, Days left blank).
+          if let words = pattern?.name ?? member.calendar.blanks.blank(on: day).words {
+            Text(words)
+              .foregroundStyle(pattern == nil ? colors.textTertiary : colors.textSecondary)
+          }
           if let hours = hours(entry, pattern) {
             Text(hours)
               .font(.caption)
@@ -624,7 +627,7 @@ private struct DaySheet: View {
         ToolbarItem(placement: .primaryAction) {
           Button("全体チャットで共有", systemImage: "square.and.arrow.up", action: onShare)
         }
-        if members.count > 1, Together.allOff(offs) {
+        if Together.allOff(members, on: day) {
           ToolbarItem(placement: .principal) {
             VStack(spacing: 2) {
               Text(day.fullText).font(.headline)

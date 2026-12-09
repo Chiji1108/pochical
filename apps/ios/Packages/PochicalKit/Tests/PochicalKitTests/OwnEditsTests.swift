@@ -303,9 +303,9 @@ private func savingAPattern(_ vector: SavedVectors.Saved) throws {
     try OwnValues.start(switched, now: 4, in: db)
     #expect(try OwnValues.repeatOrders(in: db).map(\.start.key) == ["2026-10-01", "2026-11-01"])
     // The day before the switch keeps its shift; after it, only the memo.
-    #expect(try DayRow.find(before.key).fetchOne(db)?.pattern == "night")
-    #expect(try DayRow.find(after.key).fetchOne(db)?.pattern == nil)
-    #expect(try DayRow.find(after.key).fetchOne(db)?.note == "歯医者")
+    #expect(try DayRow.base.where { $0.date.eq(before.key) }.fetchOne(db)?.pattern == "night")
+    #expect(try DayRow.base.where { $0.date.eq(after.key) }.fetchOne(db)?.pattern == nil)
+    #expect(try DayRow.base.where { $0.date.eq(after.key) }.fetchOne(db)?.note == "歯医者")
   }
 }
 
@@ -324,7 +324,7 @@ private func savingAPattern(_ vector: SavedVectors.Saved) throws {
       try OwnValues.repeatOrders(in: db).map(\.start.key)
         == ["2026-10-01", "2026-11-01", "2026-12-01"])
     // The day entered stays over the period put under it.
-    #expect(try DayRow.find(entered.key).fetchOne(db)?.pattern == "night")
+    #expect(try DayRow.base.where { $0.date.eq(entered.key) }.fetchOne(db)?.pattern == "night")
 
     var moved = between
     moved.start = Day("2026-11-05")!

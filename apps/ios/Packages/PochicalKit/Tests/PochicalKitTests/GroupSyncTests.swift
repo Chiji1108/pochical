@@ -255,18 +255,33 @@ struct MarkLookVectors: Decodable, Sendable {
   let markLookToSend: [Case]
 }
 
-@Test(arguments: try vectors("preferences", as: MarkLookVectors.self).markLookToSend)
-func theLookToSendToTheAccount(_ vector: MarkLookVectors.Case) throws {
-  let database = try appDatabase()
-  let look = try vector.look.map { shape in
-    var message = Look().message
-    message.style = shape.style
-    message.fill = shape.fill
-    return try message.serializedData()
+/// The account's look as the key with .v2 holds it, a shape this app does
+/// not know as a number it has no name for, or as an app before 1.7.0
+/// wrote it under the key without.
+private func lookRow(_ shape: MarkLookVectors.Shape, v1: Bool) throws -> PreferenceRow {
+  let part = DeviceSettings.lookPart
+  guard !v1 else {
+    let message = Pochical_V1_LookPreference.with {
+      $0.style = shape.style
+      $0.fill = shape.fill
+      $0.colored = true
+    }
+    return PreferenceRow(key: part.keyV1, value: try message.serializedData())
   }
+  let message = Pochical_V1_LookPreferenceV2.with {
+    $0.style = MarkStyle(rawValue: shape.style)?.message ?? .UNRECOGNIZED(99)
+    $0.fill = shape.fill
+  }
+  return PreferenceRow(key: part.key, value: try message.serializedData())
+}
+
+@Test(arguments: try vectors("preferences", as: MarkLookVectors.self).markLookToSend, [false, true])
+func theLookToSendToTheAccount(_ vector: MarkLookVectors.Case, v1: Bool) throws {
+  let database = try appDatabase()
+  let look = try vector.look.map { try lookRow($0, v1: v1) }
   try database.write { db in
     if let look {
-      try PreferenceRow.insert { PreferenceRow(key: "look", value: look) }.execute(db)
+      try PreferenceRow.insert { look }.execute(db)
     }
     if let said = vector.said {
       var profile = Pochical_V1_Profile()

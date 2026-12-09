@@ -3207,6 +3207,7 @@
       "sequence": 366
     },
     "text": {
+      "calendarName": 20,
       "chatMessage": 1000,
       "dayNote": 100,
       "groupMark": 2,

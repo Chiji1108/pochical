@@ -562,6 +562,78 @@ public  final class Member extends
 
   }
 
+  public static final int SHOWN_CALENDARS_FIELD_NUMBER = 11;
+  private app.pochical.v1.CalendarIds shownCalendars_;
+  /**
+   * <pre>
+   * The ids of their calendars they show the group (CalendarShares), in
+   * their order; unset, the "" calendar alone.
+   * </pre>
+   *
+   * <code>.pochical.v1.CalendarIds shown_calendars = 11 [json_name = "shownCalendars"];</code>
+   */
+  @java.lang.Override
+  public boolean hasShownCalendars() {
+    return ((bitField0_ & 0x00000002) != 0);
+  }
+  /**
+   * <pre>
+   * The ids of their calendars they show the group (CalendarShares), in
+   * their order; unset, the "" calendar alone.
+   * </pre>
+   *
+   * <code>.pochical.v1.CalendarIds shown_calendars = 11 [json_name = "shownCalendars"];</code>
+   */
+  @java.lang.Override
+  public app.pochical.v1.CalendarIds getShownCalendars() {
+    return shownCalendars_ == null ? app.pochical.v1.CalendarIds.getDefaultInstance() : shownCalendars_;
+  }
+  /**
+   * <pre>
+   * The ids of their calendars they show the group (CalendarShares), in
+   * their order; unset, the "" calendar alone.
+   * </pre>
+   *
+   * <code>.pochical.v1.CalendarIds shown_calendars = 11 [json_name = "shownCalendars"];</code>
+   */
+  private void setShownCalendars(app.pochical.v1.CalendarIds value) {
+    java.util.Objects.requireNonNull(value);
+    shownCalendars_ = value;
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * The ids of their calendars they show the group (CalendarShares), in
+   * their order; unset, the "" calendar alone.
+   * </pre>
+   *
+   * <code>.pochical.v1.CalendarIds shown_calendars = 11 [json_name = "shownCalendars"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeShownCalendars(app.pochical.v1.CalendarIds value) {
+    java.util.Objects.requireNonNull(value);
+    if (shownCalendars_ != null &&
+        shownCalendars_ != app.pochical.v1.CalendarIds.getDefaultInstance()) {
+      shownCalendars_ =
+        app.pochical.v1.CalendarIds.newBuilder(shownCalendars_).mergeFrom(value).buildPartial();
+    } else {
+      shownCalendars_ = value;
+    }
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * The ids of their calendars they show the group (CalendarShares), in
+   * their order; unset, the "" calendar alone.
+   * </pre>
+   *
+   * <code>.pochical.v1.CalendarIds shown_calendars = 11 [json_name = "shownCalendars"];</code>
+   */
+  private void clearShownCalendars() {
+    shownCalendars_ = null;
+    bitField0_ = (bitField0_ & ~0x00000002);
+  }
+
   public static app.pochical.v1.Member parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1224,6 +1296,83 @@ public  final class Member extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The ids of their calendars they show the group (CalendarShares), in
+     * their order; unset, the "" calendar alone.
+     * </pre>
+     *
+     * <code>.pochical.v1.CalendarIds shown_calendars = 11 [json_name = "shownCalendars"];</code>
+     */
+    @java.lang.Override
+    public boolean hasShownCalendars() {
+      return instance.hasShownCalendars();
+    }
+    /**
+     * <pre>
+     * The ids of their calendars they show the group (CalendarShares), in
+     * their order; unset, the "" calendar alone.
+     * </pre>
+     *
+     * <code>.pochical.v1.CalendarIds shown_calendars = 11 [json_name = "shownCalendars"];</code>
+     */
+    @java.lang.Override
+    public app.pochical.v1.CalendarIds getShownCalendars() {
+      return instance.getShownCalendars();
+    }
+    /**
+     * <pre>
+     * The ids of their calendars they show the group (CalendarShares), in
+     * their order; unset, the "" calendar alone.
+     * </pre>
+     *
+     * <code>.pochical.v1.CalendarIds shown_calendars = 11 [json_name = "shownCalendars"];</code>
+     */
+    public Builder setShownCalendars(app.pochical.v1.CalendarIds value) {
+      copyOnWrite();
+      instance.setShownCalendars(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * The ids of their calendars they show the group (CalendarShares), in
+     * their order; unset, the "" calendar alone.
+     * </pre>
+     *
+     * <code>.pochical.v1.CalendarIds shown_calendars = 11 [json_name = "shownCalendars"];</code>
+     */
+    public Builder setShownCalendars(
+        app.pochical.v1.CalendarIds.Builder builderForValue) {
+      copyOnWrite();
+      instance.setShownCalendars(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The ids of their calendars they show the group (CalendarShares), in
+     * their order; unset, the "" calendar alone.
+     * </pre>
+     *
+     * <code>.pochical.v1.CalendarIds shown_calendars = 11 [json_name = "shownCalendars"];</code>
+     */
+    public Builder mergeShownCalendars(app.pochical.v1.CalendarIds value) {
+      copyOnWrite();
+      instance.mergeShownCalendars(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The ids of their calendars they show the group (CalendarShares), in
+     * their order; unset, the "" calendar alone.
+     * </pre>
+     *
+     * <code>.pochical.v1.CalendarIds shown_calendars = 11 [json_name = "shownCalendars"];</code>
+     */
+    public Builder clearShownCalendars() {  copyOnWrite();
+      instance.clearShownCalendars();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:pochical.v1.Member)
   }
   @java.lang.Override
@@ -1251,10 +1400,12 @@ public  final class Member extends
             "ownPhoto_",
             "markLook_",
             "removedBy_",
+            "shownCalendars_",
           };
           java.lang.String info =
-              "\u0000\n\u0000\u0001\u0001\n\n\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u0002" +
-              "\u0004\u0007\u0005\u0007\u0006\u0007\u0007\u0208\b\u0007\t\u1009\u0000\n\u0208";
+              "\u0000\u000b\u0000\u0001\u0001\u000b\u000b\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0002\u0004\u0007\u0005\u0007\u0006\u0007\u0007\u0208\b\u0007\t\u1009\u0000" +
+              "\n\u0208\u000b\u1009\u0001";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

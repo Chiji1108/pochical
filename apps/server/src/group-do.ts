@@ -65,6 +65,7 @@ import {
   chatRecalls,
   endNoticeOutbox,
   logHead,
+  memberCalendars,
   memberDays,
   memberPatterns,
   memberRepeatOrders,
@@ -89,9 +90,11 @@ import {
 } from "./group-photos";
 import type { PhotoNote } from "./group-photos";
 import {
+  memberCalendarChange,
   memberDayChange,
   memberPatternChange,
   memberRepeatOrdersChange,
+  takeMemberCalendar,
   takeMemberDay,
   takeMemberPattern,
   takeMemberRepeatOrders,
@@ -847,6 +850,10 @@ export class GroupDO extends DurableObject<Env> {
       .delete(memberRepeatOrders)
       .where(eq(memberRepeatOrders.userId, userId))
       .run();
+    this.db
+      .delete(memberCalendars)
+      .where(eq(memberCalendars.userId, userId))
+      .run();
     forgetKept(this.db, userId);
   }
 
@@ -1595,8 +1602,8 @@ export class GroupDO extends DurableObject<Env> {
           );
         }
       },
-      welcome: (socket, cursor, userId) => {
-        welcome(socket, cursor, this.head(), (after) =>
+      welcome: (socket, hello, userId) => {
+        welcome(socket, hello, this.head(), (after) =>
           this.changesAfter(after, userId)
         );
       },
@@ -1604,7 +1611,7 @@ export class GroupDO extends DurableObject<Env> {
   }
 
   /**
-   * A member's shared days and patterns, pushed by their User DO as
+   * A member's shared calendar, days and patterns, pushed by their User DO as
    * pochical.v1.Changes' bytes: each value kept when newer, at the group's
    * own cursor, and sent to everyone with the group open. Pushes from
    * someone no longer in the group are dropped. Unless the push is all
@@ -1644,6 +1651,8 @@ export class GroupDO extends DurableObject<Env> {
             kind.value,
             nextCursor
           );
+        } else if (kind.case === "calendar") {
+          change = takeMemberCalendar(this.db, userId, kind.value, nextCursor);
         } else if (kind.case === "profile") {
           const usual = this.takeUsualProfile(userId, kind.value);
           ({ change } = usual);
@@ -2106,6 +2115,15 @@ export class GroupDO extends DurableObject<Env> {
             .where(gt(memberRepeatOrders.cursor, cursor))
             .all()
             .map(memberRepeatOrdersChange),
+      },
+      {
+        after: (cursor) =>
+          db
+            .select()
+            .from(memberCalendars)
+            .where(gt(memberCalendars.cursor, cursor))
+            .all()
+            .map(memberCalendarChange),
       },
     ];
   }

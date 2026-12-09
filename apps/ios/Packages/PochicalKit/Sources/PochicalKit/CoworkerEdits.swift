@@ -49,7 +49,7 @@ extension OwnValues {
 
   /// How many days note someone.
   public static func daysWithCoworker(_ id: String, in db: Database) throws -> Int {
-    try DayRow.where { $0.people.isNot(nil) }.fetchAll(db).count { row in
+    try DayRow.base.where { $0.people.isNot(nil) }.fetchAll(db).count { row in
       (row.people ?? "").split(separator: " ").contains { $0 == id }
     }
   }

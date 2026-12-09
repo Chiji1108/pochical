@@ -77,8 +77,9 @@ public actor SyncClient {
   /// waits of 1, 2, 4 and 8 seconds between.
   static let photoTries = 5
 
-  /// The socket protocol this build speaks (apps/server/src/protocol.ts).
-  static let protocolVersion: UInt32 = 2
+  /// The socket protocol this build speaks (apps/server/src/protocol.ts):
+  /// 3, calendars (spec/sync-protocol.md, Calendars).
+  static let protocolVersion: UInt32 = 3
 
   private let database: any DatabaseWriter
   private let peer: Peer
