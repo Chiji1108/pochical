@@ -310,7 +310,7 @@ public enum GroupSync {
       try Chats.take(change, of: groupID, in: db)
     case .day, .pattern, .patternOrder, .repeatOrders, .coworker, .coworkerOrder, .membership,
       .unreadCount, .block, .chatMute, .chatNotifications, .profile, .preference, .entryFinished,
-      nil:
+      .calendar, .calendarOrder, .calendarShares, .memberCalendar, nil:
       return
     }
   }

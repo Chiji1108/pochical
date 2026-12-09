@@ -62,13 +62,19 @@ export const sendFrame = (socket: WebSocket, kind: ClientKind): void => {
   socket.send(toBinary(ClientFrameSchema, create(ClientFrameSchema, { kind })));
 };
 
-// A socket at `path` past Hello, with its frames.
-export const syncSocket = async (path: string, token: string, cursor = 0n) => {
+// A socket at `path` past Hello, with its frames, of an app of the
+// server's protocol unless one is named.
+export const syncSocket = async (
+  path: string,
+  token: string,
+  cursor = 0n,
+  protocolVersion = CURRENT_PROTOCOL_VERSION
+) => {
   const socket = await openSocket(path, token);
   const frames = framesOf(socket);
   sendFrame(socket, {
     case: "hello",
-    value: { cursor, protocolVersion: CURRENT_PROTOCOL_VERSION },
+    value: { cursor, protocolVersion },
   });
   const welcome = await frames.next();
   return { frames, socket, welcome };
@@ -122,8 +128,11 @@ export const settled = async (
 };
 
 // The user's own socket past Hello, with its frames.
-export const device = async (token: string, cursor = 0n) =>
-  await syncSocket("/v1/me/socket", token, cursor);
+export const device = async (
+  token: string,
+  cursor = 0n,
+  protocolVersion = CURRENT_PROTOCOL_VERSION
+) => await syncSocket("/v1/me/socket", token, cursor, protocolVersion);
 
 // A group of two: its maker and someone who joined by its link.
 export const pair = async () => {

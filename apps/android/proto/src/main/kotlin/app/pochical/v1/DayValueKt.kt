@@ -153,6 +153,35 @@ public object DayValueKt {
 
     public val DayValueKt.Dsl.hlcOrNull: app.pochical.v1.Hlc?
       get() = _builder.hlcOrNull
+
+    /**
+     * ```
+     * The calendar it is of; "" for the one there was before calendars,
+     * all an app of protocol 2 sends or is sent (spec/sync-protocol.md,
+     * Calendars).
+     * ```
+     *
+     * `string calendar_id = 5 [json_name = "calendarId"];`
+     */
+    public var calendarId: kotlin.String
+      @kotlin.jvm.JvmName("getCalendarId")
+        get() = _builder.calendarId
+      @kotlin.jvm.JvmName("setCalendarId")
+        set(value) {
+        _builder.calendarId = value
+      }
+    /**
+     * ```
+     * The calendar it is of; "" for the one there was before calendars,
+     * all an app of protocol 2 sends or is sent (spec/sync-protocol.md,
+     * Calendars).
+     * ```
+     *
+     * `string calendar_id = 5 [json_name = "calendarId"];`
+     */
+    public fun clearCalendarId() {
+      _builder.clearCalendarId()
+    }
   }
 }
 public inline fun app.pochical.v1.DayValue.copy(block: `app.pochical.v1`.DayValueKt.Dsl.() -> kotlin.Unit): app.pochical.v1.DayValue =

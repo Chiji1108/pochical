@@ -46,6 +46,10 @@ public  final class Change extends
     PROFILE(20),
     PREFERENCE(21),
     ENTRY_FINISHED(22),
+    CALENDAR(23),
+    CALENDAR_ORDER(24),
+    CALENDAR_SHARES(25),
+    MEMBER_CALENDAR(26),
     KIND_NOT_SET(0);
     private final int value;
     private KindCase(int value) {
@@ -82,6 +86,10 @@ public  final class Change extends
         case 20: return PROFILE;
         case 21: return PREFERENCE;
         case 22: return ENTRY_FINISHED;
+        case 23: return CALENDAR;
+        case 24: return CALENDAR_ORDER;
+        case 25: return CALENDAR_SHARES;
+        case 26: return MEMBER_CALENDAR;
         case 0: return KIND_NOT_SET;
         default: return null;
       }
@@ -1459,6 +1467,261 @@ public  final class Change extends
    */
   private void clearEntryFinished() {
     if (kindCase_ == 22) {
+      kindCase_ = 0;
+      kind_ = null;
+    }
+  }
+
+  public static final int CALENDAR_FIELD_NUMBER = 23;
+  /**
+   * <pre>
+   * On the User DO socket: one of the user's calendars, their order and
+   * which of them a group is shown (spec/sync-protocol.md, Calendars).
+   * Sent to sockets of protocol 3 on alone, as is any value of a
+   * calendar other than "".
+   * </pre>
+   *
+   * <code>.pochical.v1.CalendarValue calendar = 23 [json_name = "calendar"];</code>
+   */
+  @java.lang.Override
+  public boolean hasCalendar() {
+    return kindCase_ == 23;
+  }
+  /**
+   * <pre>
+   * On the User DO socket: one of the user's calendars, their order and
+   * which of them a group is shown (spec/sync-protocol.md, Calendars).
+   * Sent to sockets of protocol 3 on alone, as is any value of a
+   * calendar other than "".
+   * </pre>
+   *
+   * <code>.pochical.v1.CalendarValue calendar = 23 [json_name = "calendar"];</code>
+   */
+  @java.lang.Override
+  public app.pochical.v1.CalendarValue getCalendar() {
+    if (kindCase_ == 23) {
+       return (app.pochical.v1.CalendarValue) kind_;
+    }
+    return app.pochical.v1.CalendarValue.getDefaultInstance();
+  }
+  /**
+   * <pre>
+   * On the User DO socket: one of the user's calendars, their order and
+   * which of them a group is shown (spec/sync-protocol.md, Calendars).
+   * Sent to sockets of protocol 3 on alone, as is any value of a
+   * calendar other than "".
+   * </pre>
+   *
+   * <code>.pochical.v1.CalendarValue calendar = 23 [json_name = "calendar"];</code>
+   */
+  private void setCalendar(app.pochical.v1.CalendarValue value) {
+    java.util.Objects.requireNonNull(value);
+    kind_ = value;
+    kindCase_ = 23;
+  }
+  /**
+   * <pre>
+   * On the User DO socket: one of the user's calendars, their order and
+   * which of them a group is shown (spec/sync-protocol.md, Calendars).
+   * Sent to sockets of protocol 3 on alone, as is any value of a
+   * calendar other than "".
+   * </pre>
+   *
+   * <code>.pochical.v1.CalendarValue calendar = 23 [json_name = "calendar"];</code>
+   */
+  private void mergeCalendar(app.pochical.v1.CalendarValue value) {
+    java.util.Objects.requireNonNull(value);
+    if (kindCase_ == 23 &&
+        kind_ != app.pochical.v1.CalendarValue.getDefaultInstance()) {
+      kind_ = app.pochical.v1.CalendarValue.newBuilder((app.pochical.v1.CalendarValue) kind_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      kind_ = value;
+    }
+    kindCase_ = 23;
+  }
+  /**
+   * <pre>
+   * On the User DO socket: one of the user's calendars, their order and
+   * which of them a group is shown (spec/sync-protocol.md, Calendars).
+   * Sent to sockets of protocol 3 on alone, as is any value of a
+   * calendar other than "".
+   * </pre>
+   *
+   * <code>.pochical.v1.CalendarValue calendar = 23 [json_name = "calendar"];</code>
+   */
+  private void clearCalendar() {
+    if (kindCase_ == 23) {
+      kindCase_ = 0;
+      kind_ = null;
+    }
+  }
+
+  public static final int CALENDAR_ORDER_FIELD_NUMBER = 24;
+  /**
+   * <code>.pochical.v1.CalendarOrder calendar_order = 24 [json_name = "calendarOrder"];</code>
+   */
+  @java.lang.Override
+  public boolean hasCalendarOrder() {
+    return kindCase_ == 24;
+  }
+  /**
+   * <code>.pochical.v1.CalendarOrder calendar_order = 24 [json_name = "calendarOrder"];</code>
+   */
+  @java.lang.Override
+  public app.pochical.v1.CalendarOrder getCalendarOrder() {
+    if (kindCase_ == 24) {
+       return (app.pochical.v1.CalendarOrder) kind_;
+    }
+    return app.pochical.v1.CalendarOrder.getDefaultInstance();
+  }
+  /**
+   * <code>.pochical.v1.CalendarOrder calendar_order = 24 [json_name = "calendarOrder"];</code>
+   */
+  private void setCalendarOrder(app.pochical.v1.CalendarOrder value) {
+    java.util.Objects.requireNonNull(value);
+    kind_ = value;
+    kindCase_ = 24;
+  }
+  /**
+   * <code>.pochical.v1.CalendarOrder calendar_order = 24 [json_name = "calendarOrder"];</code>
+   */
+  private void mergeCalendarOrder(app.pochical.v1.CalendarOrder value) {
+    java.util.Objects.requireNonNull(value);
+    if (kindCase_ == 24 &&
+        kind_ != app.pochical.v1.CalendarOrder.getDefaultInstance()) {
+      kind_ = app.pochical.v1.CalendarOrder.newBuilder((app.pochical.v1.CalendarOrder) kind_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      kind_ = value;
+    }
+    kindCase_ = 24;
+  }
+  /**
+   * <code>.pochical.v1.CalendarOrder calendar_order = 24 [json_name = "calendarOrder"];</code>
+   */
+  private void clearCalendarOrder() {
+    if (kindCase_ == 24) {
+      kindCase_ = 0;
+      kind_ = null;
+    }
+  }
+
+  public static final int CALENDAR_SHARES_FIELD_NUMBER = 25;
+  /**
+   * <code>.pochical.v1.CalendarShares calendar_shares = 25 [json_name = "calendarShares"];</code>
+   */
+  @java.lang.Override
+  public boolean hasCalendarShares() {
+    return kindCase_ == 25;
+  }
+  /**
+   * <code>.pochical.v1.CalendarShares calendar_shares = 25 [json_name = "calendarShares"];</code>
+   */
+  @java.lang.Override
+  public app.pochical.v1.CalendarShares getCalendarShares() {
+    if (kindCase_ == 25) {
+       return (app.pochical.v1.CalendarShares) kind_;
+    }
+    return app.pochical.v1.CalendarShares.getDefaultInstance();
+  }
+  /**
+   * <code>.pochical.v1.CalendarShares calendar_shares = 25 [json_name = "calendarShares"];</code>
+   */
+  private void setCalendarShares(app.pochical.v1.CalendarShares value) {
+    java.util.Objects.requireNonNull(value);
+    kind_ = value;
+    kindCase_ = 25;
+  }
+  /**
+   * <code>.pochical.v1.CalendarShares calendar_shares = 25 [json_name = "calendarShares"];</code>
+   */
+  private void mergeCalendarShares(app.pochical.v1.CalendarShares value) {
+    java.util.Objects.requireNonNull(value);
+    if (kindCase_ == 25 &&
+        kind_ != app.pochical.v1.CalendarShares.getDefaultInstance()) {
+      kind_ = app.pochical.v1.CalendarShares.newBuilder((app.pochical.v1.CalendarShares) kind_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      kind_ = value;
+    }
+    kindCase_ = 25;
+  }
+  /**
+   * <code>.pochical.v1.CalendarShares calendar_shares = 25 [json_name = "calendarShares"];</code>
+   */
+  private void clearCalendarShares() {
+    if (kindCase_ == 25) {
+      kindCase_ = 0;
+      kind_ = null;
+    }
+  }
+
+  public static final int MEMBER_CALENDAR_FIELD_NUMBER = 26;
+  /**
+   * <pre>
+   * On a Group DO socket: one of a member's calendars the group is shown.
+   * </pre>
+   *
+   * <code>.pochical.v1.MemberCalendar member_calendar = 26 [json_name = "memberCalendar"];</code>
+   */
+  @java.lang.Override
+  public boolean hasMemberCalendar() {
+    return kindCase_ == 26;
+  }
+  /**
+   * <pre>
+   * On a Group DO socket: one of a member's calendars the group is shown.
+   * </pre>
+   *
+   * <code>.pochical.v1.MemberCalendar member_calendar = 26 [json_name = "memberCalendar"];</code>
+   */
+  @java.lang.Override
+  public app.pochical.v1.MemberCalendar getMemberCalendar() {
+    if (kindCase_ == 26) {
+       return (app.pochical.v1.MemberCalendar) kind_;
+    }
+    return app.pochical.v1.MemberCalendar.getDefaultInstance();
+  }
+  /**
+   * <pre>
+   * On a Group DO socket: one of a member's calendars the group is shown.
+   * </pre>
+   *
+   * <code>.pochical.v1.MemberCalendar member_calendar = 26 [json_name = "memberCalendar"];</code>
+   */
+  private void setMemberCalendar(app.pochical.v1.MemberCalendar value) {
+    java.util.Objects.requireNonNull(value);
+    kind_ = value;
+    kindCase_ = 26;
+  }
+  /**
+   * <pre>
+   * On a Group DO socket: one of a member's calendars the group is shown.
+   * </pre>
+   *
+   * <code>.pochical.v1.MemberCalendar member_calendar = 26 [json_name = "memberCalendar"];</code>
+   */
+  private void mergeMemberCalendar(app.pochical.v1.MemberCalendar value) {
+    java.util.Objects.requireNonNull(value);
+    if (kindCase_ == 26 &&
+        kind_ != app.pochical.v1.MemberCalendar.getDefaultInstance()) {
+      kind_ = app.pochical.v1.MemberCalendar.newBuilder((app.pochical.v1.MemberCalendar) kind_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      kind_ = value;
+    }
+    kindCase_ = 26;
+  }
+  /**
+   * <pre>
+   * On a Group DO socket: one of a member's calendars the group is shown.
+   * </pre>
+   *
+   * <code>.pochical.v1.MemberCalendar member_calendar = 26 [json_name = "memberCalendar"];</code>
+   */
+  private void clearMemberCalendar() {
+    if (kindCase_ == 26) {
       kindCase_ = 0;
       kind_ = null;
     }
@@ -2956,6 +3219,264 @@ public  final class Change extends
       return this;
     }
 
+    /**
+     * <pre>
+     * On the User DO socket: one of the user's calendars, their order and
+     * which of them a group is shown (spec/sync-protocol.md, Calendars).
+     * Sent to sockets of protocol 3 on alone, as is any value of a
+     * calendar other than "".
+     * </pre>
+     *
+     * <code>.pochical.v1.CalendarValue calendar = 23 [json_name = "calendar"];</code>
+     */
+    @java.lang.Override
+    public boolean hasCalendar() {
+      return instance.hasCalendar();
+    }
+    /**
+     * <pre>
+     * On the User DO socket: one of the user's calendars, their order and
+     * which of them a group is shown (spec/sync-protocol.md, Calendars).
+     * Sent to sockets of protocol 3 on alone, as is any value of a
+     * calendar other than "".
+     * </pre>
+     *
+     * <code>.pochical.v1.CalendarValue calendar = 23 [json_name = "calendar"];</code>
+     */
+    @java.lang.Override
+    public app.pochical.v1.CalendarValue getCalendar() {
+      return instance.getCalendar();
+    }
+    /**
+     * <pre>
+     * On the User DO socket: one of the user's calendars, their order and
+     * which of them a group is shown (spec/sync-protocol.md, Calendars).
+     * Sent to sockets of protocol 3 on alone, as is any value of a
+     * calendar other than "".
+     * </pre>
+     *
+     * <code>.pochical.v1.CalendarValue calendar = 23 [json_name = "calendar"];</code>
+     */
+    public Builder setCalendar(app.pochical.v1.CalendarValue value) {
+      copyOnWrite();
+      instance.setCalendar(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * On the User DO socket: one of the user's calendars, their order and
+     * which of them a group is shown (spec/sync-protocol.md, Calendars).
+     * Sent to sockets of protocol 3 on alone, as is any value of a
+     * calendar other than "".
+     * </pre>
+     *
+     * <code>.pochical.v1.CalendarValue calendar = 23 [json_name = "calendar"];</code>
+     */
+    public Builder setCalendar(
+        app.pochical.v1.CalendarValue.Builder builderForValue) {
+      copyOnWrite();
+      instance.setCalendar(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * On the User DO socket: one of the user's calendars, their order and
+     * which of them a group is shown (spec/sync-protocol.md, Calendars).
+     * Sent to sockets of protocol 3 on alone, as is any value of a
+     * calendar other than "".
+     * </pre>
+     *
+     * <code>.pochical.v1.CalendarValue calendar = 23 [json_name = "calendar"];</code>
+     */
+    public Builder mergeCalendar(app.pochical.v1.CalendarValue value) {
+      copyOnWrite();
+      instance.mergeCalendar(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * On the User DO socket: one of the user's calendars, their order and
+     * which of them a group is shown (spec/sync-protocol.md, Calendars).
+     * Sent to sockets of protocol 3 on alone, as is any value of a
+     * calendar other than "".
+     * </pre>
+     *
+     * <code>.pochical.v1.CalendarValue calendar = 23 [json_name = "calendar"];</code>
+     */
+    public Builder clearCalendar() {
+      copyOnWrite();
+      instance.clearCalendar();
+      return this;
+    }
+
+    /**
+     * <code>.pochical.v1.CalendarOrder calendar_order = 24 [json_name = "calendarOrder"];</code>
+     */
+    @java.lang.Override
+    public boolean hasCalendarOrder() {
+      return instance.hasCalendarOrder();
+    }
+    /**
+     * <code>.pochical.v1.CalendarOrder calendar_order = 24 [json_name = "calendarOrder"];</code>
+     */
+    @java.lang.Override
+    public app.pochical.v1.CalendarOrder getCalendarOrder() {
+      return instance.getCalendarOrder();
+    }
+    /**
+     * <code>.pochical.v1.CalendarOrder calendar_order = 24 [json_name = "calendarOrder"];</code>
+     */
+    public Builder setCalendarOrder(app.pochical.v1.CalendarOrder value) {
+      copyOnWrite();
+      instance.setCalendarOrder(value);
+      return this;
+    }
+    /**
+     * <code>.pochical.v1.CalendarOrder calendar_order = 24 [json_name = "calendarOrder"];</code>
+     */
+    public Builder setCalendarOrder(
+        app.pochical.v1.CalendarOrder.Builder builderForValue) {
+      copyOnWrite();
+      instance.setCalendarOrder(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.pochical.v1.CalendarOrder calendar_order = 24 [json_name = "calendarOrder"];</code>
+     */
+    public Builder mergeCalendarOrder(app.pochical.v1.CalendarOrder value) {
+      copyOnWrite();
+      instance.mergeCalendarOrder(value);
+      return this;
+    }
+    /**
+     * <code>.pochical.v1.CalendarOrder calendar_order = 24 [json_name = "calendarOrder"];</code>
+     */
+    public Builder clearCalendarOrder() {
+      copyOnWrite();
+      instance.clearCalendarOrder();
+      return this;
+    }
+
+    /**
+     * <code>.pochical.v1.CalendarShares calendar_shares = 25 [json_name = "calendarShares"];</code>
+     */
+    @java.lang.Override
+    public boolean hasCalendarShares() {
+      return instance.hasCalendarShares();
+    }
+    /**
+     * <code>.pochical.v1.CalendarShares calendar_shares = 25 [json_name = "calendarShares"];</code>
+     */
+    @java.lang.Override
+    public app.pochical.v1.CalendarShares getCalendarShares() {
+      return instance.getCalendarShares();
+    }
+    /**
+     * <code>.pochical.v1.CalendarShares calendar_shares = 25 [json_name = "calendarShares"];</code>
+     */
+    public Builder setCalendarShares(app.pochical.v1.CalendarShares value) {
+      copyOnWrite();
+      instance.setCalendarShares(value);
+      return this;
+    }
+    /**
+     * <code>.pochical.v1.CalendarShares calendar_shares = 25 [json_name = "calendarShares"];</code>
+     */
+    public Builder setCalendarShares(
+        app.pochical.v1.CalendarShares.Builder builderForValue) {
+      copyOnWrite();
+      instance.setCalendarShares(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.pochical.v1.CalendarShares calendar_shares = 25 [json_name = "calendarShares"];</code>
+     */
+    public Builder mergeCalendarShares(app.pochical.v1.CalendarShares value) {
+      copyOnWrite();
+      instance.mergeCalendarShares(value);
+      return this;
+    }
+    /**
+     * <code>.pochical.v1.CalendarShares calendar_shares = 25 [json_name = "calendarShares"];</code>
+     */
+    public Builder clearCalendarShares() {
+      copyOnWrite();
+      instance.clearCalendarShares();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * On a Group DO socket: one of a member's calendars the group is shown.
+     * </pre>
+     *
+     * <code>.pochical.v1.MemberCalendar member_calendar = 26 [json_name = "memberCalendar"];</code>
+     */
+    @java.lang.Override
+    public boolean hasMemberCalendar() {
+      return instance.hasMemberCalendar();
+    }
+    /**
+     * <pre>
+     * On a Group DO socket: one of a member's calendars the group is shown.
+     * </pre>
+     *
+     * <code>.pochical.v1.MemberCalendar member_calendar = 26 [json_name = "memberCalendar"];</code>
+     */
+    @java.lang.Override
+    public app.pochical.v1.MemberCalendar getMemberCalendar() {
+      return instance.getMemberCalendar();
+    }
+    /**
+     * <pre>
+     * On a Group DO socket: one of a member's calendars the group is shown.
+     * </pre>
+     *
+     * <code>.pochical.v1.MemberCalendar member_calendar = 26 [json_name = "memberCalendar"];</code>
+     */
+    public Builder setMemberCalendar(app.pochical.v1.MemberCalendar value) {
+      copyOnWrite();
+      instance.setMemberCalendar(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * On a Group DO socket: one of a member's calendars the group is shown.
+     * </pre>
+     *
+     * <code>.pochical.v1.MemberCalendar member_calendar = 26 [json_name = "memberCalendar"];</code>
+     */
+    public Builder setMemberCalendar(
+        app.pochical.v1.MemberCalendar.Builder builderForValue) {
+      copyOnWrite();
+      instance.setMemberCalendar(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * On a Group DO socket: one of a member's calendars the group is shown.
+     * </pre>
+     *
+     * <code>.pochical.v1.MemberCalendar member_calendar = 26 [json_name = "memberCalendar"];</code>
+     */
+    public Builder mergeMemberCalendar(app.pochical.v1.MemberCalendar value) {
+      copyOnWrite();
+      instance.mergeMemberCalendar(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * On a Group DO socket: one of a member's calendars the group is shown.
+     * </pre>
+     *
+     * <code>.pochical.v1.MemberCalendar member_calendar = 26 [json_name = "memberCalendar"];</code>
+     */
+    public Builder clearMemberCalendar() {
+      copyOnWrite();
+      instance.clearMemberCalendar();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:pochical.v1.Change)
   }
   @java.lang.Override
@@ -2996,12 +3517,17 @@ public  final class Change extends
             app.pochical.v1.Profile.class,
             app.pochical.v1.PreferenceValue.class,
             app.pochical.v1.EntryFinished.class,
+            app.pochical.v1.CalendarValue.class,
+            app.pochical.v1.CalendarOrder.class,
+            app.pochical.v1.CalendarShares.class,
+            app.pochical.v1.MemberCalendar.class,
           };
           java.lang.String info =
-              "\u0000\u0016\u0001\u0000\u0001\u0016\u0016\u0000\u0000\u0000\u0001\u0003\u0002<\u0000" +
+              "\u0000\u001a\u0001\u0000\u0001\u001a\u001a\u0000\u0000\u0000\u0001\u0003\u0002<\u0000" +
               "\u0003<\u0000\u0004<\u0000\u0005<\u0000\u0006<\u0000\u0007<\u0000\b<\u0000\t<\u0000" +
               "\n<\u0000\u000b<\u0000\f<\u0000\r<\u0000\u000e<\u0000\u000f<\u0000\u0010<\u0000\u0011" +
-              "<\u0000\u0012<\u0000\u0013<\u0000\u0014<\u0000\u0015<\u0000\u0016<\u0000";
+              "<\u0000\u0012<\u0000\u0013<\u0000\u0014<\u0000\u0015<\u0000\u0016<\u0000\u0017<\u0000" +
+              "\u0018<\u0000\u0019<\u0000\u001a<\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
