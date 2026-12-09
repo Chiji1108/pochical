@@ -1,0 +1,889 @@
+{
+  "about": "What a calendar's blank day means (spec/shift-patterns.md, What a blank day means; spec/sync-protocol.md, Calendars, `Calendar.blanks`): `blanks` is `unentered` (BLANKS_UNSPECIFIED, 未入力, the default), `off` (BLANKS_OFF, 休み) or `none` (BLANKS_NONE, 何もない, a calendar of plans). A blank day is one that shows no shift. Under `off` a blank day is a day off when it lies within the stretch, from the first day that shows a shift to the last, else 未入力 as under `unentered`; under `none` it is nothing, and no day is a day off, a pattern that counts as off neither. Today never changes what a day is. stretch: the first and last day that shows a shift, from the person's `own` days by date (\"\" is a day cleared, dayRules.noShift) and repeating `orders` (spec/vectors/repeat.json's shape), a day showing its own shift else its order's, and a shift being one of `patterns` (archived ones too). `expected` is [first, last], null for none; last is null too when the last order repeats on without end. In summary and nextOff, `shown` is every day of the calendar that shows a shift, by date, as the calendar shows them (worked out from own days and orders), the stretch running from its first to its last; `patterns` are the person's, in their order. summary: what 今月のお休み and 今月の内訳 count on a page from `first` through `last`, as spec/vectors/month.json's summary, with `blanks`: `daysOff` the page's days whose pattern counts as off and its blank days off (null under `none`), `plans` the page's days that show a shift under `none` (今月の予定, null otherwise), `counts` each pattern with its days on the page, `blankOff` the page's blank days off (入れていない日（休み）), and `unfilled` the page's blank days that are 未入力. nextOff: what 次の休み counts for the person alone (spec/widgets.md, offs, as spec/vectors/widgets.json's offs has it): `expected.today`, today is a day off; `expected.next`, the first day after `today` that is one, looking no further than widgetRules.offLookaheadDays (62), or null. gaps: as spec/vectors/entering.json's gaps, the blank days 完了 asks about on `page`, given the days entered `days`, with `blanks`: asked only under `unentered`, so none under `off` or `none`. Read by iOS PochicalKit and Android :kit; the prototype has no `blanks` on main (design/calendars counts every blank day of the page under `off`, without the stretch).",
+  "stretch": [
+    {
+      "name": "own days only",
+      "patterns": ["day", "off"],
+      "own": {
+        "2026-10-03": "day",
+        "2026-10-01": "off",
+        "2026-10-20": "day"
+      },
+      "orders": [],
+      "expected": ["2026-10-01", "2026-10-20"]
+    },
+    {
+      "name": "a day cleared, or of a pattern gone, shows no shift",
+      "patterns": ["day"],
+      "own": {
+        "2026-10-01": "",
+        "2026-10-02": "day",
+        "2026-10-05": "gone",
+        "2026-10-09": ""
+      },
+      "orders": [],
+      "expected": ["2026-10-02", "2026-10-02"]
+    },
+    {
+      "name": "an order repeating on has no last day",
+      "patterns": ["day", "off"],
+      "own": {
+        "2026-09-20": "day"
+      },
+      "orders": [
+        {
+          "sequence": ["day", "off"],
+          "start": "2026-10-01"
+        }
+      ],
+      "expected": ["2026-09-20", null]
+    },
+    {
+      "name": "an order that ends stops the stretch on its last day",
+      "patterns": ["day"],
+      "own": {},
+      "orders": [
+        {
+          "sequence": ["day"],
+          "start": "2026-10-01"
+        },
+        {
+          "sequence": [],
+          "start": "2026-10-10"
+        }
+      ],
+      "expected": ["2026-10-01", "2026-10-09"]
+    },
+    {
+      "name": "a day entered after an order ended carries the stretch on",
+      "patterns": ["day"],
+      "own": {
+        "2026-10-20": "day"
+      },
+      "orders": [
+        {
+          "sequence": ["day"],
+          "start": "2026-10-01"
+        },
+        {
+          "sequence": [],
+          "start": "2026-10-10"
+        }
+      ],
+      "expected": ["2026-10-01", "2026-10-20"]
+    },
+    {
+      "name": "a day cleared at an order's start does not begin it",
+      "patterns": ["day"],
+      "own": {
+        "2026-10-01": ""
+      },
+      "orders": [
+        {
+          "sequence": ["day"],
+          "start": "2026-10-01"
+        },
+        {
+          "sequence": [],
+          "start": "2026-10-05"
+        }
+      ],
+      "expected": ["2026-10-02", "2026-10-04"]
+    },
+    {
+      "name": "nothing entered",
+      "patterns": ["day"],
+      "own": {
+        "2026-10-01": ""
+      },
+      "orders": [],
+      "expected": [null, null]
+    }
+  ],
+  "summary": [
+    {
+      "name": "未入力: blank days are 未入力, days off only by pattern",
+      "blanks": "unentered",
+      "today": "2026-10-15",
+      "first": "2026-10-01",
+      "last": "2026-10-31",
+      "patterns": [
+        {
+          "id": "day",
+          "countsAsOff": false
+        },
+        {
+          "id": "night",
+          "countsAsOff": false
+        },
+        {
+          "id": "off",
+          "countsAsOff": true
+        },
+        {
+          "id": "paid",
+          "countsAsOff": true,
+          "archived": true
+        }
+      ],
+      "shown": {
+        "2026-10-01": "day",
+        "2026-10-02": "day",
+        "2026-10-05": "off",
+        "2026-10-20": "day"
+      },
+      "expected": {
+        "daysOff": 1,
+        "plans": null,
+        "counts": [
+          {
+            "id": "day",
+            "days": 3
+          },
+          {
+            "id": "night",
+            "days": 0
+          },
+          {
+            "id": "off",
+            "days": 1
+          },
+          {
+            "id": "paid",
+            "days": 0
+          }
+        ],
+        "blankOff": 0,
+        "unfilled": 27
+      }
+    },
+    {
+      "name": "休み: blank days before the last entered day are off, past and ahead of today alike; those after it are 未入力",
+      "blanks": "off",
+      "today": "2026-10-15",
+      "first": "2026-10-01",
+      "last": "2026-10-31",
+      "patterns": [
+        {
+          "id": "day",
+          "countsAsOff": false
+        },
+        {
+          "id": "night",
+          "countsAsOff": false
+        },
+        {
+          "id": "off",
+          "countsAsOff": true
+        },
+        {
+          "id": "paid",
+          "countsAsOff": true,
+          "archived": true
+        }
+      ],
+      "shown": {
+        "2026-10-01": "day",
+        "2026-10-02": "day",
+        "2026-10-05": "off",
+        "2026-10-20": "day"
+      },
+      "expected": {
+        "daysOff": 17,
+        "plans": null,
+        "counts": [
+          {
+            "id": "day",
+            "days": 3
+          },
+          {
+            "id": "night",
+            "days": 0
+          },
+          {
+            "id": "off",
+            "days": 1
+          },
+          {
+            "id": "paid",
+            "days": 0
+          }
+        ],
+        "blankOff": 16,
+        "unfilled": 11
+      }
+    },
+    {
+      "name": "休み: a later day entered, on the next page, makes the blank days up to it off",
+      "blanks": "off",
+      "today": "2026-10-15",
+      "first": "2026-10-01",
+      "last": "2026-10-31",
+      "patterns": [
+        {
+          "id": "day",
+          "countsAsOff": false
+        },
+        {
+          "id": "night",
+          "countsAsOff": false
+        },
+        {
+          "id": "off",
+          "countsAsOff": true
+        },
+        {
+          "id": "paid",
+          "countsAsOff": true,
+          "archived": true
+        }
+      ],
+      "shown": {
+        "2026-10-01": "day",
+        "2026-10-02": "day",
+        "2026-10-05": "off",
+        "2026-10-20": "day",
+        "2026-11-02": "day"
+      },
+      "expected": {
+        "daysOff": 28,
+        "plans": null,
+        "counts": [
+          {
+            "id": "day",
+            "days": 3
+          },
+          {
+            "id": "night",
+            "days": 0
+          },
+          {
+            "id": "off",
+            "days": 1
+          },
+          {
+            "id": "paid",
+            "days": 0
+          }
+        ],
+        "blankOff": 27,
+        "unfilled": 0
+      }
+    },
+    {
+      "name": "休み: blank days before the first day entered are 未入力",
+      "blanks": "off",
+      "today": "2026-10-15",
+      "first": "2026-10-01",
+      "last": "2026-10-31",
+      "patterns": [
+        {
+          "id": "day",
+          "countsAsOff": false
+        },
+        {
+          "id": "night",
+          "countsAsOff": false
+        },
+        {
+          "id": "off",
+          "countsAsOff": true
+        },
+        {
+          "id": "paid",
+          "countsAsOff": true,
+          "archived": true
+        }
+      ],
+      "shown": {
+        "2026-10-10": "day",
+        "2026-10-12": "day"
+      },
+      "expected": {
+        "daysOff": 1,
+        "plans": null,
+        "counts": [
+          {
+            "id": "day",
+            "days": 2
+          },
+          {
+            "id": "night",
+            "days": 0
+          },
+          {
+            "id": "off",
+            "days": 0
+          },
+          {
+            "id": "paid",
+            "days": 0
+          }
+        ],
+        "blankOff": 1,
+        "unfilled": 28
+      }
+    },
+    {
+      "name": "休み: a month left blank between entered ones is all off, a month past too",
+      "blanks": "off",
+      "today": "2026-12-09",
+      "first": "2026-10-01",
+      "last": "2026-10-31",
+      "patterns": [
+        {
+          "id": "day",
+          "countsAsOff": false
+        },
+        {
+          "id": "night",
+          "countsAsOff": false
+        },
+        {
+          "id": "off",
+          "countsAsOff": true
+        },
+        {
+          "id": "paid",
+          "countsAsOff": true,
+          "archived": true
+        }
+      ],
+      "shown": {
+        "2026-09-30": "day",
+        "2026-11-01": "day"
+      },
+      "expected": {
+        "daysOff": 31,
+        "plans": null,
+        "counts": [
+          {
+            "id": "day",
+            "days": 0
+          },
+          {
+            "id": "night",
+            "days": 0
+          },
+          {
+            "id": "off",
+            "days": 0
+          },
+          {
+            "id": "paid",
+            "days": 0
+          }
+        ],
+        "blankOff": 31,
+        "unfilled": 0
+      }
+    },
+    {
+      "name": "休み: a month ahead of the last day entered is all 未入力",
+      "blanks": "off",
+      "today": "2026-10-15",
+      "first": "2026-11-01",
+      "last": "2026-11-30",
+      "patterns": [
+        {
+          "id": "day",
+          "countsAsOff": false
+        },
+        {
+          "id": "night",
+          "countsAsOff": false
+        },
+        {
+          "id": "off",
+          "countsAsOff": true
+        },
+        {
+          "id": "paid",
+          "countsAsOff": true,
+          "archived": true
+        }
+      ],
+      "shown": {
+        "2026-10-01": "day",
+        "2026-10-20": "day"
+      },
+      "expected": {
+        "daysOff": 0,
+        "plans": null,
+        "counts": [
+          {
+            "id": "day",
+            "days": 0
+          },
+          {
+            "id": "night",
+            "days": 0
+          },
+          {
+            "id": "off",
+            "days": 0
+          },
+          {
+            "id": "paid",
+            "days": 0
+          }
+        ],
+        "blankOff": 0,
+        "unfilled": 30
+      }
+    },
+    {
+      "name": "休み: nothing entered is all 未入力",
+      "blanks": "off",
+      "today": "2026-10-15",
+      "first": "2026-10-01",
+      "last": "2026-10-31",
+      "patterns": [
+        {
+          "id": "day",
+          "countsAsOff": false
+        },
+        {
+          "id": "night",
+          "countsAsOff": false
+        },
+        {
+          "id": "off",
+          "countsAsOff": true
+        },
+        {
+          "id": "paid",
+          "countsAsOff": true,
+          "archived": true
+        }
+      ],
+      "shown": {},
+      "expected": {
+        "daysOff": 0,
+        "plans": null,
+        "counts": [
+          {
+            "id": "day",
+            "days": 0
+          },
+          {
+            "id": "night",
+            "days": 0
+          },
+          {
+            "id": "off",
+            "days": 0
+          },
+          {
+            "id": "paid",
+            "days": 0
+          }
+        ],
+        "blankOff": 0,
+        "unfilled": 31
+      }
+    },
+    {
+      "name": "休み: a period counts its own days, the stretch reaching across the month",
+      "blanks": "off",
+      "today": "2026-10-20",
+      "first": "2026-10-15",
+      "last": "2026-11-14",
+      "patterns": [
+        {
+          "id": "day",
+          "countsAsOff": false
+        },
+        {
+          "id": "night",
+          "countsAsOff": false
+        },
+        {
+          "id": "off",
+          "countsAsOff": true
+        },
+        {
+          "id": "paid",
+          "countsAsOff": true,
+          "archived": true
+        }
+      ],
+      "shown": {
+        "2026-10-15": "night",
+        "2026-10-16": "off",
+        "2026-11-01": "day",
+        "2026-11-20": "day"
+      },
+      "expected": {
+        "daysOff": 29,
+        "plans": null,
+        "counts": [
+          {
+            "id": "day",
+            "days": 1
+          },
+          {
+            "id": "night",
+            "days": 1
+          },
+          {
+            "id": "off",
+            "days": 1
+          },
+          {
+            "id": "paid",
+            "days": 0
+          }
+        ],
+        "blankOff": 28,
+        "unfilled": 0
+      }
+    },
+    {
+      "name": "何もない: the plans are counted, every pattern alike, and no day is off or 未入力",
+      "blanks": "none",
+      "today": "2026-10-15",
+      "first": "2026-10-01",
+      "last": "2026-10-31",
+      "patterns": [
+        {
+          "id": "day",
+          "countsAsOff": false
+        },
+        {
+          "id": "night",
+          "countsAsOff": false
+        },
+        {
+          "id": "off",
+          "countsAsOff": true
+        },
+        {
+          "id": "paid",
+          "countsAsOff": true,
+          "archived": true
+        }
+      ],
+      "shown": {
+        "2026-10-01": "day",
+        "2026-10-02": "day",
+        "2026-10-05": "off",
+        "2026-10-20": "day",
+        "2026-11-02": "day"
+      },
+      "expected": {
+        "daysOff": null,
+        "plans": 4,
+        "counts": [
+          {
+            "id": "day",
+            "days": 3
+          },
+          {
+            "id": "night",
+            "days": 0
+          },
+          {
+            "id": "off",
+            "days": 1
+          },
+          {
+            "id": "paid",
+            "days": 0
+          }
+        ],
+        "blankOff": 0,
+        "unfilled": 0
+      }
+    }
+  ],
+  "nextOff": [
+    {
+      "name": "未入力: only a pattern that counts as off is a day off",
+      "blanks": "unentered",
+      "today": "2026-10-15",
+      "patterns": [
+        {
+          "id": "day",
+          "countsAsOff": false
+        },
+        {
+          "id": "night",
+          "countsAsOff": false
+        },
+        {
+          "id": "off",
+          "countsAsOff": true
+        },
+        {
+          "id": "paid",
+          "countsAsOff": true,
+          "archived": true
+        }
+      ],
+      "shown": {
+        "2026-10-14": "day",
+        "2026-10-15": "day",
+        "2026-10-16": "day",
+        "2026-10-19": "off",
+        "2026-10-20": "day"
+      },
+      "expected": {
+        "today": false,
+        "next": "2026-10-19"
+      }
+    },
+    {
+      "name": "休み: a blank day before the last entered day is the next day off",
+      "blanks": "off",
+      "today": "2026-10-15",
+      "patterns": [
+        {
+          "id": "day",
+          "countsAsOff": false
+        },
+        {
+          "id": "night",
+          "countsAsOff": false
+        },
+        {
+          "id": "off",
+          "countsAsOff": true
+        },
+        {
+          "id": "paid",
+          "countsAsOff": true,
+          "archived": true
+        }
+      ],
+      "shown": {
+        "2026-10-14": "day",
+        "2026-10-15": "day",
+        "2026-10-16": "day",
+        "2026-10-19": "off",
+        "2026-10-20": "day"
+      },
+      "expected": {
+        "today": false,
+        "next": "2026-10-17"
+      }
+    },
+    {
+      "name": "休み: today blank between entered days is off, and blank days after the last entered day are not",
+      "blanks": "off",
+      "today": "2026-10-15",
+      "patterns": [
+        {
+          "id": "day",
+          "countsAsOff": false
+        },
+        {
+          "id": "night",
+          "countsAsOff": false
+        },
+        {
+          "id": "off",
+          "countsAsOff": true
+        },
+        {
+          "id": "paid",
+          "countsAsOff": true,
+          "archived": true
+        }
+      ],
+      "shown": {
+        "2026-10-14": "day",
+        "2026-10-16": "day"
+      },
+      "expected": {
+        "today": true,
+        "next": null
+      }
+    },
+    {
+      "name": "未入力: the same days have no day off",
+      "blanks": "unentered",
+      "today": "2026-10-15",
+      "patterns": [
+        {
+          "id": "day",
+          "countsAsOff": false
+        },
+        {
+          "id": "night",
+          "countsAsOff": false
+        },
+        {
+          "id": "off",
+          "countsAsOff": true
+        },
+        {
+          "id": "paid",
+          "countsAsOff": true,
+          "archived": true
+        }
+      ],
+      "shown": {
+        "2026-10-14": "day",
+        "2026-10-16": "day"
+      },
+      "expected": {
+        "today": false,
+        "next": null
+      }
+    },
+    {
+      "name": "休み: blank days in the past are not today's or the next",
+      "blanks": "off",
+      "today": "2026-10-15",
+      "patterns": [
+        {
+          "id": "day",
+          "countsAsOff": false
+        },
+        {
+          "id": "night",
+          "countsAsOff": false
+        },
+        {
+          "id": "off",
+          "countsAsOff": true
+        },
+        {
+          "id": "paid",
+          "countsAsOff": true,
+          "archived": true
+        }
+      ],
+      "shown": {
+        "2026-10-01": "day",
+        "2026-10-15": "day",
+        "2026-10-16": "day",
+        "2026-10-17": "day",
+        "2026-10-18": "off"
+      },
+      "expected": {
+        "today": false,
+        "next": "2026-10-18"
+      }
+    },
+    {
+      "name": "休み: a day entered a month on makes the blank days to it off",
+      "blanks": "off",
+      "today": "2026-10-15",
+      "patterns": [
+        {
+          "id": "day",
+          "countsAsOff": false
+        },
+        {
+          "id": "night",
+          "countsAsOff": false
+        },
+        {
+          "id": "off",
+          "countsAsOff": true
+        },
+        {
+          "id": "paid",
+          "countsAsOff": true,
+          "archived": true
+        }
+      ],
+      "shown": {
+        "2026-10-15": "day",
+        "2026-10-16": "day",
+        "2026-11-20": "day"
+      },
+      "expected": {
+        "today": false,
+        "next": "2026-10-17"
+      }
+    },
+    {
+      "name": "休み: nothing entered has no day off",
+      "blanks": "off",
+      "today": "2026-10-15",
+      "patterns": [
+        {
+          "id": "day",
+          "countsAsOff": false
+        },
+        {
+          "id": "night",
+          "countsAsOff": false
+        },
+        {
+          "id": "off",
+          "countsAsOff": true
+        },
+        {
+          "id": "paid",
+          "countsAsOff": true,
+          "archived": true
+        }
+      ],
+      "shown": {},
+      "expected": {
+        "today": false,
+        "next": null
+      }
+    },
+    {
+      "name": "何もない: neither a blank day nor a pattern that counts as off is a day off",
+      "blanks": "none",
+      "today": "2026-10-15",
+      "patterns": [
+        {
+          "id": "day",
+          "countsAsOff": false
+        },
+        {
+          "id": "night",
+          "countsAsOff": false
+        },
+        {
+          "id": "off",
+          "countsAsOff": true
+        },
+        {
+          "id": "paid",
+          "countsAsOff": true,
+          "archived": true
+        }
+      ],
+      "shown": {
+        "2026-10-14": "day",
+        "2026-10-16": "off",
+        "2026-10-18": "day"
+      },
+      "expected": {
+        "today": false,
+        "next": null
+      }
+    }
+  ],
+  "gaps": [
+    {
+      "name": "未入力: the blank days before the last entered day are asked about",
+      "blanks": "unentered",
+      "days": ["2026-10-01", "2026-10-02", "2026-10-05"],
+      "page": ["2026-10-01", "2026-10-31"],
+      "expected": ["2026-10-03", "2026-10-04"]
+    },
+    {
+      "name": "休み: nothing is asked, the blank days being off",
+      "blanks": "off",
+      "days": ["2026-10-01", "2026-10-02", "2026-10-05"],
+      "page": ["2026-10-01", "2026-10-31"],
+      "expected": []
+    },
+    {
+      "name": "何もない: nothing is asked",
+      "blanks": "none",
+      "days": ["2026-10-01", "2026-10-02", "2026-10-05"],
+      "page": ["2026-10-01", "2026-10-31"],
+      "expected": []
+    }
+  ]
+}

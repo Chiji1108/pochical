@@ -345,7 +345,8 @@ fun Drawn.tileColor(day: WidgetDay): ColorProvider = colors.markTint(slot(day))
 fun Drawn.strokeColor(day: WidgetDay, onTile: Boolean): ColorProvider = if (onTile) colors.noteOnTint(slot(day)) else colors.noteMarker
 
 /**
- * A day's mark, or a quiet dash where nothing is entered; with names on, the name small under it,
+ * A day's mark, or a quiet dash where nothing is entered, and nothing on a blank day that is off
+ * or of a calendar of plans; with names on, the name small under it,
  * the two one group. [reserve] keeps the name's line on a day without one, so the marks of a row
  * stay level. In the middle of [modifier]'s room, where it has more than it takes. [onItsTile], a
  * day off drawn on its tile (shiftParts).
@@ -373,7 +374,7 @@ fun DayMark(
     if (pattern != null) {
       shiftParts(pattern, size, day.timeChange, drawn.look, drawn.colors, faint, name, nameSp, onItsTile)
     } else {
-      nothingParts(size, drawn.colors, name, nameSp)
+      nothingParts(size, drawn.colors, name, nameSp, dash = day.notEntered)
     }
   Box(modifier, contentAlignment = Alignment.Center) { MarkParts(parts) }
 }
@@ -432,9 +433,15 @@ class WidgetWords(val english: Boolean) {
       else -> if (count == 0) "今日" else if (count == 1) "明日" else "${count}日後"
     }
 
-  /** The whole day read aloud: its date, the shift and its hours, and a memo. */
+  /** The whole day read aloud: its date, the shift and its hours (休み for a blank day off, nothing for one of plans), and a memo. */
   fun spoken(day: WidgetDay): String {
-    val shift = day.pattern?.name ?: if (english) "No shift" else "予定なし"
+    val shift =
+      day.pattern?.name
+        ?: when {
+          day.notEntered -> if (english) "No shift" else "予定なし"
+          day.off -> if (english) "Day off" else "休み"
+          else -> null
+        }
     val memo = if (day.noted) (if (english) "memo" else "メモあり") else null
     return listOfNotNull(date(day.date), shift, day.time, memo).joinToString(if (english) ", " else "、")
   }
@@ -446,4 +453,4 @@ class WidgetWords(val english: Boolean) {
 
 /** The words a day says under its mark: what changed, 予定なし where nothing is entered, else nothing. */
 val WidgetDay.news: String?
-  get() = if (pattern == null) "予定なし" else change
+  get() = if (notEntered) "予定なし" else change

@@ -276,12 +276,18 @@ fun shiftParts(
 ): List<MarkPart> =
   partsOf(pattern.icon, pattern.emoji, pattern.symbol, if (look.colored) pattern.color else 0, size, change, look, colors, faint, name, nameSp, onItsTile)
 
-/** A dash where nothing is entered, as quiet as the calendar's, [size] across, with [name]'s line under it at [nameSp]. */
+/**
+ * A dash where nothing is entered, as quiet as the calendar's, [size] across, with [name]'s line
+ * under it at [nameSp]; without [dash], the room alone, for a blank day that is off or of plans.
+ */
 @Composable
-fun nothingParts(size: Dp, colors: WidgetColors, name: String? = null, nameSp: Float = 9f): List<MarkPart> {
+fun nothingParts(size: Dp, colors: WidgetColors, name: String? = null, nameSp: Float = 9f, dash: Boolean = true): List<MarkPart> {
   val context = LocalContext.current
   val under = name?.let { underPicture(context, size, null, it, nameSp) }
-  return listOfNotNull(MarkPart(textPicture(context, size, "–", size.value * 0.5f), colors.quiet, below = below(context, size, under)), under?.let { MarkPart(it, colors.secondary) })
+  return listOfNotNull(
+    MarkPart(textPicture(context, size, if (dash) "–" else "", size.value * 0.5f), colors.quiet, below = below(context, size, under)),
+    under?.let { MarkPart(it, colors.secondary) },
+  )
 }
 
 /**

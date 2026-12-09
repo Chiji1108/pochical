@@ -314,7 +314,7 @@ struct CalendarScreen: View {
         counts: summary.counts.compactMap { count in
           calendar.patternsByID[count.pattern].map { ($0, count.days) }
         },
-        unfilled: summary.unfilled)
+        blanks: calendar.blanks.blanks, blankOff: summary.blankOff, unfilled: summary.unfilled)
     }
     .sheet(item: $picturing, id: \.self) { month in
       MonthPicturePage(
@@ -458,9 +458,11 @@ struct CalendarScreen: View {
     period.month(holding: today)
   }
 
-  /// The days off on the page `month` names.
+  /// The days off on the page `month` names, or its plans in a calendar
+  /// of plans.
   private func daysOff(in month: Day, _ calendar: OwnCalendar) -> Int {
-    calendar.summary(of: period.page(month)).daysOff
+    let summary = calendar.summary(of: period.page(month))
+    return summary.daysOff ?? summary.plans ?? 0
   }
 
   /// The page's days that show a shift.
@@ -751,6 +753,7 @@ struct CalendarScreen: View {
       })
     return MonthSummary(
       position: position, monthAt: monthOfPage, byPeriod: period.byPeriod,
+      plans: calendar.blanks.blanks == .nothing,
       daysOff: { month in counted[month] ?? daysOff(in: month, calendar) }
     ) { month in
       breakingDown = month
@@ -798,7 +801,7 @@ struct CalendarScreen: View {
     }
     let page = Period(holding: day, start: period.start)
     gapsPageFirst = page.first
-    gaps = gapDays(in: page, days: pageDays(page, calendar))
+    gaps = gapDays(in: page, days: pageDays(page, calendar), blanks: calendar.blanks.blanks)
     if gaps.isEmpty { openLastEntered() }
   }
 
@@ -820,6 +823,10 @@ struct CalendarScreen: View {
       openedLook: settings.device.look.options
     ) { off in
       keep { db, now in try OwnValues.fill(gaps, with: off.id, now: now, in: db) }
+    } onAlwaysOff: {
+      write { db in
+        try OwnValues.setBlanks(.off, now: Int64(Date.now.timeIntervalSince1970 * 1000), in: db)
+      }
     }
   }
 
@@ -1169,6 +1176,7 @@ struct PageDays {
           // Only today's frame gives way to entering: the rest stay as they
           // were, not made again.
           isEntering: isEntering && day == today, preview: previewed != nil,
+          blankMeaning: entry == nil ? calendar.blanks.blank(on: day) : .unentered,
           withMonth: byPeriod && day.day == 1 && page?.contains(day) == true,
           onSelect: onSelect
         )

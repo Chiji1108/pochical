@@ -8,13 +8,15 @@ import kotlinx.coroutines.flow.map
 /**
  * The person's own calendar as the device holds it, as iOS's OwnCalendar: their patterns in their
  * order, their own days, their repeating orders and the coworkers their days note, in their order,
- * read from the tables that show them.
+ * read from the tables that show them, and what its blank days mean ([blanks]). A member's, as a
+ * group holds it, reads its blank days as not entered (spec/shift-patterns.md, Days everyone is off).
  */
 class OwnCalendar(
   val patterns: List<PatternRow>,
   internal val own: Map<LocalDate, OwnDay>,
   val orders: List<RepeatOrder>,
   val coworkers: List<CoworkerRow> = emptyList(),
+  val blanks: Blanks = Blanks.Unentered,
 ) {
   private val known = patterns.mapTo(HashSet()) { it.id }
 
@@ -43,6 +45,11 @@ class OwnCalendar(
   /** The day's memo, its own whether it has a shift or not. */
   fun note(day: LocalDate): String? = own[day]?.note
 
+  /** What the person has entered, from the first day that shows a shift to the last (spec/vectors/blanks.json, stretch). */
+  val stretch: Stretch? by lazy { stretchOf(own, orders, known) }
+
+  /** What [day] is when it shows no shift: not entered, a day off, or nothing ([Blanks.blankDay]). */
+  fun blank(day: LocalDate): Blanks = blanks.blankDay(day, stretch)
   /** Each day's shift by the orders alone, from [from] through [through]. */
   internal fun planned(from: LocalDate, through: LocalDate) = plannedShifts(orders, known, from, through)
 
@@ -54,25 +61,55 @@ class OwnCalendar(
       patterns: List<PatternRow>,
       orders: List<RepeatOrderRow>,
       coworkers: List<CoworkerRow>,
-    ) = OwnCalendar(patterns, days.associate { LocalDate.parse(it.date) to it.ownDay }, orders.map { it.order }, coworkers)
+      calendar: CalendarRow? = null,
+    ) =
+      OwnCalendar(
+        patterns,
+        days.associate { LocalDate.parse(it.date) to it.ownDay },
+        orders.map { it.order },
+        coworkers,
+        calendar?.blanks ?: Blanks.Unentered,
+      )
   }
 }
 
 /**
  * What 今月のお休み and 今月の内訳 count on a page (spec/calendar.md, The month;
- * spec/vectors/month.json, summary): its days off, each pattern's days in the patterns' order, and
- * the days that show no shift (未入力).
+ * spec/vectors/month.json and blanks.json, summary): its days off, none under [Blanks.None], where
+ * its [plans] are counted instead; each pattern's days in the patterns' order; its blank days off
+ * ([blankOff], 入れていない日（休み）), and those not entered (未入力).
  */
-data class PageSummary(val daysOff: Int, val counts: List<Pair<String, Int>>, val unfilled: Int) {
+data class PageSummary(
+  val daysOff: Int?,
+  val counts: List<Pair<String, Int>>,
+  val unfilled: Int,
+  val blankOff: Int = 0,
+  val plans: Int? = null,
+) {
   companion object {
-    /** The page from [first] through [last], with [shown] each day's shift by date and [patterns] the person's, archived too. */
-    fun of(first: LocalDate, last: LocalDate, shown: Map<LocalDate, String>, patterns: List<PatternRow>): PageSummary {
+    /**
+     * The page from [first] through [last], with [shown] each day's shift by date and [patterns] the
+     * person's, archived too; its blank days as [blanks] has them, [stretch] what is entered.
+     */
+    fun of(
+      first: LocalDate,
+      last: LocalDate,
+      shown: Map<LocalDate, String>,
+      patterns: List<PatternRow>,
+      blanks: Blanks = Blanks.Unentered,
+      stretch: Stretch? = null,
+    ): PageSummary {
       val onPage = shown.filterKeys { it in first..last }.values
       val off = patterns.filter { it.countsAsOff }.mapTo(HashSet()) { it.id }
+      val counts = patterns.map { pattern -> pattern.id to onPage.count { it == pattern.id } }
+      if (blanks == Blanks.None) return PageSummary(daysOff = null, counts = counts, unfilled = 0, plans = onPage.size)
+      val blank = daysFrom(first, last).filter { it !in shown }.map { blanks.blankDay(it, stretch) }.toList()
+      val blankOff = blank.count { it == Blanks.Off }
       return PageSummary(
-        daysOff = onPage.count { it in off },
-        counts = patterns.map { pattern -> pattern.id to onPage.count { it == pattern.id } },
-        unfilled = daysFrom(first, last).count() - onPage.size,
+        daysOff = onPage.count { it in off } + blankOff,
+        counts = counts,
+        unfilled = blank.size - blankOff,
+        blankOff = blankOff,
       )
     }
   }
@@ -80,7 +117,7 @@ data class PageSummary(val daysOff: Int, val counts: List<Pair<String, Int>>, va
 
 /** What the page from [first] through [last] counts. */
 fun OwnCalendar.summary(first: LocalDate, last: LocalDate): PageSummary =
-  PageSummary.of(first, last, shown(first, last).mapValues { it.value.shift }, patterns)
+  PageSummary.of(first, last, shown(first, last).mapValues { it.value.shift }, patterns, blanks, stretch)
 
 /**
  * The person's own calendar, again whenever sync or an edit changes the tables it is read from,
@@ -90,7 +127,7 @@ fun OwnCalendar.summary(first: LocalDate, last: LocalDate): PageSummary =
  */
 fun AppDatabase.ownCalendar(): Flow<OwnCalendar> =
   invalidationTracker
-    .createFlow("days", "patterns", "patternOrder", "repeatOrders", "coworkers", "coworkerOrder")
+    .createFlow(*OWN_CALENDAR_TABLES)
     .map { read { ownCalendar() } }
 
 /**
@@ -101,13 +138,20 @@ fun AppDatabase.ownCalendar(): Flow<OwnCalendar> =
  */
 fun AppDatabase.ownedCalendar(): Flow<Pair<String, OwnCalendar>> =
   invalidationTracker
-    .createFlow("days", "patterns", "patternOrder", "repeatOrders", "coworkers", "coworkerOrder", "syncState")
+    .createFlow(*OWN_CALENDAR_TABLES, "syncState")
     .map { read { state().owner to ownCalendar() } }
 
-/** The person's own calendar, read in the transaction it runs in. */
-internal suspend fun SyncDao.ownCalendar(): OwnCalendar = OwnCalendar.of(days(), patterns(), repeatOrders(), coworkers())
+/** The tables the person's own calendar is read from. */
+private val OWN_CALENDAR_TABLES = arrayOf("days", "patterns", "patternOrder", "repeatOrders", "coworkers", "coworkerOrder", "calendars")
 
-/** The calendar with the own days from [from] through [through], read in the transaction it runs in. */
+/** The person's own calendar, the base calendar, read in the transaction it runs in. */
+internal suspend fun SyncDao.ownCalendar(): OwnCalendar =
+  OwnCalendar.of(days(), patterns(), repeatOrders(), coworkers(), calendar(BASE_CALENDAR))
+
+/**
+ * The calendar with the own days from [from] through [through], read in the transaction it runs
+ * in: for edits of those days, so what lies outside them, its blank days among it, is not read.
+ */
 internal suspend fun SyncDao.ownCalendar(from: LocalDate, through: LocalDate): OwnCalendar =
   OwnCalendar.of(days(from.toString(), through.toString()), patterns(), repeatOrders(), coworkers())
 

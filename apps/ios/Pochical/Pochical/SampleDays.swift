@@ -15,7 +15,7 @@
         return
       }
       try database.write { db in
-        guard try PatternRow.fetchCount(db) == 0 else {
+        guard try PatternRow.base.fetchCount(db) == 0 else {
           return
         }
         // Entered as the person would, so they reach the server and the

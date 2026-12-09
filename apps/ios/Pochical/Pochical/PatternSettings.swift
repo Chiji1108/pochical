@@ -36,9 +36,9 @@ let jobKeepsPatterns = "前の日までに入っているパターンも残る�
 struct PatternsPage: View {
   @Environment(\.themeColors) private var colors
   @Environment(\.write) private var write
-  @FetchAll private var rows: [PatternRow]
-  @FetchAll private var order: [PatternOrderRow]
-  @FetchAll private var repeatOrders: [RepeatOrderRow]
+  @FetchAll(PatternRow.base) private var rows: [PatternRow]
+  @FetchAll(PatternOrderRow.base) private var order: [PatternOrderRow]
+  @FetchAll(RepeatOrderRow.base) private var repeatOrders: [RepeatOrderRow]
   @State private var editMode = EditMode.inactive
 
   var body: some View {
@@ -276,9 +276,9 @@ struct PatternEditor: View {
   @Environment(\.dismiss) private var dismiss
   @Dependency(\.defaultDatabase) private var database
   @Environment(\.write) private var write
-  @FetchAll private var rows: [PatternRow]
-  @FetchAll private var order: [PatternOrderRow]
-  @FetchAll(RepeatOrderRow.order(by: \.position)) private var repeatOrders
+  @FetchAll(PatternRow.base) private var rows: [PatternRow]
+  @FetchAll(PatternOrderRow.base) private var order: [PatternOrderRow]
+  @FetchAll(RepeatOrderRow.base.order(by: \.position)) private var repeatOrders
   let initial: Pattern
   let isNew: Bool
   /// Kept: said to the page that opened it.

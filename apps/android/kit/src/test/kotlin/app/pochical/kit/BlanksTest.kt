@@ -1,0 +1,121 @@
+package app.pochical.kit
+
+import app.pochical.design.Widgets
+import java.time.LocalDate
+import kotlinx.serialization.Serializable
+import org.junit.Test
+
+@Serializable
+private data class BlanksVectors(val stretch: List<Stretched>, val summary: List<Summary>, val nextOff: List<NextOff>, val gaps: List<Gaps>) {
+  @Serializable data class Order(val sequence: List<String>, val start: String)
+
+  @Serializable
+  data class Stretched(
+    override val name: String,
+    val patterns: List<String>,
+    val own: Map<String, String>,
+    val orders: List<Order>,
+    val expected: List<String?>?,
+  ) : VectorCase
+
+  @Serializable data class Pattern(val id: String, val countsAsOff: Boolean, val archived: Boolean = false)
+
+  @Serializable data class Count(val id: String, val days: Int)
+
+  @Serializable
+  data class Counted(val daysOff: Int?, val plans: Int?, val counts: List<Count>, val blankOff: Int, val unfilled: Int)
+
+  @Serializable
+  data class Summary(
+    override val name: String,
+    val blanks: String,
+    val first: String,
+    val last: String,
+    val patterns: List<Pattern>,
+    val shown: Map<String, String>,
+    val expected: Counted,
+  ) : VectorCase
+
+  @Serializable data class Offs(val today: Boolean, val next: String?)
+
+  @Serializable
+  data class NextOff(
+    override val name: String,
+    val blanks: String,
+    val today: String,
+    val patterns: List<Pattern>,
+    val shown: Map<String, String>,
+    val expected: Offs,
+  ) : VectorCase
+
+  @Serializable
+  data class Gaps(override val name: String, val blanks: String, val days: List<String>, val page: List<String>, val expected: List<String>) :
+    VectorCase
+}
+
+private fun blanksOf(name: String): Blanks =
+  when (name) {
+    "unentered" -> Blanks.Unentered
+    "off" -> Blanks.Off
+    "none" -> Blanks.None
+    else -> error("No blanks $name")
+  }
+
+private fun List<BlanksVectors.Pattern>.rows() = map { patternRow(it.id).copy(countsAsOff = it.countsAsOff, archived = it.archived) }
+
+private fun Map<String, String>.byDate() = mapKeys { LocalDate.parse(it.key) }
+
+// What a calendar's blank day means (spec/vectors/blanks.json): what the person has entered, what a
+// page counts, 次の休み, and the blank days 完了 asks about.
+class BlanksTest {
+  private val vectors = vectors<BlanksVectors>("blanks")
+
+  @Test
+  fun stretch() =
+    vectors.stretch.checkEach({ it.expected?.takeIf { ends -> ends.any { end -> end != null } } }) { case ->
+      val orders = case.orders.map { RepeatOrder(it.sequence, LocalDate.parse(it.start), holidayCountry = "JP") }
+      val own = case.own.byDate().mapValues { OwnDay(shift = it.value) }
+      stretchOf(own, orders, case.patterns.toSet())?.let { listOf(it.first.toString(), it.last?.toString()) }
+    }
+
+  @Test
+  fun summary() =
+    vectors.summary.checkEach({ it.expected }) { case ->
+      val shown = case.shown.byDate()
+      val summary =
+        PageSummary.of(
+          LocalDate.parse(case.first),
+          LocalDate.parse(case.last),
+          shown,
+          case.patterns.rows(),
+          blanksOf(case.blanks),
+          Stretch.of(shown.keys),
+        )
+      BlanksVectors.Counted(
+        summary.daysOff,
+        summary.plans,
+        summary.counts.map { (id, days) -> BlanksVectors.Count(id, days) },
+        summary.blankOff,
+        summary.unfilled,
+      )
+    }
+
+  @Test
+  fun nextOff() =
+    vectors.nextOff.checkEach({ it.expected }) { case ->
+      val today = LocalDate.parse(case.today)
+      val own = case.shown.byDate().mapValues { OwnDay(shift = it.value) }
+      val calendar = OwnCalendar(case.patterns.rows(), own, emptyList(), blanks = blanksOf(case.blanks))
+      val shown = calendar.shown(today, today.plusDays(Widgets.offLookaheadDays.toLong()))
+      fun day(inDays: Int) = calendar.widgetDay(today.plusDays(inDays.toLong()), shown, Week(), holiday = false)
+      val offs = widgetOffs(day(0), people = emptyList(), dayAt = ::day)
+      BlanksVectors.Offs(offs.today, offs.next?.day?.date?.toString())
+    }
+
+  @Test
+  fun gaps() =
+    vectors.gaps.checkEach({ it.expected.map(LocalDate::parse) }) { case ->
+      val entered = case.days.mapTo(HashSet(), LocalDate::parse)
+      gapDays(blanksOf(case.blanks), LocalDate.parse(case.page[0]), LocalDate.parse(case.page[1]), entered::contains)
+    }
+}

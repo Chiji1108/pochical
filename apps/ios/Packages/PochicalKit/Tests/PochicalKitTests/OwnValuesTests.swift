@@ -77,7 +77,7 @@ func localEdits(_ vector: LocalEditsVectors.Case) throws {
       case .reset:
         try OwnValues.reset(in: db)
       }
-      return try DayRow.find("2026-10-01").fetchOne(db)?.pattern
+      return try DayRow.base.where { $0.date.eq("2026-10-01") }.fetchOne(db)?.pattern
     }
     #expect(shown == step.shows, "after \(step.event)")
   }

@@ -71,6 +71,9 @@ public enum OwnValues {
     try PatternRow.delete().execute(db)
     try PatternOrderRow.delete().execute(db)
     try RepeatOrderRow.delete().execute(db)
+    try CalendarRow.delete().execute(db)
+    try CalendarOrderRow.delete().execute(db)
+    try CalendarShareRow.delete().execute(db)
     try CoworkerRow.delete().execute(db)
     try CoworkerOrderRow.delete().execute(db)
     try PreferenceRow.delete().execute(db)
@@ -84,10 +87,11 @@ public enum OwnValues {
     try OutboxEdit.where { $0.key.eq(key) }.fetchCount(db) > 0
   }
 
-  /// Shows again each day value from the earliest of `starts`,
-  /// "YYYY-MM-DD", the latest waiting edit's, else the server's: what a
-  /// new job's order waiting takes back changes there as it starts or
-  /// stops waiting, or as its clock moves (Sync.restamp).
+  /// Shows again each of the base calendar's day values from the earliest
+  /// of `starts`, "YYYY-MM-DD", the latest waiting edit's, else the
+  /// server's: what a new job's order waiting takes back changes there as
+  /// it starts or stops waiting, or as its clock moves (Sync.restamp). The
+  /// device edits no other calendar's orders.
   static func showDays(from starts: [String], in db: Database) throws {
     guard let from = starts.min() else { return }
     let floors = try waitingFloors(in: db)
@@ -108,30 +112,35 @@ public enum OwnValues {
     }
   }
 
-  /// The new job's orders waiting in the outbox, each taking back the days
-  /// from its start set before it (givesWay); read once for the values
-  /// shown together.
-  private static func waitingFloors(in db: Database) throws -> [OrderFloor] {
-    try OutboxEdit.where { $0.clearFrom.isNot(nil) }.fetchAll(db).compactMap { edit in
-      guard let from = edit.clearFrom,
-        let hlc = try Pochical_V1_Change(serializedBytes: edit.change).hlc
-      else { return nil }
-      return OrderFloor(from: from, clock: Clock(hlc))
+  /// The new job's orders waiting in the outbox, by calendar, each taking
+  /// back the calendar's days from its start set before it (givesWay);
+  /// read once for the values shown together.
+  private static func waitingFloors(in db: Database) throws -> [String: [OrderFloor]] {
+    var floors: [String: [OrderFloor]] = [:]
+    for edit in try OutboxEdit.where({ $0.clearFrom.isNot(nil) }).fetchAll(db) {
+      let change = try Pochical_V1_Change(serializedBytes: edit.change)
+      guard let from = edit.clearFrom, case .repeatOrders(let orders) = change.kind,
+        let hlc = change.hlc
+      else { continue }
+      floors[orders.calendarID, default: []].append(OrderFloor(from: from, clock: Clock(hlc)))
     }
+    return floors
   }
 
   /// Writes a value into the tables that show it; a day's shift or time
   /// that gives way to one of `floors` shows cleared until the server
   /// settles it.
   private static func show(
-    _ change: Pochical_V1_Change, floors: [OrderFloor], in db: Database
+    _ change: Pochical_V1_Change, floors: [String: [OrderFloor]], in db: Database
   ) throws {
     switch change.kind {
     case .day(let value):
-      var row = try DayRow.find(value.date).fetchOne(db) ?? DayRow(date: value.date)
+      let match = DayRow.where { $0.calendarID.eq(value.calendarID) && $0.date.eq(value.date) }
+      let empty = DayRow(date: value.date, calendarID: value.calendarID)
+      var row = try match.fetchOne(db) ?? empty
       let takenBack =
         value.hasHlc
-        && floors.contains {
+        && floors[value.calendarID, default: []].contains {
           givesWay(date: value.date, field: value.field, set: Clock(value.hlc), floor: $0)
         }
       let field = value.hasValue && !takenBack ? value.value : nil
@@ -143,30 +152,46 @@ public enum OwnValues {
       case .people: row.people = field
       case .unspecified, .UNRECOGNIZED: return
       }
-      if row == DayRow(date: value.date) {
-        try DayRow.find(value.date).delete().execute(db)
-      } else {
-        try DayRow.upsert { row }.execute(db)
+      try match.delete().execute(db)
+      if row != empty {
+        try DayRow.insert { row }.execute(db)
       }
     case .pattern(let value):
+      try PatternRow.where { $0.calendarID.eq(value.calendarID) && $0.id.eq(value.id) }
+        .delete().execute(db)
       if value.hasPattern {
-        let row = PatternRow(id: value.id, value.pattern)
-        try PatternRow.upsert { row }.execute(db)
-      } else {
-        try PatternRow.find(value.id).delete().execute(db)
+        let row = PatternRow(id: value.id, value.pattern, calendarID: value.calendarID)
+        try PatternRow.insert { row }.execute(db)
       }
     case .patternOrder(let order):
-      try PatternOrderRow.delete().execute(db)
+      try PatternOrderRow.where { $0.calendarID.eq(order.calendarID) }.delete().execute(db)
       for (position, id) in order.ids.enumerated() {
-        try PatternOrderRow.insert { PatternOrderRow(position: position, patternID: id) }
-          .execute(db)
+        let row = PatternOrderRow(position: position, patternID: id, calendarID: order.calendarID)
+        try PatternOrderRow.insert { row }.execute(db)
       }
     case .repeatOrders(let orders):
-      try RepeatOrderRow.delete().execute(db)
+      try RepeatOrderRow.where { $0.calendarID.eq(orders.calendarID) }.delete().execute(db)
       for (position, order) in orders.orders.enumerated() {
-        let row = RepeatOrderRow(position: position, order)
+        var row = RepeatOrderRow(position: position, order)
+        row.calendarID = orders.calendarID
         try RepeatOrderRow.insert { row }.execute(db)
       }
+    case .calendar(let value):
+      try CalendarRow.find(value.id).delete().execute(db)
+      if value.hasCalendar {
+        let row = CalendarRow(id: value.id, calendar: try value.calendar.serializedData())
+        try CalendarRow.insert { row }.execute(db)
+      }
+    case .calendarOrder(let order):
+      try CalendarOrderRow.delete().execute(db)
+      for (position, id) in order.ids.enumerated() {
+        try CalendarOrderRow.insert { CalendarOrderRow(position: position, calendarID: id) }
+          .execute(db)
+      }
+    case .calendarShares(let shares):
+      let row = CalendarShareRow(
+        groupID: shares.groupID, calendarIDs: try calendarIDsJSON(shares.calendarIds))
+      try CalendarShareRow.upsert { row }.execute(db)
     case .coworker(let value):
       if value.hasName {
         let row = CoworkerRow(id: value.id, name: value.name)
@@ -190,7 +215,7 @@ public enum OwnValues {
     case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
-      .chatLine, .readMark, .entryFinished, .calendar, .calendarOrder, .calendarShares, .memberCalendar, nil:
+      .chatLine, .readMark, .entryFinished, .memberCalendar, nil:
       return
     }
   }
@@ -198,27 +223,36 @@ public enum OwnValues {
 
 extension Pochical_V1_Change {
   /// Which of the user's own values the change is of: one a day's field,
-  /// a pattern or a coworker, and one each for the orders. Nil for what is
-  /// not the user's own.
+  /// a pattern, a coworker or a calendar, one each for the orders, and one
+  /// a group for the calendars it is shown. A calendar's days, patterns and
+  /// orders are under `calendar/{id}/`, but the `""` calendar's, kept as
+  /// before calendars. Nil for what is not the user's own.
   var valueKey: String? {
     switch kind {
     case .day(let value):
       switch value.field {
       case .unspecified, .UNRECOGNIZED: nil
-      default: "day/\(value.date)/\(value.field.rawValue)"
+      default: Self.key("day/\(value.date)/\(value.field.rawValue)", of: value.calendarID)
       }
-    case .pattern(let value): "pattern/\(value.id)"
-    case .patternOrder: "patternOrder"
-    case .repeatOrders: "repeatOrders"
+    case .pattern(let value): Self.key("pattern/\(value.id)", of: value.calendarID)
+    case .patternOrder(let order): Self.key("patternOrder", of: order.calendarID)
+    case .repeatOrders(let orders): Self.key("repeatOrders", of: orders.calendarID)
     case .coworker(let value): "coworker/\(value.id)"
     case .coworkerOrder: "coworkerOrder"
     case .preference(let value): "preference/\(value.key)"
+    case .calendar(let value): "calendars/\(value.id)"
+    case .calendarOrder: "calendarOrder"
+    case .calendarShares(let shares): "calendarShares/\(shares.groupID)"
     case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
-      .chatLine, .readMark, .entryFinished, .calendar, .calendarOrder, .calendarShares, .memberCalendar, nil:
+      .chatLine, .readMark, .entryFinished, .memberCalendar, nil:
       nil
     }
+  }
+
+  private static func key(_ key: String, of calendarID: String) -> String {
+    calendarID.isEmpty ? key : "calendar/\(calendarID)/\(key)"
   }
 
   /// The same value, cleared: what shows of it with no server value.
@@ -231,10 +265,10 @@ extension Pochical_V1_Change {
     case .pattern(var value):
       value.clearPattern()
       change.pattern = value
-    case .patternOrder:
-      change.patternOrder = Pochical_V1_PatternOrder()
-    case .repeatOrders:
-      change.repeatOrders = Pochical_V1_RepeatOrders()
+    case .patternOrder(let value):
+      change.patternOrder.calendarID = value.calendarID
+    case .repeatOrders(let value):
+      change.repeatOrders.calendarID = value.calendarID
     case .coworker(var value):
       value.clearName()
       change.coworker = value
@@ -243,10 +277,15 @@ extension Pochical_V1_Change {
     case .preference(var value):
       value.clearMessage()
       change.preference = value
-    case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
+    case .calendar(var value):
+      value.clearCalendar()
+      change.calendar = value
+    // The device edits neither, so neither is ever shown without the
+    // server's.
+    case .calendarOrder, .calendarShares, .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
-      .chatLine, .readMark, .entryFinished, .calendar, .calendarOrder, .calendarShares, .memberCalendar, nil:
+      .chatLine, .readMark, .entryFinished, .memberCalendar, nil:
       break
     }
     return change
@@ -254,19 +293,21 @@ extension Pochical_V1_Change {
 }
 
 extension DayRow {
-  init(date: String) {
-    self.init(date: date, pattern: nil, start: nil, end: nil, note: nil, people: nil)
+  init(date: String, calendarID: String = baseCalendarID) {
+    self.init(
+      date: date, pattern: nil, start: nil, end: nil, note: nil, people: nil,
+      calendarID: calendarID)
   }
 }
 
 extension PatternRow {
-  init(id: String, _ pattern: Pochical_V1_Pattern) {
+  init(id: String, _ pattern: Pochical_V1_Pattern, calendarID: String = baseCalendarID) {
     self.init(
       id: id, name: pattern.name, emoji: pattern.emoji, symbol: pattern.symbol,
       icon: pattern.icon, color: Int(pattern.color),
       start: pattern.hasStart ? pattern.start : nil, end: pattern.hasEnd ? pattern.end : nil,
       countsAsOff: pattern.countsAsOff, nextDay: pattern.hasNextDay ? pattern.nextDay : nil,
-      archived: pattern.archived)
+      archived: pattern.archived, calendarID: calendarID)
   }
 }
 

@@ -46,7 +46,18 @@ nonisolated extension WidgetDay {
   func spoken(english: Bool) -> String {
     let words = WidgetWords(english: english)
     let memo = noted ? (english ? "memo" : "メモあり") : nil
-    return words.joined([words.date(date), pattern?.name ?? "予定なし", time, memo])
+    return words.joined([words.date(date), shiftWords, time, memo])
+  }
+
+  /// What the day is: its shift's name, else what its blank is (spec/calendar.md,
+  /// Days left blank): 予定なし, 休み, or nothing in a calendar of plans.
+  var shiftWords: String? {
+    if let pattern { return pattern.name }
+    switch blank {
+    case .unentered, nil: return "予定なし"
+    case .off: return "休み"
+    case .nothing: return nil
+    }
   }
 }
 

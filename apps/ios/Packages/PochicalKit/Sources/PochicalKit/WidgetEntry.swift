@@ -15,7 +15,12 @@ public struct WidgetDay: Hashable, Sendable {
   public var holiday: Bool
   /// The day's pattern, absent where nothing is entered.
   public var pattern: Pattern?
-  /// A day off (休み, 有休), drawn on its tile as the calendar does.
+  /// What a day with no pattern is (spec/widgets.md, `blank`): not
+  /// entered, shown 予定なし or a dash; a day off left blank; or a plans
+  /// calendar's day with nothing on it. Nil on a day with one.
+  public var blank: Blank?
+  /// A day off (休み, 有休), drawn on its tile as the calendar does, or a
+  /// blank day off.
   public var off: Bool
   /// "9:00 – 18:00", for a shift with a time: read aloud, not shown.
   public var time: String?
@@ -177,10 +182,11 @@ public struct WidgetCompanion: Sendable {
 }
 
 extension WidgetDay {
-  /// A day as the calendar shows it, from what it holds and its pattern.
+  /// A day as the calendar shows it, from what it holds and its pattern,
+  /// a blank one by what `blanks` says it is.
   public init(
     _ date: Day, entry: DayEntry?, pattern: Pattern?, noted: Bool, week: DeviceSettings.Week,
-    holiday isHoliday: Bool
+    holiday isHoliday: Bool, blanks: BlankDays = .unentered
   ) {
     let shown = entry.flatMap { _ in pattern }
     let standard = shown?.time
@@ -193,7 +199,8 @@ extension WidgetDay {
     self.holiday = week.holiday && isHoliday
     tone = week.tone(date.weekday, holiday: isHoliday)
     self.pattern = shown
-    off = shown?.countsAsOff ?? false
+    blank = shown == nil ? blanks.blank(on: date) : nil
+    off = blanks.isOff(shown, on: date)
     self.time = time
     self.hours = hours
     change = time.flatMap { widgetChange($0, moved: moved) }
@@ -285,7 +292,9 @@ public func widgetNow(at: Date, today: Day, calendar: Calendar, dayAt: (Int) -> 
 /// 次の休み from today, `dayAt` giving each day by how many days on it is,
 /// with `people` those the widget is set to; `group` when it is set to a
 /// group, which with no one else in it shares no day off, as the group's
-/// own screens show no みんな休み for one member.
+/// own screens show no みんな休み for one member. With anyone, the person's
+/// blank days read as not entered, as their groups read them, so the
+/// widget and the group's 次のみんな休み agree.
 public func widgetOffs(
   today: WidgetDay, people: [WidgetPerson], group: Bool = false, dayAt: (Int) -> WidgetDay
 ) -> WidgetOffs {
@@ -293,8 +302,11 @@ public func widgetOffs(
     return WidgetOffs(today: false, nextDay: nil, nextInDays: nil, none: .alone)
   }
   func theirs(_ day: WidgetDay) -> [Bool?] { people.map { $0.offOn(day.date) } }
+  func mine(_ day: WidgetDay) -> Bool? {
+    day.pattern == nil && !(people.isEmpty && day.off) ? nil : day.off
+  }
   func together(_ day: WidgetDay) -> Bool {
-    Together.allOff([day.pattern == nil ? nil : day.off] + theirs(day))
+    Together.allOff([mine(day)] + theirs(day))
   }
   var looked = [today]
   var next: (WidgetDay, Int)?
@@ -310,7 +322,7 @@ public func widgetOffs(
   var none: WidgetNoOff?
   if next == nil, !offToday {
     var waiting: [String] = []
-    for day in looked where day.off && Together.mayAllBeOff(theirs(day)) {
+    for day in looked where mine(day) == true && Together.mayAllBeOff(theirs(day)) {
       for (index, off) in theirs(day).enumerated()
       where off == nil && !waiting.contains(people[index].name) {
         waiting.append(people[index].name)
@@ -343,7 +355,7 @@ extension OwnCalendar {
       let entry = shown[date]
       return WidgetDay(
         date, entry: entry, pattern: entry.flatMap { patternsByID[$0.shift] },
-        noted: note(on: date) != nil, week: week, holiday: holiday(date))
+        noted: note(on: date) != nil, week: week, holiday: holiday(date), blanks: blanks)
     }
     let todayDay = day(today)
     let weekStart = today.adding(days: -(((today.weekday - week.start) % 7 + 7) % 7))
@@ -387,7 +399,9 @@ extension OwnCalendar {
           mine.date, entry: entry, pattern: them.calendar.patternsByID[entry.shift], noted: false,
           week: week, holiday: holiday(mine.date))
       }
-      let together = mine.off && theirs?.off == true
+      // The person's own blank days off read as not entered beside someone,
+      // as for 次の休み set to someone (spec/widgets.md, `pair`).
+      let together = mine.off && mine.blank != .off && theirs?.off == true
       return WidgetPairDay(theirs: theirs, together: together)
     }
     return WidgetPair(

@@ -43,6 +43,7 @@ import app.pochical.R
 import app.pochical.ShiftMark
 import app.pochical.design.PochicalTextStyles
 import app.pochical.design.Radius
+import app.pochical.kit.Blanks
 import app.pochical.kit.Period
 import java.time.YearMonth
 import kotlin.math.roundToInt
@@ -52,27 +53,46 @@ import kotlin.math.sign
 // /design's MonthSummary and BreakdownSheet; iOS's MonthSummary.swift).
 
 /**
- * A page's days by what they show: each pattern in the person's order with its days, and how many
- * show no shift (未入力); a シフトの期間's page ([byPeriod]) is named by its days.
+ * A page's days by what they show: each pattern in the person's order with its days, its blank days
+ * off ([blankOff], under 休み) and how many show no shift (未入力, none under 何もない); a シフトの期間's
+ * page ([byPeriod]) is named by its days.
  */
-data class PageBreakdown(val page: Period, val byPeriod: Boolean, val counts: List<Pair<Pattern, Int>>, val unfilled: Int)
+data class PageBreakdown(
+  val page: Period,
+  val byPeriod: Boolean,
+  val counts: List<Pair<Pattern, Int>>,
+  val unfilled: Int,
+  val blanks: Blanks = Blanks.Unentered,
+  val blankOff: Int = 0,
+)
 
-/** How many of the page's days show a pattern that counts as off, archived ones too. */
-fun OwnCalendar.daysOffCount(page: Period): Int = summary(page.first, page.last).daysOff
+/**
+ * What 今月のお休み counts on the page: its days off, archived patterns' too, and its blank days off
+ * under 休み; under 何もない, its plans (今月の予定), the days that show one.
+ */
+fun OwnCalendar.summaryCount(page: Period): Int = summary(page.first, page.last).let { it.plans ?: it.daysOff ?: 0 }
 
 /** 今月の内訳, or 期間の内訳, of [page]. */
 fun OwnCalendar.breakdown(page: Period, byPeriod: Boolean): PageBreakdown {
   val summary = summary(page.first, page.last)
   val byId = patterns.associateBy { it.id }
-  return PageBreakdown(page, byPeriod, summary.counts.mapNotNull { (id, days) -> byId[id]?.let { it to days } }, summary.unfilled)
+  return PageBreakdown(
+    page,
+    byPeriod,
+    summary.counts.mapNotNull { (id, days) -> byId[id]?.let { it to days } },
+    summary.unfilled,
+    blanks,
+    summary.blankOff,
+  )
 }
 
 /**
  * 今月のお休み, or 〇月のお休み away from this month, or この期間のお休み on a シフトの期間's pages
- * ([byPeriod]): a rounded row, the label quiet, the number in the accent, opening 今月の内訳. The
- * month and its count crossfade in place as the pages move (`pages` as [MonthName] reads them), so
- * the row is right as a page lands while the heading above rolls; the words around them stay put.
- * With reduced motion they just change. Pages are named by the month they start in.
+ * ([byPeriod]); for a calendar of plans ([plans]), 今月の予定 N件 the same way: a rounded row, the
+ * label quiet, the number in the accent, opening 今月の内訳. The month and its count crossfade in
+ * place as the pages move (`pages` as [MonthName] reads them), so the row is right as a page lands
+ * while the heading above rolls; the words around them stay put. With reduced motion they just
+ * change. Pages are named by the month they start in.
  */
 @Composable
 fun MonthSummary(
@@ -81,7 +101,8 @@ fun MonthSummary(
   thisMonth: YearMonth,
   byPeriod: Boolean,
   reduceMotion: Boolean,
-  daysOff: (YearMonth) -> Int,
+  plans: Boolean,
+  count: (YearMonth) -> Int,
   onOpen: (YearMonth) -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -100,9 +121,9 @@ fun MonthSummary(
       of == thisMonth -> thisMonthName
       else -> of.monthText
     }
-  val spoken = stringResource(R.string.summary_days_off_spoken, name(month), daysOff(month))
+  val spoken = stringResource(if (plans) R.string.summary_plans_spoken else R.string.summary_days_off_spoken, name(month), count(month))
   val label = PochicalTextStyles.footnote.copy(color = colors.textSecondary)
-  val count =
+  val number =
     PochicalTextStyles.footnote.copy(
       fontSize = 25.sp,
       fontWeight = FontWeight.SemiBold,
@@ -123,12 +144,12 @@ fun MonthSummary(
     // baseline, so the label does not hang from the larger number's.
     Row {
       BlendingText(name(month), name(coming), share, rolls = false, label, Modifier.alignByBaseline())
-      Text(stringResource(R.string.summary_days_off), Modifier.alignByBaseline(), style = label)
+      Text(stringResource(if (plans) R.string.summary_plans else R.string.summary_days_off), Modifier.alignByBaseline(), style = label)
     }
     Spacer(Modifier.weight(1f))
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-      BlendingText(daysOff(month).toString(), daysOff(coming).toString(), share, rolls = false, count, Modifier.alignByBaseline())
-      Text(stringResource(R.string.summary_days), Modifier.alignByBaseline(), style = label.copy(color = colors.accentDefault))
+      BlendingText(count(month).toString(), count(coming).toString(), share, rolls = false, number, Modifier.alignByBaseline())
+      Text(stringResource(if (plans) R.string.summary_plans_unit else R.string.summary_days), Modifier.alignByBaseline(), style = label.copy(color = colors.accentDefault))
     }
     Spacer(Modifier.width(12.dp))
     Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.size(16.dp), tint = colors.textQuaternary)
@@ -136,8 +157,9 @@ fun MonthSummary(
 }
 
 /**
- * 今月の内訳, or 期間の内訳: how many days of each pattern and how many still blank, then the page's
- * length, in Material's bottom sheet, half the screen or all of it for many patterns.
+ * 今月の内訳, or 期間の内訳: how many days of each pattern, the blank days off under 休み
+ * (入れていない日（休み）) and how many still blank (未入力, none for a calendar of plans), then the
+ * page's length, in Material's bottom sheet, half the screen or all of it for many patterns.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -161,12 +183,23 @@ fun MonthBreakdownSheet(breakdown: PageBreakdown, onDismiss: () -> Unit) {
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
       )
     }
-    item {
-      ListItem(
-        headlineContent = { Text(stringResource(R.string.breakdown_unfilled), color = colors.textTertiary) },
-        trailingContent = { Days(breakdown.unfilled) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-      )
+    if (breakdown.blanks == Blanks.Off) {
+      item {
+        ListItem(
+          headlineContent = { Text(stringResource(R.string.breakdown_blank_off), color = colors.textTertiary) },
+          trailingContent = { Days(breakdown.blankOff) },
+          colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
+      }
+    }
+    if (breakdown.blanks != Blanks.None) {
+      item {
+        ListItem(
+          headlineContent = { Text(stringResource(R.string.breakdown_unfilled), color = colors.textTertiary) },
+          trailingContent = { Days(breakdown.unfilled) },
+          colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
+      }
     }
     item {
       Text(

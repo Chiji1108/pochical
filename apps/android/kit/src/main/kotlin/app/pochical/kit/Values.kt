@@ -7,8 +7,8 @@ import kotlinx.coroutines.flow.Flow
 /** The patterns in their order, one the order does not name yet after those it does, by id. */
 internal const val PATTERNS_IN_ORDER =
   "FROM patterns LEFT JOIN " +
-    "(SELECT patternId, MIN(position) AS position FROM patternOrder GROUP BY patternId) AS placed " +
-    "ON placed.patternId = patterns.id ORDER BY placed.position IS NULL, placed.position, patterns.id"
+    "(SELECT patternId, MIN(position) AS position FROM patternOrder WHERE $BASE GROUP BY patternId) AS placed " +
+    "ON placed.patternId = patterns.id WHERE patterns.$BASE ORDER BY placed.position IS NULL, placed.position, patterns.id"
 
 /** The coworkers in their order, one the order does not name yet after those it does, by name. */
 internal const val COWORKERS_IN_ORDER =
@@ -24,14 +24,14 @@ internal const val COWORKERS_IN_ORDER =
 @Dao
 interface Values {
   /** The person's own days from [from] through [through], "YYYY-MM-DD", in date order. */
-  @Query("SELECT * FROM days WHERE date >= :from AND date <= :through ORDER BY date")
+  @Query("SELECT * FROM days WHERE $BASE AND date >= :from AND date <= :through ORDER BY date")
   fun days(from: String, through: String): Flow<List<DayRow>>
 
   /** The person's patterns in their order; one the order does not name yet comes after those it does. */
   @Query("SELECT patterns.* $PATTERNS_IN_ORDER") fun patterns(): Flow<List<PatternRow>>
 
   /** Each day's people that notes anyone: coworker ids separated by spaces. */
-  @Query("SELECT people FROM days WHERE people IS NOT NULL") fun dayPeople(): Flow<List<String>>
+  @Query("SELECT people FROM days WHERE $BASE AND people IS NOT NULL") fun dayPeople(): Flow<List<String>>
 
   /** The preferences the account holds, each its message's bytes by key. */
   @Query("SELECT * FROM preferences") fun preferences(): Flow<List<PreferenceRow>>
@@ -52,14 +52,17 @@ interface Values {
   @Query("SELECT * FROM groupMembers WHERE groupId = :groupId ORDER BY joinedAtMs")
   fun members(groupId: String): Flow<List<GroupMemberRow>>
 
+  // A group reads each member's "" calendar alone, as it is shown that alone so far
+  // (spec/sync-protocol.md, Calendars).
+
   /** The group's members' own days from [from] through [through], as the group sees them. */
-  @Query("SELECT * FROM memberDays WHERE groupId = :groupId AND date >= :from AND date <= :through")
+  @Query("SELECT * FROM memberDays WHERE groupId = :groupId AND $BASE AND date >= :from AND date <= :through")
   fun memberDays(groupId: String, from: String, through: String): Flow<List<MemberDayRow>>
 
-  @Query("SELECT * FROM memberPatterns WHERE groupId = :groupId")
+  @Query("SELECT * FROM memberPatterns WHERE groupId = :groupId AND $BASE")
   fun memberPatterns(groupId: String): Flow<List<MemberPatternRow>>
 
-  @Query("SELECT * FROM memberOrders WHERE groupId = :groupId ORDER BY userId, position")
+  @Query("SELECT * FROM memberOrders WHERE groupId = :groupId AND $BASE ORDER BY userId, position")
   fun memberOrders(groupId: String): Flow<List<MemberOrderRow>>
 
   /** Whom the user has blocked (spec/chat.md, Reporting and blocking). */

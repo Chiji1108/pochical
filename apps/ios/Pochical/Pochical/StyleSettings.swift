@@ -12,8 +12,8 @@ struct StyleSettings: View {
   /// The light or dark the preview and the テーマ cards are seen in, from
   /// the preview's ☀︎ / ☾; the screen's until one is picked.
   @State private var picked: ColorScheme?
-  @FetchAll private var patterns: [PatternRow]
-  @FetchAll private var patternOrder: [PatternOrderRow]
+  @FetchAll(PatternRow.base) private var patterns: [PatternRow]
+  @FetchAll(PatternOrderRow.base) private var patternOrder: [PatternOrderRow]
 
   var body: some View {
     @Bindable var settings = settings

@@ -35,8 +35,12 @@ public func selectedAfterEntering(
 
 /// The blank days 完了 asks about on a page: those before its last entered
 /// day. Blanks after it are left alone, as more likely not decided yet
-/// (spec/shift-patterns.md, Blanks when entering ends).
-public func gapDays(in page: Period, days: [Day: DayEntry]) -> [Day] {
+/// (spec/shift-patterns.md, Blanks when entering ends). Asked only while
+/// the calendar's blank days are not entered yet: under 休み they are off
+/// already, and under 何もない there is nothing to fill
+/// (spec/vectors/blanks.json, gaps).
+public func gapDays(in page: Period, days: [Day: DayEntry], blanks: Blank = .unentered) -> [Day] {
+  guard blanks == .unentered else { return [] }
   let pageDays = page.days
   guard let lastEntered = pageDays.last(where: { days[$0] != nil }) else {
     return []

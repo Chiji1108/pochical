@@ -31,10 +31,27 @@ data class WidgetDay(
   val timeChange: TimeChange?,
   /** Whether the day has a memo, which the calendar's stroke says. Its words never come into an entry, nor do the day's people. */
   val noted: Boolean,
+  /** What the day is without a shift (spec/widgets.md, Day: `blank`): not entered, a day off or nothing; none on a day with one. */
+  val blank: Blanks? = null,
 ) {
+  /** Nothing entered: a dash, and 予定なし. A blank day off, or one of a calendar of plans, is empty without them. */
+  val notEntered: Boolean
+    get() = pattern == null && blank == Blanks.Unentered
+
   companion object {
-    /** A day as the calendar shows it, from what it holds and its pattern. */
-    fun of(date: LocalDate, shown: ShownDay?, pattern: PatternRow?, noted: Boolean, week: Week, holiday: Boolean): WidgetDay {
+    /**
+     * A day as the calendar shows it, from what it holds and its pattern, and [blank], what it is
+     * were it blank ([OwnCalendar.blank]): a blank day off is off, and under [Blanks.None] no day is.
+     */
+    fun of(
+      date: LocalDate,
+      shown: ShownDay?,
+      pattern: PatternRow?,
+      noted: Boolean,
+      week: Week,
+      holiday: Boolean,
+      blank: Blanks = Blanks.Unentered,
+    ): WidgetDay {
       val drawn = pattern?.takeIf { shown != null }
       val standard = drawn?.time
       val moved = timeChange(shown?.start, shown?.end, standard)
@@ -46,12 +63,13 @@ data class WidgetDay(
         tone = week.tone(date.weekday, holiday),
         holiday = isHoliday,
         pattern = drawn,
-        off = drawn?.countsAsOff ?: false,
+        off = if (drawn == null) blank == Blanks.Off else drawn.countsAsOff && blank != Blanks.None,
         time = time,
         hours = hours,
         change = time?.let { widgetChange(it, moved) },
         timeChange = moved,
         noted = noted,
+        blank = blank.takeIf { drawn == null },
       )
     }
   }
@@ -126,7 +144,9 @@ class WidgetPerson(val name: String, val offOn: (LocalDate) -> Boolean?)
 fun widgetOffs(today: WidgetDay, people: List<WidgetPerson>, group: Boolean = false, dayAt: (Int) -> WidgetDay): WidgetOffs {
   if (group && people.isEmpty()) return WidgetOffs(today = false, next = null, none = NoOff.Alone)
   fun theirs(day: WidgetDay) = people.map { it.offOn(day.date) }
-  fun together(day: WidgetDay) = allOff(listOf(if (day.pattern == null) null else day.off) + theirs(day))
+  // The person's own blank day off is one alone; beside others it is not entered, as a group reads it.
+  fun mine(day: WidgetDay) = if (day.pattern != null || (day.off && people.isEmpty())) day.off else null
+  fun together(day: WidgetDay) = allOff(listOf(mine(day)) + theirs(day))
   val looked = mutableListOf(today)
   var next: NextOff? = null
   for (inDays in 1..Widgets.offLookaheadDays) {
@@ -142,7 +162,7 @@ fun widgetOffs(today: WidgetDay, people: List<WidgetPerson>, group: Boolean = fa
   val waiting = LinkedHashSet<String>()
   for (day in looked) {
     val offs = theirs(day)
-    if (!day.off || !mayAllBeOff(offs)) continue
+    if (mine(day) != true || !mayAllBeOff(offs)) continue
     offs.forEachIndexed { index, off -> if (off == null) waiting += people[index].name }
   }
   val none =
@@ -163,7 +183,7 @@ fun WidgetOffs.opens(today: WidgetDay): LocalDate = soonest(today)?.day?.date ?:
 /** The person's [date] as a widget shows it, of [shown], their days from [OwnCalendar.shown]. */
 fun OwnCalendar.widgetDay(date: LocalDate, shown: Map<LocalDate, ShownDay>, week: Week, holiday: Boolean): WidgetDay {
   val entry = shown[date]
-  return WidgetDay.of(date, entry, entry?.let { pattern(it.shift) }, note(date) != null, week, holiday)
+  return WidgetDay.of(date, entry, entry?.let { pattern(it.shift) }, note(date) != null, week, holiday, blank(date))
 }
 
 /**

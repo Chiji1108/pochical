@@ -73,6 +73,10 @@
   <string name="period_question_day_title">何日から始まりますか？</string>
   <string name="period_question_day_note">シフト表の最初の日を選んでください。</string>
   <string name="calendar_names">月と曜日</string>
+  <string name="calendar_blanks">入れていない日</string>
+  <string name="calendar_blanks_unentered">未入力として扱う</string>
+  <string name="calendar_blanks_off">休みとして扱う</string>
+  <string name="calendar_blanks_note">休みとして扱うと、最初に入れた日から最後に入れた日までの空いた日を休みとして数え、入力を終えたときに「お休みですか？」と聞きません。</string>
   <string name="calendar_names_japanese">日本語</string>
   <string name="calendar_names_english">英語</string>
   <string name="calendar_name_tap">月名をタップしたとき</string>
@@ -190,9 +194,13 @@
   <string name="summary_days_off">のお休み</string>
   <string name="summary_days_off_spoken">%1$sのお休み %2$d日</string>
   <string name="summary_days">日</string>
+  <string name="summary_plans">の予定</string>
+  <string name="summary_plans_spoken">%1$sの予定 %2$d件</string>
+  <string name="summary_plans_unit">件</string>
   <string name="summary_open">内訳を見る</string>
   <string name="breakdown_title">今月の内訳</string>
   <string name="breakdown_unfilled">未入力</string>
+  <string name="breakdown_blank_off">入れていない日（休み）</string>
   <string name="breakdown_length">この月は全%1$d日</string>
   <string name="breakdown_period_title">期間の内訳</string>
   <string name="breakdown_period_length">この期間は全%1$d日</string>
@@ -220,6 +228,7 @@
   <string name="calendar_change_sky">空の色を変える</string>
   <string name="calendar_show_month">表示</string>
   <string name="day_unentered">未入力</string>
+  <string name="day_blank_off">休み</string>
   <string name="day_has_memo">メモあり</string>
   <string name="day_early">早出</string>
   <string name="day_late">残業</string>
@@ -364,6 +373,7 @@
   <string name="gaps_fill">%1$sにする</string>
   <string name="gaps_blank">カレンダーでは空白で見せる</string>
   <string name="gaps_blank_note">お休みとして入れて、印は出しません\nあとから設定の「スタイル」にある「休みの見せ方」で変えられます</string>
+  <string name="gaps_always_off">入れていない日はいつも休み（次から聞かない）</string>
   <string name="settings_shifts">シフト</string>
   <string name="patterns">シフトパターン</string>
   <string name="patterns_count">%1$dつ</string>

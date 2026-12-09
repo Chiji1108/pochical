@@ -64,7 +64,7 @@ class EnteringTest {
   fun gaps() =
     vectors.gaps.checkEach({ it.expected.map(LocalDate::parse) }) {
       val entered = it.days.mapTo(HashSet(), LocalDate::parse)
-      gapDays(LocalDate.parse(it.page[0]), LocalDate.parse(it.page[1]), entered::contains)
+      gapDays(Blanks.Unentered, LocalDate.parse(it.page[0]), LocalDate.parse(it.page[1]), entered::contains)
     }
 
   private suspend fun nightAndAfter() {
