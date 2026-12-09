@@ -1,6 +1,6 @@
 import { Menu } from "@ark-ui/react";
 import { css } from "@pochical/styled-system/css";
-import { CalendarDays, Check, EyeOff, Plus, Settings } from "lucide-react";
+import { CalendarDays, EyeOff, Plus, Settings } from "lucide-react";
 import { useEffect, useReducer, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -97,67 +97,50 @@ function nameOf(calendars: AddedCalendar[], id: string) {
 
 // The calendars' 📅 (#1314), always at the end of the month's corner, in
 // one piece of glass with 今月 and the save menu: where they are managed,
-// as the chips under the heading only switch between them. Its menu:
-// adding one, the settings of the one shown, 並べて見る (each calendar on
-// or off, more than one laid out side by side, the last one staying on),
-// one set beside the month's days (添えて見る), and the calendars hidden
-// from home, to show again. Hiding is in a calendar's settings.
+// as the chips under the heading only turn them on and off. Its menu:
+// adding one, the settings of the one on (with more on, of the one picked
+// among them), and the calendars hidden from home, to show again. Hiding
+// is in a calendar's settings.
 export function CalendarMenu({
   calendars,
   picked,
-  companion,
-  onToggle,
-  onCompanion,
   onAdd,
 }: {
   calendars: AddedCalendar[];
   picked: readonly string[];
-  // The calendar whose marks sit in the corner of the month's days.
-  companion?: string;
-  onToggle: (id: string) => void;
-  onCompanion: (id: string | undefined) => void;
   onAdd: () => void;
 }) {
   const owners = useCalendarOwners();
   const groupCalendars = useGroupCalendars();
   const all = [...calendars, ...groupCalendars];
   const ids = [OWN_CALENDAR, ...all.map((calendar) => calendar.id)];
-  const shown = ids.filter((id) => picked.includes(id));
-  const one = shown.length === 1 ? shown[0] : undefined;
-  // What is set beside the month is one of the person's own calendars.
-  const others = [
-    OWN_CALENDAR,
-    ...calendars.map((calendar) => calendar.id),
-  ].filter((id) => id !== one);
+  // The calendars on that have settings: one's own and the groups'.
+  const settable = ids.filter(
+    (id) =>
+      picked.includes(id) &&
+      (id === OWN_CALENDAR ||
+        groupCalendars.some((calendar) => calendar.id === id))
+  );
   const hidden = owners?.owners.hidden.length ?? 0;
-  const groupShown = groupCalendars.some((calendar) => calendar.id === one);
+  const openSettings = (id: string) => {
+    owners?.openCalendar(id === OWN_CALENDAR ? MINE : id);
+  };
   return (
-    <Menu.Root
-      closeOnSelect={false}
-      positioning={{ gutter: 6, placement: "bottom-end" }}
-    >
+    <Menu.Root positioning={{ gutter: 6, placement: "bottom-end" }}>
       <Menu.Trigger aria-label="カレンダー" className={iconButtonStyle()}>
         <CalendarDays aria-hidden="true" size={21} />
       </Menu.Trigger>
       <Menu.Positioner>
         <Menu.Content className={menuStyle.content}>
-          <Menu.Item
-            className={menuStyle.item}
-            closeOnSelect
-            onSelect={onAdd}
-            value="add"
-          >
+          <Menu.Item className={menuStyle.item} onSelect={onAdd} value="add">
             <Plus aria-hidden="true" size={20} />
             <Menu.ItemText>カレンダーを追加</Menu.ItemText>
           </Menu.Item>
-          {owners && (one === OWN_CALENDAR || groupShown) && (
+          {owners && settable.length === 1 && (
             <Menu.Item
               className={menuStyle.item}
-              closeOnSelect
               onSelect={() => {
-                owners.openCalendar(
-                  one === OWN_CALENDAR ? MINE : (one ?? MINE)
-                );
+                openSettings(settable[0] ?? OWN_CALENDAR);
               }}
               value="settings"
             >
@@ -165,63 +148,29 @@ export function CalendarMenu({
               <Menu.ItemText>カレンダーの設定</Menu.ItemText>
             </Menu.Item>
           )}
-          {ids.length > 1 && (
+          {owners && settable.length > 1 && (
             <>
               <Menu.Separator className={menuStyle.separator} />
               <Menu.ItemGroup>
                 <Menu.ItemGroupLabel className={styles.menuLabel}>
-                  並べて見る
+                  カレンダーの設定
                 </Menu.ItemGroupLabel>
-                {ids.map((id) => (
-                  <Menu.CheckboxItem
-                    checked={picked.includes(id)}
+                {settable.map((id) => (
+                  <Menu.Item
                     className={menuStyle.item}
                     key={id}
-                    onCheckedChange={() => {
-                      onToggle(id);
+                    onSelect={() => {
+                      openSettings(id);
                     }}
-                    value={id}
+                    value={`settings-${id}`}
                   >
+                    <Settings aria-hidden="true" size={20} />
                     <Menu.ItemText className={styles.menuText}>
                       {nameOf(all, id)}
                     </Menu.ItemText>
-                    <Menu.ItemIndicator>
-                      <Check aria-hidden="true" size={18} />
-                    </Menu.ItemIndicator>
-                  </Menu.CheckboxItem>
+                  </Menu.Item>
                 ))}
               </Menu.ItemGroup>
-            </>
-          )}
-          {one !== undefined && !groupShown && others.length > 0 && (
-            <>
-              <Menu.Separator className={menuStyle.separator} />
-              <Menu.RadioItemGroup
-                onValueChange={(details) => {
-                  onCompanion(
-                    details.value === NO_COMPANION ? undefined : details.value
-                  );
-                }}
-                value={companion ?? NO_COMPANION}
-              >
-                <Menu.ItemGroupLabel className={styles.menuLabel}>
-                  添えて見る
-                </Menu.ItemGroupLabel>
-                {[NO_COMPANION, ...others].map((id) => (
-                  <Menu.RadioItem
-                    className={menuStyle.item}
-                    key={id}
-                    value={id}
-                  >
-                    <Menu.ItemText className={styles.menuText}>
-                      {id === NO_COMPANION ? "なし" : nameOf(all, id)}
-                    </Menu.ItemText>
-                    <Menu.ItemIndicator>
-                      <Check aria-hidden="true" size={18} />
-                    </Menu.ItemIndicator>
-                  </Menu.RadioItem>
-                ))}
-              </Menu.RadioItemGroup>
             </>
           )}
           {owners && hidden > 0 && (
@@ -229,7 +178,6 @@ export function CalendarMenu({
               <Menu.Separator className={menuStyle.separator} />
               <Menu.Item
                 className={menuStyle.item}
-                closeOnSelect
                 onSelect={() => {
                   owners.openHidden();
                 }}
@@ -249,16 +197,17 @@ export function CalendarMenu({
 }
 
 // The calendars as chips under the heading (#1314), only once there is
-// more than one: a tap shows that one alone, and a row longer than the
-// screen scrolls sideways. Managing them is the 📅's.
+// more than one: each turns its calendar on or off, the last one staying
+// on; one on shows its month, more lay them out side by side. A row
+// longer than the screen scrolls sideways. Managing them is the 📅's.
 export function CalendarChips({
   calendars,
   picked,
-  onPick,
+  onToggle,
 }: {
   calendars: AddedCalendar[];
   picked: readonly string[];
-  onPick: (id: string) => void;
+  onToggle: (id: string) => void;
 }) {
   const all = [...calendars, ...useGroupCalendars()];
   const ids = [OWN_CALENDAR, ...all.map((calendar) => calendar.id)];
@@ -296,7 +245,7 @@ export function CalendarChips({
           data-calendar={id}
           key={id}
           onClick={() => {
-            onPick(id);
+            onToggle(id);
           }}
           selected={picked.includes(id)}
         >
@@ -306,8 +255,6 @@ export function CalendarChips({
     </div>
   );
 }
-
-const NO_COMPANION = "none";
 
 // Follows every added calendar's store, so the table shows what was just
 // entered in any of them.

@@ -39,13 +39,6 @@ export const blankWordOf = (blanks: Blanks) => {
   return blanks === "none" ? "" : undefined;
 };
 
-// A calendar set beside the month's days (添えて見る): its name, and its
-// pattern on a day, if any.
-export type Companion = {
-  name: string;
-  on: (date: Date) => Pattern | undefined;
-};
-
 export type AddedCalendar = {
   id: string;
   name: string;

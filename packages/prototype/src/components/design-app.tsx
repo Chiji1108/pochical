@@ -7,8 +7,7 @@ import {
   OWN_CALENDAR,
   sampleCalendars,
 } from "../lib/design-calendars";
-import type { AddedCalendar, Blanks, Companion } from "../lib/design-calendars";
-import { dateKey } from "../lib/design-days";
+import type { AddedCalendar, Blanks } from "../lib/design-calendars";
 import { AppFeaturesContext, everyFeature } from "../lib/design-features";
 import type { AppFeatures } from "../lib/design-features";
 import {
@@ -33,7 +32,6 @@ import {
   AddCalendarSheet,
   CalendarChips,
   CalendarMenu,
-  OWN_NAME,
   SideBySide,
   useFollow,
 } from "./design-calendars";
@@ -163,8 +161,6 @@ export function DesignApp({
   // them out side by side. Never none: the last one stays on.
   const [picked, setPicked] = useState<string[]>([OWN_CALENDAR]);
   const [adding, setAdding] = useState(false);
-  // The calendar set beside the one shown (添えて見る), if any.
-  const [companionId, setCompanionId] = useState<string>();
   useFollow(calendars);
   const sideBySide = picked.length > 1;
   const added = calendars.find((calendar) => calendar.id === picked[0]);
@@ -182,40 +178,19 @@ export function DesignApp({
       toast("空いた日を休みとして数えます");
     },
   });
-  const companionOf = (id: string | undefined): Companion | undefined => {
-    if (id === undefined || id === picked[0]) {
-      return;
-    }
-    if (id === OWN_CALENDAR) {
-      return {
-        name: OWN_NAME,
-        on: (date) => {
-          const shift = schedule[dateKey(date)]?.shift;
-          return shift === undefined ? undefined : book[shift];
-        },
-      };
-    }
-    const calendar = calendars.find((one) => one.id === id);
-    if (!calendar) {
-      return;
-    }
-    return {
-      name: calendar.name,
-      on: (date) => {
-        const { patterns, schedule: days } = calendar.store.getState();
-        const shift = days[dateKey(date)]?.shift;
-        return patterns.find((pattern) => pattern.id === shift);
-      },
-    };
-  };
   const calendarMenu = features.has("group") ? (
     <CalendarMenu
       calendars={calendars}
-      companion={companionId}
       onAdd={() => {
         setAdding(true);
       }}
-      onCompanion={setCompanionId}
+      picked={picked}
+    />
+  ) : undefined;
+  // Each chip turns its calendar on or off, the last one staying on.
+  const chips = features.has("group") ? (
+    <CalendarChips
+      calendars={calendars}
       onToggle={(id) => {
         setPicked((now) => {
           if (!now.includes(id)) {
@@ -223,19 +198,6 @@ export function DesignApp({
           }
           return now.length === 1 ? now : now.filter((one) => one !== id);
         });
-        // A calendar shown is not set beside itself.
-        setCompanionId((now) => (now === id ? undefined : now));
-      }}
-      picked={picked}
-    />
-  ) : undefined;
-  // A chip shows its calendar alone.
-  const chips = features.has("group") ? (
-    <CalendarChips
-      calendars={calendars}
-      onPick={(id) => {
-        setPicked([id]);
-        setCompanionId((now) => (now === id ? undefined : now));
       }}
       picked={picked}
     />
@@ -251,7 +213,6 @@ export function DesignApp({
     shown: tab === "calendar",
     calendarMenu,
     chips,
-    companion: sideBySide ? undefined : companionOf(companionId),
   };
   return (
     <AppFeaturesContext value={features}>

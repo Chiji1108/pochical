@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
 import { useBlanks } from "../lib/design-calendars";
-import type { Companion } from "../lib/design-calendars";
 import {
   addDays,
   dateKey,
@@ -89,7 +88,6 @@ export function DesignCalendar({
   calendarAccess = "granted",
   calendarMenu,
   chips,
-  companion,
   ownShifts = true,
 }: {
   // The person's own shifts, which the reminders are for; an added
@@ -99,9 +97,6 @@ export function DesignCalendar({
   // under the heading that switch between them (#1314).
   calendarMenu?: ReactNode;
   chips?: ReactNode;
-  // Another calendar set beside the month's days (添えて見る, #1314): what
-  // it holds on a day, drawn small in the day's corner.
-  companion?: Companion;
   // How 端末カレンダーに追加 goes, as the demo picks.
   calendarAccess?: CalendarAccess;
   // Entering told from outside; without it, the person's own.
@@ -469,7 +464,6 @@ export function DesignCalendar({
                           : openDate !== undefined &&
                             dateKey(date) === dateKey(openDate))
                       }
-                      companion={companion?.on(date)}
                       date={date}
                       editing={editing}
                       entry={schedule[dateKey(date)] ?? previewOf(date)}
