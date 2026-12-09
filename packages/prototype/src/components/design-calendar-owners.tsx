@@ -19,6 +19,7 @@ import {
   shownIn,
   withCalendar,
   withHandover,
+  withoutEditor,
   withOwner,
   withShare,
   withShown,
@@ -130,7 +131,8 @@ type Step =
   | { name: "main" }
   | { name: "editors"; groupIds: string[]; back: Step }
   | { name: "share"; groupId: string }
-  | { name: "owner"; to?: string; asked?: string };
+  | { name: "owner"; to?: string; asked?: string }
+  | { name: "quit" };
 
 export function CalendarOwners({
   viewer,
@@ -382,6 +384,11 @@ export function CalendarOwners({
               editorsAfter={editorsAfter}
               nameIn={nameIn}
               photoOf={photoOf}
+              onQuit={() => {
+                change(calendar.id, (now) => withoutEditor(now, me, me));
+                toast(`「${calendar.name}」の入力をやめました`);
+                close();
+              }}
               onAsk={() => {
                 const groupId = groupFor(calendar, me);
                 if (groupId) {
@@ -563,6 +570,7 @@ function CalendarSheet({
   onChange,
   onGive,
   onAsk,
+  onQuit,
   onDelete,
   onClose,
 }: {
@@ -578,6 +586,7 @@ function CalendarSheet({
   onChange: (edit: (calendar: OwnedCalendar) => OwnedCalendar) => void;
   onGive: (to: string) => void;
   onAsk: () => void;
+  onQuit: () => void;
   onDelete: () => void;
   onClose: () => void;
 }) {
@@ -608,6 +617,40 @@ function CalendarSheet({
         }}
         onClose={onClose}
       />
+    );
+  }
+  if (step.name === "quit") {
+    return (
+      <>
+        <SheetHeading
+          eyebrow={calendar.name}
+          onBack={() => {
+            onStep({ name: "main" });
+          }}
+          onClose={onClose}
+          title="入力をやめる"
+        />
+        <div className={styles.body}>
+          <p className={sheetLead}>
+            「{calendar.name}
+            」の入力をやめますか？見ることはこれまでどおりできます。
+          </p>
+          <Note>
+            また入力するときは、持ち主の{ownerName}に入れてもらいます。
+          </Note>
+          <div className={styles.actions}>
+            <Button onClick={onQuit}>入力をやめる</Button>
+            <Button
+              onClick={() => {
+                onStep({ name: "main" });
+              }}
+              variant="quiet"
+            >
+              やめない
+            </Button>
+          </div>
+        </div>
+      </>
     );
   }
   if (step.name === "owner") {
@@ -698,6 +741,10 @@ function CalendarSheet({
     (calendar.name === nameIn(me, anyGroup) ||
       shown.some((groupId) => canEnter(calendar, groupId, me)));
   const ownable = mine && calendar.id !== MINE;
+  // Someone who enters it and is not its owner may stop of their own
+  // accord.
+  const entersHere =
+    !mine && shown.some((groupId) => canEnter(calendar, groupId, me));
   return (
     <>
       <SheetHeading onClose={onClose} title={calendar.name} />
@@ -732,6 +779,15 @@ function CalendarSheet({
               onStep({ back: step, groupIds: shown, name: "editors" });
             }}
           />
+          {entersHere && (
+            <ListRow
+              danger
+              label="入力をやめる"
+              onClick={() => {
+                onStep({ name: "quit" });
+              }}
+            />
+          )}
         </List>
         {!mine && <Note>{onlyOwner}</Note>}
         {groups.map((groupId) => (
@@ -1089,7 +1145,7 @@ function ChangeOwnerStep({
         <EditorsAfterList editors={editors} />
         <Note>
           {nameIn(calendar.owner, groupId)}
-          が入力できなくてよければ、先に入力できる人から外してください。
+          は入力できる人として残ります。入力をやめるときは、変えたあとにカレンダーの設定からできます。
           {!asked &&
             "全体チャットにカードが出て、相手が受け取ると持ち主が変わります。"}
         </Note>

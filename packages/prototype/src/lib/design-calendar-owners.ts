@@ -278,6 +278,30 @@ export function withShare(
   };
 }
 
+// The calendar with someone who is not its owner no longer entering it,
+// as they choose themselves (入力をやめる): taken off every group's picked
+// people, and a group whose everyone entered it now has everyone else
+// picked, since 「みんな」 would take them in again.
+export function withoutEditor(
+  calendar: OwnedCalendar,
+  person: string,
+  me: string
+): OwnedCalendar {
+  const shares = Object.fromEntries(
+    Object.entries(calendar.shares).map(([groupId, share]) => {
+      const picked =
+        share.editors === "everyone"
+          ? peopleIn(groupId, me).filter((one) => one !== calendar.owner)
+          : share.editors;
+      return [
+        groupId,
+        { ...share, editors: picked.filter((one) => one !== person) },
+      ];
+    })
+  );
+  return { ...calendar, shares };
+}
+
 // The calendar with another owner, who enters it as its owner always
 // does; who else enters it stays as it was, the old owner among them, as
 // an ordinary editor the new owner may take off.
