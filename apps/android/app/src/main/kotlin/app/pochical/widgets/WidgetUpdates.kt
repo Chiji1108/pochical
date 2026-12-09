@@ -102,7 +102,7 @@ suspend fun followForWidgetPreviews(
   withContext(Dispatchers.IO) {
     val published = context.getSharedPreferences("widget-previews", Context.MODE_PRIVATE)
     settings
-      .map { "${BuildConfig.VERSION_CODE} ${LocalDate.now()} ${listOf(it.themeId, it.look, it.week, it.heading.english)}" }
+      .map { "${BuildConfig.VERSION_CODE} ${LocalDate.now()} ${listOf(it.theme.id, it.look, it.week, it.heading.english)}" }
       .distinctUntilChanged()
       .filter { it != published.getString("drawn", null) }
       // Kept only once the system took every kind's, so one it refused is tried again.

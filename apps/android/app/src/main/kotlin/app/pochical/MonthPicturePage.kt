@@ -70,8 +70,8 @@ import app.pochical.calendar.title
 import app.pochical.calendar.yearMonthText
 import app.pochical.design.Metrics
 import app.pochical.design.Radius
+import app.pochical.kit.ChosenMarkOptions
 import app.pochical.kit.DeviceSettings
-import app.pochical.kit.MarkOptions
 import app.pochical.kit.OffLook
 import app.pochical.kit.byPeriod
 import app.pochical.kit.page
@@ -186,7 +186,7 @@ fun MonthPicturePage(month: YearMonth, onBack: () -> Unit) {
             SchemeSwitch(
               dark = dark,
               enabled = !device.theme.isAlwaysDark,
-              onChange = { picked -> settings.change { it.copy(picture = it.picture.copy(dark = picked)) } },
+              onChange = { picked -> settings.change { it.copy(chosenPicture = it.chosenPicture.copy(dark = picked)) } },
               modifier = Modifier.offset(x = 12.dp, y = -Metrics.touch / 2),
             )
           }
@@ -238,8 +238,8 @@ private suspend fun picture(layer: GraphicsLayer): Bitmap? =
 private val PICTURE_WIDTH = 390.dp
 private const val PICTURE_SCALE = 3f
 
-private fun changeOptions(settings: DeviceSettingsState, change: (MarkOptions) -> MarkOptions) =
-  settings.change { it.copy(picture = it.picture.copy(options = change(it.picture.options))) }
+private fun changeOptions(settings: DeviceSettingsState, change: (ChosenMarkOptions) -> ChosenMarkOptions) =
+  settings.change { it.copy(chosenPicture = it.chosenPicture.copy(options = change(it.chosenPicture.options))) }
 
 /**
  * A month, or the シフトの期間 starting in it, as it goes out in a picture: its name, the weekdays and

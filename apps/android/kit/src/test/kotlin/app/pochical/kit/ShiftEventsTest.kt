@@ -129,9 +129,9 @@ class ShiftEventsTest {
   fun picks() =
     cases.picks.checkEach({ DeviceCalendarVectors.Kept(it.expectedChosen, it.expectedShown.sorted()) }) { case ->
       val patterns = rows(case.patterns)
-      val start = CalendarAdd(chosen = case.chosen)
+      val start = ChosenCalendarAdd(chosen = case.chosen)
       val picked = case.pick?.let { start.picking(it.id, it.on, patterns) } ?: start
-      DeviceCalendarVectors.Kept(picked.chosen, picked.shown(patterns).sorted())
+      DeviceCalendarVectors.Kept(picked.chosen, picked.resolved.shown(patterns).sorted())
     }
 
   @Test

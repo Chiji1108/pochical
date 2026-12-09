@@ -944,7 +944,7 @@ private fun Heading(
         dayOpen || entering -> Modifier
         settings.device.heading.surprise ->
           Modifier.clickable(onClickLabel = skyLabel, role = Role.Button) {
-            settings.change { it.copy(heading = it.heading.copy(sky = nextSky(it.heading.sky, it.theme))) }
+            settings.change { it.copy(chosenHeading = it.chosenHeading.copy(sky = nextSky(it.heading.sky, it.theme))) }
           }
         else -> Modifier.clickable(onClickLabel = pickLabel, role = Role.Button) { picking = true }
       },

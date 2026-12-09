@@ -32,8 +32,8 @@ import app.pochical.calendar.rememberToday
 import app.pochical.calendar.shortMonth
 import app.pochical.calendar.weekdayLetter
 import app.pochical.calendar.weekdayName
-import app.pochical.kit.ShiftPeriod
-import app.pochical.kit.Week
+import app.pochical.kit.ChosenPeriod
+import app.pochical.kit.ChosenWeek
 import app.pochical.kit.byPeriod
 import app.pochical.kit.weekday
 import app.pochical.patterns.SwitchRow
@@ -75,7 +75,7 @@ fun CalendarSettingsPage(onBack: () -> Unit) {
   val scheme = rememberPreviewScheme()
   val colors = LocalThemeColors.current
   var pickingPeriod by rememberSaveable { mutableStateOf(false) }
-  fun changeWeek(change: (Week) -> Week) = settings.change { it.copy(week = change(it.week)) }
+  fun changeWeek(change: (ChosenWeek) -> ChosenWeek) = settings.change { it.copy(chosenWeek = change(it.chosenWeek)) }
   SettingsPage(stringResource(R.string.calendar_settings), onBack) { padding ->
     LazyColumn(contentPadding = padding) {
       item {
@@ -91,7 +91,7 @@ fun CalendarSettingsPage(onBack: () -> Unit) {
           device.heading.english,
           { english -> "${month.shortMonth(english)}・${weekdayName(weekday, english)}" },
           { english -> stringResource(if (english) R.string.calendar_names_english else R.string.calendar_names_japanese) },
-        ) { english -> settings.change { it.copy(heading = it.heading.copy(english = english)) } }
+        ) { english -> settings.change { it.copy(chosenHeading = it.chosenHeading.copy(english = english)) } }
       }
       // おたのしみ lights a sky over the calendar's month, a tap on its name drifting it to another;
       // never before the first tap, not even in the preview above.
@@ -101,7 +101,7 @@ fun CalendarSettingsPage(onBack: () -> Unit) {
           listOf(false, true),
           device.heading.surprise,
           { surprise -> stringResource(if (surprise) R.string.calendar_name_tap_surprise else R.string.calendar_pick_month) },
-        ) { surprise -> settings.change { it.copy(heading = it.heading.copy(surprise = surprise)) } }
+        ) { surprise -> settings.change { it.copy(chosenHeading = it.chosenHeading.copy(surprise = surprise)) } }
       }
       item {
         SectionHeader(stringResource(R.string.calendar_week_start))
@@ -138,7 +138,7 @@ fun CalendarSettingsPage(onBack: () -> Unit) {
         PeriodChoices(
           device.period.start,
           onPick = { start ->
-            settings.change { it.copy(period = ShiftPeriod(start)) }
+            settings.change { it.copy(chosenPeriod = ChosenPeriod(start)) }
             pickingPeriod = false
           },
           modifier = Modifier.verticalScroll(rememberScrollState()),

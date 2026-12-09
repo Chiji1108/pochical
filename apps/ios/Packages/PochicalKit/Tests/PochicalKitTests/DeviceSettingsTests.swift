@@ -11,7 +11,9 @@ import Testing
   #expect(settings.week.saturday)
   #expect(settings.week.holiday)
   // A picture names its shifts and tints days off until set otherwise.
-  #expect(settings.picture.options == MarkOptions(names: true, off: .highlight))
+  #expect(settings.picture.options == MarkOptions(.picture))
+  #expect(settings.picture.options.names)
+  #expect(settings.picture.options.offLook(of: "off") == .highlight)
   #expect(settings.picture.dark == nil)
 }
 
@@ -38,11 +40,12 @@ import Testing
   let settings = try JSONDecoder().decode(DeviceSettings.self, from: kept)
   #expect(settings.look.style == .badge)
   #expect(settings.look.fill)
-  #expect(settings.look.icon.off == .mark)
+  // Days off start as their mark alone in every shape.
+  #expect(settings.look.icon.offLook(of: "off") == .mark)
 }
 
 @Test func eachDayOffKeepsItsOwnLook() throws {
-  var options = MarkOptions(off: .highlight)
+  var options = MarkOptions(.picture)
   options.offs["off"] = .blank
   #expect(options.offLook(of: "off") == .blank)
   // One not set yet shows as the shape's own.
@@ -70,9 +73,9 @@ import Testing
   #expect(picture.options.offs == ["off": .blank])
   // Those not set yet are tinted, as the picture starts.
   #expect(picture.options.offLook(of: "paid") == .highlight)
-  // Set back as it starts, a pattern is not kept.
+  // Set back as it starts, it is still kept as chosen.
   picture.options.setOffLook(.highlight, of: "off", offPatterns: ["off", "paid"])
-  #expect(picture.options.offs.isEmpty)
+  #expect(picture.options.offs == ["off": .highlight])
 }
 
 @Test func aThemeNoLongerKnownIsTheAppsOwn() throws {
@@ -86,4 +89,64 @@ import Testing
   #expect(DeviceSettings().appearance == .system)
   let kept = Data(#"{"appearance":"dark"}"#.utf8)
   #expect(try JSONDecoder().decode(DeviceSettings.self, from: kept).appearance == .dark)
+}
+
+@Test func onlyWhatWasChosenIsKept() throws {
+  var settings = DeviceSettings()
+  // A choice the same as the default is still a choice.
+  settings.week.start = 0
+  settings.look.colored = false
+  let fields = try JSONDecoder().decode(
+    [String: JSONValue].self, from: JSONEncoder().encode(settings))
+  #expect(fields["week"] == .object(["start": .number(0)]))
+  #expect(fields["period"] == .object([:]))
+  #expect(fields["themeID"] == nil)
+  #expect(fields["heading"] == .object([:]))
+}
+
+@MainActor @Test func settingsKeptBefore170AreReadAsWhatWasChosen() throws {
+  let suite = "test-\(UUID())"
+  let store = try #require(UserDefaults(suiteName: suite))
+  defer { store.removePersistentDomain(forName: suite) }
+  // As an app before 1.7.0 kept them: every field, and each shape's off.
+  let v1 = Data(
+    #"""
+    {"week":{"start":1,"sunday":true,"saturday":false,"holiday":true},
+     "period":{"start":1},
+     "heading":{"english":false,"surprise":true,"sky":"aurora"},
+     "look":{"style":"emoji","fill":true,"colored":true,
+       "icon":{"names":false,"off":"highlight","offs":{"p1":"blank"}},
+       "emoji":{"names":true,"off":"mark","offs":{}},
+       "badge":{"names":false,"off":"mark","offs":{}}},
+     "themeID":"pochical","appearance":"dark",
+     "picture":{"options":{"names":true,"off":"highlight","offs":{}},"dark":true},
+     "reminders":[],
+     "calendarAdd":{"chosen":{"p1":false},"notes":false,"people":true},
+     "deviceCalendar":"cal","calendarReflects":true,"calendarReflectAsked":true}
+    """#.utf8)
+  store.set(v1, forKey: Settings.storeKeyV1)
+  var expected = DeviceSettings()
+  expected.week.start = 1
+  expected.week.saturday = false
+  expected.heading.surprise = true
+  expected.heading.sky = "aurora"
+  expected.look.style = .emoji
+  expected.look.icon.offs = ["p1": .blank]
+  expected.look.emoji.names = true
+  expected.appearance = .dark
+  expected.picture.dark = true
+  expected.reminders = []
+  expected.calendarAdd.chosen = ["p1": false]
+  expected.calendarAdd.people = true
+  expected.deviceCalendar = "cal"
+  expected.calendarReflects = true
+  expected.calendarReflectAsked = true
+  let settings = Settings(store: store)
+  #expect(settings.device == expected)
+  #expect(DeviceSettings.kept(store: store) == expected)
+  // Once changed they are kept under the new name, the old left as it was.
+  settings.device.week.holiday = false
+  expected.week.holiday = false
+  #expect(DeviceSettings.kept(store: store) == expected)
+  #expect(store.data(forKey: Settings.storeKeyV1) == v1)
 }

@@ -6,9 +6,9 @@ import android.view.ViewGroup
 import android.view.ViewStub
 import android.widget.FrameLayout
 import androidx.test.core.app.ApplicationProvider
+import app.pochical.kit.ChosenLook
+import app.pochical.kit.ChosenMarkOptions
 import app.pochical.kit.DeviceSettings
-import app.pochical.kit.Look
-import app.pochical.kit.MarkOptions
 import app.pochical.kit.MarkStyle
 import app.pochical.kit.OffLook
 import app.pochical.kit.TimeChange
@@ -52,20 +52,21 @@ class WidgetViewCountTest(kind: String, cells: String) {
     }
   }
 
+  private val offPattern = readyCopies(listOf("off")).single()
+
   /** Every mark style, names on and off, days off on their tiles. */
   private fun settings(): List<DeviceSettings> =
     MarkStyle.entries.flatMap { style ->
       listOf(false, true).map { names ->
-        val options = MarkOptions(names = names, off = OffLook.Highlight)
-        DeviceSettings(look = Look(style = style, icon = options, emoji = options, badge = options))
+        val options = ChosenMarkOptions(names = names, offs = mapOf(offPattern.id to OffLook.Highlight))
+        DeviceSettings(chosenLook = ChosenLook(style = style, icon = options, emoji = options, badge = options))
       }
     }
 
   /** The sample's entry with every day at its fullest: alone, beside someone, and set to a group. */
   private fun entries(): List<WidgetEntry> {
     val sample = sampleWidgetEntry(TODAY.atTime(13, 0).atZone(ZoneId.systemDefault()), Week())
-    val off = readyCopies(listOf("off")).single()
-    fun WidgetDay.fullest() = copy(pattern = off, off = true, holiday = true, noted = true, timeChange = TimeChange(early = true, late = true), change = "7:00 – 20:00")
+    fun WidgetDay.fullest() = copy(pattern = offPattern, off = true, holiday = true, noted = true, timeChange = TimeChange(early = true, late = true), change = "7:00 – 20:00")
     val full =
       sample.copy(
         today = sample.today.fullest(),

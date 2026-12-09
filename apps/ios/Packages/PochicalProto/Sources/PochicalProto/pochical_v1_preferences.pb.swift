@@ -20,6 +20,104 @@ fileprivate nonisolated struct _GeneratedWithProtocGenSwiftVersion: SwiftProtobu
   typealias Version = _2
 }
 
+/// The shape a pattern's mark is drawn in.
+public nonisolated enum Pochical_V1_MarkStyle: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+
+  /// Its icon.
+  case icon // = 1
+
+  /// Its emoji.
+  case emoji // = 2
+
+  /// Its letter on a tile.
+  case badge // = 3
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .icon
+    case 2: self = .emoji
+    case 3: self = .badge
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .icon: return 1
+    case .emoji: return 2
+    case .badge: return 3
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [Pochical_V1_MarkStyle] = [
+    .unspecified,
+    .icon,
+    .emoji,
+    .badge,
+  ]
+
+}
+
+/// How the days of a pattern that counts as off show (休みの見せ方).
+public nonisolated enum Pochical_V1_OffLook: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+
+  /// On a tint of its color (強調).
+  case highlight // = 1
+
+  /// Its mark alone (印だけ).
+  case mark // = 2
+
+  /// Left blank (空白).
+  case blank // = 3
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .highlight
+    case 2: self = .mark
+    case 3: self = .blank
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .highlight: return 1
+    case .mark: return 2
+    case .blank: return 3
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [Pochical_V1_OffLook] = [
+    .unspecified,
+    .highlight,
+    .mark,
+    .blank,
+  ]
+
+}
+
 /// "theme": the テーマ.
 public nonisolated struct Pochical_V1_ThemePreference: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
@@ -197,9 +295,308 @@ public nonisolated struct Pochical_V1_CalendarAddPreference: Sendable {
   public init() {}
 }
 
+/// "theme.v2": the テーマ.
+public nonisolated struct Pochical_V1_ThemePreferenceV2: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// The テーマ's id (design/src/themes.ts); one an app does not know is the
+  /// app's own.
+  public var id: String {
+    get {_id ?? String()}
+    set {_id = newValue}
+  }
+  /// Returns true if `id` has been explicitly set.
+  public var hasID: Bool {self._id != nil}
+  /// Clears the value of `id`. Subsequent reads from it will return its default value.
+  public mutating func clearID() {self._id = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _id: String? = nil
+}
+
+/// "look.v2": the スタイル, the marks' shape and the options kept for each
+/// shape.
+public nonisolated struct Pochical_V1_LookPreferenceV2: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var style: Pochical_V1_MarkStyle {
+    get {_style ?? .unspecified}
+    set {_style = newValue}
+  }
+  /// Returns true if `style` has been explicitly set.
+  public var hasStyle: Bool {self._style != nil}
+  /// Clears the value of `style`. Subsequent reads from it will return its default value.
+  public mutating func clearStyle() {self._style = nil}
+
+  /// Icons drawn filled (塗り) rather than as lines.
+  public var fill: Bool {
+    get {_fill ?? false}
+    set {_fill = newValue}
+  }
+  /// Returns true if `fill` has been explicitly set.
+  public var hasFill: Bool {self._fill != nil}
+  /// Clears the value of `fill`. Subsequent reads from it will return its default value.
+  public mutating func clearFill() {self._fill = nil}
+
+  /// シフトの色: each shift in its own color rather than all in the テーマ's.
+  public var colored: Bool {
+    get {_colored ?? false}
+    set {_colored = newValue}
+  }
+  /// Returns true if `colored` has been explicitly set.
+  public var hasColored: Bool {self._colored != nil}
+  /// Clears the value of `colored`. Subsequent reads from it will return its default value.
+  public mutating func clearColored() {self._colored = nil}
+
+  public var icon: Pochical_V1_MarkOptionsV2 {
+    get {_icon ?? Pochical_V1_MarkOptionsV2()}
+    set {_icon = newValue}
+  }
+  /// Returns true if `icon` has been explicitly set.
+  public var hasIcon: Bool {self._icon != nil}
+  /// Clears the value of `icon`. Subsequent reads from it will return its default value.
+  public mutating func clearIcon() {self._icon = nil}
+
+  public var emoji: Pochical_V1_MarkOptionsV2 {
+    get {_emoji ?? Pochical_V1_MarkOptionsV2()}
+    set {_emoji = newValue}
+  }
+  /// Returns true if `emoji` has been explicitly set.
+  public var hasEmoji: Bool {self._emoji != nil}
+  /// Clears the value of `emoji`. Subsequent reads from it will return its default value.
+  public mutating func clearEmoji() {self._emoji = nil}
+
+  public var badge: Pochical_V1_MarkOptionsV2 {
+    get {_badge ?? Pochical_V1_MarkOptionsV2()}
+    set {_badge = newValue}
+  }
+  /// Returns true if `badge` has been explicitly set.
+  public var hasBadge: Bool {self._badge != nil}
+  /// Clears the value of `badge`. Subsequent reads from it will return its default value.
+  public mutating func clearBadge() {self._badge = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _style: Pochical_V1_MarkStyle? = nil
+  fileprivate var _fill: Bool? = nil
+  fileprivate var _colored: Bool? = nil
+  fileprivate var _icon: Pochical_V1_MarkOptionsV2? = nil
+  fileprivate var _emoji: Pochical_V1_MarkOptionsV2? = nil
+  fileprivate var _badge: Pochical_V1_MarkOptionsV2? = nil
+}
+
+/// How days are drawn in one shape, and "picture.v2"'s value: how a month
+/// saved as a picture draws them.
+public nonisolated struct Pochical_V1_MarkOptionsV2: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// The shift's name under its mark (シフト名).
+  public var names: Bool {
+    get {_names ?? false}
+    set {_names = newValue}
+  }
+  /// Returns true if `names` has been explicitly set.
+  public var hasNames: Bool {self._names != nil}
+  /// Clears the value of `names`. Subsequent reads from it will return its default value.
+  public mutating func clearNames() {self._names = nil}
+
+  /// 休みの見せ方 by pattern id, each one the person chose; a pattern not
+  /// in it shows as the shape, or the picture, starts.
+  public var offs: Dictionary<String,Pochical_V1_OffLook> = [:]
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _names: Bool? = nil
+}
+
+/// "week.v2": the calendar's week.
+public nonisolated struct Pochical_V1_WeekPreferenceV2: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// The day it starts on, 0 for Sunday to 6 for Saturday.
+  public var start: Int32 {
+    get {_start ?? 0}
+    set {_start = newValue}
+  }
+  /// Returns true if `start` has been explicitly set.
+  public var hasStart: Bool {self._start != nil}
+  /// Clears the value of `start`. Subsequent reads from it will return its default value.
+  public mutating func clearStart() {self._start = nil}
+
+  /// Sundays and Saturdays color the weekdays' heading; holidays color their
+  /// date.
+  public var sunday: Bool {
+    get {_sunday ?? false}
+    set {_sunday = newValue}
+  }
+  /// Returns true if `sunday` has been explicitly set.
+  public var hasSunday: Bool {self._sunday != nil}
+  /// Clears the value of `sunday`. Subsequent reads from it will return its default value.
+  public mutating func clearSunday() {self._sunday = nil}
+
+  public var saturday: Bool {
+    get {_saturday ?? false}
+    set {_saturday = newValue}
+  }
+  /// Returns true if `saturday` has been explicitly set.
+  public var hasSaturday: Bool {self._saturday != nil}
+  /// Clears the value of `saturday`. Subsequent reads from it will return its default value.
+  public mutating func clearSaturday() {self._saturday = nil}
+
+  public var holiday: Bool {
+    get {_holiday ?? false}
+    set {_holiday = newValue}
+  }
+  /// Returns true if `holiday` has been explicitly set.
+  public var hasHoliday: Bool {self._holiday != nil}
+  /// Clears the value of `holiday`. Subsequent reads from it will return its default value.
+  public mutating func clearHoliday() {self._holiday = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _start: Int32? = nil
+  fileprivate var _sunday: Bool? = nil
+  fileprivate var _saturday: Bool? = nil
+  fileprivate var _holiday: Bool? = nil
+}
+
+/// "period.v2": シフトの期間, what each page of the calendar holds.
+public nonisolated struct Pochical_V1_PeriodPreferenceV2: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// The day of the month a period starts on: 1 for the month itself
+  /// (1日〜末日), or 2 to 28.
+  public var startDay: Int32 {
+    get {_startDay ?? 0}
+    set {_startDay = newValue}
+  }
+  /// Returns true if `startDay` has been explicitly set.
+  public var hasStartDay: Bool {self._startDay != nil}
+  /// Clears the value of `startDay`. Subsequent reads from it will return its default value.
+  public mutating func clearStartDay() {self._startDay = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _startDay: Int32? = nil
+}
+
+/// "heading.v2": the calendar's month heading.
+public nonisolated struct Pochical_V1_HeadingPreferenceV2: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// 月と曜日 in English: months as Sep, weekdays as Thu.
+  public var english: Bool {
+    get {_english ?? false}
+    set {_english = newValue}
+  }
+  /// Returns true if `english` has been explicitly set.
+  public var hasEnglish: Bool {self._english != nil}
+  /// Clears the value of `english`. Subsequent reads from it will return its default value.
+  public mutating func clearEnglish() {self._english = nil}
+
+  /// A tap on the month's name lights おたのしみ's sky rather than picking a
+  /// month.
+  public var surprise: Bool {
+    get {_surprise ?? false}
+    set {_surprise = newValue}
+  }
+  /// Returns true if `surprise` has been explicitly set.
+  public var hasSurprise: Bool {self._surprise != nil}
+  /// Clears the value of `surprise`. Subsequent reads from it will return its default value.
+  public mutating func clearSurprise() {self._surprise = nil}
+
+  /// Which sky is up (design/src/skies.ts); unset until the name is first
+  /// tapped.
+  public var sky: String {
+    get {_sky ?? String()}
+    set {_sky = newValue}
+  }
+  /// Returns true if `sky` has been explicitly set.
+  public var hasSky: Bool {self._sky != nil}
+  /// Clears the value of `sky`. Subsequent reads from it will return its default value.
+  public mutating func clearSky() {self._sky = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _english: Bool? = nil
+  fileprivate var _surprise: Bool? = nil
+  fileprivate var _sky: String? = nil
+}
+
+/// "calendarAdd.v2": what 端末カレンダーに追加 puts in besides the shifts.
+public nonisolated struct Pochical_V1_CalendarAddPreferenceV2: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// The patterns the person picked, by pattern id: put in, or left out; a
+  /// pattern not in it as it starts (spec/calendar.md).
+  public var chosen: Dictionary<String,Bool> = [:]
+
+  /// メモも入れる.
+  public var notes: Bool {
+    get {_notes ?? false}
+    set {_notes = newValue}
+  }
+  /// Returns true if `notes` has been explicitly set.
+  public var hasNotes: Bool {self._notes != nil}
+  /// Clears the value of `notes`. Subsequent reads from it will return its default value.
+  public mutating func clearNotes() {self._notes = nil}
+
+  /// 一緒に働く人も入れる.
+  public var people: Bool {
+    get {_people ?? false}
+    set {_people = newValue}
+  }
+  /// Returns true if `people` has been explicitly set.
+  public var hasPeople: Bool {self._people != nil}
+  /// Clears the value of `people`. Subsequent reads from it will return its default value.
+  public mutating func clearPeople() {self._people = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _notes: Bool? = nil
+  fileprivate var _people: Bool? = nil
+}
+
 // MARK: - Code below here is support for the SwiftProtobuf runtime.
 
 fileprivate nonisolated let _protobuf_package = "pochical.v1"
+
+nonisolated extension Pochical_V1_MarkStyle: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0MARK_STYLE_UNSPECIFIED\0\u{1}MARK_STYLE_ICON\0\u{1}MARK_STYLE_EMOJI\0\u{1}MARK_STYLE_BADGE\0")
+}
+
+nonisolated extension Pochical_V1_OffLook: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0OFF_LOOK_UNSPECIFIED\0\u{1}OFF_LOOK_HIGHLIGHT\0\u{1}OFF_LOOK_MARK\0\u{1}OFF_LOOK_BLANK\0")
+}
 
 nonisolated extension Pochical_V1_ThemePreference: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ThemePreference"
@@ -484,6 +881,309 @@ nonisolated extension Pochical_V1_CalendarAddPreference: SwiftProtobuf.Message, 
     if lhs.chosen != rhs.chosen {return false}
     if lhs.notes != rhs.notes {return false}
     if lhs.people != rhs.people {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Pochical_V1_ThemePreferenceV2: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ThemePreferenceV2"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self._id) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._id {
+      try visitor.visitSingularStringField(value: v, fieldNumber: 1)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Pochical_V1_ThemePreferenceV2, rhs: Pochical_V1_ThemePreferenceV2) -> Bool {
+    if lhs._id != rhs._id {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Pochical_V1_LookPreferenceV2: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".LookPreferenceV2"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}style\0\u{1}fill\0\u{1}colored\0\u{1}icon\0\u{1}emoji\0\u{1}badge\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularEnumField(value: &self._style) }()
+      case 2: try { try decoder.decodeSingularBoolField(value: &self._fill) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self._colored) }()
+      case 4: try { try decoder.decodeSingularMessageField(value: &self._icon) }()
+      case 5: try { try decoder.decodeSingularMessageField(value: &self._emoji) }()
+      case 6: try { try decoder.decodeSingularMessageField(value: &self._badge) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._style {
+      try visitor.visitSingularEnumField(value: v, fieldNumber: 1)
+    } }()
+    try { if let v = self._fill {
+      try visitor.visitSingularBoolField(value: v, fieldNumber: 2)
+    } }()
+    try { if let v = self._colored {
+      try visitor.visitSingularBoolField(value: v, fieldNumber: 3)
+    } }()
+    try { if let v = self._icon {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+    } }()
+    try { if let v = self._emoji {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+    } }()
+    try { if let v = self._badge {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Pochical_V1_LookPreferenceV2, rhs: Pochical_V1_LookPreferenceV2) -> Bool {
+    if lhs._style != rhs._style {return false}
+    if lhs._fill != rhs._fill {return false}
+    if lhs._colored != rhs._colored {return false}
+    if lhs._icon != rhs._icon {return false}
+    if lhs._emoji != rhs._emoji {return false}
+    if lhs._badge != rhs._badge {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Pochical_V1_MarkOptionsV2: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".MarkOptionsV2"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}names\0\u{1}offs\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularBoolField(value: &self._names) }()
+      case 2: try { try decoder.decodeMapField(fieldType: SwiftProtobuf._ProtobufEnumMap<SwiftProtobuf.ProtobufString,Pochical_V1_OffLook>.self, value: &self.offs) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._names {
+      try visitor.visitSingularBoolField(value: v, fieldNumber: 1)
+    } }()
+    if !self.offs.isEmpty {
+      try visitor.visitMapField(fieldType: SwiftProtobuf._ProtobufEnumMap<SwiftProtobuf.ProtobufString,Pochical_V1_OffLook>.self, value: self.offs, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Pochical_V1_MarkOptionsV2, rhs: Pochical_V1_MarkOptionsV2) -> Bool {
+    if lhs._names != rhs._names {return false}
+    if lhs.offs != rhs.offs {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Pochical_V1_WeekPreferenceV2: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".WeekPreferenceV2"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}start\0\u{1}sunday\0\u{1}saturday\0\u{1}holiday\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularInt32Field(value: &self._start) }()
+      case 2: try { try decoder.decodeSingularBoolField(value: &self._sunday) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self._saturday) }()
+      case 4: try { try decoder.decodeSingularBoolField(value: &self._holiday) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._start {
+      try visitor.visitSingularInt32Field(value: v, fieldNumber: 1)
+    } }()
+    try { if let v = self._sunday {
+      try visitor.visitSingularBoolField(value: v, fieldNumber: 2)
+    } }()
+    try { if let v = self._saturday {
+      try visitor.visitSingularBoolField(value: v, fieldNumber: 3)
+    } }()
+    try { if let v = self._holiday {
+      try visitor.visitSingularBoolField(value: v, fieldNumber: 4)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Pochical_V1_WeekPreferenceV2, rhs: Pochical_V1_WeekPreferenceV2) -> Bool {
+    if lhs._start != rhs._start {return false}
+    if lhs._sunday != rhs._sunday {return false}
+    if lhs._saturday != rhs._saturday {return false}
+    if lhs._holiday != rhs._holiday {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Pochical_V1_PeriodPreferenceV2: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".PeriodPreferenceV2"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}start_day\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularInt32Field(value: &self._startDay) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._startDay {
+      try visitor.visitSingularInt32Field(value: v, fieldNumber: 1)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Pochical_V1_PeriodPreferenceV2, rhs: Pochical_V1_PeriodPreferenceV2) -> Bool {
+    if lhs._startDay != rhs._startDay {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Pochical_V1_HeadingPreferenceV2: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".HeadingPreferenceV2"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}english\0\u{1}surprise\0\u{1}sky\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularBoolField(value: &self._english) }()
+      case 2: try { try decoder.decodeSingularBoolField(value: &self._surprise) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self._sky) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._english {
+      try visitor.visitSingularBoolField(value: v, fieldNumber: 1)
+    } }()
+    try { if let v = self._surprise {
+      try visitor.visitSingularBoolField(value: v, fieldNumber: 2)
+    } }()
+    try { if let v = self._sky {
+      try visitor.visitSingularStringField(value: v, fieldNumber: 3)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Pochical_V1_HeadingPreferenceV2, rhs: Pochical_V1_HeadingPreferenceV2) -> Bool {
+    if lhs._english != rhs._english {return false}
+    if lhs._surprise != rhs._surprise {return false}
+    if lhs._sky != rhs._sky {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Pochical_V1_CalendarAddPreferenceV2: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".CalendarAddPreferenceV2"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}chosen\0\u{1}notes\0\u{1}people\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufString,SwiftProtobuf.ProtobufBool>.self, value: &self.chosen) }()
+      case 2: try { try decoder.decodeSingularBoolField(value: &self._notes) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self._people) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.chosen.isEmpty {
+      try visitor.visitMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufString,SwiftProtobuf.ProtobufBool>.self, value: self.chosen, fieldNumber: 1)
+    }
+    try { if let v = self._notes {
+      try visitor.visitSingularBoolField(value: v, fieldNumber: 2)
+    } }()
+    try { if let v = self._people {
+      try visitor.visitSingularBoolField(value: v, fieldNumber: 3)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Pochical_V1_CalendarAddPreferenceV2, rhs: Pochical_V1_CalendarAddPreferenceV2) -> Bool {
+    if lhs.chosen != rhs.chosen {return false}
+    if lhs._notes != rhs._notes {return false}
+    if lhs._people != rhs._people {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

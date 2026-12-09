@@ -108,7 +108,7 @@ fun CalendarAdd.shown(patterns: List<PatternRow>): Set<String> {
  * [id] picked in or out, keeping only what differs from the first pick, and only for patterns still
  * there.
  */
-fun CalendarAdd.picking(id: String, on: Boolean, patterns: List<PatternRow>): CalendarAdd {
+fun ChosenCalendarAdd.picking(id: String, on: Boolean, patterns: List<PatternRow>): ChosenCalendarAdd {
   val ids = patterns.mapTo(HashSet()) { it.id }
   val kept = chosen.filterKeys { it in ids && it != id }
   return copy(chosen = if (on != (id in shownAtFirst(patterns))) kept + (id to on) else kept)

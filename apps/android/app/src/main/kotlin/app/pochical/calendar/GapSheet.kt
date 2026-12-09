@@ -79,7 +79,7 @@ fun GapSheet(
       onClick = {
         // The look first, so the days never show highlighted on their way to blank.
         if (blank && offersBlank) {
-          settings.change { it.copy(look = it.look.withOffLook(OffLook.Blank, picked.id, offPatterns.map(Pattern::id))) }
+          settings.change { it.copy(chosenLook = it.chosenLook.withOffLook(OffLook.Blank, picked.id, offPatterns.map(Pattern::id))) }
         }
         onFill(picked)
         scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss() }
