@@ -59,12 +59,14 @@ struct MonthTitleButton<Label: View>: View {
   let first: Day
   let last: Day
   var chevron = true
+  /// The calendar's heading's: a glass button, as a bar's.
+  var glass = false
   let onPick: (Day) -> Void
   @ViewBuilder let label: () -> Label
   @State private var choosing = false
 
   var body: some View {
-    Button {
+    let button = Button {
       choosing = true
     } label: {
       HStack(alignment: .firstTextBaseline, spacing: 4) {
@@ -76,7 +78,13 @@ struct MonthTitleButton<Label: View>: View {
         }
       }
     }
-    .buttonStyle(.plain)
+    Group {
+      if glass {
+        button.buttonStyle(BarButton())
+      } else {
+        button.buttonStyle(.plain)
+      }
+    }
     .accessibilityHint("押すと月を選べます")
     .popover(isPresented: $choosing) {
       MonthWheels(month: month, first: first, last: last, onPick: onPick)

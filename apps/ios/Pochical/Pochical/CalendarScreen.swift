@@ -924,51 +924,48 @@ struct CalendarScreen: View {
             }
           }
         }
-        // The month kept as a picture or put in the device's calendar
-        // (/design's save menu).
-        Menu {
-          Button("画像で保存", systemImage: "photo") {
-            picturing = shownMonth ?? thisMonth
-          }
-          Button("端末カレンダーに追加", systemImage: "calendar.badge.plus") {
-            addingToCalendar = shownMonth ?? thisMonth
-          }
-        } label: {
-          Label(
-            period.byPeriod ? "この期間のシフトを保存" : "この月のシフトを保存",
-            systemImage: "square.and.arrow.down")
-            .labelStyle(.iconOnly)
+        // The save menu and the calendar's, one group of glass
+        // (spec/calendar.md, Calendars).
+        CalendarActions(period: period) {
+          picturing = shownMonth ?? thisMonth
+        } onAddToCalendar: {
+          addingToCalendar = shownMonth ?? thisMonth
         }
-        .buttonStyle(BarButton())
       }
     }
   }
 
   private var heading: some View {
-    HStack(alignment: .bottom) {
-      // Only the month on its own opens 月を選ぶ; entering and a day's week
-      // keep to the days around (/design's calendar heading).
+    HStack(alignment: .center) {
+      // The month's name, a glass button (〔2026年12月 ▾〕): only the month on
+      // its own opens 月を選ぶ, or with おたのしみ drifts the sky; entering
+      // and a day's week keep to the days around (spec/calendar.md,
+      // Calendars).
+      let name = RollingMonthTitle(
+        position: position, monthAt: monthOfPage, period: period, font: .headline)
       if entering == nil, shownFolded == nil, settings.device.heading.surprise {
         // おたのしみ: the name drifts the sky to another.
         Button {
           settings.device.heading.sky = SurpriseSky.next(
             after: settings.device.heading.sky, theme: settings.device.theme)
         } label: {
-          MonthName(position: position, monthAt: monthOfPage, period: period)
+          name
         }
-        .buttonStyle(.plain)
+        .buttonStyle(BarButton())
         .accessibilityHint("空の色を変えます")
       } else if entering == nil, shownFolded == nil {
         MonthTitleButton(
           month: shownMonth ?? thisMonth, first: thisMonth.addingMonths(-Self.monthsAround),
-          last: thisMonth.addingMonths(Self.monthsAround), chevron: false
+          last: thisMonth.addingMonths(Self.monthsAround), glass: true
         ) { picked in
           withAnimation(Springs.standard) { shownMonth = picked }
         } label: {
-          MonthName(position: position, monthAt: monthOfPage, period: period)
+          name
         }
       } else {
-        MonthName(position: position, monthAt: monthOfPage, period: period)
+        name
+          .padding(.horizontal, 14)
+          .frame(minHeight: Metrics.touch)
       }
       Spacer()
       actions
