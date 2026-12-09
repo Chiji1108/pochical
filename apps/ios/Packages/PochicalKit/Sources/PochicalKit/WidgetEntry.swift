@@ -88,7 +88,7 @@ public struct WidgetOffs: Hashable, Sendable {
 }
 
 /// Someone a widget is set to, by name, with whether they are off on a
-/// day, nil where they have not entered it.
+/// day, a blank day off among them, nil where they have not entered it.
 public struct WidgetPerson: Sendable {
   public var name: String
   public var offOn: @Sendable (Day) -> Bool?
@@ -165,7 +165,8 @@ public struct WidgetPair: Sendable {
 }
 
 public struct WidgetPairDay: Sendable {
-  /// Their day, nil where they have not entered it.
+  /// Their day, nil where they have not entered it; a blank day off or of
+  /// plans has its `blank`.
   public var theirs: WidgetDay?
   /// Both are off: one band down the column.
   public var together: Bool
@@ -291,10 +292,10 @@ public func widgetNow(at: Date, today: Day, calendar: Calendar, dayAt: (Int) -> 
 
 /// 次の休み from today, `dayAt` giving each day by how many days on it is,
 /// with `people` those the widget is set to; `group` when it is set to a
-/// group, which with no one else in it shares no day off, as the group's
-/// own screens show no みんな休み for one member. With anyone, the person's
-/// blank days read as not entered, as their groups read them, so the
-/// widget and the group's 次のみんな休み agree.
+/// group, which with no one else counted in it shares no day off, as the
+/// group's own screens show no みんな休み for one member. A blank day off
+/// counts as off, the person's and theirs alike, as their groups read
+/// them, so the widget and the group's 次のみんな休み agree.
 public func widgetOffs(
   today: WidgetDay, people: [WidgetPerson], group: Bool = false, dayAt: (Int) -> WidgetDay
 ) -> WidgetOffs {
@@ -303,7 +304,7 @@ public func widgetOffs(
   }
   func theirs(_ day: WidgetDay) -> [Bool?] { people.map { $0.offOn(day.date) } }
   func mine(_ day: WidgetDay) -> Bool? {
-    day.pattern == nil && !(people.isEmpty && day.off) ? nil : day.off
+    day.blank == .unentered ? nil : day.off
   }
   func together(_ day: WidgetDay) -> Bool {
     Together.allOff([mine(day)] + theirs(day))
@@ -363,7 +364,7 @@ extension OwnCalendar {
     // Whose days count with the person's, each off or not on a day, nil
     // where not entered.
     let people = (companion?.people ?? []).map { member in
-      let offs = member.offDays(from: today, through: reached)
+      let offs = member.calendar.offDays(from: today, through: reached)
       return WidgetPerson(name: member.name) { offs[$0] }
     }
     let upcoming = (0..<7).map { day(today.adding(days: $0)) }
@@ -392,16 +393,20 @@ extension OwnCalendar {
     guard companion.with.kind == .person, let them = companion.people.first,
       let first = upcoming.first, let last = upcoming.last
     else { return nil }
-    let shown = them.calendar.shown(from: first.date, through: last.date)
+    let calendar = them.calendar
+    let shown = calendar.shown(from: first.date, through: last.date)
     let days = upcoming.map { mine in
-      let theirs = shown[mine.date].map { entry in
-        WidgetDay(
-          mine.date, entry: entry, pattern: them.calendar.patternsByID[entry.shift], noted: false,
-          week: week, holiday: holiday(mine.date))
-      }
-      // The person's own blank days off read as not entered beside someone,
-      // as for 次の休み set to someone (spec/widgets.md, `pair`).
-      let together = mine.off && mine.blank != .off && theirs?.off == true
+      // Their day, a blank one off or of plans as the person's own is;
+      // none where they have not entered it.
+      let entry = shown[mine.date]
+      let theirs =
+        entry == nil && calendar.blanks.blank(on: mine.date) == .unentered
+        ? nil
+        : WidgetDay(
+          mine.date, entry: entry, pattern: entry.flatMap { calendar.patternsByID[$0.shift] },
+          noted: false, week: week, holiday: holiday(mine.date), blanks: calendar.blanks)
+      // A blank day off of either counts (spec/widgets.md, `pair`).
+      let together = mine.off && theirs?.off == true
       return WidgetPairDay(theirs: theirs, together: together)
     }
     return WidgetPair(

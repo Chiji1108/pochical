@@ -298,8 +298,7 @@ private struct PairColumn: View {
       cell(shown.theirs)
         .marks(drawnAs: theirLook)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(
-          "\(name)\(english ? ", " : "さん、")\(shown.theirs?.pattern?.name ?? (english ? "not entered" : "未入力"))")
+        .accessibilityLabel(theirWords)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     // A day both are off: one band down the column.
@@ -310,6 +309,14 @@ private struct PairColumn: View {
           .padding(.horizontal, 3)
       }
     }
+  }
+
+  /// Their day read aloud: their name, then the shift, 休み for a blank
+  /// day off, not entered where nothing is, and the name alone for a
+  /// calendar of plans' day.
+  private var theirWords: String {
+    let shift = shown.theirs.map(\.shiftWords) ?? (english ? "not entered" : "未入力")
+    return shift.map { "\(name)\(english ? ", " : "さん、")\($0)" } ?? name
   }
 
   /// A day's mark and its one line in the middle of its cell, on the

@@ -22,7 +22,7 @@ public struct OwnCalendar: Hashable, Sendable {
   let orders: [RepeatOrder]
   /// What its blank days are, the stretch worked out from the days it
   /// was made with.
-  public private(set) var blanks = BlankDays.unentered
+  public let blanks: BlankDays
 
   public init(
     days: [DayRow], patterns: [PatternRow], patternOrder: [PatternOrderRow],
@@ -40,8 +40,8 @@ public struct OwnCalendar: Hashable, Sendable {
       self.patterns.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     self.orders = orders.sorted { $0.position < $1.position }.compactMap(\.order)
     self.coworkers = coworkers
-    // Only 休み reads the stretch.
-    self.blanks = BlankDays(blanks: blanks, stretch: blanks == .off ? enteredStretch() : nil)
+    self.blanks = BlankDays(
+      blanks, own: own, orders: self.orders, known: Set(self.patternsByID.keys))
   }
 
   /// Every day from `from` through `through` that shows a shift: its own,

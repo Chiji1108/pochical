@@ -149,12 +149,7 @@ struct PollCard: View {
 
   /// Everyone is off (spec/shift-patterns.md, みんな休み).
   private func together(_ day: Day) -> Bool {
-    !members.isEmpty
-      && Together.allOff(
-        members.map { member in
-          member.calendar.shown(from: day, through: day)[day]
-            .flatMap { member.calendar.patternsByID[$0.shift]?.countsAsOff }
-        })
+    Together.allOff(members, on: day)
   }
 
   private func dayTone(_ day: Day) -> Color {

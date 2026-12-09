@@ -100,19 +100,21 @@ struct DayCard: View {
           HStack(spacing: 0) {
             ForEach(members[start..<min(start + columns, members.count)]) { member in
               let pattern = shifts.pattern(of: member, on: day)
+              let said = shifts.spoken(member, on: day)
               VStack(spacing: 4) {
                 MemberAvatar(
                   name: member.name, photoID: member.photoID, size: 24 * k, userID: member.userID)
                 mark(pattern, size: 16 * k)
                   .marks(drawnAs: member.markLook)
-                Text(pattern?.name ?? "未入力")
+                // As tall with nothing to say, for a calendar of plans'.
+                Text(said.pattern ?? said.blank.words ?? " ")
                   .font(.system(size: 9 * k))
                   .foregroundStyle(colors.textTertiary)
                   .lineLimit(1)
               }
               .frame(width: column)
               .accessibilityElement(children: .ignore)
-              .accessibilityLabel("\(member.name)：\(pattern?.name ?? "未入力")")
+              .accessibilityLabel(said.text)
             }
           }
         }
@@ -159,8 +161,7 @@ struct DayCard: View {
             cell(shifts.pattern(of: member, on: day))
               .marks(drawnAs: member.markLook)
               .frame(width: 26 * k)
-              .accessibilityLabel(
-                "\(member.name)：\(shifts.pattern(of: member, on: day)?.name ?? "未入力")")
+              .accessibilityLabel(shifts.spoken(member, on: day).text)
           }
         }
         .frame(minHeight: 28 * k)
@@ -213,8 +214,7 @@ struct DayCard: View {
             cell(shifts.pattern(of: member, on: day))
               .marks(drawnAs: member.markLook)
               .frame(width: 28 * k)
-              .accessibilityLabel(
-                "\(day.fullText)：\(shifts.pattern(of: member, on: day)?.name ?? "未入力")")
+              .accessibilityLabel(shifts.spoken(member, on: day, as: day.fullText).text)
           }
         }
         .frame(minHeight: 28 * k)
@@ -275,9 +275,18 @@ private struct Shifts {
     shown[member.userID]?[day].flatMap { member.calendar.patternsByID[$0.shift] }
   }
 
+  /// The member's day as it is read, `who` saying it, their name unless
+  /// given: a blank day as their calendar means it (spec/calendar.md, Days
+  /// left blank).
+  func spoken(_ member: GroupMember, on day: Day, as who: String? = nil) -> SpokenShift {
+    SpokenShift(
+      member: who ?? member.name, pattern: pattern(of: member, on: day)?.name,
+      blank: member.calendar.blanks.blank(on: day))
+  }
+
   /// Everyone is off (spec/shift-patterns.md, みんな休み).
   func together(_ day: Day) -> Bool {
-    !members.isEmpty && Together.allOff(members.map { pattern(of: $0, on: day)?.countsAsOff })
+    Together.allOff(members, on: day)
   }
 }
 
@@ -317,9 +326,8 @@ struct ShareDaysSheet: View {
   var body: some View {
     let today = Day.today
     let shown = members.filter { people?.contains($0.userID) ?? true }
-    let offs = shown.map { $0.offDays(from: min(month, today), through: suggestionEnd) }
     let together = Set(
-      Together.days(offs, from: min(month, today), through: suggestionEnd).days)
+      Together.days(of: shown, from: min(month, today), through: suggestionEnd).days)
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: 16) {

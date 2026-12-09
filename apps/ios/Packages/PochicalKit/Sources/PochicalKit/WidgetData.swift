@@ -106,7 +106,9 @@ public func widgetCompanion(
   case .group:
     return WidgetCompanion(
       with: WidgetWith(kind: .group, name: group.name, groupID: group.id, mark: group.mark),
-      people: members.filter { $0.userID != me }, me: meShown)
+      // Those whose calendar is one of plans are left out, as from the
+      // group's みんな休み.
+      people: Together.counted(members.filter { $0.userID != me }), me: meShown)
   case .member(_, let userID):
     guard let them = members.first(where: { $0.userID == userID }) else { return nil }
     return WidgetCompanion(

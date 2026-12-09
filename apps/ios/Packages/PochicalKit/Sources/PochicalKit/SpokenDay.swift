@@ -21,19 +21,26 @@ extension TimeChange {
 /// One member's day in a group's table, as it is read.
 public struct SpokenShift: Sendable {
   public var member: String
-  /// The pattern's name, nil for a day not entered.
+  /// The pattern's name, nil for a blank day.
   public var pattern: String?
+  /// What a blank day is (spec/calendar.md, Days left blank).
+  public var blank: Blank
   public var change: TimeChange?
 
-  public init(member: String, pattern: String?, change: TimeChange? = nil) {
+  public init(
+    member: String, pattern: String?, blank: Blank = .unentered, change: TimeChange? = nil
+  ) {
     self.member = member
     self.pattern = pattern
+    self.blank = blank
     self.change = change
   }
 
-  /// しんご：日勤 早出, しんご：未入力
-  var text: String {
-    "\(member)：\([pattern ?? "未入力", change?.spokenText].compactMap(\.self).joined(separator: " "))"
+  /// しんご：日勤 早出, しんご：未入力, しんご：休み; the name alone for a
+  /// blank day of a calendar of plans.
+  public var text: String {
+    let words = [pattern ?? blank.words, change?.spokenText].compactMap(\.self)
+    return words.isEmpty ? member : "\(member)：\(words.joined(separator: " "))"
   }
 }
 

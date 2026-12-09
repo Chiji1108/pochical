@@ -241,3 +241,60 @@ private func calendarChanges(_ calendarID: String, shift: String, cursor: UInt64
     #expect(entry.upcoming[1].off)
   }
 }
+
+/// A group reads a member's blank days by their `""` calendar's value, the
+/// stretch made from every day it holds of them, not only the days read:
+/// a blank day off counts toward みんな休み, and one whose calendar is of
+/// plans is left out of it.
+@Test func aGroupReadsItsMembersBlankDays() throws {
+  let database = try appDatabase()
+  func member(_ userID: String, blanks: Pochical_V1_Calendar.Blanks, days: [String: String], cursor: UInt64)
+    -> [Pochical_V1_Change]
+  {
+    var joined = Pochical_V1_Change()
+    joined.member.userID = userID
+    joined.member.displayName = userID
+    joined.member.joinedAtMs = Int64(cursor)
+    var pattern = Pochical_V1_Change()
+    pattern.memberPattern.userID = userID
+    pattern.memberPattern.pattern.id = "work"
+    pattern.memberPattern.pattern.pattern.name = "日勤"
+    var calendar = Pochical_V1_Change()
+    calendar.memberCalendar.userID = userID
+    calendar.memberCalendar.calendar.calendar.blanks = blanks
+    let entered = days.map { date, shift in
+      var day = Pochical_V1_Change()
+      day.memberDay.userID = userID
+      day.memberDay.day.date = date
+      day.memberDay.day.field = .pattern
+      day.memberDay.day.value = shift
+      return day
+    }
+    var changes = [joined, pattern, calendar] + entered
+    for index in changes.indices {
+      changes[index].cursor = cursor + UInt64(index)
+    }
+    return changes
+  }
+  try database.write { db in
+    try GroupSync.take(
+      member("aya", blanks: .off, days: ["2026-09-30": "work", "2026-11-02": "work"], cursor: 1)
+        + member("ken", blanks: .unspecified, days: [:], cursor: 10), of: "g", in: db)
+  }
+  let day = Day("2026-10-15")!
+  try database.read { db in
+    let members = try GroupSync.members(of: "g", from: day, through: day, in: db)
+    #expect(members.map { $0.calendar.blanks.blank(on: day) } == [.off, .unentered])
+    #expect(members.first?.calendar.offDays(from: day, through: day) == [day: true])
+    #expect(Together.days(of: members, from: day, through: day).unsure)
+  }
+  try database.write { db in
+    try GroupSync.take(member("ken", blanks: .none, days: [:], cursor: 20), of: "g", in: db)
+  }
+  try database.read { db in
+    let members = try GroupSync.members(of: "g", from: day, through: day, in: db)
+    // ken's calendar is of plans: aya alone is left, and one shares no day off.
+    #expect(Together.counted(members).map(\.userID) == ["aya"])
+    #expect(Together.days(of: members, from: day, through: day) == ([], false))
+  }
+}

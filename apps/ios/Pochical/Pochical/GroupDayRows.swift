@@ -238,15 +238,15 @@ struct GroupDayRow: View, @MainActor Equatable {
     let patterns = zip(members, entries).map { member, entry in
       entry.flatMap { member.calendar.patternsByID[$0.shift] }
     }
-    let offs: [Bool?] = patterns.map { $0?.countsAsOff }
-    let together = members.count > 1 && Together.allOff(offs)
+    let blanks = members.map { $0.calendar.blanks.blank(on: day) }
+    let together = Together.allOff(members, on: day)
     let isToday = day == today
     Button {
       onPick(day)
     } label: {
       let column = { (index: Int) in
         cell(
-          patterns[index],
+          patterns[index], blank: blanks[index],
           change: entries[index].flatMap {
             timeChange(start: $0.start, end: $0.end, standard: patterns[index]?.time)
           },
@@ -337,6 +337,7 @@ struct GroupDayRow: View, @MainActor Equatable {
           shifts: members.indices.map { index in
             SpokenShift(
               member: members[index].name, pattern: patterns[index]?.name,
+              blank: blanks[index],
               change: entries[index].flatMap {
                 timeChange(start: $0.start, end: $0.end, standard: patterns[index]?.time)
               })
@@ -377,10 +378,14 @@ struct GroupDayRow: View, @MainActor Equatable {
     .frame(width: english ? englishDateWidth : dateWidth, alignment: .leading)
   }
 
-  /// A member's shift on the day; `dotted`, a dot after it in the accent,
-  /// as a day a line of shifts changed names (/design's changedDot).
+  /// A member's shift on the day, else what their blank day is in quiet
+  /// words, 未入力 (・ without names) or 休み, nothing for a calendar of
+  /// plans' (spec/calendar.md, Days left blank); `dotted`, a dot after it
+  /// in the accent, as a day a line of shifts changed names (/design's
+  /// changedDot).
   private func cell(
-    _ pattern: Pattern?, change: TimeChange?, names: Bool, tiled: Bool, dotted: Bool
+    _ pattern: Pattern?, blank: Blank, change: TimeChange?, names: Bool, tiled: Bool,
+    dotted: Bool
   ) -> some View {
     HStack(spacing: 4) {
       if let pattern {
@@ -391,8 +396,8 @@ struct GroupDayRow: View, @MainActor Equatable {
             .foregroundStyle(colors.textPrimary)
             .lineLimit(1)
         }
-      } else {
-        Text(names ? "未入力" : "・")
+      } else if let words = blank.words {
+        Text(names || blank != .unentered ? words : "・")
           .font(.system(size: 10))
           .foregroundStyle(colors.textDisabled)
       }
