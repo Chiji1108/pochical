@@ -5,7 +5,7 @@ import app.pochical.kit.CalendarAdd
 import app.pochical.kit.DeviceSettings
 import app.pochical.kit.OwnCalendar as KitCalendar
 import app.pochical.kit.Period
-import app.pochical.kit.ShiftEvent
+import app.pochical.kit.ShiftPeriod
 import app.pochical.kit.ShownDay
 import app.pochical.kit.reflected
 import app.pochical.kit.shiftEvents
@@ -93,12 +93,18 @@ class CalendarReflection(
       combine(own, settings, fronts) { (user, calendars), device, front ->
           val target = device.deviceCalendar
           if (!device.calendarReflects || target == null || user.isEmpty()) return@combine null
-          val span = device.period.reflected(today())
           val events =
             calendars
               .filterValues { it.patterns.isNotEmpty() }
-              .mapValues { (id, calendar) -> Adding(SyncedDays.Synced(id, calendar), span, device.calendarAdd).events }
-          Wanted(events, span, user, target, device.calendarReflectedBy, front)
+              .mapValues { (id, calendar) ->
+                // Each calendar's own pages, a month or its シフトの期間.
+                val span = calendar.period(device.accountPeriod).reflected(today())
+                CalendarEvents(span, Adding(SyncedDays.Synced(id, calendar), span, device.calendarAdd).events)
+              }
+          // What the user before may have kept: every calendar's days, by the month for none.
+          val spans = events.values.map { it.span } + ShiftPeriod().reflected(today())
+          val covered = Period(spans.minOf { it.first }, spans.maxOf { it.last })
+          Wanted(events, covered, user, target, device.calendarReflectedBy, front)
         }
         .distinctUntilChanged()
         .collectLatest { wanted -> if (wanted != null) reflect(wanted) }
@@ -112,10 +118,10 @@ class CalendarReflection(
 
   private suspend fun reflect(wanted: Wanted) {
     try {
-      calendars.put(wanted.events, wanted.span, wanted.user, wanted.target)
+      calendars.put(wanted.events, wanted.user, wanted.target)
       // The device was another user's when it last reflected: theirs go from the days kept, which
       // would else show each day twice.
-      if (wanted.before != null && wanted.before != wanted.user) calendars.remove(wanted.span, wanted.before, of = null)
+      if (wanted.before != null && wanted.before != wanted.user) calendars.remove(wanted.covered, wanted.before, of = null)
       if (wanted.before != wanted.user) change { it.copy(calendarReflectedBy = wanted.user) }
     } catch (e: CancellationException) {
       throw e
@@ -126,9 +132,10 @@ class CalendarReflection(
   }
 
   private data class Wanted(
-    /** Each calendar's events, by its id. */
-    val events: Map<String, List<ShiftEvent>>,
-    val span: Period,
+    /** Each calendar's events of its own span, by its id. */
+    val events: Map<String, CalendarEvents>,
+    /** The days of every calendar's span together. */
+    val covered: Period,
     val user: String,
     val target: Long,
     /** The user whose days were last kept. */

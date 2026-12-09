@@ -5,6 +5,7 @@ import android.provider.CalendarContract
 import android.provider.CalendarContract.Events
 import app.pochical.kit.DeviceSettings
 import app.pochical.kit.EventMark
+import app.pochical.kit.OwnDay
 import app.pochical.kit.OwnCalendar as KitCalendar
 import app.pochical.kit.PatternRow
 import app.pochical.kit.Period
@@ -58,7 +59,7 @@ class CalendarReflectionTest {
 
   @Test
   fun dataThatIsNoOnesOrHoldsNoPatternWritesNothing() = runBlocking {
-    calendars.put(mapOf(ORIGINAL_CALENDAR to listOf(day)), month, "me", 1)
+    calendars.put(mapOf(ORIGINAL_CALENDAR to CalendarEvents(month, listOf(day))), "me", 1)
     val written = provider.writes
 
     // Erased and not yet synced again: no one's, then the user's with nothing in it; then their
@@ -74,9 +75,21 @@ class CalendarReflectionTest {
   }
 
   @Test
+  fun eachCalendarKeepsTheDaysFromItsOwnPage() = runBlocking {
+    // Today, the 10th, is on the page from 10/15 of a calendar of a シフトの期間 from the 15th, and on
+    // November's of one by the month: 10/20 is kept of the first alone.
+    val october = mapOf(LocalDate.of(2026, 10, 20) to OwnDay("day"))
+    own.value =
+      "me" to mapOf(ORIGINAL_CALENDAR to KitCalendar(patterns, october, emptyList(), ownPeriod = 15), "month" to KitCalendar(patterns, october, emptyList()))
+    reflectedBy("me")
+
+    assertEquals(listOf(ORIGINAL_CALENDAR), provider.rows.mapNotNull { EventMark.inNotes(it[Events.DESCRIPTION] as String?)?.calendar })
+  }
+
+  @Test
   fun theUserBeforeIsTakenOutOfTheDaysKept() = runBlocking {
-    calendars.put(mapOf(ORIGINAL_CALENDAR to listOf(day)), month, "before", 1)
-    calendars.put(mapOf(ORIGINAL_CALENDAR to listOf(day)), month, "family", 1)
+    calendars.put(mapOf(ORIGINAL_CALENDAR to CalendarEvents(month, listOf(day))), "before", 1)
+    calendars.put(mapOf(ORIGINAL_CALENDAR to CalendarEvents(month, listOf(day))), "family", 1)
     settings.update { it.copy(calendarReflectedBy = "before") }
 
     own.value = "me" to mapOf(ORIGINAL_CALENDAR to KitCalendar(patterns, emptyMap(), emptyList()))

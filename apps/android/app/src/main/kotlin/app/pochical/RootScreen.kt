@@ -160,7 +160,7 @@ private fun Page(route: RootRoute, navigator: RootNavigator) {
     RootPage.NewCalendar -> NewCalendarPage(rememberPageNavigation(navigator))
     is RootPage.NewCalendarJob -> NewCalendarJob(route.name, onClose = rememberPageNavigation(navigator)::back)
     is RootPage.CalendarOptions -> CalendarOptionsPage(route.calendarId, rememberPageNavigation(navigator))
-    is RootPage.MonthPicture -> MonthPicturePage(java.time.YearMonth.parse(route.month), onBack = rememberPageNavigation(navigator)::back)
+    is RootPage.MonthPicture -> MonthPicturePage(route.calendarId, java.time.YearMonth.parse(route.month), onBack = rememberPageNavigation(navigator)::back)
     is RootPage.DeviceCalendar -> DeviceCalendarPage(route.calendarId, java.time.YearMonth.parse(route.month), rememberPageNavigation(navigator))
     is RootPage.DeviceCalendarPatterns -> DeviceCalendarPatternsPage(route.calendarId, java.time.YearMonth.parse(route.month), onBack = rememberPageNavigation(navigator)::back)
     RootPage.NewGroup -> NewGroupPage(onBack = rememberPageNavigation(navigator)::back, onMade = { navigator.showGroup(it, RootPage.GroupInvite(it)) })

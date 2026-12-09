@@ -31,6 +31,7 @@ import app.pochical.calendar.calendarName
 import app.pochical.design.Metrics
 import app.pochical.design.TextLimits
 import app.pochical.kit.Blanks
+import app.pochical.kit.ShiftPeriod
 import app.pochical.design.PlanSet
 import app.pochical.design.ReadyPatterns
 import app.pochical.kit.fitsCalendarName
@@ -118,7 +119,8 @@ fun NewCalendarPage(navigation: PageNavigation) {
 
 /**
  * カレンダーの設定 for the calendar [id], the one shown as it opened (spec/calendar.md, Calendars):
- * its 名前, kept as the field is left; 入れていない日 for a calendar of shifts (Days left blank); its
+ * its 名前, kept as the field is left; シフトの期間, showing the account's of before while it has none
+ * of its own, and 入れていない日 for a calendar of shifts (The shift period, Days left blank); its
  * リマインド and 端末カレンダーに追加; 並べ替え, the calendars' order by their handles, while there are
  * two or more; and カレンダーを消す, asked once first, never for the last calendar. Each is the
  * calendar's value, sent whole, or the account's order. Another shown meanwhile does not change what
@@ -129,6 +131,7 @@ fun CalendarOptionsPage(id: String, navigation: PageNavigation) {
   val days = LocalOwnDays.current
   val calendars by days.calendars.collectAsStateWithLifecycle()
   val calendar = calendars.find { it.id == id } ?: return
+  val accountPeriod = LocalDeviceSettings.current.device.accountPeriod
   val title = calendarName(calendar)
   val name =
     rememberKeptField(calendar.name, fits = ::fitsCalendarName) {
@@ -151,8 +154,9 @@ fun CalendarOptionsPage(id: String, navigation: PageNavigation) {
           placeholder = title,
         )
       }
-      // A calendar of plans has nothing to choose: its blank days are nothing.
+      // A calendar of plans has nothing to choose: it pages by the month, its blank days nothing.
       if (!calendar.plans) {
+        item { PeriodSection(calendar.period(accountPeriod).start) { days.setPeriod(id, ShiftPeriod(it)) } }
         item {
           SectionHeader(stringResource(R.string.calendar_blanks))
           ChoiceButtons(
