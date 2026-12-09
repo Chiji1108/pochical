@@ -24,6 +24,7 @@ import type { Schedule } from "../lib/design-days";
 import { memberPatternOf, meFrom } from "../lib/design-group-data";
 import type { Group, Member, Profile } from "../lib/design-group-data";
 import type { Pattern } from "../lib/design-patterns";
+import { designToday } from "../lib/design-today";
 import { useCalendarOwners, useGroupCalendars } from "./design-calendar-owners";
 import { DayRow, DayRowsTable, densityOf } from "./design-group-shifts-days";
 import { menuStyle } from "./design-menu";
@@ -36,6 +37,8 @@ import {
   ScreenScroll,
   optionList,
 } from "./design-ui";
+import { MiniMonth } from "./design-year";
+import type { DayMark } from "./design-year";
 
 // Trying several calendars (#1314): which one the calendar tab shows, the
 // person's own calendars side by side, and adding one.
@@ -83,6 +86,9 @@ const styles = {
     minHeight: 0,
   }),
   note: css({ color: "text.secondary", fontSize: "13px" }),
+  kind: css({ alignItems: "center", display: "flex", gap: "16px" }),
+  kindNote: css({ flex: 1, fontSize: "15px", margin: 0 }),
+  kindMonth: css({ flexShrink: 0, width: "112px" }),
   group: css({
     color: "text.secondary",
     fontSize: "13px",
@@ -378,6 +384,29 @@ export function SideBySide({
 // カレンダーを追加: a name, then what it holds: plans of one's own from a
 // ready-made set (推し活, 趣味・習いごと, くらし), whose patterns it starts
 // with, or someone's shifts, which start with the shifts' own.
+// What each kind makes stand out, said in a line and shown in a small
+// month as the year page draws it (#1314): a シフト's days off tinted, a
+// 予定's days with a plan barred. A tint always means 休み.
+const sampleShiftOff = new Set([3, 4, 9, 13, 14, 19, 24, 25, 30]);
+const samplePlans = new Set([5, 12, 19, 20, 23, 30]);
+
+function KindPreview({
+  note,
+  markOf,
+}: {
+  note: string;
+  markOf: (date: Date) => DayMark | undefined;
+}) {
+  return (
+    <div className={styles.kind}>
+      <p className={styles.kindNote}>{note}</p>
+      <div className={styles.kindMonth}>
+        <MiniMonth markOf={markOf} month={designToday} />
+      </div>
+    </div>
+  );
+}
+
 export function AddCalendarSheet({
   open,
   onOpenChange,
@@ -410,7 +439,30 @@ export function AddCalendarSheet({
           placeholder="名前（推し活、けんた など）"
           value={name}
         />
-        <h4 className={styles.group}>自分の予定</h4>
+        <h4 className={styles.group}>シフト</h4>
+        <KindPreview
+          markOf={(date) =>
+            sampleShiftOff.has(date.getDate()) ? "off" : undefined
+          }
+          note="休みの日が目立ちます。次の休みやみんなの休みに使われます。"
+        />
+        <div className={optionList}>
+          <OptionCard
+            icon="👥"
+            note="家族や同僚のシフトを入れておく"
+            onClick={() => {
+              add("person", "けんた");
+            }}
+            title="ほかの人のシフト"
+          />
+        </div>
+        <h4 className={styles.group}>予定</h4>
+        <KindPreview
+          markOf={(date) =>
+            samplePlans.has(date.getDate()) ? "plan" : undefined
+          }
+          note="予定のある日が目立ちます。"
+        />
         <div className={optionList}>
           {planSets.map((set) => (
             <OptionCard
@@ -423,17 +475,6 @@ export function AddCalendarSheet({
               title={set.title}
             />
           ))}
-        </div>
-        <h4 className={styles.group}>ほかの人</h4>
-        <div className={optionList}>
-          <OptionCard
-            icon="👥"
-            note="家族や同僚のシフトを入れておく"
-            onClick={() => {
-              add("person", "けんた");
-            }}
-            title="ほかの人のシフト"
-          />
         </div>
         <p className={styles.note}>
           予定の種類は、あとから足したり名前を変えたりできます。グループやウィジェット、端末カレンダーに出るのは「自分のシフト」だけです。

@@ -196,9 +196,12 @@ function YearSection({
   );
 }
 
-type DayMark = "off" | "plan";
+// How a day shows in a small month: tinted as 休み, or a plan's bar.
+export type DayMark = "off" | "plan";
 
-function MiniMonth({
+// A month drawn small, as the year page has twelve of them and
+// カレンダーを追加 shows each kind by one.
+export function MiniMonth({
   month,
   markOf,
 }: {
