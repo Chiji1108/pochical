@@ -245,9 +245,14 @@ enum class DayTone { Holiday, Saturday, Plain }
 
 /**
  * シフトの期間 (spec/calendar.md, The shift period), as it shows: the day of the month a page starts
- * on, 1 for the month itself, else 2 to [Days.periodLastStart].
+ * on, 1 for the month itself, else 2 to [Days.periodLastStart]. No other can be made, so none is
+ * ever kept or sent: a value read from elsewhere is checked against [STARTS] first.
  */
 data class ShiftPeriod(val start: Int = 1) {
+  init {
+    require(start in STARTS) { "A period starts on the ${start}th" }
+  }
+
   companion object {
     val STARTS = 1..Days.periodLastStart
   }
@@ -414,7 +419,7 @@ data class ChosenWeek(
 @Serializable
 data class ChosenPeriod(val start: Int? = null) {
   val resolved: ShiftPeriod
-    get() = ShiftPeriod().let { ShiftPeriod(start ?: it.start) }
+    get() = ShiftPeriod(start?.takeIf { it in ShiftPeriod.STARTS } ?: ShiftPeriod().start)
 
   internal fun fromV1() = ChosenPeriod(start.chosenOver(BeforeV17.PERIOD_START))
 }
