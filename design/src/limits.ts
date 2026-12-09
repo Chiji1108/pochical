@@ -96,6 +96,9 @@ export const PATTERNS_PER_PAGE = 10;
 // bound a value; an edit past them is corrected by the server, but for
 // clockAheadMs, past which a frame is refused (CODE_CLOCK_AHEAD).
 export const syncLimits = {
+  // Calendars one account keeps (spec/sync-protocol.md, Calendars): far
+  // past the person's own shifts, a partner's and a few sets of plans.
+  calendars: 50,
   // Values in one Changes frame the server sends; a frame stays well
   // under a WebSocket message's size.
   changesPerFrame: 500,

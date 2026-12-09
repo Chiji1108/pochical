@@ -21,6 +21,7 @@ public enum TextFields {
 
 /// How much of what a user owns one synced value may hold (spec/sync-protocol.md).
 public enum SyncLimits {
+  public static let calendars = 50
   public static let changesPerFrame = 500
   public static let clockAheadMs = 300000
   public static let editsPerFrame = 500
