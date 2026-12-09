@@ -38,90 +38,96 @@ public object CalendarAddPreferenceV2Kt {
      * generics.
      */
     @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
-    public class ChosenProxy private constructor() : com.google.protobuf.kotlin.DslProxy()
+    public class CalendarsProxy private constructor() : com.google.protobuf.kotlin.DslProxy()
     /**
      * ```
-     * The patterns the person picked, by pattern id: put in, or left out; a
-     * pattern not in it as it starts (spec/calendar.md).
+     * The patterns the person picked under 入れるシフト, of each calendar by
+     * its id ("" the one there was before calendars; spec/sync-protocol.md,
+     * Calendars), as each calendar has patterns of its own.
      * ```
      *
-     * `map<string, bool> chosen = 1 [json_name = "chosen"];`
+     * `map<string, .pochical.v1.CalendarAddPicks> calendars = 4 [json_name = "calendars"];`
      */
-     public val chosen: com.google.protobuf.kotlin.DslMap<kotlin.String, kotlin.Boolean, ChosenProxy>
+     public val calendars: com.google.protobuf.kotlin.DslMap<kotlin.String, app.pochical.v1.CalendarAddPicks, CalendarsProxy>
       @kotlin.jvm.JvmSynthetic
-@kotlin.jvm.JvmName("getChosenMap")
+@kotlin.jvm.JvmName("getCalendarsMap")
       get() = com.google.protobuf.kotlin.DslMap(
-        _builder.chosenMap
+        _builder.calendarsMap
       )
     /**
      * ```
-     * The patterns the person picked, by pattern id: put in, or left out; a
-     * pattern not in it as it starts (spec/calendar.md).
+     * The patterns the person picked under 入れるシフト, of each calendar by
+     * its id ("" the one there was before calendars; spec/sync-protocol.md,
+     * Calendars), as each calendar has patterns of its own.
      * ```
      *
-     * `map<string, bool> chosen = 1 [json_name = "chosen"];`
+     * `map<string, .pochical.v1.CalendarAddPicks> calendars = 4 [json_name = "calendars"];`
      */
-    @kotlin.jvm.JvmName("putChosen")
-    public fun com.google.protobuf.kotlin.DslMap<kotlin.String, kotlin.Boolean, ChosenProxy>
-      .put(key: kotlin.String, value: kotlin.Boolean) {
-         _builder.putChosen(key, value)
+    @kotlin.jvm.JvmName("putCalendars")
+    public fun com.google.protobuf.kotlin.DslMap<kotlin.String, app.pochical.v1.CalendarAddPicks, CalendarsProxy>
+      .put(key: kotlin.String, value: app.pochical.v1.CalendarAddPicks) {
+         _builder.putCalendars(key, value)
        }
     /**
      * ```
-     * The patterns the person picked, by pattern id: put in, or left out; a
-     * pattern not in it as it starts (spec/calendar.md).
+     * The patterns the person picked under 入れるシフト, of each calendar by
+     * its id ("" the one there was before calendars; spec/sync-protocol.md,
+     * Calendars), as each calendar has patterns of its own.
      * ```
      *
-     * `map<string, bool> chosen = 1 [json_name = "chosen"];`
+     * `map<string, .pochical.v1.CalendarAddPicks> calendars = 4 [json_name = "calendars"];`
      */
     @kotlin.jvm.JvmSynthetic
-@kotlin.jvm.JvmName("setChosen")
+@kotlin.jvm.JvmName("setCalendars")
     @Suppress("NOTHING_TO_INLINE")
-    public inline operator fun com.google.protobuf.kotlin.DslMap<kotlin.String, kotlin.Boolean, ChosenProxy>
-      .set(key: kotlin.String, value: kotlin.Boolean) {
+    public inline operator fun com.google.protobuf.kotlin.DslMap<kotlin.String, app.pochical.v1.CalendarAddPicks, CalendarsProxy>
+      .set(key: kotlin.String, value: app.pochical.v1.CalendarAddPicks) {
          put(key, value)
        }
     /**
      * ```
-     * The patterns the person picked, by pattern id: put in, or left out; a
-     * pattern not in it as it starts (spec/calendar.md).
+     * The patterns the person picked under 入れるシフト, of each calendar by
+     * its id ("" the one there was before calendars; spec/sync-protocol.md,
+     * Calendars), as each calendar has patterns of its own.
      * ```
      *
-     * `map<string, bool> chosen = 1 [json_name = "chosen"];`
+     * `map<string, .pochical.v1.CalendarAddPicks> calendars = 4 [json_name = "calendars"];`
      */
     @kotlin.jvm.JvmSynthetic
-@kotlin.jvm.JvmName("removeChosen")
-    public fun com.google.protobuf.kotlin.DslMap<kotlin.String, kotlin.Boolean, ChosenProxy>
+@kotlin.jvm.JvmName("removeCalendars")
+    public fun com.google.protobuf.kotlin.DslMap<kotlin.String, app.pochical.v1.CalendarAddPicks, CalendarsProxy>
       .remove(key: kotlin.String) {
-         _builder.removeChosen(key)
+         _builder.removeCalendars(key)
        }
     /**
      * ```
-     * The patterns the person picked, by pattern id: put in, or left out; a
-     * pattern not in it as it starts (spec/calendar.md).
+     * The patterns the person picked under 入れるシフト, of each calendar by
+     * its id ("" the one there was before calendars; spec/sync-protocol.md,
+     * Calendars), as each calendar has patterns of its own.
      * ```
      *
-     * `map<string, bool> chosen = 1 [json_name = "chosen"];`
+     * `map<string, .pochical.v1.CalendarAddPicks> calendars = 4 [json_name = "calendars"];`
      */
     @kotlin.jvm.JvmSynthetic
-@kotlin.jvm.JvmName("putAllChosen")
-    public fun com.google.protobuf.kotlin.DslMap<kotlin.String, kotlin.Boolean, ChosenProxy>
-      .putAll(map: kotlin.collections.Map<kotlin.String, kotlin.Boolean>) {
-         _builder.putAllChosen(map)
+@kotlin.jvm.JvmName("putAllCalendars")
+    public fun com.google.protobuf.kotlin.DslMap<kotlin.String, app.pochical.v1.CalendarAddPicks, CalendarsProxy>
+      .putAll(map: kotlin.collections.Map<kotlin.String, app.pochical.v1.CalendarAddPicks>) {
+         _builder.putAllCalendars(map)
        }
     /**
      * ```
-     * The patterns the person picked, by pattern id: put in, or left out; a
-     * pattern not in it as it starts (spec/calendar.md).
+     * The patterns the person picked under 入れるシフト, of each calendar by
+     * its id ("" the one there was before calendars; spec/sync-protocol.md,
+     * Calendars), as each calendar has patterns of its own.
      * ```
      *
-     * `map<string, bool> chosen = 1 [json_name = "chosen"];`
+     * `map<string, .pochical.v1.CalendarAddPicks> calendars = 4 [json_name = "calendars"];`
      */
     @kotlin.jvm.JvmSynthetic
-@kotlin.jvm.JvmName("clearChosen")
-    public fun com.google.protobuf.kotlin.DslMap<kotlin.String, kotlin.Boolean, ChosenProxy>
+@kotlin.jvm.JvmName("clearCalendars")
+    public fun com.google.protobuf.kotlin.DslMap<kotlin.String, app.pochical.v1.CalendarAddPicks, CalendarsProxy>
       .clear() {
-         _builder.clearChosen()
+         _builder.clearCalendars()
        }
 
     /**

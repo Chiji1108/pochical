@@ -174,11 +174,21 @@ message HeadingPreferenceV2 {
 
 // "calendarAdd.v2": what 端末カレンダーに追加 puts in besides the shifts.
 message CalendarAddPreferenceV2 {
-  // The patterns the person picked, by pattern id: put in, or left out; a
-  // pattern not in it as it starts (spec/calendar.md).
-  map<string, bool> chosen = 1;
+  reserved 1;
+  reserved "chosen";
+  // The patterns the person picked under 入れるシフト, of each calendar by
+  // its id ("" the one there was before calendars; spec/sync-protocol.md,
+  // Calendars), as each calendar has patterns of its own.
+  map<string, CalendarAddPicks> calendars = 4;
   // メモも入れる.
   optional bool notes = 2;
   // 一緒に働く人も入れる.
   optional bool people = 3;
+}
+
+// The patterns picked under 入れるシフト of one calendar.
+message CalendarAddPicks {
+  // By pattern id: put in, or left out; a pattern not in it as it starts
+  // (spec/calendar.md).
+  map<string, bool> chosen = 1;
 }
