@@ -6,7 +6,7 @@ import type { DayOrder } from "@pochical/design/orders";
 import { and, eq, max } from "drizzle-orm";
 import type { DrizzleSqliteDODatabase } from "drizzle-orm/durable-sqlite";
 
-import { OWN_CALENDAR } from "./calendars";
+import { calendarOf, OWN_CALENDAR } from "./calendars";
 import type { KeptShiftDay } from "./chat-content";
 import { DayField, RepeatOrdersSchema } from "./gen/pochical/v1/sync_pb";
 import type { Change } from "./gen/pochical/v1/sync_pb";
@@ -172,11 +172,7 @@ export const keepBefore = (
   kind: Change["kind"],
   now: Date
 ): void => {
-  const ofDays =
-    kind.case === "day" ||
-    kind.case === "pattern" ||
-    kind.case === "repeatOrders";
-  if (!ofDays || kind.value.calendarId !== OWN_CALENDAR) {
+  if (calendarOf(kind) !== OWN_CALENDAR) {
     return;
   }
   if (kind.case === "day" && kind.value.field === DayField.PATTERN) {

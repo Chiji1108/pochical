@@ -85,6 +85,7 @@ import {
   applyPatternOrder,
   applyPreference,
   applyRepeatOrders,
+  orderFloorsOf,
 } from "./user-do-edits";
 import migrations from "./user-do-migrations/migrations.js";
 import {
@@ -1746,13 +1747,14 @@ export class UserDO extends DurableObject<Env> {
    * and orders of such a calendar.
    */
   private takeDayEdits(ws: WebSocket, { edits }: DayEdits): void {
+    const floorsOf = orderFloorsOf(this.db);
     this.takeEdits(
       ws,
       edits,
       ({ value }) => value?.hlc,
       ({ value }, nextCursor) =>
         hasKey(value) && holdsCalendar(value.calendarId)
-          ? applyDay(this.db, value, nextCursor)
+          ? applyDay(this.db, value, nextCursor, floorsOf)
           : undefined
     );
   }

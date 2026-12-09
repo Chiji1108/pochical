@@ -1,4 +1,4 @@
-import { OWN_CALENDAR } from "./calendars";
+import { calendarOf, OWN_CALENDAR } from "./calendars";
 import type { Change } from "./gen/pochical/v1/sync_pb";
 
 /**
@@ -17,28 +17,6 @@ export const CURRENT_PROTOCOL_VERSION = 3;
 /** The protocol whose apps read calendars. */
 const CALENDARS_PROTOCOL = 3;
 
-/** The calendar a change's value is of, for the kinds that are of one. */
-const calendarOf = ({ kind }: Change): string | undefined => {
-  if (
-    kind.case === "day" ||
-    kind.case === "pattern" ||
-    kind.case === "patternOrder" ||
-    kind.case === "repeatOrders"
-  ) {
-    return kind.value.calendarId;
-  }
-  if (kind.case === "memberDay") {
-    return kind.value.day?.calendarId;
-  }
-  if (kind.case === "memberPattern") {
-    return kind.value.pattern?.calendarId;
-  }
-  if (kind.case === "memberRepeatOrders") {
-    return kind.value.orders?.calendarId;
-  }
-  return undefined;
-};
-
 /** The kinds of change that are calendars themselves. */
 const CALENDAR_KINDS: ReadonlySet<Change["kind"]["case"]> = new Set([
   "calendar",
@@ -56,4 +34,4 @@ const CALENDAR_KINDS: ReadonlySet<Change["kind"]["case"]> = new Set([
 export const readsChange = (protocolVersion: number, change: Change): boolean =>
   protocolVersion >= CALENDARS_PROTOCOL ||
   (!CALENDAR_KINDS.has(change.kind.case) &&
-    (calendarOf(change) ?? OWN_CALENDAR) === OWN_CALENDAR);
+    (calendarOf(change.kind) ?? OWN_CALENDAR) === OWN_CALENDAR);

@@ -1,7 +1,7 @@
 import { fitsCalendarName, isId } from "@pochical/design/values";
 
 import { Calendar_Blanks } from "./gen/pochical/v1/sync_pb";
-import type { Calendar } from "./gen/pochical/v1/sync_pb";
+import type { Calendar, Change } from "./gen/pochical/v1/sync_pb";
 
 // A person's calendars (#1314, spec/sync-protocol.md, Calendars). "" is
 // the id of the calendar there was before calendars, which every day,
@@ -32,3 +32,25 @@ export const fitsCalendar = ({ blanks, name, planSet }: Calendar): boolean =>
   fitsCalendarName(name) &&
   BLANKS.has(blanks) &&
   (planSet === "" || isId(planSet));
+
+/** The calendar a change's value is of, for the kinds that are of one. */
+export const calendarOf = (kind: Change["kind"]): string | undefined => {
+  if (
+    kind.case === "day" ||
+    kind.case === "pattern" ||
+    kind.case === "patternOrder" ||
+    kind.case === "repeatOrders"
+  ) {
+    return kind.value.calendarId;
+  }
+  if (kind.case === "memberDay") {
+    return kind.value.day?.calendarId;
+  }
+  if (kind.case === "memberPattern") {
+    return kind.value.pattern?.calendarId;
+  }
+  if (kind.case === "memberRepeatOrders") {
+    return kind.value.orders?.calendarId;
+  }
+  return undefined;
+};

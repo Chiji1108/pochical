@@ -97,22 +97,35 @@ const writeDay = (db: DrizzleSqliteDODatabase, row: DayRow): Change => {
   return dayChange(row);
 };
 
-/** Where taken orders cleared the calendar's days, and when. */
-const orderFloors = (
-  db: DrizzleSqliteDODatabase,
-  calendarId: string
-): Floor[] =>
-  db
-    .select()
-    .from(orderClears)
-    .where(eq(orderClears.calendarId, calendarId))
-    .all()
-    .map((row) => ({ clock: clockOfRow(row), from: row.fromDate }));
+/** Where taken orders cleared a calendar's days, and when. */
+export type FloorsOf = (calendarId: string) => readonly Floor[];
+
+/**
+ * Reads each calendar's floors once, for a frame of day edits: no day
+ * edit lays a floor.
+ */
+export const orderFloorsOf = (db: DrizzleSqliteDODatabase): FloorsOf => {
+  const read = new Map<string, readonly Floor[]>();
+  return (calendarId) => {
+    let floors = read.get(calendarId);
+    if (floors === undefined) {
+      floors = db
+        .select()
+        .from(orderClears)
+        .where(eq(orderClears.calendarId, calendarId))
+        .all()
+        .map((row) => ({ clock: clockOfRow(row), from: row.fromDate }));
+      read.set(calendarId, floors);
+    }
+    return floors;
+  };
+};
 
 export const applyDay = (
   db: DrizzleSqliteDODatabase,
   edit: DayValue,
-  nextCursor: () => number
+  nextCursor: () => number,
+  floorsOf: FloorsOf
 ): Change | undefined => {
   const { calendarId } = edit;
   const key = and(
@@ -128,12 +141,7 @@ export const applyDay = (
   // An edit made before orders that cleared its day arrived late: it
   // would bring back what they took, so it gets the clear instead, under
   // the clear's clock, which a later edit from the same device outranks.
-  const floor = heldBackBy(
-    orderFloors(db, calendarId),
-    edit.date,
-    edit.field,
-    clock
-  );
+  const floor = heldBackBy(floorsOf(calendarId), edit.date, edit.field, clock);
   if (floor) {
     return writeDay(db, {
       ...clockColumns(floor.clock),
@@ -376,9 +384,9 @@ export const applyRepeatOrders = (
  * One of the user's calendars, taken as a pattern is, whole. A device
  * neither deletes nor moves one: the account keeps at least one calendar,
  * and "" is the only one it holds yet, and only the server moves one
- * (spec/sync-protocol.md, Calendars). Such an edit, or one of a calendar
- * that does not fit, is answered with the calendar stored, or with the ""
- * calendar as it is before anything of it is kept.
+ * (spec/sync-protocol.md, Calendars). Such an edit, one of a calendar
+ * moved away, or one that does not fit, is answered with the value
+ * stored, or with the "" calendar as it is before anything of it is kept.
  */
 export const applyCalendar = (
   db: DrizzleSqliteDODatabase,
@@ -398,17 +406,26 @@ export const applyCalendar = (
     return undefined;
   }
   const { calendar } = edit;
+  // One moved away is the server's to change, never a device's.
+  const moved = stored !== undefined && stored.movedToGroup !== null;
   const fits =
+    !moved &&
     calendar !== undefined &&
     fitsCalendar(calendar) &&
     edit.movedToGroup === "" &&
     edit.movedToUser === "";
+  // What does not fit leaves what was kept: for the "" calendar before
+  // anything of it was, a calendar with nothing set.
+  let data = stored?.data ?? null;
+  if (fits) {
+    data = encodeCalendar(calendar);
+  } else if (stored === undefined) {
+    data = encodeCalendar(create(CalendarSchema));
+  }
   const row: CalendarRow = {
     ...clockColumns(writtenClock(clock, fits)),
     cursor: nextCursor(),
-    data: fits
-      ? encodeCalendar(calendar)
-      : (stored?.data ?? encodeCalendar(create(CalendarSchema))),
+    data,
     id: edit.id,
     movedToGroup: stored?.movedToGroup ?? null,
   };

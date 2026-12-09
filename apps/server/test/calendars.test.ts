@@ -237,6 +237,45 @@ describe("calendars on the wire", () => {
     ]);
   });
 
+  it("answers an edit of a calendar moved away with it as kept", async () => {
+    const token = await signInAnonymously();
+    const user = env.USERS.getByName(await userIdOf(token));
+    await runInDurableObject(user, (_, state) => {
+      const { sql } = state.storage;
+      const cursor =
+        (sql
+          .exec<{ cursor: number }>("select cursor from log_head")
+          .toArray()[0]?.cursor ?? 0) + 1;
+      sql.exec(
+        "insert into calendars (id, cursor, data, hlc_counter, hlc_device, hlc_ms, moved_to_group) values ('', ?, null, 0, 'server', 1000, 'g')",
+        cursor
+      );
+      sql.exec(
+        "insert into log_head (id, cursor) values (1, ?) on conflict (id) do update set cursor = excluded.cursor",
+        cursor
+      );
+    });
+    const phone = await device(token);
+    await phone.frames.next();
+    sendFrame(phone.socket, {
+      case: "calendarEdits",
+      value: { edits: [calendarEdit("back", "", { name: "戻す" }, 2000)] },
+    });
+    const { changes } = await untilAckedWith(phone.frames);
+    expect(changes).toMatchObject([
+      {
+        kind: {
+          case: "calendar",
+          value: { id: "", movedToGroup: "g" },
+        },
+      },
+    ]);
+    const [answer] = changes;
+    expect(
+      answer?.kind.case === "calendar" ? answer.kind.value.calendar : "none"
+    ).toBeUndefined();
+  });
+
   it("acknowledges and drops days, patterns and orders of a calendar it does not hold", async () => {
     const token = await signInAnonymously();
     const phone = await device(token);
