@@ -203,7 +203,8 @@ extension OwnValues {
 
   /// Makes a calendar (カレンダーを追加, spec/calendar.md, Calendars),
   /// last in the order, and gives back its id: of shifts with no
-  /// patterns, its blank days not entered yet, or with `plans` one of
+  /// patterns, its blank days not entered yet, its job begun by the caller
+  /// in the same write (はじめの設定's questions), or with `plans` one of
   /// plans, its blank days nothing and the set's patterns put in. Its
   /// value goes first, so the server holds it by the time its patterns
   /// come. One past `SyncLimits.calendars`, or a name the server would

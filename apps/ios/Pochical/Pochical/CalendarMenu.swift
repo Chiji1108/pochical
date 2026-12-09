@@ -105,9 +105,10 @@ struct CalendarActions: View {
 }
 
 /// カレンダーを追加: a name and what it holds, シフト or 予定. A calendar of
-/// plans starts with a ready-made set picked here; one of shifts, made
-/// with no patterns, then asks for them as はじめの設定 does, from the same
-/// questions. Made last in the order, and shown at once.
+/// plans starts with a ready-made set picked here; one of shifts then asks
+/// for its patterns as はじめの設定 does, from the same questions. Made only
+/// as the sheet finishes, with what it starts with, so one closed partway
+/// makes nothing; last in the order, and shown at once.
 struct CalendarAddSheet: View {
   @Environment(\.themeColors) private var colors
   @Environment(\.dismiss) private var dismiss
@@ -116,8 +117,6 @@ struct CalendarAddSheet: View {
   @State private var name = ""
   @State private var ofShifts = true
   @State private var plans = ReadyPatterns.planSets[0]
-  /// The calendar of shifts made, whose questions follow.
-  @State private var made: CalendarID?
   @State private var path: [OnboardingStep] = []
 
   var body: some View {
@@ -137,7 +136,6 @@ struct CalendarAddSheet: View {
           .pickerStyle(.segmented)
           .labelsHidden()
           .settingsOnPage()
-          .disabled(made != nil)
         } footer: {
           Text(ofShifts ? "このあと、はじめの設定と同じように働き方を選びます。" : "入れる予定の種類を選んでください。あとで変えられます。")
         }
@@ -188,34 +186,32 @@ struct CalendarAddSheet: View {
         }
       }
       .navigationDestination(for: OnboardingStep.self) { step in
-        JobQuestions(path: $path, step: step, calendar: made, asksPeriod: false) {
-          dismiss()
-        }
+        JobQuestions(
+          path: $path, step: step, calendar: .new(named: trimmed), asksPeriod: false,
+          onBegun: show)
         .readableWidth()
       }
     }
   }
 
-  /// Made once, then shown; a calendar of shifts goes on to its questions,
-  /// coming back to them if the person goes back to the name.
+  /// A calendar of plans is made now, with its set; one of shifts goes on
+  /// to its questions, which make it with its job.
   private func add(named name: String) {
-    if made == nil {
-      var id: CalendarID?
-      let kept = write { db in
-        id = try OwnValues.makeCalendar(
-          named: name, plans: ofShifts ? nil : plans, now: nowMs(), in: db)
-      }
-      guard kept, let id else { return }
-      settings.device.shownCalendar = id
-      guard ofShifts else {
-        dismiss()
-        return
-      }
-      made = id
-    } else if let made {
-      write { try OwnValues.renameCalendar(made, to: name, now: nowMs(), in: $0) }
+    guard !ofShifts else {
+      path = [.kind]
+      return
     }
-    path = [.kind]
+    var id: CalendarID?
+    let kept = write { db in
+      id = try OwnValues.makeCalendar(named: name, plans: plans, now: nowMs(), in: db)
+    }
+    if kept, let id { show(id) }
+  }
+
+  /// The calendar made is shown at once.
+  private func show(_ id: CalendarID) {
+    settings.device.shownCalendar = id
+    dismiss()
   }
 }
 

@@ -149,7 +149,7 @@ struct Onboarding: View {
             }
           } else {
             // The account's first calendar, the device's pages with it.
-            JobQuestions(path: $path, step: step, calendar: nil, asksPeriod: true)
+            JobQuestions(path: $path, step: step, calendar: .first, asksPeriod: true)
           }
         }
         .readableWidth()
@@ -158,20 +158,28 @@ struct Onboarding: View {
   }
 }
 
+/// The calendar a job is begun in: the account's first, or a calendar of
+/// shifts made with it, by its name, so one left before its job is
+/// answered is never made.
+enum JobCalendar: Hashable {
+  case first
+  case new(named: String)
+}
+
 /// はじめの設定's questions from 仕事の種類 on, the page of `step` in a
-/// stack `path` holds: the job they set up begins in `calendar`, nil for
-/// the account's first. A roster's work asks the period its shifts come
-/// for only with `asksPeriod`, as the period is the device's pages', set
-/// once in はじめの設定 and after in 設定 › カレンダー.
+/// stack `path` holds: the job they set up begins in `calendar`. A
+/// roster's work asks the period its shifts come for only with
+/// `asksPeriod`, as the period is the device's pages', set once in
+/// はじめの設定 and after in 設定 › カレンダー.
 struct JobQuestions: View {
   @Environment(\.write) private var write
   @Environment(Settings.self) private var settings
   @Binding var path: [OnboardingStep]
   let step: OnboardingStep
-  let calendar: CalendarID?
+  let calendar: JobCalendar
   let asksPeriod: Bool
-  /// Said once the job is kept.
-  var onBegun: () -> Void = {}
+  /// Said once the job is kept, with the calendar it is in.
+  var onBegun: (CalendarID) -> Void = { _ in }
 
   var body: some View {
     switch step {
@@ -231,17 +239,24 @@ struct JobQuestions: View {
   ) {
     let incoming = readyPatterns(patternIDs)
     let now = Int64(Date.now.timeIntervalSince1970 * 1000)
+    var begun: CalendarID?
     let kept = write { db in
-      // A new account's one calendar, the first of the order.
-      let calendar = try calendar ?? OwnValues.calendars(in: db).first?.id ?? ""
+      // A new account's one calendar, the first of the order; else one
+      // made now, together with its job.
+      let calendar =
+        switch calendar {
+        case .first: try OwnValues.calendars(in: db).first?.id ?? ""
+        case .new(let name): try OwnValues.makeCalendar(named: name, plans: nil, now: now, in: db)
+        }
       try OwnValues.begin(
         with: incoming, sequence: sequence, anchor: anchor, today: .today,
         holidayCountry: HolidayCountry.current, of: calendar, now: now, in: db)
+      begun = calendar
     }
-    guard kept else { return }
+    guard kept, let begun else { return }
     if let period { settings.device.period = period }
     ReminderOffer.setUpOrder(sequence)
-    onBegun()
+    onBegun(begun)
   }
 }
 
