@@ -47,26 +47,12 @@ const calendarEdit = (
   opId,
 });
 
-/** Whether a change's value is cleared: a calendar deleted, a day's field, a pattern. */
-const clearedOf = (kind: Change["kind"] | undefined): boolean => {
-  switch (kind?.case) {
-    case "calendar": {
-      return kind.value.calendar === undefined;
-    }
-    case "day": {
-      return kind.value.value === undefined;
-    }
-    case "pattern": {
-      return kind.value.pattern === undefined;
-    }
-    case "repeatOrders": {
-      return kind.value.orders.length === 0;
-    }
-    default: {
-      return false;
-    }
-  }
-};
+/** Whether a change's value is cleared: a calendar deleted, a day's field, a pattern, repeating orders. */
+const clearedOf = (kind: Change["kind"] | undefined): boolean =>
+  (kind?.case === "calendar" && kind.value.calendar === undefined) ||
+  (kind?.case === "day" && kind.value.value === undefined) ||
+  (kind?.case === "pattern" && kind.value.pattern === undefined) ||
+  (kind?.case === "repeatOrders" && kind.value.orders.length === 0);
 
 /** Every change up to the Acked of the edits sent, and the Acked. */
 const untilAckedWith = async (
@@ -663,6 +649,47 @@ describe("a member's calendar in their groups", () => {
     await expect(settled(old.socket, old.frames)).resolves.toMatchObject({
       kind: { case: "pong" },
     });
+  });
+});
+
+describe("a calendar deleted, in groups", () => {
+  it("drops a day set after the deletion on a device's clock", async () => {
+    const { groupId, guest, maker, makerId } = await pair();
+    const group = await syncSocket(
+      `/v1/groups/${groupId}/socket`,
+      guest,
+      PAIR_ROSTER
+    );
+    const phone = await device(maker);
+    // A day of the "" calendar on a clock past the deletion's, which a
+    // device's clock running fast may send first.
+    sendFrame(phone.socket, {
+      case: "dayEdits",
+      value: {
+        edits: [edit("day", "2026-12-01", DayField.PATTERN, "day", 5000)],
+      },
+    });
+    await untilAcked(phone.frames);
+    await push(makerId);
+    expect(
+      shiftsIn(await group.frames.next()).map(({ kind }) => kind.case)
+    ).toContain("memberDay");
+    sendFrame(phone.socket, {
+      case: "calendarEdits",
+      value: {
+        edits: [
+          calendarEdit("made", "oshi", { name: "推し活" }, 1000),
+          calendarEdit("deleted", "", undefined, 2000),
+        ],
+      },
+    });
+    await untilAcked(phone.frames, "deleted");
+    await push(makerId);
+    const days = shiftsIn(await group.frames.next()).flatMap(({ kind }) =>
+      kind.case === "memberDay" ? [kind.value.day] : []
+    );
+    expect(days).toMatchObject([{ date: "2026-12-01" }]);
+    expect(days[0]?.value).toBeUndefined();
   });
 });
 

@@ -57,7 +57,11 @@ export type CoworkerRow = typeof coworkers.$inferSelect;
 export type CoworkerOrderRow = typeof coworkerOrder.$inferSelect;
 export type PreferenceRow = typeof preferences.$inferSelect;
 
-type ClockColumns = { hlcMs: number; hlcCounter: number; hlcDevice: string };
+export type ClockColumns = {
+  hlcMs: number;
+  hlcCounter: number;
+  hlcDevice: string;
+};
 
 export const clockOfRow = (row: ClockColumns): Clock => ({
   counter: row.hlcCounter,

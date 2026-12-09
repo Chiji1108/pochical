@@ -25,7 +25,7 @@ import type {
   PreferenceValue,
   RepeatOrdersEdit,
 } from "./gen/pochical/v1/sync_pb";
-import { clockAfter } from "./hlc";
+import { clockAfter, compareClocks } from "./hlc";
 import type { Clock } from "./hlc";
 import { hasDeviceClock } from "./ids";
 import { givesWay, heldBackBy, ORDER_FIELDS } from "./order-clears";
@@ -68,6 +68,7 @@ import {
 import type {
   CalendarOrderRow,
   CalendarRow,
+  ClockColumns,
   CoworkerOrderRow,
   CoworkerRow,
   DayRow,
@@ -418,10 +419,21 @@ export const heldCalendarsOf = (db: DrizzleSqliteDODatabase): HeldCalendars => {
 };
 
 /**
+ * The clock a value of a calendar deleted is cleared with: past both the
+ * deletion's and the value's own, so every device and group takes it, a
+ * value set after the deletion on a device's clock included.
+ */
+const clearedClock = (deleted: Clock, stored: ClockColumns): Clock => {
+  const kept = clockOfRow(stored);
+  return clockAfter(compareClocks(kept, deleted) > 0 ? kept : deleted);
+};
+
+/**
  * Clears what a calendar deleted holds, each value at a cursor of its own
- * under the deletion's clock, so every device and group drops it as any
- * value cleared: its days' fields, its patterns, their order and its
- * repeating orders. Where its orders cleared days is let go with them.
+ * and a clock past what it held (clearedClock), so every device and group
+ * drops it as any value cleared: its days' fields, its patterns, their order
+ * and its repeating orders. Where its orders cleared days is let go with
+ * them.
  */
 const clearCalendar = (
   db: DrizzleSqliteDODatabase,
@@ -429,7 +441,8 @@ const clearCalendar = (
   clock: Clock,
   nextCursor: () => number
 ): Change[] => {
-  const cleared = clockColumns(clock);
+  const cleared = (stored: ClockColumns) =>
+    clockColumns(clearedClock(clock, stored));
   const changes: Change[] = [];
   const days = db
     .select()
@@ -442,7 +455,7 @@ const clearCalendar = (
   for (const kept of days) {
     const row: DayRow = {
       ...kept,
-      ...cleared,
+      ...cleared(kept),
       cursor: nextCursor(),
       value: null,
     };
@@ -467,7 +480,7 @@ const clearCalendar = (
   for (const pattern of kept) {
     const row: PatternRow = {
       ...pattern,
-      ...cleared,
+      ...cleared(pattern),
       cursor: nextCursor(),
       data: null,
     };
@@ -484,7 +497,7 @@ const clearCalendar = (
     .get();
   if (order !== undefined && parseIds(order.ids).length > 0) {
     const row: OrderRow = {
-      ...cleared,
+      ...cleared(order),
       calendarId,
       cursor: nextCursor(),
       ids: "[]",
@@ -502,7 +515,7 @@ const clearCalendar = (
     .get();
   if (orders !== undefined && ordersOfRow(orders).orders.length > 0) {
     const row: RepeatOrdersRow = {
-      ...cleared,
+      ...cleared(orders),
       calendarId,
       cursor: nextCursor(),
       data: encodeOrders([]),
@@ -515,6 +528,51 @@ const clearCalendar = (
   }
   db.delete(orderClears).where(eq(orderClears.calendarId, calendarId)).run();
   return changes;
+};
+
+/**
+ * Whether a calendar's edit is taken: never one of a calendar deleted or
+ * passed on, which is so for good, nor one only the server sets (where it
+ * went); a deletion while the account keeps another, as it keeps at least
+ * one; a value that fits, a calendar newly kept only below
+ * syncLimits.calendars.
+ */
+const takesCalendar = (
+  edit: CalendarValue,
+  live: Set<string>,
+  stored: CalendarRow | undefined
+): boolean => {
+  const gone = !live.has(edit.id) && stored !== undefined;
+  if (gone || edit.movedToGroup !== "" || edit.movedToUser !== "") {
+    return false;
+  }
+  if (edit.calendar === undefined) {
+    return live.size > 1;
+  }
+  const adding = !live.has(edit.id);
+  return (
+    fitsCalendar(edit.calendar) &&
+    !(adding && live.size >= syncLimits.calendars)
+  );
+};
+
+/**
+ * What a calendar's row holds after its edit: the edit's value when taken,
+ * else what was kept: for the "" calendar before anything of it was, a
+ * calendar with nothing set; for one never kept, none.
+ */
+const calendarDataOf = (
+  edit: CalendarValue,
+  stored: CalendarRow | undefined,
+  fits: boolean
+): CalendarRow["data"] => {
+  if (fits) {
+    return edit.calendar === undefined ? null : encodeCalendar(edit.calendar);
+  }
+  if (stored === undefined && edit.id === OWN_CALENDAR) {
+    return encodeCalendar(create(CalendarSchema));
+  }
+  return stored?.data ?? null;
 };
 
 /**
@@ -544,31 +602,16 @@ export const applyCalendar = (
     return [];
   }
   const live = keptCalendars(db);
-  const { calendar } = edit;
-  // Deleted or passed on: for good.
-  const gone = !live.has(edit.id) && stored !== undefined;
-  const adding = !(gone || live.has(edit.id));
-  let fits = !gone && edit.movedToGroup === "" && edit.movedToUser === "";
-  if (calendar === undefined) {
-    // One never made has nothing to delete or correct.
-    if (adding) {
-      return [];
-    }
-    // The account keeps at least one calendar.
-    fits &&= live.size > 1;
-  } else {
-    fits &&=
-      fitsCalendar(calendar) && !(adding && live.size >= syncLimits.calendars);
+  // One never made has nothing to delete or correct.
+  if (
+    edit.calendar === undefined &&
+    stored === undefined &&
+    !live.has(edit.id)
+  ) {
+    return [];
   }
-  // What does not fit leaves what was kept: for the "" calendar before
-  // anything of it was, a calendar with nothing set; for one never kept,
-  // none.
-  let data = stored?.data ?? null;
-  if (fits) {
-    data = calendar === undefined ? null : encodeCalendar(calendar);
-  } else if (stored === undefined && edit.id === OWN_CALENDAR) {
-    data = encodeCalendar(create(CalendarSchema));
-  }
+  const fits = takesCalendar(edit, live, stored);
+  const data = calendarDataOf(edit, stored, fits);
   const written = writtenClock(clock, fits);
   const row: CalendarRow = {
     ...clockColumns(written),
@@ -582,7 +625,7 @@ export const applyCalendar = (
     .onConflictDoUpdate({ set: row, target: calendars.id })
     .run();
   const changes = [calendarChange(row)];
-  if (fits && calendar === undefined) {
+  if (fits && edit.calendar === undefined) {
     changes.push(...clearCalendar(db, edit.id, written, nextCursor));
   }
   return changes;
