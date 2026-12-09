@@ -15,6 +15,8 @@ struct TwoWeeksView: View {
   let days: [WidgetDay]
   let today: Day
   let week: DeviceSettings.Week
+  /// The calendar they are of, which a day opens the app on.
+  let calendar: CalendarID
 
   var body: some View {
     let named = look.options.names
@@ -26,7 +28,7 @@ struct TwoWeeksView: View {
             ForEach(days[(row * 7)..<(row * 7 + 7)], id: \.date) { day in
               GridDay(
                 day: day, today: today, markSize: named ? 18 : 22, inMonth: true,
-                inWeek: true
+                inWeek: true, calendar: calendar
               )
               .opacity(day.date < today ? 0.4 : 1)
             }
@@ -71,12 +73,14 @@ struct GridDay: View {
   let markSize: CGFloat
   let inMonth: Bool
   var inWeek = false
+  /// The calendar the day is of, which it opens the app on.
+  let calendar: CalendarID
 
   var body: some View {
     let off = OffDrawing(day, look: look, inWeek: inWeek)
     let tile = off.tile && inMonth
     let isToday = day.date == today
-    Link(destination: dayLink(day.date)) {
+    Link(destination: dayLink(day.date, calendar: calendar)) {
       VStack(spacing: 2) {
         Text(day.date.day, format: .number)
           .font(.system(size: 11, weight: isToday ? .heavy : inMonth ? .semibold : .regular))

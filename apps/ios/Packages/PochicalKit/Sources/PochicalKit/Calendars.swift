@@ -155,6 +155,14 @@ public func pickedCalendar(_ picked: CalendarID?, of shown: [CalendarID]) -> Cal
   picked.flatMap { shown.contains($0) ? $0 : nil } ?? shown.first
 }
 
+/// The calendar what answers without a calendar picked reads (Siri's
+/// 今日のシフト and 次の休み, the controls; spec/shortcuts.md): the first
+/// of `shown` that is a calendar of shifts, else the first
+/// (spec/vectors/calendars.json, fixed); nil while none is.
+public func fixedCalendar(of shown: [KeptCalendar]) -> CalendarID? {
+  (shown.first(where: \.ofShifts) ?? shown.first)?.id
+}
+
 /// The calendars' order: calendar ids, each once, each `""` or an id, and
 /// `SyncLimits.calendars` at most (spec/vectors/fits.json, calendarOrder).
 public func fitsCalendarOrder(_ ids: [CalendarID]) -> Bool {

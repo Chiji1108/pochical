@@ -100,6 +100,7 @@ struct AppRoot: View {
 /// (spec/widgets.md, Opening the app).
 func openPlaceLink(_ url: URL) {
   if let day = openedDay(of: url) {
+    OpenedDay.shared.calendar = openedCalendar(of: url)
     OpenedDay.shared.day = day
   } else if let link = openedGroup(of: url) {
     OpenedGroup.shared.link = link

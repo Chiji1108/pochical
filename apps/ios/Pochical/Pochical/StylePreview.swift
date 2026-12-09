@@ -43,7 +43,7 @@ struct StylePreview: View {
                 calendarHeight = $0
               }
           } else {
-            HomePreview(preview: preview, height: calendarHeight)
+            HomePreview(preview: preview, height: calendarHeight, calendar: calendars.id)
           }
         }
         .padding(.horizontal, Self.pageGap)
@@ -141,6 +141,8 @@ private struct HomePreview: View {
   @Environment(\.themeColors) private var colors
   let preview: PreviewDays
   let height: CGFloat?
+  /// The calendar shown, whose patterns the preview draws.
+  let calendar: CalendarID
 
   /// The medium widget on a 6.3-inch iPhone, and the room the system keeps
   /// inside its edges.
@@ -158,7 +160,8 @@ private struct HomePreview: View {
     GeometryReader { space in
       let scale = min(
         1, (space.size.width - 2 * Self.side) / Self.widget.width, room / Self.widget.height)
-      TwoWeeksView(days: preview.widgetDays, today: preview.today, week: preview.week)
+      TwoWeeksView(
+        days: preview.widgetDays, today: preview.today, week: preview.week, calendar: calendar)
         .padding(Self.margin)
         .frame(width: Self.widget.width, height: Self.widget.height)
         .background(

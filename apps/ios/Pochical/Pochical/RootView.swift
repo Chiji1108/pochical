@@ -121,9 +121,14 @@ struct RootView: View {
         chat: Notifications.shared.opening, groupIDs: groups.map(\.id), meID: meID),
       initial: true
     ) { openNotified() }
-    // A widget's day opens on the calendar (spec/widgets.md).
+    // A widget's day opens on the calendar (spec/widgets.md), showing the
+    // calendar the link names while it is kept, else the one shown.
     .onChange(of: OpenedDay.shared.day, initial: true) { _, day in
       guard day != nil else { return }
+      if let id = OpenedDay.shared.calendar, calendars.all.contains(where: { $0.id == id }) {
+        settings.device.shownCalendar = id
+      }
+      OpenedDay.shared.calendar = nil
       navigator.show([], over: .calendar)
     }
     // A widget's group, set to someone or a group: its table at the day,
@@ -299,6 +304,9 @@ struct RootView: View {
 @MainActor @Observable final class OpenedDay {
   static let shared = OpenedDay()
   var day: Day?
+  /// The calendar the link names (`openedCalendar(of:)`), set before the
+  /// day.
+  var calendar: CalendarID?
 }
 
 /// A group a widget set to someone asks to open: its table at a day, or

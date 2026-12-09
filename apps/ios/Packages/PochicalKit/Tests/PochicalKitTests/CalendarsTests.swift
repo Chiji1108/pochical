@@ -304,7 +304,8 @@ private func calendarChanges(_ calendarID: String, shift: String, cursor: UInt64
 }
 
 /// spec/vectors/calendars.json: the calendars in the order the apps list
-/// them, the one a widget reads, and the switches' defaults.
+/// them, the one a widget reads, the one the shortcuts read, and the
+/// switches' defaults.
 struct CalendarsVectors: Decodable, Sendable {
   struct ShownCase: VectorCase {
     let name: String
@@ -318,6 +319,14 @@ struct CalendarsVectors: Decodable, Sendable {
     let kept: [String]
     let order: [String]
     let picked: String?
+    let expected: String
+  }
+
+  struct FixedCase: VectorCase {
+    let name: String
+    /// What each calendar's blank days mean, as blanks.json words them.
+    let kept: [String: String]
+    let order: [String]
     let expected: String
   }
 
@@ -336,6 +345,7 @@ struct CalendarsVectors: Decodable, Sendable {
 
   let shown: [ShownCase]
   let widget: [WidgetCase]
+  let fixed: [FixedCase]
   let switches: [SwitchesCase]
 }
 
@@ -350,16 +360,27 @@ func aWidgetsCalendar(_ vector: CalendarsVectors.WidgetCase) {
   #expect(pickedCalendar(vector.picked, of: shown) == vector.expected)
 }
 
+/// A calendar's blank days as blanks.json words them.
+private func blank(_ word: String) -> Blank {
+  switch word {
+  case "off": .off
+  case "none": .nothing
+  default: .unentered
+  }
+}
+
+@Test(arguments: try vectors("calendars", as: CalendarsVectors.self).fixed)
+func theShortcutsCalendar(_ vector: CalendarsVectors.FixedCase) {
+  let shown = shownCalendars(kept: Set(vector.kept.keys), order: vector.order).map { id in
+    KeptCalendar(id: id, .with { $0.blanks = blank(vector.kept[id] ?? "").wire })
+  }
+  #expect(fixedCalendar(of: shown) == vector.expected)
+}
+
 @Test(arguments: try vectors("calendars", as: CalendarsVectors.self).switches)
 func calendarSwitchesOn(_ vector: CalendarsVectors.SwitchesCase) throws {
-  let blanks: Blank =
-    switch vector.blanks {
-    case "off": .off
-    case "none": .nothing
-    default: .unentered
-    }
   let on = calendarSwitches(
-    blanks: blanks, remind: vector.remind, deviceCalendar: vector.deviceCalendar)
+    blanks: blank(vector.blanks), remind: vector.remind, deviceCalendar: vector.deviceCalendar)
   #expect(CalendarsVectors.Switches(remind: on.remind, deviceCalendar: on.deviceCalendar)
     == vector.expected)
 }

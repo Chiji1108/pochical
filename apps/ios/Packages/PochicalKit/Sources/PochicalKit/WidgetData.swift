@@ -120,6 +120,7 @@ public func widgetCompanion(
 /// (spec/widgets.md, Shortcuts and controls): the calendar of the
 /// person's it reads, and who it is set to as they are now.
 public struct WidgetRead {
+  public let calendarID: CalendarID
   public let calendar: OwnCalendar
   public let choice: WidgetChoice?
   public let companion: WidgetCompanion?
@@ -127,6 +128,7 @@ public struct WidgetRead {
   /// The entry at `date`, for the person's week settings.
   public func entry(at date: Date, _ settings: DeviceSettings) -> WidgetEntry {
     var entry = calendar.widgetEntry(at: date, week: settings.week, companion: companion)
+    entry.calendarID = calendarID
     // Picked, but no longer there: what is shown changes only when the
     // person changes it.
     if let choice, companion == nil {
@@ -140,23 +142,30 @@ public struct WidgetRead {
 /// order (spec/widgets.md, カレンダー), beside who `choice` is; nil until
 /// the app has made its database.
 public func readWidget(calendar picked: CalendarID?, choice: WidgetChoice?) -> WidgetRead? {
+  readWidget(choice: choice) { pickedCalendar(picked, of: $0.map(\.id)) }
+}
+
+/// The days of the calendar `pick` picks of the person's, in their order,
+/// beside who `choice` is.
+private func readWidget(
+  choice: WidgetChoice?, calendar pick: ([KeptCalendar]) -> CalendarID?
+) -> WidgetRead? {
   try? readWidgetDatabase { db in
-    let shown = try OwnValues.calendars(in: db).map(\.id)
-    let calendar = try OwnCalendar(db, of: pickedCalendar(picked, of: shown) ?? "")
+    let id = pick(try OwnValues.calendars(in: db)) ?? ""
+    let calendar = try OwnCalendar(db, of: id)
     let companion = try choice.flatMap {
       try widgetCompanion($0, me: widgetMeID(), around: Day(.now, in: .current), in: db)
     }
-    return WidgetRead(calendar: calendar, choice: choice, companion: companion)
+    return WidgetRead(calendarID: id, calendar: calendar, choice: choice, companion: companion)
   }
 }
 
 /// The entry now, which a control or a shortcut answers from, of the
-/// calendar the app shows on this device (`shownCalendar`), else the
-/// first; before the app has made its database, as before anything is
-/// entered.
+/// calendar they read, which no one picks (`fixedCalendar(of:)`); before
+/// the app has made its database, as before anything is entered.
 public func currentWidgetEntry(choice: WidgetChoice? = nil, _ settings: DeviceSettings)
   -> WidgetEntry
 {
-  readWidget(calendar: settings.shownCalendar, choice: choice)?.entry(at: .now, settings)
+  readWidget(choice: choice, calendar: fixedCalendar(of:))?.entry(at: .now, settings)
     ?? .nothingYet(at: .now, week: settings.week)
 }

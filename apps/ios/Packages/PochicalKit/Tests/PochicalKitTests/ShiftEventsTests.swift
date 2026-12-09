@@ -95,6 +95,7 @@ struct DeviceCalendarVectors: Decodable {
   let marks: [MarkCase]
   let marksRead: [ReadCase]
   let daysOpened: [OpenCase]
+  let calendarsOpened: [OpenCase]
 
   struct Span: Decodable, Sendable, Equatable {
     let first: String
@@ -214,6 +215,11 @@ func daysOpened(_ vector: DeviceCalendarVectors.OpenCase) throws {
   #expect(openedDay(of: try #require(URL(string: vector.url)))?.key == vector.expected)
 }
 
+@Test(arguments: try vectors("device-calendar", as: DeviceCalendarVectors.self).calendarsOpened)
+func calendarsOpened(_ vector: DeviceCalendarVectors.OpenCase) throws {
+  #expect(openedCalendar(of: try #require(URL(string: vector.url))) == vector.expected)
+}
+
 @Test(arguments: try vectors("device-calendar", as: DeviceCalendarVectors.self).reflected)
 func daysReflected(_ vector: DeviceCalendarVectors.SpanCase) throws {
   let span = ShiftPeriod(start: vector.start ?? 1)
@@ -239,4 +245,15 @@ func eventsReflected(_ vector: DeviceCalendarVectors.ReflectionCase) throws {
 @Test func anEventsMarkOpensItsDay() throws {
   let day = try #require(Day("2026-09-24"))
   #expect(openedDay(of: try #require(URL(string: EventMark(day: day, user: "u7Hk2Qx", calendar: "oshi").link))) == day)
+}
+
+/// A widget's link opens its day in its calendar, the `""` one by naming
+/// none.
+@Test func aWidgetsLinkOpensItsDayInItsCalendar() throws {
+  let day = try #require(Day("2026-09-24"))
+  for calendar in ["", "oshi"] {
+    let link = dayLink(day, calendar: calendar)
+    #expect(openedDay(of: link) == day)
+    #expect(openedCalendar(of: link) == (calendar.isEmpty ? nil : calendar))
+  }
 }

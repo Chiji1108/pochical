@@ -47,12 +47,12 @@ private struct UpcomingView: View {
           LockDays(days: Array(entry.upcoming.prefix(5)))
         }
       }
-      .widgetURL(dayLink(entry.date))
+      .widgetURL(dayLink(entry.date, calendar: entry.calendarID))
     } else if let group = entry.pickAgain {
       PickAgain(whom: "一緒に見る人", groupID: group)
     } else if entry.nothingEntered {
       FirstRun()
-        .widgetURL(dayLink(entry.date))
+        .widgetURL(dayLink(entry.date, calendar: entry.calendarID))
     } else if let pair = entry.pair {
       // Set to someone: today and tomorrow in the small one, five days in
       // the medium, theirs under the person's.
@@ -60,10 +60,10 @@ private struct UpcomingView: View {
       PairColumns(entry: entry, pair: pair, count: count)
         .widgetURL(family == .systemMedium ? nil : entry.link(entry.date))
     } else if family == .systemMedium {
-      DayColumns(days: Array(entry.upcoming.prefix(5)))
+      DayColumns(days: Array(entry.upcoming.prefix(5)), calendar: entry.calendarID)
     } else {
       UpcomingSmall(entry: entry)
-        .widgetURL(dayLink(entry.today.date))
+        .widgetURL(dayLink(entry.today.date, calendar: entry.calendarID))
     }
   }
 }
@@ -145,12 +145,14 @@ private struct UpcomingHead: View {
 private struct DayColumns: View {
   @Environment(\.look) private var look
   let days: [WidgetDay]
+  /// The calendar they are of, which a day opens the app on.
+  let calendar: CalendarID
 
   var body: some View {
     let named = look.options.names
     HStack(spacing: 2) {
       ForEach(Array(days.enumerated()), id: \.element.date) { index, day in
-        Link(destination: dayLink(day.date)) {
+        Link(destination: dayLink(day.date, calendar: calendar)) {
           ColumnDay(day: day, first: index == 0, size: named ? 36 - nameRoom : 36, named: named)
         }
       }

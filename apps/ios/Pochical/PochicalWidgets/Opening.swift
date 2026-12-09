@@ -16,9 +16,9 @@ nonisolated func groupLink(_ groupID: String, day: Day? = nil) -> URL {
 
 nonisolated extension WidgetEntry {
   /// Where a day opens: the group's table set to someone, else the
-  /// calendar.
+  /// calendar, on the one the entry is of.
   func link(_ day: Day) -> URL {
-    with.map { groupLink($0.groupID, day: day) } ?? dayLink(day)
+    with.map { groupLink($0.groupID, day: day) } ?? dayLink(day, calendar: calendarID)
   }
 
   /// Where 次の休み opens: its day (`nextOffDay`); set to someone or a

@@ -133,6 +133,9 @@ public struct WidgetEntry: Sendable {
   /// The group of someone picked whom the person or they have left: the
   /// widget asks for them to be picked again.
   public var pickAgain: String?
+  /// The person's calendar it is of, which its days open the app on
+  /// (spec/widgets.md, Opening the app).
+  public var calendarID: CalendarID = ""
 }
 
 /// A month as the calendar lays it out.

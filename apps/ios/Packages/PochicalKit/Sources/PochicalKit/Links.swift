@@ -8,9 +8,11 @@ let siteHost = "pochical.app"
 let siteDayLinks = "https://\(siteHost)/day/"
 
 /// The link that opens the app on a day: the calendar on its week with
-/// that day picked (spec/widgets.md, Opening the app).
-public func dayLink(_ day: Day) -> URL {
-  URL(string: "pochical://day/\(day.key)")!
+/// that day picked, showing `calendar`, named after the day for any but
+/// `""` (spec/widgets.md, Opening the app).
+public func dayLink(_ day: Day, calendar: CalendarID) -> URL {
+  let named = calendar.isEmpty ? "" : "#calendar=\(calendar)"
+  return URL(string: "pochical://day/\(day.key)\(named)")!
 }
 
 /// The site's link to a day, which opens the app on it as `dayLink` does,
@@ -35,4 +37,16 @@ public func openedDay(of url: URL) -> Day? {
   default:
     return nil
   }
+}
+
+/// The calendar a link opening the app on a day shows it in, named in its
+/// fragment (`calendar=<id>`, among the fragment's other parameters), as a
+/// widget's link and an event's mark carry it
+/// (spec/vectors/device-calendar.json, calendarsOpened); nil for none
+/// named, an empty one, or a link that opens no day.
+public func openedCalendar(of url: URL) -> CalendarID? {
+  guard openedDay(of: url) != nil else { return nil }
+  return url.fragment()?.split(separator: "&").lazy
+    .compactMap { $0.wholeMatch(of: /calendar=(.+)/)?.1.removingPercentEncoding }
+    .first
 }
