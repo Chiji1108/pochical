@@ -28,11 +28,12 @@ import type { DesignVariants } from "../lib/design-variants";
 import { useWorkChanges } from "../lib/design-work-changes";
 import { DesignCalendar } from "./design-calendar";
 import type { Entering } from "./design-calendar";
-import { CalendarOwners } from "./design-calendar-owners";
+import { CalendarOwners, useGroupCalendars } from "./design-calendar-owners";
 import {
   AddCalendarSheet,
   CalendarMenu,
   OWN_NAME,
+  ShownCalendarName,
   SideBySide,
   useFollow,
 } from "./design-calendars";
@@ -61,6 +62,23 @@ function AddedCalendarScreen(
         <DesignCalendar {...props} ownShifts={false} schedule={schedule} />
       </OwnPatternsContext>
     </PatternsContext>
+  );
+}
+
+// A group's calendar one owns or edits, picked on the calendar tab: drawn
+// and entered as an added calendar is, from a store of its own.
+function GroupCalendarScreen({
+  id,
+  ...props
+}: { id: string } & Omit<Parameters<typeof DesignCalendar>[0], "schedule">) {
+  const calendar = useGroupCalendars().find((one) => one.id === id);
+  if (!calendar) {
+    return null;
+  }
+  return (
+    <UserStoreContext key={calendar.id} value={calendar.store}>
+      <AddedCalendarScreen {...props} />
+    </UserStoreContext>
   );
 }
 
@@ -209,7 +227,6 @@ export function DesignApp({
         setCompanionId((now) => (now === id ? undefined : now));
       }}
       picked={picked}
-      profile={profile}
     />
   ) : undefined;
   const calendarProps = {
@@ -222,6 +239,7 @@ export function DesignApp({
     onTab: setTab,
     shown: tab === "calendar",
     switcher,
+    subtitle: <ShownCalendarName calendars={calendars} picked={picked} />,
     companion: sideBySide ? undefined : companionOf(companionId),
   };
   return (
@@ -235,6 +253,12 @@ export function DesignApp({
                   key={`${variants.shopViewer}-${variants.handoverSample}`}
                   rowLabel={variants.rowLabel}
                   sample={variants.handoverSample}
+                  onHidden={(id) => {
+                    setPicked((now) => {
+                      const rest = now.filter((one) => one !== id);
+                      return rest.length > 0 ? rest : [OWN_CALENDAR];
+                    });
+                  }}
                   viewer={variants.shopViewer}
                 >
                   {tab === "settings" && (
@@ -283,11 +307,15 @@ export function DesignApp({
                     </SettingsLists>
                   )}
                   <BlanksContext value={blanksFor(picked[0])}>
-                    {added ? (
+                    {added && (
                       <UserStoreContext key={added.id} value={added.store}>
                         <AddedCalendarScreen {...calendarProps} />
                       </UserStoreContext>
-                    ) : (
+                    )}
+                    {!added && picked[0] !== OWN_CALENDAR && (
+                      <GroupCalendarScreen id={picked[0]} {...calendarProps} />
+                    )}
+                    {!added && picked[0] === OWN_CALENDAR && (
                       <DesignCalendar
                         {...calendarProps}
                         entering={entering}

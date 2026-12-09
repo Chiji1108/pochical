@@ -88,15 +88,19 @@ export function DesignCalendar({
   onTab,
   calendarAccess = "granted",
   switcher,
+  subtitle,
   companion,
   ownShifts = true,
 }: {
   // The person's own shifts, which the reminders are for; an added
   // calendar is not (#1314).
   ownShifts?: boolean;
-  // Which calendars are shown, the bar's leading item, where there are
-  // several (#1314).
+  // Which calendars are shown, a trailing button beside the save menu,
+  // where there are several (#1314).
   switcher?: ReactNode;
+  // The calendar shown, named under the month once there is more than
+  // one (#1314).
+  subtitle?: ReactNode;
   // Another calendar set beside the month's days (添えて見る, #1314): what
   // it holds on a day, drawn small in the day's corner.
   companion?: Companion;
@@ -390,9 +394,9 @@ export function DesignCalendar({
       >
         {surprise.layer}
         <div className={heading.bar}>
-          {switcher && headingMode === "view" && switcher}
           <MonthHeading
             beside={besideMonths}
+            subtitle={subtitle}
             inline={switcher !== undefined}
             mode={headingMode}
             month={month}
@@ -405,6 +409,7 @@ export function DesignCalendar({
             swiped={swipedTo === dateKey(month)}
           />
           <HeadingActions
+            calendarMenu={switcher}
             closeLabel={
               shown.person === undefined
                 ? undefined

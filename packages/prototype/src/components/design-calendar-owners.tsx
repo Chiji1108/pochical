@@ -1,11 +1,18 @@
 import { css, cx } from "@pochical/styled-system/css";
 import { CalendarSync } from "lucide-react";
-import { createContext, useCallback, useContext, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useRef,
+  useState,
+} from "react";
 import type { ReactNode } from "react";
 
 import {
   canEnter,
   COUPLE,
+  editableBy,
   editorsIn,
   EnterDayContext,
   isOwner,
@@ -31,7 +38,9 @@ import type {
   Owners,
   ShopViewer,
 } from "../lib/design-calendar-owners";
-import { dateKey, formatDay } from "../lib/design-days";
+import type { AddedCalendar } from "../lib/design-calendars";
+import { dateKey, formatDay, monthAfter } from "../lib/design-days";
+import type { OwnDays } from "../lib/design-days";
 import {
   chatKey,
   groupChat,
@@ -39,7 +48,8 @@ import {
   withNotice,
 } from "../lib/design-group-data";
 import type { Member, Message } from "../lib/design-group-data";
-import { useUser } from "../lib/design-user-store";
+import { designToday } from "../lib/design-today";
+import { createUserStore, useUser } from "../lib/design-user-store";
 import type { RowLabel } from "../lib/design-variants";
 import { ChoiceList, ChoiceRow, Tag } from "./design-choices";
 import { PhotoAvatar } from "./design-group-parts";
@@ -66,8 +76,10 @@ type Api = {
   // A group's people besides the one looking.
   othersIn: (groupId: string) => Member[] | undefined;
   openCalendar: (id: string) => void;
-  // Hiding a calendar from one's own screens, or showing it again.
+  // Hiding a calendar from one's own home, or showing it again, and the
+  // list of those hidden, to show again.
   setHidden: (id: string, hidden: boolean) => void;
+  openHidden: () => void;
   openShare: (id: string, groupId: string) => void;
   // Asks first when leaving would leave others entering a calendar of
   // yours: false when there is nothing to ask.
@@ -83,6 +95,51 @@ const OwnersContext = createContext<Api | undefined>(undefined);
 
 export function useCalendarOwners() {
   return useContext(OwnersContext);
+}
+
+// The groups' calendars one owns or edits and has not hidden, as home's
+// calendars are: each with a store of its own, made once, holding its
+// days around today, so the calendar screen draws and enters it as it
+// does the person's own.
+export function useGroupCalendars(): AddedCalendar[] {
+  const api = useCalendarOwners();
+  const made = useRef(new Map<string, AddedCalendar>());
+  if (!api) {
+    return [];
+  }
+  return editableBy(api.owners)
+    .filter((calendar) => !api.owners.hidden.includes(calendar.id))
+    .map((calendar) => {
+      const kept = made.current.get(calendar.id);
+      if (kept) {
+        return kept;
+      }
+      const days: OwnDays = {};
+      for (let offset = -3; offset <= 3; offset += 1) {
+        const month = monthAfter(designToday, offset);
+        const last = new Date(month.getFullYear(), month.getMonth() + 1, 0);
+        for (let day = 1; day <= last.getDate(); day += 1) {
+          const date = new Date(month.getFullYear(), month.getMonth(), day);
+          const shift = shiftOn(calendar, date);
+          if (shift) {
+            days[dateKey(date)] = { shift };
+          }
+        }
+      }
+      const added: AddedCalendar = {
+        id: calendar.id,
+        kind: calendar.kind === "plans" ? "plans" : "person",
+        name: calendar.name,
+        store: createUserStore({
+          patterns: patternsOf(calendar),
+          profile: { name: calendar.name },
+          rules: [],
+          schedule: days,
+        }),
+      };
+      made.current.set(calendar.id, added);
+      return added;
+    });
 }
 
 const styles = {
@@ -123,7 +180,8 @@ type Opened =
   | { kind: "calendar"; id: string; step: Step }
   | { kind: "receive"; handover: string }
   | { kind: "enter"; id: string; date: Date }
-  | { kind: "leave"; groupId: string; leave: () => void };
+  | { kind: "leave"; groupId: string; leave: () => void }
+  | { kind: "hidden" };
 
 // The calendar's settings, who enters it in the groups given, one
 // group's rows alone (from that group's settings), and 持ち主を変える:
@@ -138,12 +196,15 @@ export function CalendarOwners({
   viewer,
   rowLabel,
   sample,
+  onHidden,
   children,
 }: {
   viewer: ShopViewer;
   rowLabel: RowLabel;
   // The handover the shop's chat starts with.
   sample: HandoverSample;
+  // A calendar hidden from home, which home stops showing.
+  onHidden?: (id: string) => void;
   children: ReactNode;
 }) {
   const [owners, setOwners] = useState(() => sampleOwners(viewer, sample));
@@ -341,6 +402,9 @@ export function CalendarOwners({
         ? [...now.hidden, id]
         : now.hidden.filter((one) => one !== id),
     }));
+    if (hidden) {
+      onHidden?.(id);
+    }
     const name = calendarOf(id)?.name ?? "";
     toast(
       hidden
@@ -354,6 +418,9 @@ export function CalendarOwners({
     give,
     nameIn,
     openCalendar,
+    openHidden: () => {
+      setOpened({ kind: "hidden" });
+    },
     openShare,
     othersIn,
     owners,
@@ -393,6 +460,10 @@ export function CalendarOwners({
           {opened?.kind === "calendar" && calendar && (
             <CalendarSheet
               calendar={calendar}
+              hidden={owners.hidden.includes(calendar.id)}
+              onHidden={(hidden) => {
+                setHidden(calendar.id, hidden);
+              }}
               me={me}
               enteredBy={enteredBy}
               enterers={enterers}
@@ -501,6 +572,19 @@ export function CalendarOwners({
             close();
           }}
         />
+        <HiddenSheet
+          hidden={owners.calendars.filter((one) =>
+            owners.hidden.includes(one.id)
+          )}
+          onClose={close}
+          onShow={(id) => {
+            setHidden(id, false);
+            if (owners.hidden.length <= 1) {
+              close();
+            }
+          }}
+          open={opened?.kind === "hidden"}
+        />
         <LeaveSheet
           groupId={opened?.kind === "leave" ? opened.groupId : undefined}
           nameIn={nameIn}
@@ -567,6 +651,8 @@ type EditorsAfter = (
 // A calendar's settings, at the step it is on.
 function CalendarSheet({
   calendar,
+  hidden,
+  onHidden,
   me,
   step,
   nameIn,
@@ -582,6 +668,10 @@ function CalendarSheet({
   onClose,
 }: {
   calendar: OwnedCalendar;
+  // Hidden from the one looking's home, which they may change for any
+  // calendar but their own shifts.
+  hidden: boolean;
+  onHidden: (hidden: boolean) => void;
   me: string;
   step: Step;
   nameIn: (person: string, groupId: string) => string;
@@ -769,6 +859,16 @@ function CalendarSheet({
               onChange={(addToDevice) => {
                 onChange((now) => ({ ...now, addToDevice }));
               }}
+            />
+          </List>
+        )}
+        {calendar.id !== MINE && (
+          <List>
+            <SwitchRow
+              checked={hidden}
+              detail="自分のホームだけ。グループの表には出ます"
+              label="ホームに表示しない"
+              onChange={onHidden}
             />
           </List>
         )}
@@ -1225,6 +1325,51 @@ function EnterSheet({
           </div>
         </>
       )}
+    </Sheet>
+  );
+}
+
+// The calendars hidden from one's home, each to show there again.
+function HiddenSheet({
+  hidden,
+  open,
+  onShow,
+  onClose,
+}: {
+  hidden: OwnedCalendar[];
+  open: boolean;
+  onShow: (id: string) => void;
+  onClose: () => void;
+}) {
+  return (
+    <Sheet
+      label="非表示のカレンダー"
+      onOpenChange={(next) => {
+        if (!next) {
+          onClose();
+        }
+      }}
+      open={open}
+    >
+      <SheetHeading onClose={onClose} title="非表示のカレンダー" />
+      <div className={styles.body}>
+        <List>
+          {hidden.map((calendar) => (
+            <ActionRow
+              action="表示する"
+              actionLabel={`「${calendar.name}」を表示する`}
+              detail={`持ち主 ${ownerPeople[calendar.owner]?.name ?? ""}`}
+              disabled={false}
+              key={calendar.id}
+              label={calendar.name}
+              onAction={() => {
+                onShow(calendar.id);
+              }}
+            />
+          ))}
+        </List>
+        <Note>グループの表には、非表示でも出ています。</Note>
+      </div>
     </Sheet>
   );
 }

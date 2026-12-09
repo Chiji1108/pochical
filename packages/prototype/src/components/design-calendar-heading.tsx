@@ -34,7 +34,7 @@ import {
   TodayCorner,
   useTurn,
 } from "./design-rolling";
-import { IconButton, srOnly } from "./design-ui";
+import { BarGroup, IconButton, srOnly } from "./design-ui";
 import { useWeek } from "./design-week";
 
 // The month at the top: the year over its number, "‹ 今月 ›" in the middle
@@ -83,6 +83,17 @@ export const heading = {
     width: "36px",
   }),
   title: css({ flexShrink: 0, fontWeight: 400, margin: 0 }),
+  titles: css({ display: "flex", flexDirection: "column", minWidth: 0 }),
+  // Nothing to name while there is one calendar.
+  subtitle: css({
+    "&:empty": { display: "none" },
+    color: "text.secondary",
+    margin: 0,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    textStyle: "footnote",
+    whiteSpace: "nowrap",
+  }),
 };
 
 // 今月のお休み, or 10月のお休み away from this month. The month and the
@@ -183,9 +194,13 @@ export function MonthHeading({
   swiped,
   beside,
   inline = false,
+  subtitle,
 }: {
   // On one line, as a navigation bar's title (#1314).
   inline?: boolean;
+  // Under the title, as iOS 26's navigationSubtitle and Material 3's
+  // TopAppBar subtitle: the calendar shown, where there are several.
+  subtitle?: ReactNode;
   month: Date;
   // A シフトの期間's page, named by its days rather than its month.
   period?: Period;
@@ -209,11 +224,17 @@ export function MonthHeading({
       swiped={swiped}
     />
   );
+  let title = (
+    <h3 className={heading.title}>
+      <MonthTitleButton chevron={false} month={month} onPick={onPick}>
+        <span>{name}</span>
+      </MonthTitleButton>
+    </h3>
+  );
   if (mode !== "view") {
-    return <h3 className={heading.title}>{name}</h3>;
-  }
-  if (tap === "surprise") {
-    return (
+    title = <h3 className={heading.title}>{name}</h3>;
+  } else if (tap === "surprise") {
+    title = (
       <h3 className={heading.title}>
         <button
           className={monthTitle}
@@ -226,12 +247,14 @@ export function MonthHeading({
       </h3>
     );
   }
+  if (subtitle === undefined || mode !== "view") {
+    return title;
+  }
   return (
-    <h3 className={heading.title}>
-      <MonthTitleButton chevron={false} month={month} onPick={onPick}>
-        <span>{name}</span>
-      </MonthTitleButton>
-    </h3>
+    <div className={heading.titles}>
+      {title}
+      <p className={heading.subtitle}>{subtitle}</p>
+    </div>
   );
 }
 
@@ -246,6 +269,7 @@ export function MonthHeading({
 // screen readers, as a native calendar's accessibility actions, showing
 // only while the keyboard is on them.
 export function HeadingActions({
+  calendarMenu,
   mode,
   month,
   detailDate,
@@ -259,6 +283,9 @@ export function HeadingActions({
   progress,
   swiped,
 }: {
+  // Which calendars are shown, beside the save menu in one piece of glass
+  // (#1314).
+  calendarMenu?: ReactNode;
   mode: "view" | "edit" | "week";
   month: Date;
   detailDate: Date | undefined;
@@ -344,6 +371,7 @@ export function HeadingActions({
           {back}
         </TodayCorner>
       }
+      calendarMenu={calendarMenu}
       closeLabel={closeLabel}
       mode={mode}
       next={next}
@@ -366,6 +394,7 @@ export function HeadingActions({
 // the eye to leaving rather than to the day. The month showing someone's
 // days has × too, as it is a view to leave, not a month to save.
 function SwipeCorner({
+  calendarMenu,
   saveLabel,
   closeLabel,
   mode,
@@ -376,6 +405,7 @@ function SwipeCorner({
   onCalendar,
   onDone,
 }: {
+  calendarMenu?: ReactNode;
   saveLabel: string;
   closeLabel?: string;
   mode: "view" | "edit" | "week";
@@ -387,6 +417,27 @@ function SwipeCorner({
   onDone: () => void;
 }) {
   const saves = useAppFeatures().has("save");
+  const saveMenu = (
+    <IconMenu
+      icon={<Download aria-hidden="true" size={21} />}
+      label={saveLabel}
+    >
+      <MenuItem
+        icon={<ImageIcon aria-hidden="true" size={18} />}
+        onSelect={onImage}
+        value="image"
+      >
+        画像で保存
+      </MenuItem>
+      <MenuItem
+        icon={<CalendarPlus aria-hidden="true" size={18} />}
+        onSelect={onCalendar}
+        value="calendar"
+      >
+        端末カレンダーに追加
+      </MenuItem>
+    </IconMenu>
+  );
   return (
     <div className={heading.corner}>
       {mode !== "edit" && (
@@ -396,27 +447,15 @@ function SwipeCorner({
         </div>
       )}
       {mode !== "edit" && back}
-      {mode === "view" && closeLabel === undefined && saves ? (
-        <IconMenu
-          icon={<Download aria-hidden="true" size={21} />}
-          label={saveLabel}
-        >
-          <MenuItem
-            icon={<ImageIcon aria-hidden="true" size={18} />}
-            onSelect={onImage}
-            value="image"
-          >
-            画像で保存
-          </MenuItem>
-          <MenuItem
-            icon={<CalendarPlus aria-hidden="true" size={18} />}
-            onSelect={onCalendar}
-            value="calendar"
-          >
-            端末カレンダーに追加
-          </MenuItem>
-        </IconMenu>
+      {mode === "view" && closeLabel === undefined && calendarMenu ? (
+        <BarGroup>
+          {calendarMenu}
+          {saves && saveMenu}
+        </BarGroup>
       ) : null}
+      {mode === "view" && closeLabel === undefined && !calendarMenu && saves
+        ? saveMenu
+        : null}
       {mode === "edit" && <DoneButton onClick={onDone} />}
       {mode === "week" && (
         <IconButton label="閉じる" onClick={onDone}>

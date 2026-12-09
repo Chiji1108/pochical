@@ -7,8 +7,7 @@ import type { Pattern } from "./design-patterns";
 import { createUserStore } from "./design-user-store";
 import type { UserStore } from "./design-user-store";
 
-// Trying several calendars (#1314): the person's own shifts stay the
-// calendar the groups, widgets and the device calendar read, and each
+// Trying several calendars (#1314): beside the person's own shifts, each
 // calendar they add is one more of the same kind, a pattern a day, kept
 // apart: plans of their own, as 推し活, or someone else's shifts. Each
 // added calendar holds its days and patterns in a store of its own, so
