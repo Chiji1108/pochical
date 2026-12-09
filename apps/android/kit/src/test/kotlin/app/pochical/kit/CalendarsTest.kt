@@ -29,6 +29,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -302,8 +303,9 @@ class CalendarsTest {
       takeOwn(change { calendar = calendarValue { id = ORIGINAL_CALENDAR; calendar = Calendar.newBuilder().setName("シフト").setRemind(false).build() } })
     }
     edits.setPeriod(ORIGINAL_CALENDAR, ShiftPeriod(15))
-    // A day no month has is not kept.
-    edits.setPeriod(ORIGINAL_CALENDAR, ShiftPeriod(29))
+    // A day no month has is no period at all.
+    assertThrows(IllegalArgumentException::class.java) { ShiftPeriod(29) }
+    assertThrows(IllegalArgumentException::class.java) { ShiftPeriod(0) }
     assertEquals(ShiftPeriod(15), database.calendars().first().single().period(ShiftPeriod(21)))
     val sent = database.write { frames(after = 0) }.first.single().calendarEdits.editsList.last().calendar.calendar
     assertEquals(15, sent.periodStartDay)

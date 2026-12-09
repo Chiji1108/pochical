@@ -490,11 +490,16 @@ fun CalendarScreen(
 
   // A シフトの期間 changed, here or on another device, turns to the page holding today, or with a day
   // open to the page holding it, which its week folds back into; entering goes on from that page's
-  // first blank day.
+  // first blank day. Another calendar shown keeps the month shown, as iOS's does: a switch is no
+  // change of a period.
   var pagedBy by rememberSaveable { mutableIntStateOf(period.start) }
-  LaunchedEffect(period) {
-    if (pagedBy == period.start) return@LaunchedEffect
+  var pagedOn by rememberSaveable { mutableStateOf(calendar.id) }
+  LaunchedEffect(calendar.id, period) {
+    if (pagedOn == calendar.id && pagedBy == period.start) return@LaunchedEffect
+    val switched = pagedOn != calendar.id
+    pagedOn = calendar.id
     pagedBy = period.start
+    if (switched) return@LaunchedEffect
     val month = period.monthHolding(opened ?: today)
     if (opened != null) foldedKey = month.toString()
     pager.requestScrollToPage(range.pageOf(month))

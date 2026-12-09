@@ -417,11 +417,9 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
 
   /**
    * Sets the calendar's シフトの期間 (spec/calendar.md, The shift period: カレンダーの設定's シフトの期間),
-   * the day its pages start on; nothing for a day no month has.
+   * the day its pages start on.
    */
-  suspend fun setPeriod(calendar: String, period: ShiftPeriod) {
-    if (period.start in ShiftPeriod.STARTS) editCalendar(calendar) { it.setPeriodStartDay(period.start) }
-  }
+  suspend fun setPeriod(calendar: String, period: ShiftPeriod) = editCalendar(calendar) { it.setPeriodStartDay(period.start) }
 
   /**
    * Deletes the calendar [id] for good (spec/sync-protocol.md, Calendars): its value goes with no
