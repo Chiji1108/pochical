@@ -50,11 +50,6 @@ class OwnCalendar(
 
   /** What [day] is when it shows no shift: not entered, a day off, or nothing ([Blanks.blankDay]). */
   fun blank(day: LocalDate): Blanks = blanks.blankDay(day, stretch)
-
-  /** Whether [day], showing [shown], is a day off: its pattern counts as off, or it is a blank day off; under [Blanks.None], never. */
-  fun isOff(day: LocalDate, shown: ShownDay?): Boolean =
-    if (shown == null) blank(day) == Blanks.Off else blanks != Blanks.None && pattern(shown.shift)?.countsAsOff == true
-
   /** Each day's shift by the orders alone, from [from] through [through]. */
   internal fun planned(from: LocalDate, through: LocalDate) = plannedShifts(orders, known, from, through)
 

@@ -190,7 +190,7 @@ public enum OwnValues {
       }
     case .calendarShares(let shares):
       let row = CalendarShareRow(
-        groupID: shares.groupID, calendarIDs: shares.calendarIds.joined(separator: " "))
+        groupID: shares.groupID, calendarIDs: try calendarIDsJSON(shares.calendarIds))
       try CalendarShareRow.upsert { row }.execute(db)
     case .coworker(let value):
       if value.hasName {
@@ -265,10 +265,10 @@ extension Pochical_V1_Change {
     case .pattern(var value):
       value.clearPattern()
       change.pattern = value
-    case .patternOrder:
-      change.patternOrder = Pochical_V1_PatternOrder()
-    case .repeatOrders:
-      change.repeatOrders = Pochical_V1_RepeatOrders()
+    case .patternOrder(let value):
+      change.patternOrder.calendarID = value.calendarID
+    case .repeatOrders(let value):
+      change.repeatOrders.calendarID = value.calendarID
     case .coworker(var value):
       value.clearName()
       change.coworker = value

@@ -332,7 +332,8 @@ private struct PairColumn: View {
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background {
-      if let day, day.off, !shown.together {
+      // A blank day off is never tinted (spec/widgets.md).
+      if let day, day.pattern != nil, day.off, !shown.together {
         RoundedRectangle(cornerRadius: Radius.sm)
           .fill(tint)
           .padding(3)

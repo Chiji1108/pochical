@@ -185,7 +185,13 @@ private func calendarChanges(_ calendarID: String, shift: String, cursor: UInt64
     try Sync.take(changes, in: db)
     #expect(try OwnValues.blanks(in: db) == .unentered)
     #expect(try CalendarOrderRow.order(by: \.position).fetchAll(db).map(\.calendarID) == ["", "plans"])
-    #expect(try CalendarShareRow.fetchAll(db) == [CalendarShareRow(groupID: "g", calendarIDs: "")])
+    #expect(try CalendarShareRow.fetchAll(db) == [CalendarShareRow(groupID: "g", calendarIDs: "[]")])
+    // The "" calendar's id stays apart from none.
+    shares.calendarIds = [""]
+    changes[2].calendarShares = shares
+    changes[2].cursor = 9
+    try Sync.take([changes[2]], in: db)
+    #expect(try CalendarShareRow.fetchAll(db) == [CalendarShareRow(groupID: "g", calendarIDs: #"[""]"#)])
 
     try OwnValues.setBlanks(.off, now: 6_000, in: db)
     #expect(try OwnValues.blanks(in: db) == .off)
@@ -197,6 +203,9 @@ private func calendarChanges(_ calendarID: String, shift: String, cursor: UInt64
     #expect(sent.calendar.name == "シフト")
     #expect(sent.calendar.notifyChanges == false)
     #expect(sent.calendar.planSet == "p")
+    // Choosing it again sends nothing.
+    try OwnValues.setBlanks(.off, now: 7_000, in: db)
+    #expect(try Sync.frames(after: 0, in: db).0.first?.calendarEdits.edits.first?.calendar.hlc == sent.hlc)
     #expect(sent.hlc.physicalMs > 5_000)
   }
 }

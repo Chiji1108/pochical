@@ -43,8 +43,8 @@ public struct GroupMemberRow: Hashable, Sendable {
   public var markStyle = ""
   /// Their icons drawn filled.
   public var markFill = true
-  /// The ids of their calendars the group is shown, separated by spaces,
-  /// in their order (`Member.shown_calendars`); nil when unset, which shows
+  /// The ids of their calendars the group is shown, as a JSON array
+  /// (`calendarIDsJSON`), in their order (`Member.shown_calendars`); nil when unset, which shows
   /// their `""` calendar alone.
   public var shownCalendars: String? = nil
 
@@ -289,7 +289,7 @@ public enum GroupSync {
         markStyle: member.hasMarkLook ? member.markLook.style : "",
         markFill: member.hasMarkLook ? member.markLook.fill : true,
         shownCalendars: member.hasShownCalendars
-          ? member.shownCalendars.ids.joined(separator: " ") : nil)
+          ? try calendarIDsJSON(member.shownCalendars.ids) : nil)
       try GroupMemberRow.insert { row }.execute(db)
     case .memberDay(let member):
       try takeDay(member.day, of: member.userID, in: groupID, db: db)

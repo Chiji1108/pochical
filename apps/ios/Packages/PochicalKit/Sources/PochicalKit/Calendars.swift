@@ -39,8 +39,14 @@ struct CalendarOrderRow: Hashable, Sendable {
 struct CalendarShareRow: Hashable, Sendable {
   @Column(primaryKey: true)
   var groupID: String
-  /// Calendar ids separated by spaces, none for none.
+  /// Calendar ids as a JSON array (`calendarIDsJSON`), `[]` for none.
   var calendarIDs: String
+}
+
+/// Calendar ids as kept: a JSON array, so the `""` calendar's id stays
+/// apart from none (`[""]` and `[]`), as Android keeps them.
+func calendarIDsJSON(_ ids: [String]) throws -> String {
+  String(decoding: try JSONEncoder().encode(ids), as: UTF8.self)
 }
 
 /// One of a member's calendars the group is shown (`MemberCalendar`).
@@ -89,9 +95,13 @@ extension OwnValues {
   /// the rest as kept (spec/sync-protocol.md, Calendars). Nothing written
   /// on the days changes.
   public static func setBlanks(_ blank: Blank, now: Int64, in db: Database) throws {
+    let kept = try calendar(baseCalendarID, in: db)
+    // Choosing it again sends nothing, so it never stamps over another
+    // device's edit of the calendar.
+    guard kept.blanks != blank.wire else { return }
     var value = Pochical_V1_CalendarValue()
     value.id = baseCalendarID
-    value.calendar = try calendar(baseCalendarID, in: db)
+    value.calendar = kept
     value.calendar.blanks = blank.wire
     value.hlc = try nextClock(now: now, in: db)
     var change = Pochical_V1_Change()
