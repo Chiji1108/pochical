@@ -183,12 +183,14 @@ func patternsShownAtFirst(_ vector: DeviceCalendarVectors.FirstCase) {
 func patternsPicked(_ vector: DeviceCalendarVectors.PickCase) {
   let all = patterns(vector.patterns)
   var putting = CalendarAdd()
-  putting.chosen = vector.chosen
+  putting.calendars["oshi"] = vector.chosen
   if let pick = vector.pick {
-    putting.pick(pick.id, pick.on, of: all)
+    putting.pick(pick.id, pick.on, of: all, in: "oshi")
   }
-  #expect(putting.chosen == vector.expectedChosen)
-  #expect(putting.shown(of: all) == Set(vector.expectedShown))
+  #expect((putting.calendars["oshi"] ?? [:]) == vector.expectedChosen)
+  #expect(putting.shown(of: all, in: "oshi") == Set(vector.expectedShown))
+  // Another calendar's picks are its own.
+  #expect(putting.shown(of: all, in: "") == ShiftEvents.shownAtFirst(all))
 }
 
 @Test(arguments: try vectors("device-calendar", as: DeviceCalendarVectors.self).marks)

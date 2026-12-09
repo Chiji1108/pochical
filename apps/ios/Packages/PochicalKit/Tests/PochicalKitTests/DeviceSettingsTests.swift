@@ -139,7 +139,8 @@ import Testing
   expected.appearance = .dark
   expected.picture.dark = true
   expected.reminders = []
-  expected.calendarAdd.chosen = ["p1": false]
+  // The picks from before calendars are the "" calendar's.
+  expected.calendarAdd.calendars = ["": ["p1": false]]
   expected.calendarAdd.people = true
   expected.deviceCalendar = "cal"
   expected.calendarReflects = true

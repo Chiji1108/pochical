@@ -555,11 +555,11 @@ func calendarSwitchesOn(_ vector: CalendarsVectors.SwitchesCase) throws {
     try Sync.take(calendarChanges("", shift: "off", cursor: 1), in: db)
     try Sync.take(calendarChanges("side", shift: "off", cursor: 10), in: db)
     return RemindedDays([
-      IdentifiedCalendar(id: "", calendar: try OwnCalendar(db, of: "")),
-      IdentifiedCalendar(id: "side", calendar: try OwnCalendar(db, of: "side")),
+      IdentifiedCalendar(id: "", name: "シフト", calendar: try OwnCalendar(db, of: "")),
+      IdentifiedCalendar(id: "side", name: "シフト", calendar: try OwnCalendar(db, of: "side")),
     ])
   }
-  #expect(days.patterns.map(\.id) == ["off"])
+  #expect(days.remindable(by: Reminder.defaults[0]).map { $0.patterns.map(\.id) } == [["off"], ["off"]])
   let day = Day("2026-10-01")!
   let firings = days.firings(of: Reminder.defaults[0], from: day, through: day)
   #expect(firings.map(\.calendar) == ["", "side"])

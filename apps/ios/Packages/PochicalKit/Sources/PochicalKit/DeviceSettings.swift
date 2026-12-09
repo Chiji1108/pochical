@@ -202,22 +202,39 @@ public struct PictureLook: Codable, Equatable, Sendable {
 /// two off until turned on, as a calendar may be shared with family.
 public struct CalendarAdd: Codable, Equatable, Sendable {
   /// The patterns picked otherwise than `ShiftEvents.shownAtFirst` has
-  /// them: put in, or left out.
-  public var chosen: [PatternID: Bool] = [:]
+  /// them, put in or left out, of each calendar by its id: a calendar's
+  /// patterns are its own, and two may each have one of the same id.
+  public var calendars: [CalendarID: [PatternID: Bool]] = [:]
   var chosenNotes: Bool?
   var chosenPeople: Bool?
 
   private enum CodingKeys: String, CodingKey {
-    case chosen, chosenNotes = "notes", chosenPeople = "people"
+    case calendars, chosenNotes = "notes", chosenPeople = "people"
+    /// The picks kept before calendars, those of the "" calendar.
+    case chosen
   }
 
   public init() {}
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
-    chosen = try container.decodeIfPresent([PatternID: Bool].self, forKey: .chosen) ?? [:]
+    calendars =
+      try container.decodeIfPresent([CalendarID: [PatternID: Bool]].self, forKey: .calendars) ?? [:]
+    if calendars[""] == nil,
+      let chosen = try container.decodeIfPresent([PatternID: Bool].self, forKey: .chosen),
+      !chosen.isEmpty
+    {
+      calendars[""] = chosen
+    }
     chosenNotes = try container.decodeIfPresent(Bool.self, forKey: .chosenNotes)
     chosenPeople = try container.decodeIfPresent(Bool.self, forKey: .chosenPeople)
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(calendars, forKey: .calendars)
+    try container.encodeIfPresent(chosenNotes, forKey: .chosenNotes)
+    try container.encodeIfPresent(chosenPeople, forKey: .chosenPeople)
   }
 
   /// メモも入れる; off until chosen.
@@ -232,22 +249,27 @@ public struct CalendarAdd: Codable, Equatable, Sendable {
     set { chosenPeople = newValue }
   }
 
-  /// The patterns put in, of `patterns`.
-  public func shown(of patterns: [Pattern]) -> Set<PatternID> {
+  /// The patterns put in of the calendar `calendar`, whose patterns are
+  /// `patterns`.
+  public func shown(of patterns: [Pattern], in calendar: CalendarID) -> Set<PatternID> {
     let atFirst = ShiftEvents.shownAtFirst(patterns)
+    let chosen = calendars[calendar] ?? [:]
     return Set(patterns.map(\.id).filter { chosen[$0] ?? atFirst.contains($0) })
   }
 
-  /// Picks a pattern in or out, keeping only what differs from the first
-  /// pick (spec/vectors/device-calendar.json, picks), of patterns still
-  /// there, so a deleted one's leaves too.
-  public mutating func pick(_ id: PatternID, _ on: Bool, of patterns: [Pattern]) {
+  /// Picks a pattern of the calendar `calendar` in or out, keeping only
+  /// what differs from the first pick (spec/vectors/device-calendar.json,
+  /// picks), of its patterns still there, so a deleted one's leaves too.
+  public mutating func pick(
+    _ id: PatternID, _ on: Bool, of patterns: [Pattern], in calendar: CalendarID
+  ) {
     let atFirst = ShiftEvents.shownAtFirst(patterns)
     let ids = Set(patterns.map(\.id))
-    chosen = chosen.filter { ids.contains($0.key) && $0.key != id }
+    var chosen = (calendars[calendar] ?? [:]).filter { ids.contains($0.key) && $0.key != id }
     if on != atFirst.contains(id) {
       chosen[id] = on
     }
+    calendars[calendar] = chosen.isEmpty ? nil : chosen
   }
 }
 

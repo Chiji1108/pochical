@@ -5,8 +5,8 @@ import Foundation
 /// device like an alarm, several at once, each on or off. It goes off the
 /// evening before a day with a shift (前日), or some time before the shift
 /// starts (開始前), which only days with a time have. Like an alarm's days,
-/// it keeps the shifts it skips, so a pattern added later is reminded of
-/// until it is turned off.
+/// it keeps the shifts it skips, each by its calendar and its pattern, so
+/// a pattern added later is reminded of until it is turned off.
 public struct Reminder: Codable, Hashable, Sendable, Identifiable {
   public enum Kind: Codable, Hashable, Sendable {
     /// The evening before, at "HH:MM".
@@ -17,14 +17,55 @@ public struct Reminder: Codable, Hashable, Sendable, Identifiable {
 
   public var id: String
   public var on: Bool
-  public var skip: [PatternID]
+  /// The patterns it skips, of each calendar by its id: a calendar's
+  /// patterns are its own, and two may each have one of the same id.
+  public var skips: [CalendarID: [PatternID]]
   public var kind: Kind
 
-  public init(id: String, on: Bool = true, skip: [PatternID] = [], kind: Kind) {
+  public init(id: String, on: Bool = true, skips: [CalendarID: [PatternID]] = [:], kind: Kind) {
     self.id = id
     self.on = on
-    self.skip = skip
+    self.skips = skips
     self.kind = kind
+  }
+
+  private enum CodingKeys: String, CodingKey {
+    case id, on, skips, kind
+    /// What it skipped before calendars, of the "" calendar.
+    case skip
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    id = try container.decode(String.self, forKey: .id)
+    on = try container.decode(Bool.self, forKey: .on)
+    kind = try container.decode(Kind.self, forKey: .kind)
+    if let skips = try container.decodeIfPresent([CalendarID: [PatternID]].self, forKey: .skips) {
+      self.skips = skips
+    } else {
+      let skip = try container.decodeIfPresent([PatternID].self, forKey: .skip) ?? []
+      skips = skip.isEmpty ? [:] : ["": skip]
+    }
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(id, forKey: .id)
+    try container.encode(on, forKey: .on)
+    try container.encode(skips, forKey: .skips)
+    try container.encode(kind, forKey: .kind)
+  }
+
+  /// Whether it skips the pattern `pattern` of the calendar `calendar`.
+  public func skips(_ pattern: PatternID, of calendar: CalendarID) -> Bool {
+    skips[calendar]?.contains(pattern) ?? false
+  }
+
+  /// Skips the pattern of the calendar, or stops skipping it.
+  public mutating func skip(_ pattern: PatternID, of calendar: CalendarID, _ skipped: Bool) {
+    var kept = (skips[calendar] ?? []).filter { $0 != pattern }
+    if skipped { kept.append(pattern) }
+    skips[calendar] = kept.isEmpty ? nil : kept
   }
 
   /// One to start with: the evening before at 21:00.
@@ -59,11 +100,13 @@ public struct Reminder: Codable, Hashable, Sendable, Identifiable {
     return rest == 0 ? "\(hours)時間" : "\(hours)時間\(rest)分"
   }
 
-  /// When it goes off for a shift on `day`, if it does: for a shift it
-  /// does not skip, 前日 on every day with one, days off too, and 開始前
-  /// only for a shift with a time.
-  public func firing(on day: Day, entry: DayEntry, pattern: Pattern) -> ReminderFiring? {
-    guard !skip.contains(entry.shift) else { return nil }
+  /// When it goes off for a shift on `day` of the calendar `calendar`, if
+  /// it does: for a shift it does not skip, 前日 on every day with one,
+  /// days off too, and 開始前 only for a shift with a time.
+  public func firing(on day: Day, entry: DayEntry, pattern: Pattern, of calendar: CalendarID)
+    -> ReminderFiring?
+  {
+    guard !skips(entry.shift, of: calendar) else { return nil }
     let at: (day: Day, minute: Int)
     switch kind {
     case .dayBefore(let time):
@@ -85,15 +128,17 @@ public struct Reminder: Codable, Hashable, Sendable, Identifiable {
       body: timeRange(entry, pattern), shift: shift)
   }
 
-  /// Its firings for the shifts from `from` through `through`, in order.
+  /// Its firings for the shifts from `from` through `through` of the
+  /// calendar `calendar`, whose days and patterns are given, in order.
   public func firings(
-    days: [Day: DayEntry], patterns: [PatternID: Pattern], from: Day, through: Day
+    days: [Day: DayEntry], patterns: [PatternID: Pattern], of calendar: CalendarID, from: Day,
+    through: Day
   ) -> [ReminderFiring] {
     var firings: [ReminderFiring] = []
     var day = from
     while day <= through {
       if let entry = days[day], let pattern = patterns[entry.shift],
-        let firing = firing(on: day, entry: entry, pattern: pattern)
+        let firing = firing(on: day, entry: entry, pattern: pattern, of: calendar)
       {
         firings.append(firing)
       }
@@ -164,11 +209,10 @@ public struct RemindedDays: Hashable, Sendable {
     self.calendars = calendars
   }
 
-  /// Their patterns in use, a pattern two calendars share listed once,
-  /// as a reminder skips a pattern by its id.
-  public var patterns: [Pattern] {
-    var seen: Set<PatternID> = []
-    return calendars.flatMap(\.calendar.patterns.inUse).filter { seen.insert($0.id).inserted }
+  /// The patterns of each calendar a reminder can go off for, in the
+  /// calendars' order.
+  public func remindable(by reminder: Reminder) -> [(calendar: IdentifiedCalendar, patterns: [Pattern])] {
+    calendars.map { ($0, reminder.remindable($0.calendar.patterns.inUse)) }
   }
 
   /// A reminder's firings for the shifts from `from` through `through`,
@@ -180,7 +224,7 @@ public struct RemindedDays: Hashable, Sendable {
     calendars.flatMap { read in
       reminder.firings(
         days: read.calendar.shown(from: from, through: through),
-        patterns: read.calendar.patternsByID, from: from, through: through
+        patterns: read.calendar.patternsByID, of: read.id, from: from, through: through
       ).map { (calendar: read.id, firing: $0) }
     }
     .sorted { ($0.firing.day, $0.firing.minute) < ($1.firing.day, $1.firing.minute) }

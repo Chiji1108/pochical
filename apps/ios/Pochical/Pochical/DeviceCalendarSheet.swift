@@ -259,7 +259,7 @@ struct CalendarReflection: ViewModifier {
       on
       ? Dictionary(
         own.calendars.map {
-          ($0.id, $0.calendar.shiftEvents(in: span, putting: device.calendarAdd))
+          ($0.id, $0.calendar.shiftEvents(in: span, of: $0.id, putting: device.calendarAdd))
         }, uniquingKeysWith: { first, _ in first }) : [:]
     let user = own.owner
     let target = device.deviceCalendar
@@ -328,8 +328,8 @@ struct DeviceCalendarSheet: View {
     let putting = settings.device.calendarAdd
     let shown = calendar.shown(from: page.first, through: page.last)
     let listed = listed(shown)
-    let picked = putting.shown(of: calendar.patterns)
-    let events = calendar.shiftEvents(in: page, putting: putting)
+    let picked = putting.shown(of: calendar.patterns, in: ownCalendarID)
+    let events = calendar.shiftEvents(in: page, of: ownCalendarID, putting: putting)
     // A switch only when it would put something in: a memo goes in any
     // day, those on a day only in its shift's event.
     let offers = (
@@ -521,7 +521,7 @@ struct DeviceCalendarSheet: View {
     let switches = offers.notes || offers.people
     Section {
       NavigationLink {
-        PatternsPicked(patterns: listed, all: calendar.patterns)
+        PatternsPicked(patterns: listed, all: calendar.patterns, calendar: ownCalendarID)
       } label: {
         // What is left out under it, as メモも入れる says what it does, so
         // every name shows rather than one cut off at the row's end.
@@ -697,15 +697,18 @@ private struct PatternsPicked: View {
   let patterns: [Pattern]
   /// Every pattern, which the first pick is worked out from.
   let all: [Pattern]
+  /// The person's calendar whose patterns they are, which keeps its own
+  /// picks.
+  let calendar: CalendarID
 
   var body: some View {
-    let shown = settings.device.calendarAdd.shown(of: all)
+    let shown = settings.device.calendarAdd.shown(of: all, in: calendar)
     Form {
       Section {
         ForEach(patterns) { pattern in
           let on = shown.contains(pattern.id)
           Button {
-            settings.device.calendarAdd.pick(pattern.id, !on, of: all)
+            settings.device.calendarAdd.pick(pattern.id, !on, of: all, in: calendar)
           } label: {
             // As a day's 勤務 picker lists them, its time beside each.
             HStack(spacing: 12) {
