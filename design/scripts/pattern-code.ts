@@ -47,15 +47,6 @@ const swiftPlanSet = (set: PlanSet) =>
     "    ]),",
   ].join("\n");
 
-const kotlinPlanSet = (set: PlanSet) =>
-  [
-    `    PlanSet(id = ${quoted(set.id)}, title = ${quoted(set.title)}, note = ${quoted(set.note)}, emoji = ${quoted(set.emoji)}, patterns = listOf(`,
-    ...set.patterns.map(
-      ({ id, ...pattern }) => `  ${kotlinPattern(id, pattern)}`
-    ),
-    "    )),",
-  ].join("\n");
-
 const swiftTemplate = (template: JobTemplate) => {
   const fields = [
     `id: ${quoted(template.id)}`,
@@ -207,6 +198,15 @@ const kotlinPattern = (id: string, pattern: ReadyPattern) => {
   ];
   return `    ReadyPattern(${fields.join(", ")}),`;
 };
+
+const kotlinPlanSet = (set: PlanSet) =>
+  [
+    `    PlanSet(id = ${quoted(set.id)}, title = ${quoted(set.title)}, note = ${quoted(set.note)}, emoji = ${quoted(set.emoji)}, patterns = listOf(`,
+    ...set.patterns.map(
+      ({ id, ...pattern }) => `  ${kotlinPattern(id, pattern)}`
+    ),
+    "    )),",
+  ].join("\n");
 
 export const kotlinReadyPatterns = (): string[] => [
   "/** A pattern Pochical offers ready-made (design/src/patterns.ts): a person's copy keeps its id. */",
