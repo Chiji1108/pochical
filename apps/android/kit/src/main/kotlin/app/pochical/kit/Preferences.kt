@@ -142,7 +142,7 @@ val preferenceParts: List<PreferencePart<*, *>> =
       "calendarAdd",
       CalendarAddPreferenceV2.getDefaultInstance(),
       { chosenCalendarAdd.message },
-      { copy(chosenCalendarAdd = ChosenCalendarAdd(it.calendarsMap.mapValues { (_, picks) -> picks.chosenMap }, chosen(it.hasNotes(), it.notes), chosen(it.hasPeople(), it.people))) },
+      { copy(chosenCalendarAdd = ChosenCalendarAdd(picksOf(it), chosen(it.hasNotes(), it.notes), chosen(it.hasPeople(), it.people))) },
       CalendarAddPreference.getDefaultInstance(),
       // The picks from before calendars are those of the calendar there was then, "".
       {
@@ -167,6 +167,17 @@ fun DeviceSettings.preferencesChanged(before: DeviceSettings): Map<String, ByteA
 }
 
 /** A field of a V2 message: its value when the person chose it, which [has] says, else null. */
+/**
+ * 入れるシフト's picks of each calendar: `calendars`, and the picks as the test builds of 1.7.0 kept
+ * them before calendars (`chosen`, never written again) as the "" calendar's while it has none of
+ * its own (spec/vectors/preferences.json, takenAs).
+ */
+private fun picksOf(message: CalendarAddPreferenceV2): Map<String, Map<String, Boolean>> {
+  val picks = message.calendarsMap.mapValues { (_, picks) -> picks.chosenMap }
+  @Suppress("DEPRECATION") val before = message.chosenMap
+  return if (before.isEmpty() || ORIGINAL_CALENDAR in picks) picks else picks + (ORIGINAL_CALENDAR to before)
+}
+
 private fun <T> chosen(has: Boolean, value: T): T? = if (has) value else null
 
 private inline fun <T> chosen(has: Boolean, value: () -> T): T? = if (has) value() else null
