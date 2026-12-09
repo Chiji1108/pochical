@@ -303,6 +303,18 @@ class CalendarScreenTest {
     traySays("${day.plusDays(2).monthDayText}、追加7を入力しました。${day.plusDays(3).dayText}を選択中")
   }
 
+  /** spec/calendar.md, Calendars: ポチポチ入力 offers no other calendar while it is entering. */
+  @Test
+  fun enteringOffersNoOtherCalendar() {
+    show()
+    val button = hasContentDescription("カレンダー:", substring = true)
+    compose.onNode(button).assertIsDisplayed()
+    startEntering()
+    compose.onNode(button).assertDoesNotExist()
+    back()
+    compose.onNode(button).assertIsDisplayed()
+  }
+
   @Test
   fun aBackEndsEntering() {
     show()
