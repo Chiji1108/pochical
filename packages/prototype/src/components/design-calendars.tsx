@@ -14,6 +14,7 @@ import type {
 } from "../lib/design-calendars";
 import { dateKey, monthAfter } from "../lib/design-days";
 import type { Schedule } from "../lib/design-days";
+import { useDevice } from "../lib/design-device";
 import { memberPatternOf, meFrom } from "../lib/design-group-data";
 import type { Group, Member, Profile } from "../lib/design-group-data";
 import type { Pattern } from "../lib/design-patterns";
@@ -33,7 +34,7 @@ import {
   SwitchRow,
   useRowClass,
 } from "./design-list";
-import { menuStyle } from "./design-menu";
+import { MenuPicker, menuStyle, PullDownMenu } from "./design-menu";
 import { MiniMonth } from "./design-mini-month";
 import type { DayMark } from "./design-mini-month";
 import { MonthName } from "./design-month-name";
@@ -238,7 +239,8 @@ export function CalendarMenuButton() {
 // added and the groups' they own or edit, those hidden from home among
 // them, marked so and shown again here. A row opens that calendar's
 // settings. 並べ替え puts them in the order the menu and the side-by-side
-// view take. From the 📅's menu, and from 設定.
+// view take. From the 📅's menu, over the calendar, and from 設定 ›
+// カレンダー, as a page of 設定's: the content alone, in either screen.
 export function CalendarsPage({
   calendars,
   order,
@@ -247,9 +249,14 @@ export function CalendarsPage({
   onBack,
   onAdd,
   onSettings,
+  shortcut,
+  onShortcut,
 }: {
   calendars: AddedCalendar[];
   order: readonly string[];
+  // The calendar Siri and the shortcuts read, once picked.
+  shortcut: string | undefined;
+  onShortcut: (id: string) => void;
   // Where it goes back to.
   back: string;
   onOrder: (order: string[]) => void;
@@ -263,20 +270,39 @@ export function CalendarsPage({
   const [sorting, setSorting] = useState(false);
   const hidden = owners?.owners.hidden ?? [];
   const groupCalendars = owners ? editableBy(owners.owners) : [];
+  const android = useDevice((state) => state.platform === "android");
   const named = [
-    { id: OWN_CALENDAR, name: OWN_NAME },
-    ...calendars,
-    ...groupCalendars,
+    { id: OWN_CALENDAR, name: OWN_NAME, shifts: true },
+    ...calendars.map(({ id, name, kind }) => ({
+      id,
+      name,
+      shifts: kind !== "plans",
+    })),
+    ...groupCalendars.map(({ id, name, kind }) => ({
+      id,
+      name,
+      shifts: kind !== "plans",
+    })),
   ];
   const ids = inOrder(
     named.map((calendar) => calendar.id),
     order
   );
-  const items = ids.map((id) => ({
-    hidden: hidden.includes(id),
-    id,
-    name: named.find((calendar) => calendar.id === id)?.name ?? OWN_NAME,
-  }));
+  const items = ids.map((id) => {
+    const calendar = named.find((one) => one.id === id);
+    return {
+      hidden: hidden.includes(id),
+      id,
+      name: calendar?.name ?? OWN_NAME,
+      shifts: calendar?.shifts ?? true,
+    };
+  });
+  // Siri's and the shortcuts' calendar, until one is picked: the first
+  // calendar of shifts in the person's order, else the first.
+  const shortcutId =
+    items.find((item) => item.id === shortcut)?.id ??
+    (items.find((item) => item.shifts) ?? items[0])?.id ??
+    OWN_CALENDAR;
   const open = (id: string) => {
     if (calendars.some((calendar) => calendar.id === id)) {
       onSettings(id);
@@ -285,86 +311,109 @@ export function CalendarsPage({
     owners?.openCalendar(id === OWN_CALENDAR ? MINE : id);
   };
   return (
-    <Screen>
-      <ScreenScroll>
-        <PageHeader
-          leading={
-            <BackButton disabled={sorting} onClick={onBack}>
-              {back}
-            </BackButton>
-          }
-          trailing={
-            <HeaderAction
-              onClick={() => {
-                setSorting(!sorting);
-              }}
-              prominent={sorting}
-            >
-              {sorting ? "完了" : "並べ替え"}
-            </HeaderAction>
-          }
-          title="カレンダーの設定"
-        />
-        {sorting ? (
-          <SortableList
-            items={items}
-            label={(item) => item.name}
-            onChange={(sorted) => {
-              onOrder(sorted.map((item) => item.id));
+    <>
+      <PageHeader
+        leading={
+          <BackButton disabled={sorting} onClick={onBack}>
+            {back}
+          </BackButton>
+        }
+        trailing={
+          <HeaderAction
+            onClick={() => {
+              setSorting(!sorting);
             }}
+            prominent={sorting}
           >
-            {(item) => <span className={listRow.label}>{item.name}</span>}
-          </SortableList>
-        ) : (
-          <List>
-            {items.map((item) =>
-              item.hidden ? (
-                <div className={rowClass} data-list-row="" key={item.id}>
-                  <button
-                    className={styles.hiddenName}
-                    onClick={() => {
-                      open(item.id);
-                    }}
-                    type="button"
-                  >
-                    {item.name}
-                    <small className={styles.hiddenMark}>非表示</small>
-                  </button>
-                  <Button
-                    aria-label={`「${item.name}」を表示する`}
-                    onClick={() => {
-                      owners?.setHidden(item.id, false);
-                    }}
-                    size="small"
-                    variant="text"
-                  >
-                    表示する
-                  </Button>
-                </div>
-              ) : (
-                <ListRow
-                  key={item.id}
-                  label={item.name}
+            {sorting ? "完了" : "並べ替え"}
+          </HeaderAction>
+        }
+        title="カレンダーの設定"
+      />
+      {sorting ? (
+        <SortableList
+          items={items}
+          label={(item) => item.name}
+          onChange={(sorted) => {
+            onOrder(sorted.map((item) => item.id));
+          }}
+        >
+          {(item) => <span className={listRow.label}>{item.name}</span>}
+        </SortableList>
+      ) : (
+        <List>
+          {items.map((item) =>
+            item.hidden ? (
+              <div className={rowClass} data-list-row="" key={item.id}>
+                <button
+                  className={styles.hiddenName}
                   onClick={() => {
                     open(item.id);
                   }}
+                  type="button"
+                >
+                  {item.name}
+                  <small className={styles.hiddenMark}>非表示</small>
+                </button>
+                <Button
+                  aria-label={`「${item.name}」を表示する`}
+                  onClick={() => {
+                    owners?.setHidden(item.id, false);
+                  }}
+                  size="small"
+                  variant="text"
+                >
+                  表示する
+                </Button>
+              </div>
+            ) : (
+              <ListRow
+                key={item.id}
+                label={item.name}
+                onClick={() => {
+                  open(item.id);
+                }}
+              />
+            )
+          )}
+        </List>
+      )}
+      {!sorting && (
+        <List>
+          <AddRow label="カレンダーを追加" onClick={onAdd} />
+        </List>
+      )}
+      {!sorting && items.length > 1 && (
+        <List>
+          <ListRow
+            control={
+              <PullDownMenu
+                label={items.find((item) => item.id === shortcutId)?.name}
+              >
+                <MenuPicker
+                  onValueChange={onShortcut}
+                  options={items.map((item) => ({
+                    label: item.name,
+                    value: item.id,
+                  }))}
+                  value={shortcutId}
                 />
-              )
-            )}
-          </List>
-        )}
-        {!sorting && (
-          <List>
-            <AddRow label="カレンダーを追加" onClick={onAdd} />
-          </List>
-        )}
-        <Note>
-          {sorting
-            ? "つまみを上下に動かして並べ替えます。カレンダーのメニューと、並べて見るときの列も、この順に並びます。"
-            : "非表示のカレンダーは、ホームに出ません。グループの表には出ます。"}
-        </Note>
-      </ScreenScroll>
-    </Screen>
+              </PullDownMenu>
+            }
+            label={
+              android
+                ? "ショートカットで使うカレンダー"
+                : "Siri・ショートカットで使うカレンダー"
+            }
+          />
+        </List>
+      )}
+      <Note>
+        {sorting
+          ? "つまみを上下に動かして並べ替えます。カレンダーのメニューと、並べて見るときの列も、この順に並びます。"
+          : "非表示のカレンダーは、ホームに出ません。グループの表には出ます。"}
+      </Note>
+    </>
   );
 }
 

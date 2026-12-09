@@ -1,4 +1,3 @@
-import calendarSymbol from "@iconify-icons/material-symbols/calendar-month-outline-rounded";
 import descriptionSymbol from "@iconify-icons/material-symbols/description-outline-rounded";
 import handshakeSymbol from "@iconify-icons/material-symbols/handshake-outline-rounded";
 import helpSymbol from "@iconify-icons/material-symbols/help-outline-rounded";
@@ -8,6 +7,7 @@ import rateReviewSymbol from "@iconify-icons/material-symbols/rate-review-outlin
 import repeatSymbol from "@iconify-icons/material-symbols/repeat-outline-rounded";
 import workSymbol from "@iconify-icons/material-symbols/work-outline-rounded";
 import { useContext, useState } from "react";
+import type { ReactNode } from "react";
 
 import { site } from "../lib/brand";
 import type { RepeatRule, Schedule } from "../lib/design-days";
@@ -89,7 +89,8 @@ type Page =
   | "chatNotifications"
   | "support"
   | "licenses"
-  | "license";
+  | "license"
+  | "calendars";
 
 const holidayWeekDay = new Date(2026, 8, 21);
 
@@ -103,11 +104,12 @@ export function DesignSettings({
   onRemoveRule,
   onChangeJob,
   onTab,
-  onCalendars,
+  calendarsPage,
   initialPage = "top",
 }: {
-  // The page of every calendar (#1314), where the app has more than one.
-  onCalendars?: () => void;
+  // カレンダーの設定 (#1314), under 設定 › カレンダー, where the app has
+  // more than one calendar: the page, given its way back.
+  calendarsPage?: (onBack: () => void) => ReactNode;
   patterns: Pattern[];
   rules: RepeatRule[];
   schedule: Schedule;
@@ -213,7 +215,6 @@ export function DesignSettings({
             <SettingsTop
               coworkerCount={coworkers.list.length}
               current={current}
-              onCalendars={onCalendars}
               onOpen={setPage}
               patternKeys={patternKeys}
               profile={profile}
@@ -313,9 +314,19 @@ export function DesignSettings({
               onBack={() => {
                 setPage("top");
               }}
+              onCalendars={
+                calendarsPage &&
+                (() => {
+                  setPage("calendars");
+                })
+              }
               preview={weekPreview}
             />
           )}
+          {page === "calendars" &&
+            calendarsPage?.(() => {
+              setPage("week");
+            })}
           {page === "appIcon" && platform === "ios" && (
             <AppIconPage
               onBack={() => {
@@ -404,9 +415,7 @@ function SettingsTop({
   coworkerCount,
   profile,
   onOpen,
-  onCalendars,
 }: {
-  onCalendars?: () => void;
   current: RepeatRule | undefined;
   patternKeys: Shift[];
   coworkerCount: number;
@@ -425,15 +434,6 @@ function SettingsTop({
   return (
     <>
       <PageHeader title="設定" />
-      {onCalendars && (
-        <ListSection title="カレンダー">
-          <ListRow
-            label="カレンダーの設定"
-            onClick={onCalendars}
-            symbol={calendarSymbol}
-          />
-        </ListSection>
-      )}
       <ListSection title="シフト">
         <ListRow
           label="シフトパターン"

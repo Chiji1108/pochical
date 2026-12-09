@@ -350,9 +350,12 @@ export function WeekRow({ onOpen }: { onOpen: () => void }) {
 export function WeekPage({
   preview,
   onBack,
+  onCalendars,
 }: {
   preview: StylePreviewData;
   onBack: () => void;
+  // The page of every calendar (#1314), where the app has more than one.
+  onCalendars?: () => void;
 }) {
   const week = useSettings((state) => state.device.week);
   const setWeek = useSettings((state) => state.setWeek);
@@ -365,6 +368,11 @@ export function WeekPage({
   return (
     <>
       <PageHeader back="設定" onBack={onBack} title="カレンダー" />
+      {onCalendars && (
+        <List>
+          <ListRow label="カレンダーの設定" onClick={onCalendars} />
+        </List>
+      )}
       {/* The style page's preview cut to this week under the month's
           heading: whatever day the week starts on, it has a Saturday and a
           Sunday, and for most starts 秋分's holidays too. */}

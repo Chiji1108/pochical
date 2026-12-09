@@ -48,7 +48,7 @@ import { PhoneContext } from "./design-sheet";
 import type { Tab } from "./design-tab-bar";
 import { useThemeStyle } from "./design-theme";
 import { PhoneToasts, ToastContext, usePhoneToaster } from "./design-toast";
-import { SettingsLists } from "./design-ui";
+import { Screen, ScreenScroll, SettingsLists } from "./design-ui";
 
 // An added calendar on the calendar tab: its own days and patterns, read
 // from the store around it, entered as the person's own are.
@@ -186,7 +186,24 @@ export function DesignApp({
   // The calendars in the person's order (並べ替え), and カレンダーの設定
   // open over the tab it was opened from.
   const [order, setOrder] = useState<string[]>([]);
-  const [managing, setManaging] = useState<"カレンダー" | "設定">();
+  // The calendar Siri and the shortcuts read, once the person picks one.
+  const [shortcut, setShortcut] = useState<string>();
+  const [managing, setManaging] = useState(false);
+  const calendarsPage = (back: string, onBack: () => void) => (
+    <CalendarsPage
+      back={back}
+      calendars={calendars}
+      onAdd={() => {
+        setAdding(true);
+      }}
+      onBack={onBack}
+      onOrder={setOrder}
+      onSettings={setSettingsOf}
+      onShortcut={setShortcut}
+      order={order}
+      shortcut={shortcut}
+    />
+  );
   const calendarMenu = features.has("group") ? (
     <CalendarMenuButton />
   ) : undefined;
@@ -201,7 +218,7 @@ export function DesignApp({
   };
   const calendarProps = {
     calendarAccess: variants.calendarAccess,
-    covered: joining || sideBySide || managing !== undefined,
+    covered: joining || sideBySide || managing,
     initialDay,
     initialEditing,
     month,
@@ -227,18 +244,16 @@ export function DesignApp({
                   onHidden={unpick}
                   viewer={variants.shopViewer}
                 >
-                  {tab === "settings" && !managing && (
+                  {tab === "settings" && (
                     <DesignSettings
                       initialPage={initialSettingsPage}
                       onChangeJob={changeJob}
                       onPutRule={putOrder}
                       onRemoveRule={removeOrder}
                       onProfile={setProfile}
-                      onCalendars={
+                      calendarsPage={
                         features.has("group")
-                          ? () => {
-                              setManaging("設定");
-                            }
+                          ? (onBack) => calendarsPage("カレンダー", onBack)
                           : undefined
                       }
                       onTab={setTab}
@@ -285,7 +300,7 @@ export function DesignApp({
                       setAdding(true);
                     }}
                     onManage={() => {
-                      setManaging("カレンダー");
+                      setManaging(true);
                     }}
                     onToggle={(id) => {
                       setPicked((now) => {
@@ -341,19 +356,13 @@ export function DesignApp({
                   </CalendarMenu>
                   {managing && (
                     <SettingsLists>
-                      <CalendarsPage
-                        back={managing}
-                        calendars={calendars}
-                        onAdd={() => {
-                          setAdding(true);
-                        }}
-                        onBack={() => {
-                          setManaging(undefined);
-                        }}
-                        onOrder={setOrder}
-                        onSettings={setSettingsOf}
-                        order={order}
-                      />
+                      <Screen>
+                        <ScreenScroll>
+                          {calendarsPage("カレンダー", () => {
+                            setManaging(false);
+                          })}
+                        </ScreenScroll>
+                      </Screen>
                     </SettingsLists>
                   )}
                   <AddCalendarSheet
