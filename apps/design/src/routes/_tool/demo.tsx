@@ -267,7 +267,7 @@ function DemoPage() {
                   groups: groupsOf(next.groupSample, next.shopViewer),
                 });
               }
-              // お店の受け渡し puts the shop's chat back with its card.
+              // お店の持ち主の変更 puts the shop's chat back with its card.
               if (key === "handoverSample") {
                 const next = parseDesignVariants({ ...variants, [key]: value });
                 person.setState({

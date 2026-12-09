@@ -9,15 +9,16 @@ import type { Pattern } from "./design-patterns";
 import { drawings } from "./drawings";
 
 // Who a calendar is whose, and who enters it (#1314): its 持ち主 is always
-// one person, and only they change who else enters it, hand it to someone
-// else or delete it. It is shown to the groups they pick, and in each it
-// is entered, besides by its owner, by the people of that group they
-// pick or by everyone in it (このグループのみんな, which follows who is in
-// the group); each group shown also says whether its changes are told
-// there (変更を知らせる). Hiding it from a group drops that group's
-// editors. 渡す changes only its owner, the giver staying an editor if
-// they like; the one it is given to takes it by a card in the group's
-// chat, or asks for it there (もらう) and the owner gives it.
+// one person, and only they change who else enters it, change its owner
+// or delete it. It is shown to the groups they pick, and in each it is
+// entered, besides by its owner, by the people of that group they pick or
+// by everyone in it (このグループのみんな, which follows who is in the
+// group); each group shown also says whether its changes are told there
+// (変更を知らせる). Hiding it from a group drops that group's editors.
+// 入力できる人を変える and 持ち主を変える are two things: changing its owner
+// leaves who enters it as it is, the old owner staying an ordinary
+// editor; the new owner takes it by a card in the group's chat, or asks
+// for it there and the owner changes it.
 
 // Who enters a calendar in one group besides its owner: everyone in the
 // group, or the people picked, none at first.
@@ -32,8 +33,6 @@ export type OwnedCalendar = {
   // シフト, whose blank days are 未入力 or 休み, or 予定, whose are nothing.
   kind: "shift" | "plans";
   owner: string;
-  // Who made it, whose giving it away keeps them an editor at first.
-  madeBy: string;
   // The owner's own shifts, which the groups know by the owner's face and
   // name, rather than one kept for someone else.
   own?: boolean;
@@ -44,10 +43,10 @@ export type OwnedCalendar = {
   round?: readonly string[];
 };
 
-// A calendar on its way to someone, said by a card in a group's chat: the
+// A calendar's owner changing, said by a card in a group's chat: the
 // owner offering it (〔受け取る〕 for the one it is for alone), or the one
-// it is for asking for it (〔渡す〕 for the owner alone). Done or called
-// off, the card shrinks to a line.
+// it is for asking for it (〔持ち主を変える〕 for the owner alone). Done or
+// called off, the card shrinks to a line.
 export type Handover = {
   id: string;
   calendar: string;
@@ -55,8 +54,6 @@ export type Handover = {
   from: string;
   to: string;
   asked: boolean;
-  // Whether the giver goes on entering it once it is given.
-  keep: boolean;
   state: "waiting" | "done" | "cancelled";
 };
 
@@ -110,8 +107,8 @@ export function patternsOf(calendar: OwnedCalendar): Pattern[] {
 
 const shift = (notify = true): Share => ({ editors: [], notify });
 
-// The handover the shop's chat starts with, as /demo picks: none, 店長
-// offering 「Aさん」 to Aさん, or Aさん asking for it.
+// The change of owner the shop's chat starts with, as /demo picks: none,
+// 店長 offering 「Aさん」 to Aさん, or Aさん asking for it.
 export type HandoverSample = "none" | "offer" | "ask";
 
 const SAMPLE_HANDOVER = "sample";
@@ -127,7 +124,6 @@ export function sampleOwners(
     days: {},
     id: person === me ? MINE : `own-${person}`,
     kind: "shift",
-    madeBy: person,
     name: person === me ? "自分のシフト" : ownerPeople[person].name,
     own: true,
     owner: person,
@@ -145,7 +141,6 @@ export function sampleOwners(
         days: {},
         id: "for-a",
         kind: "shift",
-        madeBy: "tencho",
         name: "Aさん",
         owner: "tencho",
         round: ["off", "late", "late", "off", "early", "early", "off"],
@@ -158,7 +153,6 @@ export function sampleOwners(
         days: {},
         id: "together",
         kind: "plans",
-        madeBy: me,
         name: "ふたりの予定",
         owner: me,
         round: ["", "", "", "", "", "drinks", "date"],
@@ -175,7 +169,6 @@ export function sampleOwners(
               from: "tencho",
               group: SHOP,
               id: SAMPLE_HANDOVER,
-              keep: true,
               state: "waiting",
               to: "a",
             },
@@ -224,19 +217,16 @@ export function canEnter(
   return share.editors === "everyone" || share.editors.includes(person);
 }
 
-// The people who enter it in a group, its owner first.
+// The people who enter it in a group, its owner among them, in the
+// group's order.
 export function editorsIn(
   calendar: OwnedCalendar,
   groupId: string,
   me: string
 ) {
-  return [
-    calendar.owner,
-    ...peopleIn(groupId, me).filter(
-      (person) =>
-        person !== calendar.owner && canEnter(calendar, groupId, person)
-    ),
-  ];
+  return peopleIn(groupId, me).filter((person) =>
+    canEnter(calendar, groupId, person)
+  );
 }
 
 // The calendars a group is shown.
@@ -288,26 +278,18 @@ export function withShare(
   };
 }
 
-// The calendar now the one's it was given to: the giver goes on entering
-// it in every group it is shown to, if they chose to.
-export function givenTo(
-  calendar: OwnedCalendar,
-  to: string,
-  keep: boolean
-): OwnedCalendar {
+// The calendar with another owner, who enters it as its owner always
+// does; who else enters it stays as it was, the old owner among them, as
+// an ordinary editor the new owner may take off.
+export function withOwner(calendar: OwnedCalendar, to: string): OwnedCalendar {
   const from = calendar.owner;
   const shares = Object.fromEntries(
     Object.entries(calendar.shares).map(([groupId, share]) => {
       if (share.editors === "everyone") {
         return [groupId, share];
       }
-      const others = share.editors.filter(
-        (person) => person !== to && person !== from
-      );
-      return [
-        groupId,
-        { ...share, editors: keep ? [...others, from] : others },
-      ];
+      const others = share.editors.filter((person) => person !== to);
+      return [groupId, { ...share, editors: [...others, from] }];
     })
   );
   return { ...calendar, owner: to, shares };
@@ -351,7 +333,7 @@ export function ownerGroups(me: ShopViewer) {
   ];
 }
 
-// The shop's chat with the sample handover's card, unread, if any.
+// The shop's chat with the sample change of owner's card, unread, if any.
 export function ownerChats(handover: HandoverSample): Record<string, Chat> {
   if (handover === "none") {
     return {};

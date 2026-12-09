@@ -1,4 +1,4 @@
-import { css } from "@pochical/styled-system/css";
+import { css, cx } from "@pochical/styled-system/css";
 import { CalendarSync } from "lucide-react";
 import { createContext, useCallback, useContext, useState } from "react";
 import type { ReactNode } from "react";
@@ -8,7 +8,6 @@ import {
   COUPLE,
   editorsIn,
   EnterDayContext,
-  givenTo,
   isOwner,
   MINE,
   ownerPeople,
@@ -20,6 +19,7 @@ import {
   shownIn,
   withCalendar,
   withHandover,
+  withOwner,
   withShare,
   withShown,
 } from "../lib/design-calendar-owners";
@@ -44,16 +44,17 @@ import type { RowLabel } from "../lib/design-variants";
 import { ChoiceList, ChoiceRow, Tag } from "./design-choices";
 import { PhotoAvatar } from "./design-group-parts";
 import { profileIn } from "./design-group-settings";
-import { List, ListRow, SwitchRow } from "./design-list";
+import { List, ListRow, listRow, SwitchRow, useRowClass } from "./design-list";
 import { Sheet, sheetBody, SheetHeading, sheetLead } from "./design-sheet";
 import { ToastContext } from "./design-toast";
 import { Button, Note, Section } from "./design-ui";
 
 // Who a calendar is whose and who enters it (#1314), on the screens that
-// show it: a calendar's settings (持ち主 and 入力できる人 at the top, then
-// each group it is shown to), 渡す, the cards in a group's chat that hand
-// it over, 受け取る, a group's rows of calendars, and leaving a group as
-// the owner of a calendar others enter. The sample is a shop of three
+// show it: a calendar's settings (持ち主 and 入力できる人 at the top, each
+// with its own way to change it, then each group it is shown to), 持ち主を
+// 変える, the cards in a group's chat that change its owner, 受け取る, a
+// group's rows of calendars, and leaving a group as the owner of a
+// calendar others enter. The sample is a shop of three
 // (店長, Aさん, Bさん) and a couple, seen by whom /demo picks.
 
 type Api = {
@@ -69,8 +70,8 @@ type Api = {
   // Asks first when leaving would leave others entering a calendar of
   // yours: false when there is nothing to ask.
   askBeforeLeaving: (groupId: string, leave: () => void) => boolean;
-  // A card's answers: 受け取る, 渡す to the one who asked, and calling it
-  // off.
+  // A card's answers: 受け取る, 持ち主を変える to the one who asked, and
+  // calling it off.
   receive: (handover: Handover) => void;
   give: (handover: Handover) => void;
   cancel: (handover: Handover) => void;
@@ -101,6 +102,7 @@ const styles = {
   cardIcon: css({ color: "accent.default" }),
   cardText: css({ margin: 0, textStyle: "subheadline" }),
   owner: css({ alignItems: "center", display: "inline-flex", gap: "8px" }),
+  control: css({ flexShrink: 0, marginRight: "-12px" }),
   actions: css({ display: "flex", flexDirection: "column", gap: "8px" }),
   body: css({ display: "flex", flexDirection: "column", gap: "24px" }),
   line: css({
@@ -121,14 +123,14 @@ type Opened =
   | { kind: "enter"; id: string; date: Date }
   | { kind: "leave"; groupId: string; leave: () => void };
 
-// The calendar's settings, who enters it in a group, one group's rows
-// alone (from that group's settings), and 渡す, to someone picked or to
-// the one who asked.
+// The calendar's settings, who enters it in the groups given, one
+// group's rows alone (from that group's settings), and 持ち主を変える:
+// whom to (unless someone asked), then what it changes.
 type Step =
   | { name: "main" }
-  | { name: "editors"; groupId: string; back: Step }
+  | { name: "editors"; groupIds: string[]; back: Step }
   | { name: "share"; groupId: string }
-  | { name: "give"; asked?: string };
+  | { name: "owner"; to?: string; asked?: string };
 
 export function CalendarOwners({
   viewer,
@@ -177,6 +179,22 @@ export function CalendarOwners({
     );
     return `${names.join("・")}が入力`;
   };
+  // Who enters it in a group by name, its owner among them as （持ち主）.
+  const enterers = (calendar: OwnedCalendar, groupId: string) =>
+    editorsIn(calendar, groupId, me)
+      .map((person) =>
+        person === calendar.owner
+          ? `${nameIn(person, groupId)}（持ち主）`
+          : nameIn(person, groupId)
+      )
+      .join("・");
+  // Who enters it in each group it is shown to once its owner is
+  // changed: the same people as now.
+  const editorsAfter = (calendar: OwnedCalendar, to: string) =>
+    Object.keys(calendar.shares).map((groupId) => ({
+      groupId,
+      names: enterers(withOwner(calendar, to), groupId),
+    }));
   const memberOf = (calendar: OwnedCalendar, groupId: string): Member => {
     const owner = nameIn(calendar.owner, groupId);
     // Someone's own shifts, or one given to the one it is named for, go by
@@ -277,11 +295,11 @@ export function CalendarOwners({
     }));
     post(handover.group, id);
   };
-  const finish = (handover: Handover, keep: boolean) => {
+  const finish = (handover: Handover) => {
     setOwners((now) =>
       withHandover(
         withCalendar(now, handover.calendar, (calendar) =>
-          givenTo(calendar, handover.to, keep)
+          withOwner(calendar, handover.to)
         ),
         handover.id,
         "done"
@@ -302,7 +320,7 @@ export function CalendarOwners({
     setOpened({
       id: handover.calendar,
       kind: "calendar",
-      step: { asked: handover.id, name: "give" },
+      step: { asked: handover.id, name: "owner", to: handover.to },
     });
   };
   const receive = (handover: Handover) => {
@@ -360,6 +378,8 @@ export function CalendarOwners({
               calendar={calendar}
               me={me}
               enteredBy={enteredBy}
+              enterers={enterers}
+              editorsAfter={editorsAfter}
               nameIn={nameIn}
               photoOf={photoOf}
               onAsk={() => {
@@ -370,7 +390,6 @@ export function CalendarOwners({
                     calendar: calendar.id,
                     from: calendar.owner,
                     group: groupId,
-                    keep: true,
                     to: me,
                   });
                   toast(`${nameIn(calendar.owner, groupId)}に伝えました`);
@@ -391,16 +410,16 @@ export function CalendarOwners({
                 toast(`「${calendar.name}」を消しました`);
                 close();
               }}
-              onGive={(to, keep) => {
+              onGive={(to) => {
                 const { step } = opened;
                 const asked =
-                  step.name === "give" && step.asked
+                  step.name === "owner" && step.asked
                     ? owners.handovers.find((one) => one.id === step.asked)
                     : undefined;
                 if (asked) {
-                  finish(asked, keep);
+                  finish(asked);
                   toast(
-                    `「${calendar.name}」を${nameIn(to, asked.group)}に渡しました`
+                    `「${calendar.name}」の持ち主を${nameIn(to, asked.group)}に変えました`
                   );
                 } else {
                   const groupId = groupFor(calendar, to);
@@ -410,7 +429,6 @@ export function CalendarOwners({
                       calendar: calendar.id,
                       from: calendar.owner,
                       group: groupId,
-                      keep,
                       to,
                     });
                     toast("全体チャットで受け取りを待っています");
@@ -421,7 +439,6 @@ export function CalendarOwners({
               onStep={(step) => {
                 setOpened({ id: calendar.id, kind: "calendar", step });
               }}
-              owners={owners}
               step={opened.step}
             />
           )}
@@ -429,7 +446,7 @@ export function CalendarOwners({
         <ReceiveSheet
           handover={receiving}
           calendar={receiving && calendarOf(receiving.calendar)}
-          nameIn={nameIn}
+          editorsAfter={editorsAfter}
           // Nothing of their own entered yet: the one they take is what
           // the widgets and notifications go by.
           firstOwn={
@@ -444,7 +461,7 @@ export function CalendarOwners({
           onClose={close}
           onReceive={(useForWidgets) => {
             if (receiving) {
-              finish(receiving, receiving.keep);
+              finish(receiving);
               const name = calendarOf(receiving.calendar)?.name ?? "";
               toast(
                 useForWidgets
@@ -486,25 +503,26 @@ export function CalendarOwners({
                   withNotice(
                     all,
                     groupId,
-                    `${nameIn(me, groupId)}が「${one.name}」を${nameIn(to, groupId)}に渡して抜けました`
+                    `${nameIn(me, groupId)}が「${one.name}」の持ち主を${nameIn(to, groupId)}に変えて抜けました`
                   )
                 );
               }
             }
-            // Given, or kept and no longer shown to the group left.
+            // Another's now, or still yours and no longer shown to the
+            // group left.
             setOwners((now) => ({
               ...now,
               calendars: now.calendars.map((one) => {
                 if (one.owner !== me) {
                   return one;
                 }
-                const given =
+                const changed =
                   to && mine.some((asked) => asked.id === one.id)
-                    ? givenTo(one, to, false)
+                    ? withOwner(one, to)
                     : one;
-                return given.owner === me
-                  ? withShown(given, groupId, false)
-                  : given;
+                return changed.owner === me
+                  ? withShown(changed, groupId, false)
+                  : changed;
               }),
             }));
             close();
@@ -526,15 +544,21 @@ function leavingAsks(owners: Owners, groupId: string) {
   );
 }
 
+type EditorsAfter = (
+  calendar: OwnedCalendar,
+  to: string
+) => { groupId: string; names: string }[];
+
 // A calendar's settings, at the step it is on.
 function CalendarSheet({
   calendar,
-  owners,
   me,
   step,
   nameIn,
   photoOf,
   enteredBy,
+  enterers,
+  editorsAfter,
   onStep,
   onChange,
   onGive,
@@ -543,15 +567,16 @@ function CalendarSheet({
   onClose,
 }: {
   calendar: OwnedCalendar;
-  owners: Owners;
   me: string;
   step: Step;
   nameIn: (person: string, groupId: string) => string;
   photoOf: (person: string, groupId: string) => string | undefined;
   enteredBy: (calendar: OwnedCalendar, groupId: string) => string;
+  enterers: (calendar: OwnedCalendar, groupId: string) => string;
+  editorsAfter: EditorsAfter;
   onStep: (step: Step) => void;
   onChange: (edit: (calendar: OwnedCalendar) => OwnedCalendar) => void;
-  onGive: (to: string, keep: boolean) => void;
+  onGive: (to: string) => void;
   onAsk: () => void;
   onDelete: () => void;
   onClose: () => void;
@@ -564,46 +589,61 @@ function CalendarSheet({
       peopleIn(groupId, me).includes(calendar.owner) &&
       (mine || groupId in calendar.shares)
   );
-  const anyGroup = Object.keys(calendar.shares)[0] ?? groups[0] ?? COUPLE;
+  const shown = Object.keys(calendar.shares);
+  const anyGroup = shown[0] ?? groups[0] ?? COUPLE;
   const ownerName = nameIn(calendar.owner, anyGroup);
   const onlyOwner = `持ち主の${ownerName}が変えられます`;
   if (step.name === "editors") {
     return (
       <EditorsStep
         calendar={calendar}
-        groupId={step.groupId}
+        groupIds={step.groupIds}
         me={me}
         nameIn={nameIn}
         onBack={() => {
           onStep(step.back);
         }}
-        onChange={(editors) => {
-          onChange((now) => withShare(now, step.groupId, { editors }));
+        onChange={(groupId, editors) => {
+          onChange((now) => withShare(now, groupId, { editors }));
         }}
         onClose={onClose}
       />
     );
   }
-  if (step.name === "give") {
+  if (step.name === "owner") {
+    if (step.to === undefined) {
+      return (
+        <PickOwnerStep
+          calendar={calendar}
+          me={me}
+          nameIn={nameIn}
+          onBack={() => {
+            onStep({ name: "main" });
+          }}
+          onClose={onClose}
+          onPick={(to) => {
+            onStep({ name: "owner", to });
+          }}
+        />
+      );
+    }
+    const asked = step.asked !== undefined;
     return (
-      <GiveStep
-        asked={
-          step.asked
-            ? owners.handovers.find((one) => one.id === step.asked)?.to
-            : undefined
-        }
+      <ChangeOwnerStep
+        asked={asked}
         calendar={calendar}
-        me={me}
+        editors={editorsAfter(calendar, step.to)}
         nameIn={nameIn}
         onBack={
-          step.asked
+          asked
             ? undefined
             : () => {
-                onStep({ name: "main" });
+                onStep({ name: "owner" });
               }
         }
+        onChange={onGive}
         onClose={onClose}
-        onGive={onGive}
+        to={step.to}
       />
     );
   }
@@ -616,7 +656,7 @@ function CalendarSheet({
       key={groupId}
       onChange={onChange}
       onEditors={() => {
-        onStep({ back: step, groupId, name: "editors" });
+        onStep({ back: step, groupIds: [groupId], name: "editors" });
       }}
     />
   );
@@ -634,7 +674,7 @@ function CalendarSheet({
           <List>
             <ListRow
               label="カレンダーの設定"
-              detail="持ち主・ほかのグループ・渡す"
+              detail="持ち主・ほかのグループ"
               onClick={() => {
                 onStep({ name: "main" });
               }}
@@ -644,40 +684,56 @@ function CalendarSheet({
       </>
     );
   }
-  const editors = Object.keys(calendar.shares).map((groupId) =>
-    enteredBy(calendar, groupId)
-  );
+  // Everyone who enters it in any group it is shown to, once each.
+  const enteringNames = [
+    ...new Set(
+      shown.length > 0
+        ? shown.flatMap((groupId) => enterers(calendar, groupId).split("・"))
+        : [`${ownerName}（持ち主）`]
+    ),
+  ].join("・");
   // Those who enter it, or whom it is named for, may ask for it.
   const mayAsk =
     !mine &&
     (calendar.name === nameIn(me, anyGroup) ||
-      Object.keys(calendar.shares).some((groupId) =>
-        canEnter(calendar, groupId, me)
-      ));
+      shown.some((groupId) => canEnter(calendar, groupId, me)));
+  const ownable = mine && calendar.id !== MINE;
   return (
     <>
       <SheetHeading onClose={onClose} title={calendar.name} />
       <div className={styles.body}>
         <List>
-          <ListRow
-            label="持ち主"
-            value={
+          <ActionRow
+            action="持ち主を変える"
+            detail={
               <span className={styles.owner}>
                 <PhotoAvatar
                   me={calendar.owner === me}
                   name={ownerName}
                   photo={photoOf(calendar.owner, anyGroup)}
-                  size={24}
+                  size={20}
                 />
                 {calendar.owner === me ? `${ownerName}（自分）` : ownerName}
               </span>
             }
+            disabled={!ownable}
+            label="持ち主"
+            onAction={() => {
+              onStep({ name: "owner" });
+            }}
           />
-          <ListRow
+          <ActionRow
+            action="変える"
+            actionLabel="入力できる人を変える"
+            detail={enteringNames}
+            disabled={!mine || shown.length === 0}
             label="入力できる人"
-            value={editors.length > 0 ? editors.join("、") : `${ownerName}だけ`}
+            onAction={() => {
+              onStep({ back: step, groupIds: shown, name: "editors" });
+            }}
           />
         </List>
+        {!mine && <Note>{onlyOwner}</Note>}
         {groups.map((groupId) => (
           <Section key={groupId} title={groupName(groupId)}>
             {shareRows(groupId)}
@@ -685,37 +741,62 @@ function CalendarSheet({
         ))}
         <Section title="カレンダー">
           <List>
-            <ListRow
-              disabled={!mine || calendar.id === MINE}
-              label="渡す"
-              detail={mine ? "持ち主を、同じグループの人に変えます" : onlyOwner}
-              onClick={
-                mine
-                  ? () => {
-                      onStep({ name: "give" });
-                    }
-                  : undefined
-              }
-            />
             {mayAsk && (
               <ListRow
-                label="自分のカレンダーにしたい"
-                detail={`${ownerName}に、渡してほしいと伝えます`}
+                label="持ち主になりたい"
+                detail={`${ownerName}に、持ち主を変えてほしいと伝えます`}
                 onClick={onAsk}
               />
             )}
             <ListRow
               danger
-              disabled={!mine || calendar.id === MINE}
+              disabled={!ownable}
               label="カレンダーを消す"
               detail={mine ? undefined : onlyOwner}
-              onClick={mine && calendar.id !== MINE ? onDelete : undefined}
+              onClick={ownable ? onDelete : undefined}
             />
           </List>
-          {!mine && <Note>入力できる人や見せるグループは、{onlyOwner}。</Note>}
         </Section>
       </div>
     </>
+  );
+}
+
+// A row that says something with a button to change it beside it, as
+// the calendar's 持ち主 and 入力できる人 are: drawn by hand, as a row that
+// holds a button is not one to press or a label.
+function ActionRow({
+  label,
+  detail,
+  action,
+  actionLabel,
+  disabled,
+  onAction,
+}: {
+  label: string;
+  detail: ReactNode;
+  action: string;
+  actionLabel?: string;
+  disabled: boolean;
+  onAction: () => void;
+}) {
+  return (
+    <div className={useRowClass(true)} data-list-row="">
+      <span className={cx(listRow.label, listRow.labelGrow)}>
+        {label}
+        <small>{detail}</small>
+      </span>
+      <Button
+        aria-label={actionLabel}
+        className={styles.control}
+        disabled={disabled}
+        onClick={onAction}
+        size="small"
+        variant="text"
+      >
+        {action}
+      </Button>
+    </div>
   );
 }
 
@@ -776,23 +857,19 @@ function ShareRows({
 }
 
 // 入力できる人 in one group: everyone in it, which follows who is in the
-// group, or the people picked.
-function EditorsStep({
+// group, or the people picked, besides its owner, who always enters it.
+function GroupEditors({
   calendar,
   groupId,
   me,
   nameIn,
   onChange,
-  onBack,
-  onClose,
 }: {
   calendar: OwnedCalendar;
   groupId: string;
   me: string;
   nameIn: (person: string, groupId: string) => string;
   onChange: (editors: Editors) => void;
-  onBack: () => void;
-  onClose: () => void;
 }) {
   const editors = calendar.shares[groupId]?.editors ?? [];
   const others = peopleIn(groupId, me).filter(
@@ -800,76 +877,115 @@ function EditorsStep({
   );
   return (
     <>
+      <ChoiceList
+        label="入力できる人"
+        onValueChange={(value) => {
+          onChange(value === "everyone" ? "everyone" : []);
+        }}
+        value={editors === "everyone" ? "everyone" : "people"}
+      >
+        <ChoiceRow label="このグループのみんな" value="everyone" />
+        <ChoiceRow label="人を選ぶ" value="people" />
+      </ChoiceList>
+      {editors === "everyone" ? (
+        <Note>
+          あとからグループに入った人も入力できます。抜けた人は入力できなくなります。
+        </Note>
+      ) : (
+        <Section title={`${nameIn(calendar.owner, groupId)}（持ち主）のほかに`}>
+          <List>
+            {others.map((person) => (
+              <SwitchRow
+                checked={editors.includes(person)}
+                key={person}
+                label={nameIn(person, groupId)}
+                onChange={(on) => {
+                  onChange(
+                    on
+                      ? [...editors, person]
+                      : editors.filter((one) => one !== person)
+                  );
+                }}
+              />
+            ))}
+          </List>
+        </Section>
+      )}
+    </>
+  );
+}
+
+// 入力できる人, in each of the groups given: one group's from its rows,
+// every group's from the calendar's 〔変える〕.
+function EditorsStep({
+  calendar,
+  groupIds,
+  me,
+  nameIn,
+  onChange,
+  onBack,
+  onClose,
+}: {
+  calendar: OwnedCalendar;
+  groupIds: string[];
+  me: string;
+  nameIn: (person: string, groupId: string) => string;
+  onChange: (groupId: string, editors: Editors) => void;
+  onBack: () => void;
+  onClose: () => void;
+}) {
+  const [only] = groupIds.length === 1 ? groupIds : [];
+  const editorsOf = (groupId: string) => (
+    <GroupEditors
+      calendar={calendar}
+      groupId={groupId}
+      me={me}
+      nameIn={nameIn}
+      onChange={(editors) => {
+        onChange(groupId, editors);
+      }}
+    />
+  );
+  return (
+    <>
       <SheetHeading
-        eyebrow={`${calendar.name} ・ ${groupName(groupId)}`}
+        eyebrow={
+          only ? `${calendar.name} ・ ${groupName(only)}` : calendar.name
+        }
         onBack={onBack}
         onClose={onClose}
         title="入力できる人"
       />
       <div className={styles.body}>
-        <ChoiceList
-          label="入力できる人"
-          onValueChange={(value) => {
-            onChange(value === "everyone" ? "everyone" : []);
-          }}
-          value={editors === "everyone" ? "everyone" : "people"}
-        >
-          <ChoiceRow label="このグループのみんな" value="everyone" />
-          <ChoiceRow label="人を選ぶ" value="people" />
-        </ChoiceList>
-        {editors === "everyone" ? (
-          <Note>
-            あとからグループに入った人も入力できます。抜けた人は入力できなくなります。
-          </Note>
-        ) : (
-          <Section
-            title={`${nameIn(calendar.owner, groupId)}（持ち主）のほかに`}
-          >
-            <List>
-              {others.map((person) => (
-                <SwitchRow
-                  checked={editors.includes(person)}
-                  key={person}
-                  label={nameIn(person, groupId)}
-                  onChange={(on) => {
-                    onChange(
-                      on
-                        ? [...editors, person]
-                        : editors.filter((one) => one !== person)
-                    );
-                  }}
-                />
-              ))}
-            </List>
-          </Section>
-        )}
+        {only
+          ? editorsOf(only)
+          : groupIds.map((groupId) => (
+              <Section key={groupId} title={groupName(groupId)}>
+                <div className={styles.body}>{editorsOf(groupId)}</div>
+              </Section>
+            ))}
       </div>
     </>
   );
 }
 
-// 渡す: the one it goes to, from the groups the owner is in, and whether
-// the giver goes on entering it, on at first for the one who made it.
-function GiveStep({
+// 持ち主を変える, first whom to: everyone in a group with the owner, once
+// each.
+function PickOwnerStep({
   calendar,
   me,
-  asked,
   nameIn,
-  onGive,
+  onPick,
   onBack,
   onClose,
 }: {
   calendar: OwnedCalendar;
   me: string;
-  // The one who asked for it, whom it goes to.
-  asked?: string;
   nameIn: (person: string, groupId: string) => string;
-  onGive: (to: string, keep: boolean) => void;
-  onBack?: () => void;
+  onPick: (to: string) => void;
+  onBack: () => void;
   onClose: () => void;
 }) {
-  // Everyone in a group with the owner, once each, with a group they
-  // share.
   const people = new Map<string, string>();
   for (const groupId of [SHOP, COUPLE]) {
     const members = peopleIn(groupId, me);
@@ -881,90 +997,134 @@ function GiveStep({
       }
     }
   }
-  const [to, setTo] = useState(asked);
-  const [keep, setKeep] = useState(calendar.madeBy === me);
-  const groupOf = (person: string) => people.get(person) ?? COUPLE;
   return (
     <>
       <SheetHeading
         eyebrow={calendar.name}
         onBack={onBack}
         onClose={onClose}
-        title={asked ? `${nameIn(asked, groupOf(asked))}に渡す` : "渡す"}
+        title="持ち主を変える"
       />
       <div className={styles.body}>
-        {!asked && (
-          <Section title="渡す相手">
-            <ChoiceList
-              label="渡す相手"
-              onValueChange={setTo}
-              value={to ?? null}
-            >
-              {[...people].map(([person, groupId]) => (
-                <ChoiceRow
-                  key={person}
-                  label={nameIn(person, groupId)}
-                  leading={
-                    <PhotoAvatar
-                      name={nameIn(person, groupId)}
-                      photo={ownerPeople[person]?.photo}
-                      size={28}
-                    />
-                  }
-                  value={person}
-                />
-              ))}
-            </ChoiceList>
-          </Section>
-        )}
-        <List>
-          <SwitchRow
-            checked={keep}
-            label="渡したあとも自分も入力できる"
-            onChange={setKeep}
+        <Section title="新しい持ち主">
+          <List>
+            {[...people].map(([person, groupId]) => (
+              <ListRow
+                key={person}
+                label={nameIn(person, groupId)}
+                leading={
+                  <PhotoAvatar
+                    name={nameIn(person, groupId)}
+                    photo={ownerPeople[person]?.photo}
+                    size={28}
+                  />
+                }
+                onClick={() => {
+                  onPick(person);
+                }}
+              />
+            ))}
+          </List>
+        </Section>
+      </div>
+    </>
+  );
+}
+
+// Who enters it in each group it is shown to, as a change of owner
+// leaves it: the list the one changing it and the one taking it both see.
+function EditorsAfterList({
+  editors,
+}: {
+  editors: { groupId: string; names: string }[];
+}) {
+  return (
+    <Section title="入力できる人">
+      <List>
+        {editors.map(({ groupId, names }) => (
+          <ListRow
+            detail={editors.length > 1 ? groupName(groupId) : undefined}
+            key={groupId}
+            label={names}
           />
-        </List>
+        ))}
+      </List>
+    </Section>
+  );
+}
+
+// 持ち主を変える, before it is changed: whom to, and who enters it
+// afterwards, which is who enters it now.
+function ChangeOwnerStep({
+  calendar,
+  to,
+  asked,
+  editors,
+  nameIn,
+  onChange,
+  onBack,
+  onClose,
+}: {
+  calendar: OwnedCalendar;
+  to: string;
+  // Whether the one it goes to asked for it, which changes it at once.
+  asked: boolean;
+  editors: { groupId: string; names: string }[];
+  nameIn: (person: string, groupId: string) => string;
+  onChange: (to: string) => void;
+  onBack?: () => void;
+  onClose: () => void;
+}) {
+  const groupId = editors[0]?.groupId ?? COUPLE;
+  return (
+    <>
+      <SheetHeading
+        eyebrow={calendar.name}
+        onBack={onBack}
+        onClose={onClose}
+        title="持ち主を変える"
+      />
+      <div className={styles.body}>
+        <p className={sheetLead}>持ち主を{nameIn(to, groupId)}に変えます。</p>
+        <EditorsAfterList editors={editors} />
         <Note>
-          {asked
-            ? "すぐに相手のカレンダーになります。"
-            : "全体チャットにカードが出て、相手が受け取ると持ち主が変わります。それまではあなたのままです。"}
-          入力できる人や見せるグループは、新しい持ち主が決めます。
+          {nameIn(calendar.owner, groupId)}
+          が入力できなくてよければ、先に入力できる人から外してください。
+          {!asked &&
+            "全体チャットにカードが出て、相手が受け取ると持ち主が変わります。"}
         </Note>
         <Button
-          disabled={to === undefined}
           onClick={() => {
-            if (to) {
-              onGive(to, keep);
-            }
+            onChange(to);
           }}
         >
-          {to ? `${nameIn(to, groupOf(to))}に渡す` : "渡す"}
+          持ち主を変える
         </Button>
       </div>
     </>
   );
 }
 
-// 受け取る, from the card in the chat: what changes, that the giver goes
-// on entering it if they chose to, and whether the widgets and
-// notifications go by it, on when nothing of one's own is entered.
+// 受け取る, from the card in the chat: becoming its owner, who enters it
+// then (the same people, whom the new owner may take off later), and
+// whether the widgets and notifications go by it, on when nothing of
+// one's own is entered.
 function ReceiveSheet({
   handover,
   calendar,
-  nameIn,
+  editorsAfter,
   firstOwn,
   onReceive,
   onClose,
 }: {
   handover?: Handover;
   calendar?: OwnedCalendar;
-  nameIn: (person: string, groupId: string) => string;
+  editorsAfter: EditorsAfter;
   firstOwn: boolean;
   onReceive: (useForWidgets: boolean) => void;
   onClose: () => void;
 }) {
   const [widgets, setWidgets] = useState(firstOwn);
-  const from = handover ? nameIn(handover.from, handover.group) : "";
   return (
     <Sheet
       label="受け取る"
@@ -976,27 +1136,28 @@ function ReceiveSheet({
       open={handover !== undefined && calendar !== undefined}
     >
       <SheetHeading onClose={onClose} title="受け取る" />
-      <div className={styles.body}>
-        <p className={sheetLead}>
-          「{calendar?.name}」をあなたのカレンダーにします。
-          {handover?.keep && `${from}も入力できます（あとで外せます）。`}
-        </p>
-        <List>
-          <SwitchRow
-            checked={widgets}
-            detail="次の休み・リマインド・端末カレンダーも"
-            label="ウィジェットや通知に使う"
-            onChange={setWidgets}
-          />
-        </List>
-        <Button
-          onClick={() => {
-            onReceive(widgets);
-          }}
-        >
-          受け取る
-        </Button>
-      </div>
+      {handover && calendar && (
+        <div className={styles.body}>
+          <p className={sheetLead}>「{calendar.name}」の持ち主になります。</p>
+          <EditorsAfterList editors={editorsAfter(calendar, handover.to)} />
+          <Note>入力できる人は、持ち主になってから変えられます。</Note>
+          <List>
+            <SwitchRow
+              checked={widgets}
+              detail="次の休み・リマインド・端末カレンダーも"
+              label="ウィジェットや通知に使う"
+              onChange={setWidgets}
+            />
+          </List>
+          <Button
+            onClick={() => {
+              onReceive(widgets);
+            }}
+          >
+            受け取る
+          </Button>
+        </div>
+      )}
     </Sheet>
   );
 }
@@ -1054,8 +1215,8 @@ function EnterSheet({
   );
 }
 
-// Leaving a group as the owner of calendars others there enter: hand them
-// to one of those already entering them, at once, or leave them yours.
+// Leaving a group as the owner of calendars others there enter: make one
+// of those already entering them their owner, at once, or keep them.
 function LeaveSheet({
   groupId,
   owners,
@@ -1097,7 +1258,7 @@ function LeaveSheet({
             <p className={sheetLead}>
               {asks.map((one) => `「${one.name}」`).join("")}は
               {editors.map((person) => nameIn(person, groupId)).join("・")}
-              も入力しています。誰かに渡しますか？
+              も入力しています。持ち主を変えますか？
             </p>
             <div className={styles.actions}>
               {editors.map((person) => (
@@ -1107,7 +1268,7 @@ function LeaveSheet({
                     onLeave(person);
                   }}
                 >
-                  {nameIn(person, groupId)}に渡す
+                  {nameIn(person, groupId)}にする
                 </Button>
               ))}
               <Button
@@ -1116,11 +1277,11 @@ function LeaveSheet({
                 }}
                 variant="quiet"
               >
-                渡さずに抜ける
+                変えずに抜ける
               </Button>
             </div>
             <Note>
-              渡すと、すぐに相手のカレンダーになります。渡さずに抜けると、カレンダーはあなたのまま、このグループには見えなくなります。
+              変えると、すぐに相手が持ち主になります。変えずに抜けると、持ち主はあなたのまま、このグループには見えなくなります。
             </Note>
           </div>
         </>
@@ -1129,10 +1290,10 @@ function LeaveSheet({
   );
 }
 
-// A handover's card in the group chat: the owner offering it, 〔受け取る〕
-// for the one it is for alone, the others seeing it wait and the giver
-// able to call it off; or the one it is for asking, 〔渡す〕 for the owner
-// alone. Done or called off, a line.
+// A change of owner's card in the group chat: the owner offering it,
+// 〔受け取る〕 for the one it is for alone, the others seeing it wait and
+// the owner able to call it off; or the one it is for asking, 〔持ち主を
+// 変える〕 for the owner alone. Done or called off, a line.
 export function HandoverLine({ id }: { id: string }) {
   const api = useCalendarOwners();
   const handover = api?.owners.handovers.find((one) => one.id === id);
@@ -1149,14 +1310,14 @@ export function HandoverLine({ id }: { id: string }) {
     return (
       <p className={styles.line}>
         {handover.state === "done"
-          ? `${name(handover.to)}が${what}を受け取りました`
-          : `${what}の受け渡しは取り消されました`}
+          ? `${name(handover.to)}が${what}の持ち主になりました`
+          : `${what}の持ち主の変更は取り消されました`}
       </p>
     );
   }
   const text = handover.asked
-    ? `${name(handover.to)}が${what}を自分のカレンダーにしたいそうです`
-    : `${name(handover.from)}が${what}を${name(handover.to)}に渡そうとしています`;
+    ? `${name(handover.to)}が${what}の持ち主になりたいそうです`
+    : `${name(handover.from)}が${what}の持ち主を${name(handover.to)}に変えようとしています`;
   // Who answers it, and who called it.
   const answers = handover.asked ? handover.from : handover.to;
   const asker = handover.asked ? handover.to : handover.from;
@@ -1173,7 +1334,7 @@ export function HandoverLine({ id }: { id: string }) {
       <p className={styles.cardText}>{text}</p>
       {me === answers && (
         <Button onClick={answer} size="small">
-          {handover.asked ? "渡す" : "受け取る"}
+          {handover.asked ? "持ち主を変える" : "受け取る"}
         </Button>
       )}
       {me === asker && (

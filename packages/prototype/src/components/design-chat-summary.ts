@@ -69,7 +69,7 @@ export function summaryOf(message: Message, nameOf: (id: string) => string) {
       return "取り消されたメッセージ";
     }
     case "handover": {
-      return "🗓️ カレンダーの受け渡し";
+      return "🗓️ カレンダーの持ち主の変更";
     }
     case "photos": {
       return content.photos.length > 1

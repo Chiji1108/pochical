@@ -129,14 +129,14 @@ export const designVariantOptions = {
     ],
     label: "お店で見る人",
   },
-  // The handover the shop's chat starts with.
+  // The change of owner the shop's chat starts with.
   handoverSample: {
     choices: [
-      { label: "渡そうとしている", value: "offer" },
-      { label: "もらいたい", value: "ask" },
+      { label: "持ち主を変えようとしている", value: "offer" },
+      { label: "持ち主になりたい", value: "ask" },
       { label: "なし", value: "none" },
     ],
-    label: "お店の受け渡し",
+    label: "お店の持ち主の変更",
   },
   // What the shop's table says of 店長's 「Aさん」 before she takes it.
   rowLabel: {
