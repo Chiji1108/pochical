@@ -4,10 +4,18 @@ package pochical.v1;
 
 // What each of the user's preferences holds, the value of a PreferenceValue
 // encoded as the message its key names (spec/sync-protocol.md,
-// Preferences). The apps alone read them; the server keeps the bytes. An
-// app writes every field it has, and a field added later reads as its zero
-// in what an older app wrote, so a new field is named for its zero to be
-// the app's own default.
+// Preferences). The apps alone read them; the server keeps the bytes.
+//
+// The keys ending .v2 hold the messages ending V2 below: only what the
+// person chose, a field left out not chosen and read as the app's own
+// default, so a better default reaches everyone who never chose.
+//
+// The keys without .v2, and the messages without V2, are those of apps
+// before 1.7.0, which wrote every field, a zero left out as proto3 does, so
+// a default was kept as though chosen. An app reads one only while the
+// account has no .v2 value for its key, a field the same as that app's
+// default then read as not chosen (spec/vectors/preferences.json, fromV1),
+// and writes none.
 
 // "theme": the テーマ.
 message ThemePreference {
@@ -80,4 +88,97 @@ message CalendarAddPreference {
   bool notes = 2;
   // 一緒に働く人も入れる.
   bool people = 3;
+}
+
+// "theme.v2": the テーマ.
+message ThemePreferenceV2 {
+  // The テーマ's id (design/src/themes.ts); one an app does not know is the
+  // app's own.
+  optional string id = 1;
+}
+
+// The shape a pattern's mark is drawn in.
+enum MarkStyle {
+  MARK_STYLE_UNSPECIFIED = 0;
+  // Its icon.
+  MARK_STYLE_ICON = 1;
+  // Its emoji.
+  MARK_STYLE_EMOJI = 2;
+  // Its letter on a tile.
+  MARK_STYLE_BADGE = 3;
+}
+
+// How the days of a pattern that counts as off show (休みの見せ方).
+enum OffLook {
+  OFF_LOOK_UNSPECIFIED = 0;
+  // On a tint of its color (強調).
+  OFF_LOOK_HIGHLIGHT = 1;
+  // Its mark alone (印だけ).
+  OFF_LOOK_MARK = 2;
+  // Left blank (空白).
+  OFF_LOOK_BLANK = 3;
+}
+
+// "look.v2": the スタイル, the marks' shape and the options kept for each
+// shape.
+message LookPreferenceV2 {
+  optional MarkStyle style = 1;
+  // Icons drawn filled (塗り) rather than as lines.
+  optional bool fill = 2;
+  // シフトの色: each shift in its own color rather than all in the テーマ's.
+  optional bool colored = 3;
+  MarkOptionsV2 icon = 4;
+  MarkOptionsV2 emoji = 5;
+  MarkOptionsV2 badge = 6;
+}
+
+// How days are drawn in one shape, and "picture.v2"'s value: how a month
+// saved as a picture draws them.
+message MarkOptionsV2 {
+  // The shift's name under its mark (シフト名).
+  optional bool names = 1;
+  // 休みの見せ方 by pattern id, each one the person chose; a pattern not
+  // in it shows as the shape, or the picture, starts.
+  map<string, OffLook> offs = 2;
+}
+
+// "week.v2": the calendar's week.
+message WeekPreferenceV2 {
+  // The day it starts on, 0 for Sunday to 6 for Saturday.
+  optional int32 start = 1;
+  // Sundays and Saturdays color the weekdays' heading; holidays color their
+  // date.
+  optional bool sunday = 2;
+  optional bool saturday = 3;
+  optional bool holiday = 4;
+}
+
+// "period.v2": シフトの期間, what each page of the calendar holds.
+message PeriodPreferenceV2 {
+  // The day of the month a period starts on: 1 for the month itself
+  // (1日〜末日), or 2 to 28.
+  optional int32 start_day = 1;
+}
+
+// "heading.v2": the calendar's month heading.
+message HeadingPreferenceV2 {
+  // 月と曜日 in English: months as Sep, weekdays as Thu.
+  optional bool english = 1;
+  // A tap on the month's name lights おたのしみ's sky rather than picking a
+  // month.
+  optional bool surprise = 2;
+  // Which sky is up (design/src/skies.ts); unset until the name is first
+  // tapped.
+  optional string sky = 3;
+}
+
+// "calendarAdd.v2": what 端末カレンダーに追加 puts in besides the shifts.
+message CalendarAddPreferenceV2 {
+  // The patterns the person picked, by pattern id: put in, or left out; a
+  // pattern not in it as it starts (spec/calendar.md).
+  map<string, bool> chosen = 1;
+  // メモも入れる.
+  optional bool notes = 2;
+  // 一緒に働く人も入れる.
+  optional bool people = 3;
 }
