@@ -143,7 +143,11 @@ describe("counting the numbers", () => {
           {
             kind: {
               case: "calendar",
-              value: { calendar: { name: "推し活" }, hlc: clock(1000), id: "oshi" },
+              value: {
+                calendar: { name: "推し活" },
+                hlc: clock(1000),
+                id: "oshi",
+              },
             },
             opId: "made",
           },

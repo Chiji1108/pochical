@@ -164,7 +164,11 @@ const entering = async () => {
           {
             kind: {
               case: "calendar",
-              value: { calendar: { name: "推し活" }, hlc: clock(ms), id: "oshi" },
+              value: {
+                calendar: { name: "推し活" },
+                hlc: clock(ms),
+                id: "oshi",
+              },
             },
             opId: `c${ms}`,
           },

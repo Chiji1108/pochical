@@ -260,7 +260,6 @@ export const keepBefore = (
   }
 };
 
-
 /**
  * The member's kept days compared with the days now, from their `today`
  * on, written as their line of shifts changed at the next cursor when
