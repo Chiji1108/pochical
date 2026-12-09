@@ -36,7 +36,7 @@ const styles = {
   // The faces of the calendars shown, overlapping as a group's members
   // do, on the bar's round of glass.
   face: css({
-    "& + &": { marginLeft: "-10px" },
+    "& + &": { marginLeft: "-8px" },
     borderRadius: "full",
     boxShadow: "0 0 0 2px token(colors.background.primary)",
     display: "flex",
@@ -48,7 +48,7 @@ const styles = {
     padding: "4px 12px",
   }),
   menuText: css({ flex: 1 }),
-  trigger: css({ paddingInline: "6px", width: "auto", minWidth: "touch" }),
+  trigger: css({ minWidth: "touch", paddingInline: "4px", width: "auto" }),
   field: css({
     bg: "background.secondary",
     border: 0,
