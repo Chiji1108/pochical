@@ -85,6 +85,23 @@ export const openInApp = (path: string, userAgent: string | null): string =>
     ? `intent://${path}#Intent;scheme=pochical;package=${ANDROID_PACKAGE};end`
     : `pochical://${path}`;
 
+// The app's own path to a day, `day/{yyyy-mm-dd}`, with the calendar a link
+// named after it (`#calendar=<calendar id>`), as a widget's link opens a day
+// in its calendar (spec/widgets.md, Opening the app); an intent: link keeps
+// it, as Android reads the link up to the last `#`.
+export const dayPath = (date: string, calendar?: string): string =>
+  calendar === undefined
+    ? `day/${date}`
+    : `day/${date}#calendar=${encodeURIComponent(calendar)}`;
+
+// The calendar a day link's fragment names (`calendar=<calendar id>`, among
+// its other parameters, as a device calendar's mark carries it:
+// spec/vectors/device-calendar.json, calendarsOpened), "" for an empty one;
+// none when it names none. A fragment never reaches the site, so the page
+// reads it in the browser.
+export const linkedCalendar = (fragment: string): string | undefined =>
+  new URLSearchParams(fragment.replace(/^#/u, "")).get("calendar") ?? undefined;
+
 const DAY = /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})$/u;
 
 // The day a day link names, `yyyy-mm-dd`, as a date at midnight in UTC;
