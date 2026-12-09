@@ -22,10 +22,11 @@ struct CalendarScreen: View {
   /// screen).
   @Environment(\.horizontalSizeClass) private var sizeClass
   @Environment(ShownCalendars.self) private var calendars
-  /// The calendar shown, which the page reads and enters. An edit goes to
-  /// the calendar its day, tray or question was drawn for, should another
-  /// be shown before it is kept, as a memo kept as its day goes.
+  /// The calendar shown, which the page reads and enters.
   private var calendar: OwnCalendar { calendars.calendar }
+  /// The calendar the open day and ポチポチ入力 are of, else the one shown:
+  /// they write to it alone (spec/calendar.md, What reads which).
+  private var working: BoundCalendar { place.working ?? calendars.bound }
   @State private var today = Day.today
   /// The month naming the page shown; none for the page holding today,
   /// which the calendar opens on.
@@ -256,6 +257,14 @@ struct CalendarScreen: View {
       guard let day else { return }
       OpenedDay.shared.day = nil
       entering = nil
+      // Shown in the calendar the link names while it is kept, else the
+      // one shown, the day open on it from now on.
+      if let id = OpenedDay.shared.calendar, calendars.all.contains(where: { $0.id == id }) {
+        settings.device.shownCalendar = id
+        calendars.show(id)
+      }
+      OpenedDay.shared.calendar = nil
+      place.working = calendars.bound
       if folded != nil {
         go(to: day)
       } else {
@@ -331,8 +340,8 @@ struct CalendarScreen: View {
         DeviceCalendarSheet(page: period.page(month), byPeriod: period.byPeriod, own: $0)
       }
     }
-    // 完了's question is of the page of the calendar entered: it closes as
-    // another is shown, that one deleted included.
+    .modifier(WorkingCalendar(place: place))
+    // 完了's question is of the page entered, of the calendar shown then.
     .onChange(of: calendars.id) { gaps = [] }
     .onChange(of: gaps) { _, gaps in
       if gaps.isEmpty {
@@ -521,7 +530,7 @@ struct CalendarScreen: View {
   private func detail(_ calendar: OwnCalendar, of day: Day, inPane: Bool) -> some View {
     let entry = calendar.shown(from: day, through: day)[day]
     // Kept as the detail goes, should another calendar be shown by then.
-    let id = calendars.id
+    let id = working.id
     // One day gives way to the next however it is opened, by a tap,
     // ‹ ›, 今週 or a swipe.
     return DayNavigation { lists in
@@ -723,7 +732,7 @@ struct CalendarScreen: View {
     let shown = calendar.shown(from: day, through: day)
     // Entering stays on the page of the day entered, to its last day.
     let last = Period(holding: day, start: period.start).last
-    let id = calendars.id
+    let id = working.id
     return EntryTray(
       day: day, week: settings.device.week, patterns: calendar.patterns.inUse,
       canClear: shown[day] != nil,
@@ -937,7 +946,8 @@ struct CalendarScreen: View {
         }
         // The save menu and the calendar's, one group of glass
         // (spec/calendar.md, Calendars).
-        CalendarActions(period: period) {
+        // No other calendar is picked while entering.
+        CalendarActions(period: period, choosesCalendar: entering == nil) {
           picturing = shownMonth ?? thisMonth
         } onAddToCalendar: {
           addingToCalendar = shownMonth ?? thisMonth
@@ -1030,6 +1040,8 @@ struct CalendarScreen: View {
   /// The day last entered, open in the pane on a wide screen once
   /// entering has ended and its blank days were asked about.
   var lastEntered: Day?
+  /// The calendar the open day and ポチポチ入力 are of, while either is.
+  var working: BoundCalendar?
   /// The tray's page of keys.
   var trayPage = 0
   /// Something was put on the days since entering or a day was opened,
@@ -1049,6 +1061,33 @@ struct CalendarScreen: View {
     // Widened with a day open, the sheet it was in goes.
     handover.sheetGoing = wide && handover.inPane != nil && opened != nil
     handover.inPane = wide
+  }
+}
+
+/// The open day and ポチポチ入力 are of the calendar shown as they began,
+/// until both have closed; another calendar shown, or theirs deleted, ends
+/// them (spec/calendar.md, What reads which).
+private struct WorkingCalendar: ViewModifier {
+  @Environment(ShownCalendars.self) private var calendars
+  let place: CalendarPlace
+
+  func body(content: Content) -> some View {
+    content
+      .onChange(of: place.opened != nil || place.entering != nil, initial: true) { _, busy in
+        place.working = busy ? place.working ?? calendars.bound : nil
+      }
+      .onChange(of: ended) { _, ended in
+        if ended {
+          place.entering = nil
+          place.opened = nil
+        }
+      }
+  }
+
+  /// Their calendar is no longer the one shown, or is gone.
+  private var ended: Bool {
+    guard let working = place.working else { return false }
+    return working.isGone || working.id != calendars.id
   }
 }
 

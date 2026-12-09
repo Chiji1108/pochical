@@ -13,11 +13,14 @@ private func nowMs() -> Int64 {
 /// The heading's trailing group, one piece of glass as a bar's group of
 /// buttons: the save menu (/design's), and the calendar button, which says
 /// the calendar shown, its icon alone while the person keeps one, and
-/// opens the calendar menu.
+/// opens the calendar menu; not there while entering.
 struct CalendarActions: View {
   @Environment(ShownCalendars.self) private var calendars
   @Environment(Settings.self) private var settings
   let period: ShiftPeriod
+  /// The calendar button is offered: not while entering, whose days are
+  /// of the calendar it began on.
+  let choosesCalendar: Bool
   let onPicture: () -> Void
   let onAddToCalendar: () -> Void
   @State private var adding = false
@@ -37,13 +40,15 @@ struct CalendarActions: View {
           .frame(minWidth: Metrics.touch, minHeight: Metrics.touch)
           .contentShape(.rect)
       }
-      Menu {
-        menu
-      } label: {
-        label
-          .padding(.horizontal, 10)
-          .frame(minWidth: Metrics.touch, minHeight: Metrics.touch)
-          .contentShape(.rect)
+      if choosesCalendar {
+        Menu {
+          menu
+        } label: {
+          label
+            .padding(.horizontal, 10)
+            .frame(minWidth: Metrics.touch, minHeight: Metrics.touch)
+            .contentShape(.rect)
+        }
       }
     }
     .padding(.horizontal, 4)
