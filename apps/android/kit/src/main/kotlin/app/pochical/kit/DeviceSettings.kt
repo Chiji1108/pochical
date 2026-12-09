@@ -145,8 +145,8 @@ data class MarkOptions(
 /**
  * The marks' look (/design's スタイル): the shape, an icon's fill, whether each shift keeps its own
  * color (色分け) or all take the テーマ's (ワントーン), and the options kept for each shape, so each
- * finds its own as it was left. Icons start with days off highlighted; letters sit on tiles already
- * and emoji bring their own colors, so they start without.
+ * finds its own as it was left. Every shape starts with days off as their mark alone (印だけ), so the
+ * month's color is the days at work; 強調 is chosen in スタイル.
  */
 @Serializable
 data class Look(
@@ -154,7 +154,7 @@ data class Look(
   /** Filled (塗り) or outlined (線); icons alone have the choice. */
   val fill: Boolean = true,
   val colored: Boolean = true,
-  val icon: MarkOptions = MarkOptions(off = OffLook.Highlight),
+  val icon: MarkOptions = MarkOptions(),
   val emoji: MarkOptions = MarkOptions(),
   val badge: MarkOptions = MarkOptions(),
 ) {

@@ -34,7 +34,7 @@
       "fill": true,
       "icon": {
         "names": false,
-        "off": "highlight",
+        "off": "mark",
         "offs": {}
       },
       "style": "icon"

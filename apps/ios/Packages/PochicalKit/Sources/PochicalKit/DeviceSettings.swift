@@ -272,8 +272,8 @@ public struct MarkOptions: Codable, Equatable, Sendable {
 
 /// The marks' look (/design's スタイル): the shape, an icon's fill, and the
 /// options kept for each shape, so each finds its own as it was left.
-/// Icons start with days off highlighted; letters sit on tiles already and
-/// emoji bring their own colors, so they start without.
+/// Every shape starts with days off as their mark alone (印だけ), so the
+/// month's color is the days at work; 強調 is chosen in スタイル.
 public struct Look: Codable, Equatable, Sendable {
   public var style = MarkStyle.icon
   /// Filled (塗り) or outlined (線); icons alone have the choice.
@@ -281,7 +281,7 @@ public struct Look: Codable, Equatable, Sendable {
   /// シフトの色: each shift in its own color (色分け), or all of them in
   /// the テーマ's, the palette's first.
   public var colored = true
-  public var icon = MarkOptions(off: .highlight)
+  public var icon = MarkOptions()
   public var emoji = MarkOptions()
   public var badge = MarkOptions()
 

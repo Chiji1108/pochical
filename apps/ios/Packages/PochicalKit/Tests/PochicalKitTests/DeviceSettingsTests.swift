@@ -28,7 +28,7 @@ import Testing
 
 @Test func eachShapeKeepsItsOwnOptions() throws {
   var look = Look()
-  #expect(look.options == MarkOptions(off: .highlight))
+  #expect(look.options == MarkOptions())
   look.options.names = true
   look.style = .emoji
   #expect(look.options == MarkOptions())
@@ -38,7 +38,7 @@ import Testing
   let settings = try JSONDecoder().decode(DeviceSettings.self, from: kept)
   #expect(settings.look.style == .badge)
   #expect(settings.look.fill)
-  #expect(settings.look.icon.off == .highlight)
+  #expect(settings.look.icon.off == .mark)
 }
 
 @Test func eachDayOffKeepsItsOwnLook() throws {
