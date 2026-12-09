@@ -9,13 +9,14 @@ import {
   groupMarkIcons,
   markEmojis,
   offeredMarkIcons,
+  planSets,
   readyPatternOrder,
   readyPatternSections,
   readyPatterns,
   rosterTemplates,
   rotationTemplates,
 } from "../src/patterns";
-import type { JobTemplate, ReadyPattern } from "../src/patterns";
+import type { JobTemplate, PlanSet, ReadyPattern } from "../src/patterns";
 
 const quoted = (text: string) => JSON.stringify(text);
 const list = (items: readonly string[]) => items.map(quoted).join(", ");
@@ -36,6 +37,24 @@ const swiftPattern = (id: string, pattern: ReadyPattern) => {
   ];
   return `    ReadyPattern(${fields.join(", ")}),`;
 };
+
+const swiftPlanSet = (set: PlanSet) =>
+  [
+    `    PlanSet(id: ${quoted(set.id)}, title: ${quoted(set.title)}, note: ${quoted(set.note)}, emoji: ${quoted(set.emoji)}, patterns: [`,
+    ...set.patterns.map(
+      ({ id, ...pattern }) => `  ${swiftPattern(id, pattern)}`
+    ),
+    "    ]),",
+  ].join("\n");
+
+const kotlinPlanSet = (set: PlanSet) =>
+  [
+    `    PlanSet(id = ${quoted(set.id)}, title = ${quoted(set.title)}, note = ${quoted(set.note)}, emoji = ${quoted(set.emoji)}, patterns = listOf(`,
+    ...set.patterns.map(
+      ({ id, ...pattern }) => `  ${kotlinPattern(id, pattern)}`
+    ),
+    "    )),",
+  ].join("\n");
 
 const swiftTemplate = (template: JobTemplate) => {
   const fields = [
@@ -146,6 +165,20 @@ export const swiftReadyPatterns = (): string[] => [
   "  public static let rotationTemplates: [JobTemplate] = [",
   ...rotationTemplates.map(swiftTemplate),
   "  ]",
+  "",
+  "  /// The ready-made sets of plans カレンダーを追加 offers, in its order.",
+  "  public static let planSets: [PlanSet] = [",
+  ...planSets.map(swiftPlanSet),
+  "  ]",
+  "}",
+  "",
+  "/// A ready-made set of plans a calendar of plans starts with (design/src/patterns.ts): its id is the calendar's `plan_set`; its plans are all day, never a day off.",
+  "public struct PlanSet: Sendable, Hashable, Identifiable {",
+  "  public let id: String",
+  "  public let title: String",
+  "  public let note: String",
+  "  public let emoji: String",
+  "  public let patterns: [ReadyPattern]",
   "}",
   "",
   "/// A kind of work はじめの設定 and 新しい仕事にする offer (design/src/patterns.ts): its ready-made patterns, and for work that repeats, its order; `weekly` starts it on a Sunday, `custom` has it built.",
@@ -242,7 +275,15 @@ export const kotlinReadyPatterns = (): string[] => [
   "  val rotationTemplates: List<JobTemplate> = listOf(",
   ...rotationTemplates.map(kotlinTemplate),
   "  )",
+  "",
+  "  /** The ready-made sets of plans カレンダーを追加 offers, in its order. */",
+  "  val planSets: List<PlanSet> = listOf(",
+  ...planSets.map(kotlinPlanSet),
+  "  )",
   "}",
+  "",
+  "/** A ready-made set of plans a calendar of plans starts with (design/src/patterns.ts): [id] is the calendar's `plan_set`. */",
+  "data class PlanSet(val id: String, val title: String, val note: String, val emoji: String, val patterns: List<ReadyPattern>)",
   "",
   "/** A kind of work はじめの設定 and 新しい仕事にする offer (design/src/patterns.ts). */",
   "data class JobTemplate(",

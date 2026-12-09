@@ -139,6 +139,44 @@ public enum ReadyPatterns {
     JobTemplate(id: "weekdays", title: "会社勤め", note: "平日は出勤、土日は休み", patternIDs: ["office", "remote", "off"], sequence: ["off", "office", "office", "office", "office", "office", "off"], weekly: true, custom: false),
     JobTemplate(id: "rotation-custom", title: "自分で作る", note: "並びを組み立てる", patternIDs: ["off"], sequence: [], weekly: false, custom: true),
   ]
+
+  /// The ready-made sets of plans カレンダーを追加 offers, in its order.
+  public static let planSets: [PlanSet] = [
+    PlanSet(id: "oshi", title: "推し活", note: "ライブ・配信・発売日・遠征", emoji: "🎤", patterns: [
+      ReadyPattern(id: "live", name: "ライブ", emoji: "🎤", symbol: "ラ", icon: "microphone", color: 6, time: nil, countsAsOff: false, nextDay: nil),
+      ReadyPattern(id: "stream", name: "配信", emoji: "📺", symbol: "配", icon: "videoCamera", color: 3, time: nil, countsAsOff: false, nextDay: nil),
+      ReadyPattern(id: "event", name: "イベント", emoji: "🎫", symbol: "イ", icon: "ticket", color: 5, time: nil, countsAsOff: false, nextDay: nil),
+      ReadyPattern(id: "release", name: "発売日", emoji: "💿", symbol: "発", icon: "music", color: 2, time: nil, countsAsOff: false, nextDay: nil),
+      ReadyPattern(id: "lottery", name: "抽選", emoji: "🍀", symbol: "抽", icon: "star", color: 4, time: nil, countsAsOff: false, nextDay: nil),
+      ReadyPattern(id: "expedition", name: "遠征", emoji: "✈️", symbol: "遠", icon: "plane", color: 8, time: nil, countsAsOff: false, nextDay: nil),
+      ReadyPattern(id: "birthday", name: "誕生日", emoji: "🎂", symbol: "誕", icon: "cake", color: 9, time: nil, countsAsOff: false, nextDay: nil),
+    ]),
+    PlanSet(id: "hobby", title: "趣味・習いごと", note: "ジム・習いごと・練習・旅行", emoji: "🏃", patterns: [
+      ReadyPattern(id: "gym", name: "ジム", emoji: "🏋️", symbol: "ジ", icon: "dumbbell", color: 3, time: nil, countsAsOff: false, nextDay: nil),
+      ReadyPattern(id: "yoga", name: "ヨガ", emoji: "🧘", symbol: "ヨ", icon: "leaf", color: 4, time: nil, countsAsOff: false, nextDay: nil),
+      ReadyPattern(id: "lesson", name: "習いごと", emoji: "🎨", symbol: "習", icon: "palette", color: 6, time: nil, countsAsOff: false, nextDay: nil),
+      ReadyPattern(id: "practice", name: "練習", emoji: "🏃", symbol: "練", icon: "run", color: 2, time: nil, countsAsOff: false, nextDay: nil),
+      ReadyPattern(id: "match", name: "試合", emoji: "🏆", symbol: "試", icon: "trophy", color: 5, time: nil, countsAsOff: false, nextDay: nil),
+      ReadyPattern(id: "travel", name: "旅行", emoji: "🧳", symbol: "旅", icon: "suitcase", color: 8, time: nil, countsAsOff: false, nextDay: nil),
+    ]),
+    PlanSet(id: "life", title: "くらし", note: "通院・美容院・飲み会・記念日", emoji: "🏠", patterns: [
+      ReadyPattern(id: "clinic", name: "通院", emoji: "🏥", symbol: "通", icon: "hospital", color: 1, time: nil, countsAsOff: false, nextDay: nil),
+      ReadyPattern(id: "salon", name: "美容院", emoji: "✂️", symbol: "美", icon: "scissors", color: 6, time: nil, countsAsOff: false, nextDay: nil),
+      ReadyPattern(id: "drinks", name: "飲み会", emoji: "🍻", symbol: "飲", icon: "beer", color: 5, time: nil, countsAsOff: false, nextDay: nil),
+      ReadyPattern(id: "date", name: "デート", emoji: "💕", symbol: "デ", icon: "heart", color: 9, time: nil, countsAsOff: false, nextDay: nil),
+      ReadyPattern(id: "anniversary", name: "記念日", emoji: "🎁", symbol: "記", icon: "gift", color: 4, time: nil, countsAsOff: false, nextDay: nil),
+      ReadyPattern(id: "errand", name: "用事", emoji: "📌", symbol: "用", icon: "mapPin", color: 2, time: nil, countsAsOff: false, nextDay: nil),
+    ]),
+  ]
+}
+
+/// A ready-made set of plans a calendar of plans starts with (design/src/patterns.ts): its id is the calendar's `plan_set`; its plans are all day, never a day off.
+public struct PlanSet: Sendable, Hashable, Identifiable {
+  public let id: String
+  public let title: String
+  public let note: String
+  public let emoji: String
+  public let patterns: [ReadyPattern]
 }
 
 /// A kind of work はじめの設定 and 新しい仕事にする offer (design/src/patterns.ts): its ready-made patterns, and for work that repeats, its order; `weekly` starts it on a Sunday, `custom` has it built.
