@@ -180,6 +180,11 @@ public func fitsCalendarName(_ name: String) -> Bool {
 /// (spec/sync-protocol.md, Calendars).
 public struct LastCalendar: Error, Equatable {}
 
+/// An edit of a calendar that has gone, deleted here or on another device
+/// since the screen editing it opened: it is not kept, so it never lands
+/// in another calendar or brings the deleted one back.
+public struct CalendarGone: Error, Equatable {}
+
 extension OwnValues {
   /// The person's calendars, in the order the apps list them: each kept,
   /// and `""` with no value kept too, as before calendars, until it is
@@ -190,17 +195,22 @@ extension OwnValues {
       kept[row.id] = KeptCalendar(
         id: row.id, try Pochical_V1_Calendar(serializedBytes: row.calendar))
     }
-    // A value of "" known, the server's or a waiting edit's, with no row
-    // is one deleted; none known is the calendar there was before.
-    let key = "calendars/"
-    let known =
-      try ServerValue.where { $0.key.eq(key) }.fetchCount(db) > 0
-      || OutboxEdit.where { $0.key.eq(key) }.fetchCount(db) > 0
-    if kept[""] == nil, !known {
+    // "" with no value known is the calendar there was before.
+    if kept[""] == nil, try !isGone("", in: db) {
       kept[""] = KeptCalendar(id: "", Pochical_V1_Calendar())
     }
     let order = try CalendarOrderRow.order(by: \.position).fetchAll(db).map(\.calendarID)
     return shownCalendars(kept: Set(kept.keys), order: order).compactMap { kept[$0] }
+  }
+
+  /// Whether the calendar has gone: a value of it known, the server's or
+  /// a waiting edit's, with none kept, as one deleted. One with no value
+  /// known has not: `""` before calendars, or one being made.
+  public static func isGone(_ id: CalendarID, in db: Database) throws -> Bool {
+    guard try CalendarRow.find(id).fetchCount(db) == 0 else { return false }
+    let key = "calendars/\(id)"
+    return try ServerValue.where { $0.key.eq(key) }.fetchCount(db) > 0
+      || OutboxEdit.where { $0.key.eq(key) }.fetchCount(db) > 0
   }
 
   /// What the calendar's blank days mean: as kept, else not entered yet,

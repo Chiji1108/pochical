@@ -20,6 +20,9 @@ public enum OwnValues {
     guard let key = change.valueKey else {
       return
     }
+    if let calendar = change.ownCalendarID, try isGone(calendar, in: db) {
+      throw CalendarGone()
+    }
     let data = try change.serializedData()
     try OutboxEdit.insert {
       OutboxEdit.Draft(opID: opID, key: key, change: data, clearFrom: clearFrom?.key)
@@ -190,8 +193,7 @@ public enum OwnValues {
     case .repeatOrders(let orders):
       try RepeatOrderRow.where { $0.calendarID.eq(orders.calendarID) }.delete().execute(db)
       for (position, order) in orders.orders.enumerated() {
-        var row = RepeatOrderRow(position: position, order)
-        row.calendarID = orders.calendarID
+        let row = RepeatOrderRow(position: position, order, of: orders.calendarID)
         try RepeatOrderRow.insert { row }.execute(db)
       }
     case .calendar(let value):
@@ -269,6 +271,19 @@ extension Pochical_V1_Change {
     }
   }
 
+  /// The person's calendar the value is of, or is: nil for a value of
+  /// no one calendar.
+  var ownCalendarID: CalendarID? {
+    switch kind {
+    case .day(let value): value.calendarID
+    case .pattern(let value): value.calendarID
+    case .patternOrder(let order): order.calendarID
+    case .repeatOrders(let orders): orders.calendarID
+    case .calendar(let value): value.id
+    default: nil
+    }
+  }
+
   static func key(_ key: String, of calendarID: String) -> String {
     calendarID.isEmpty ? key : "calendar/\(calendarID)/\(key)"
   }
@@ -332,11 +347,11 @@ extension PatternRow {
 }
 
 extension RepeatOrderRow {
-  init(position: Int, _ order: Pochical_V1_RepeatOrder) {
+  init(position: Int, _ order: Pochical_V1_RepeatOrder, of calendarID: CalendarID) {
     self.init(
       position: position, start: order.start, anchor: order.hasAnchor ? order.anchor : nil,
       sequence: order.sequence.joined(separator: " "), holidaysOff: order.holidaysOff,
       holidayShift: order.hasHolidayShift ? order.holidayShift : nil,
-      holidayCountry: order.holidayCountry)
+      holidayCountry: order.holidayCountry, calendarID: calendarID)
   }
 }

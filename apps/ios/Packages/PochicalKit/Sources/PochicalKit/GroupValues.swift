@@ -73,7 +73,7 @@ struct MemberDayRow: Hashable, Sendable {
   var start: String?
   var end: String?
   /// The member's calendar it is of.
-  var calendarID = ""
+  var calendarID: String
 }
 
 /// One of a member's patterns, so the group can draw their marks.
@@ -91,7 +91,7 @@ struct MemberPatternRow: Hashable, Sendable {
   var end: String?
   var countsAsOff: Bool
   var nextDay: String?
-  var calendarID = ""
+  var calendarID: String
 }
 
 /// One of a member's repeating orders, in their timeline's order.
@@ -106,7 +106,7 @@ struct MemberOrderRow: Hashable, Sendable {
   var holidaysOff: Bool
   var holidayShift: String?
   var holidayCountry: String
-  var calendarID = ""
+  var calendarID: String
 }
 
 /// How far the device has taken a group's log.
@@ -316,7 +316,7 @@ public enum GroupSync {
       }
       .delete().execute(db)
       for (position, order) in member.orders.orders.enumerated() {
-        let own = RepeatOrderRow(position: position, order)
+        let own = RepeatOrderRow(position: position, order, of: calendarID)
         let row = MemberOrderRow(
           groupID: groupID, userID: member.userID, position: position, start: own.start,
           anchor: own.anchor, sequence: own.sequence, holidaysOff: own.holidaysOff,
@@ -509,7 +509,7 @@ extension MemberPatternRow {
   var pattern: Pattern {
     PatternRow(
       id: id, name: name, emoji: emoji, symbol: symbol, icon: icon, color: color, start: start,
-      end: end, countsAsOff: countsAsOff, nextDay: nextDay
+      end: end, countsAsOff: countsAsOff, nextDay: nextDay, calendarID: calendarID
     ).pattern
   }
 }
@@ -518,7 +518,8 @@ extension MemberOrderRow {
   var order: RepeatOrder? {
     RepeatOrderRow(
       position: position, start: start, anchor: anchor, sequence: sequence,
-      holidaysOff: holidaysOff, holidayShift: holidayShift, holidayCountry: holidayCountry
+      holidaysOff: holidaysOff, holidayShift: holidayShift, holidayCountry: holidayCountry,
+      calendarID: calendarID
     ).order
   }
 }

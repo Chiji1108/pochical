@@ -151,7 +151,7 @@ private func calendarChanges(_ calendarID: String, shift: String, cursor: UInt64
     #expect(try Holdings.onDevice(in: db).shiftDays == 2)
 
     let entry = try OwnCalendar(db, of: "").widgetEntry(
-      at: today.date(at: 12 * 60, in: .current), week: DeviceSettings.Week())
+      of: "", at: today.date(at: 12 * 60, in: .current), week: DeviceSettings.Week())
     #expect(entry.offs.next?.day.date == Day("2026-10-10")!)
     #expect(entry.upcoming.allSatisfy { $0.pattern?.id != "live" })
 
@@ -239,7 +239,7 @@ private func calendarChanges(_ calendarID: String, shift: String, cursor: UInt64
     #expect(summary.blankOff == 8)
     #expect(summary.unfilled == 0)
     let entry = calendar.widgetEntry(
-      at: Day("2026-10-01")!.date(at: 12 * 60, in: .current), week: DeviceSettings.Week())
+      of: "", at: Day("2026-10-01")!.date(at: 12 * 60, in: .current), week: DeviceSettings.Week())
     #expect(entry.offs.next?.day.date == Day("2026-10-02")!)
     #expect(entry.upcoming[1].blank == .off)
     #expect(entry.upcoming[1].off)
@@ -559,12 +559,14 @@ func calendarSwitchesOn(_ vector: CalendarsVectors.SwitchesCase) throws {
     try OwnValues.makeCalendar(named: "推し活", plans: ReadyPatterns.planSets[0], now: 1_000, in: db)
   }
   try database.read { db in
-    let picked = try ShownCalendarRequest(picked: other).fetch(db)
-    #expect(picked.id == other)
-    #expect(picked.shown?.name == "推し活")
+    let listed = try CalendarsRequest().fetch(db).map(\.id)
+    #expect(listed == ["", other])
+    #expect(pickedCalendar(other, of: listed) == other)
+    #expect(pickedCalendar("gone", of: listed) == "")
+    let picked = try BoundCalendarRequest(other).fetch(db)
+    #expect(picked.kept?.name == "推し活")
     #expect(picked.calendar.patterns.map(\.id) == ReadyPatterns.planSets[0].patterns.map(\.id))
-    #expect(try ShownCalendarRequest(picked: "gone").fetch(db).id == "")
-    #expect(try ShownCalendarRequest(picked: nil).fetch(db).calendars.map(\.id) == ["", other])
+    #expect(try BoundCalendarRequest("gone").fetch(db).kept == nil)
   }
 }
 
@@ -585,4 +587,55 @@ func calendarSwitchesOn(_ vector: CalendarsVectors.SwitchesCase) throws {
   let firings = days.firings(of: Reminder.defaults[0], from: day, through: day)
   #expect(firings.map(\.calendar) == ["", "side"])
   #expect(firings.allSatisfy { $0.firing.shiftDay == day && $0.firing.title == "明日はoff" })
+}
+
+/// A screen bound to a calendar deleted since it opened, here or on
+/// another device, writes nothing: not into the calendar shown in its
+/// place, and not the deleted one back.
+@Test func aWriteToACalendarGoneKeepsNothing() throws {
+  let database = try appDatabase()
+  try database.write { db in
+    let here = try OwnValues.makeCalendar(named: "推し活", plans: nil, now: 1_000, in: db)
+    let there = try OwnValues.makeCalendar(named: "けんた", plans: nil, now: 1_100, in: db)
+    // The server has them.
+    let made = try OutboxEdit.order(by: \.id).fetchAll(db)
+    var changes = try made.map { try Pochical_V1_Change(serializedBytes: $0.change) }
+    for index in changes.indices {
+      changes[index].cursor = UInt64(index + 1)
+    }
+    try Sync.take(changes, in: db)
+    try OwnValues.acknowledge(made.map(\.opID), in: db)
+    try OwnValues.deleteCalendar(here, now: 2_000, in: db)
+    // Deleted on another device: the server's change of it, with no
+    // calendar.
+    var deleted = Pochical_V1_Change()
+    deleted.cursor = UInt64(changes.count + 1)
+    deleted.calendar.id = there
+    deleted.calendar.hlc = try OwnValues.nextClock(now: 2_100, in: db)
+    try Sync.take([deleted], in: db)
+    #expect(try OwnValues.calendars(in: db).map(\.id) == [""])
+
+    let waiting = try OutboxEdit.fetchCount(db)
+    let day = try #require(Day("2026-10-01"))
+    let pattern = Pattern(id: "day", name: "日勤", emoji: "☀️", symbol: "日", icon: "sun", color: 1)
+    for gone in [here, there] {
+      #expect(try BoundCalendarRequest(gone).fetch(db).kept == nil)
+      #expect(throws: CalendarGone.self) {
+        try OwnValues.set(day, to: DayEntry(shift: "day"), of: gone, now: 3_000, in: db)
+      }
+      #expect(throws: CalendarGone.self) {
+        try OwnValues.setNote(day, to: "メモ", of: gone, now: 3_000, in: db)
+      }
+      #expect(throws: CalendarGone.self) {
+        try OwnValues.save(pattern, of: gone, now: 3_000, in: db)
+      }
+      #expect(throws: CalendarGone.self) {
+        try OwnValues.order(["day"], of: gone, now: 3_000, in: db)
+      }
+      #expect(try DayRow.of(gone).fetchCount(db) == 0)
+      #expect(try PatternRow.of(gone).fetchCount(db) == 0)
+    }
+    #expect(try OutboxEdit.fetchCount(db) == waiting)
+    #expect(try BoundCalendarRequest("").fetch(db).kept?.id == "")
+  }
 }

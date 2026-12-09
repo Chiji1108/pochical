@@ -127,8 +127,8 @@ public struct WidgetRead {
 
   /// The entry at `date`, for the person's week settings.
   public func entry(at date: Date, _ settings: DeviceSettings) -> WidgetEntry {
-    var entry = calendar.widgetEntry(at: date, week: settings.week, companion: companion)
-    entry.calendarID = calendarID
+    var entry = calendar.widgetEntry(
+      of: calendarID, at: date, week: settings.week, companion: companion)
     // Picked, but no longer there: what is shown changes only when the
     // person changes it.
     if let choice, companion == nil {

@@ -93,35 +93,33 @@ public struct SwitchedCalendarsRequest: FetchKeyRequest, Hashable {
   }
 }
 
-/// The person's calendars and the one カレンダー shows, its days with it,
-/// read in one transaction, so the calendar shown is always one listed
-/// (spec/calendar.md, Calendars): `picked` while it is listed, else the
-/// first of their order.
-public struct ShownCalendarRequest: FetchKeyRequest, Hashable {
+/// One of the person's calendars as a screen reads it: as listed, nil
+/// once it is gone, with its days, read in one transaction. The one
+/// カレンダー shows, and each screen bound to the one shown as it opened,
+/// which reads and writes that calendar alone whichever is shown
+/// meanwhile.
+public struct BoundCalendarRequest: FetchKeyRequest, Hashable {
   public struct Value: Hashable, Sendable {
-    /// The person's calendars in their order.
-    public let calendars: [KeptCalendar]
-    /// The calendar shown.
-    public let id: CalendarID
+    /// The calendar as listed, nil once it is gone.
+    public let kept: KeptCalendar?
     public let calendar: OwnCalendar
+    /// Read from the database at least once: before then the calendar is
+    /// not known to be gone.
+    public let read: Bool
 
-    public static let empty = Value(calendars: [], id: "", calendar: .empty)
-
-    /// The calendar shown as listed.
-    public var shown: KeptCalendar? {
-      calendars.first { $0.id == id }
-    }
+    /// Before the first read.
+    public static let unread = Value(kept: nil, calendar: .empty, read: false)
   }
 
-  public let picked: CalendarID?
+  public let id: CalendarID
 
-  public init(picked: CalendarID?) {
-    self.picked = picked
+  public init(_ id: CalendarID) {
+    self.id = id
   }
 
   public func fetch(_ db: Database) throws -> Value {
-    let calendars = try OwnValues.calendars(in: db)
-    let id = pickedCalendar(picked, of: calendars.map(\.id)) ?? ""
-    return Value(calendars: calendars, id: id, calendar: try OwnCalendar(db, of: id))
+    Value(
+      kept: try OwnValues.calendars(in: db).first { $0.id == id },
+      calendar: try OwnCalendar(db, of: id), read: true)
   }
 }

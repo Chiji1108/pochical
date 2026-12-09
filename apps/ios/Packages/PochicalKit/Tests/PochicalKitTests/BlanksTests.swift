@@ -98,18 +98,18 @@ private func calendar(
   blanks: String
 ) -> OwnCalendar {
   OwnCalendar(
-    days: own.map { DayRow(date: $0.key, pattern: $0.value, start: nil, end: nil, note: nil, people: nil) },
+    days: own.map { DayRow(date: $0.key, pattern: $0.value, start: nil, end: nil, note: nil, people: nil, calendarID: "") },
     patterns: patterns.map {
       PatternRow(
         id: $0.id, name: $0.id, emoji: "", symbol: $0.id, icon: "", color: 0, start: nil, end: nil,
-        countsAsOff: $0.countsAsOff, nextDay: nil, archived: $0.archived ?? false)
+        countsAsOff: $0.countsAsOff, nextDay: nil, archived: $0.archived ?? false, calendarID: "")
     },
-    patternOrder: patterns.enumerated().map { PatternOrderRow(position: $0.offset, patternID: $0.element.id) },
+    patternOrder: patterns.enumerated().map { PatternOrderRow(position: $0.offset, patternID: $0.element.id, calendarID: "") },
     orders: orders.enumerated().map { position, order in
       RepeatOrderRow(
         position: position, start: order.start.key, anchor: order.anchor?.key,
         sequence: order.sequence.joined(separator: " "), holidaysOff: order.holidaysOff ?? false,
-        holidayShift: order.holidayShift, holidayCountry: "JP")
+        holidayShift: order.holidayShift, holidayCountry: "JP", calendarID: "")
     },
     blanks: blank(blanks))
 }
@@ -155,7 +155,7 @@ func nextOff(_ vector: BlanksVectors.NextOff) {
     : WidgetCompanion(
       with: shown, people: people, me: WidgetWith(kind: .person, name: "", groupID: "g"))
   let entry = own.widgetEntry(
-    at: vector.today.date(at: 12 * 60, in: .current), week: DeviceSettings.Week(),
+    of: "", at: vector.today.date(at: 12 * 60, in: .current), week: DeviceSettings.Week(),
     companion: companion)
   #expect(entry.offs.today == vector.expected.today)
   #expect(entry.offs.next?.day.date == vector.expected.next)

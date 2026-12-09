@@ -20,11 +20,12 @@ private func groupOfThree(_ db: Database, today: Day) throws {
   try MemberPatternRow.insert {
     MemberPatternRow(
       groupID: "g", userID: "aya", id: "off", name: "休み", emoji: "🌿", symbol: "休",
-      icon: "leaf", color: 1, countsAsOff: true)
+      icon: "leaf", color: 1, countsAsOff: true, calendarID: "")
   }
   .execute(db)
   try MemberDayRow.insert {
-    MemberDayRow(groupID: "g", userID: "aya", date: today.adding(days: 1).key, pattern: "off")
+    MemberDayRow(groupID: "g", userID: "aya", date: today.adding(days: 1).key, pattern: "off",
+      calendarID: "")
   }
   .execute(db)
 }
