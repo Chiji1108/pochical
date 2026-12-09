@@ -220,6 +220,54 @@ public object CalendarKt {
     public fun hasAddToDeviceCalendar(): kotlin.Boolean {
       return _builder.hasAddToDeviceCalendar()
     }
+
+    /**
+     * ```
+     * シフトの期間 (spec/calendar.md, The shift period), a calendar of
+     * shifts' alone: the day of the month its pages start on, 1 for the
+     * month itself (1日〜末日), or 2 to 28. Unset: the account's period.v2
+     * (PeriodPreferenceV2), which every calendar had before calendars had
+     * their own (spec/vectors/calendars.json, period).
+     * ```
+     *
+     * `optional int32 period_start_day = 7 [json_name = "periodStartDay"];`
+     */
+    public var periodStartDay: kotlin.Int
+      @kotlin.jvm.JvmName("getPeriodStartDay")
+        get() = _builder.periodStartDay
+      @kotlin.jvm.JvmName("setPeriodStartDay")
+        set(value) {
+        _builder.periodStartDay = value
+      }
+    /**
+     * ```
+     * シフトの期間 (spec/calendar.md, The shift period), a calendar of
+     * shifts' alone: the day of the month its pages start on, 1 for the
+     * month itself (1日〜末日), or 2 to 28. Unset: the account's period.v2
+     * (PeriodPreferenceV2), which every calendar had before calendars had
+     * their own (spec/vectors/calendars.json, period).
+     * ```
+     *
+     * `optional int32 period_start_day = 7 [json_name = "periodStartDay"];`
+     */
+    public fun clearPeriodStartDay() {
+      _builder.clearPeriodStartDay()
+    }
+    /**
+     * ```
+     * シフトの期間 (spec/calendar.md, The shift period), a calendar of
+     * shifts' alone: the day of the month its pages start on, 1 for the
+     * month itself (1日〜末日), or 2 to 28. Unset: the account's period.v2
+     * (PeriodPreferenceV2), which every calendar had before calendars had
+     * their own (spec/vectors/calendars.json, period).
+     * ```
+     *
+     * `optional int32 period_start_day = 7 [json_name = "periodStartDay"];`
+     * @return Whether the periodStartDay field is set.
+     */
+    public fun hasPeriodStartDay(): kotlin.Boolean {
+      return _builder.hasPeriodStartDay()
+    }
   }
 }
 public inline fun app.pochical.v1.Calendar.copy(block: `app.pochical.v1`.CalendarKt.Dsl.() -> kotlin.Unit): app.pochical.v1.Calendar =
