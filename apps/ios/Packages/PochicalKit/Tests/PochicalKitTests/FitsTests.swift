@@ -81,10 +81,18 @@ struct FitsVectors: Decodable, Sendable {
     let expected: Bool
   }
 
+  struct CalendarIDs: VectorCase {
+    let name: String
+    let ids: [String]
+    let expected: Bool
+  }
+
   let dayField: [DayField]
   let coworkerName: [Text]
   let personName: [Text]
   let groupName: [Text]
+  let calendarName: [Text]
+  let calendarOrder: [CalendarIDs]
   let groupMark: [Mark]
   let patternOrder: [IDs]
   let rotation: [Rotation]
@@ -114,6 +122,16 @@ func personName(_ vector: FitsVectors.Text) {
 @Test(arguments: try vectors("fits", as: FitsVectors.self).groupName)
 func groupName(_ vector: FitsVectors.Text) {
   #expect(fitsGroupName(vector.text) == vector.expected)
+}
+
+@Test(arguments: try vectors("fits", as: FitsVectors.self).calendarName)
+func calendarName(_ vector: FitsVectors.Text) {
+  #expect(fitsCalendarName(vector.text) == vector.expected)
+}
+
+@Test(arguments: try vectors("fits", as: FitsVectors.self).calendarOrder)
+func calendarOrder(_ vector: FitsVectors.CalendarIDs) {
+  #expect(fitsCalendarOrder(vector.ids) == vector.expected)
 }
 
 @Test(arguments: try vectors("fits", as: FitsVectors.self).groupMark)
@@ -151,29 +169,29 @@ func repeatOrders(_ vector: FitsVectors.Orders) {
   }
   try database.write { db in
     for index in 1...SyncLimits.patterns {
-      try OwnValues.save(pattern("p\(index)"), now: 1, in: db)
+      try OwnValues.save(pattern("p\(index)"), of: "", now: 1, in: db)
     }
     for index in 0..<SyncLimits.orders {
-      try OwnValues.put(order(index), now: 1, in: db)
+      try OwnValues.put(order(index), of: "", now: 1, in: db)
     }
   }
   let kept = try database.read { try OutboxEdit.all.fetchCount($0) }
   // Each refused whole, its write keeping nothing.
   #expect(throws: Unfit.self) {
-    try database.write { try OwnValues.save(pattern("one-more"), now: 2, in: $0) }
+    try database.write { try OwnValues.save(pattern("one-more"), of: "", now: 2, in: $0) }
   }
   #expect(throws: Unfit.self) {
-    try database.write { try OwnValues.put(order(SyncLimits.orders), now: 2, in: $0) }
+    try database.write { try OwnValues.put(order(SyncLimits.orders), of: "", now: 2, in: $0) }
   }
   let yearAndADay = Array(repeating: "p1", count: SyncLimits.sequence + 1)
   #expect(throws: Unfit.self) {
     try database.write {
       try OwnValues.put(
-        RepeatOrder(sequence: yearAndADay, start: start, holidayCountry: "JP"), now: 2, in: $0)
+        RepeatOrder(sequence: yearAndADay, start: start, holidayCountry: "JP"), of: "", now: 2, in: $0)
     }
   }
   #expect(try database.read { try OutboxEdit.all.fetchCount($0) } == kept)
-  #expect(try database.read { try PatternRow.base.where { $0.id.eq("one-more") }.fetchOne($0) } == nil)
+  #expect(try database.read { try PatternRow.of("").where { $0.id.eq("one-more") }.fetchOne($0) } == nil)
 }
 
 @Test func aNewJobPastThePatternsWithThoseKeptForTheDaysBeforeIsNotWritten() throws {
@@ -186,8 +204,8 @@ func repeatOrders(_ vector: FitsVectors.Orders) {
   // so each stays.
   try database.write { db in
     for index in 1...SyncLimits.patterns {
-      try OwnValues.save(pattern("p\(index)"), now: 1, in: db)
-      try OwnValues.enter("p\(index)", on: start.adding(days: index), now: 1, in: db)
+      try OwnValues.save(pattern("p\(index)"), of: "", now: 1, in: db)
+      try OwnValues.enter("p\(index)", on: start.adding(days: index), of: "", now: 1, in: db)
     }
   }
   let kept = try database.read { try OutboxEdit.all.fetchCount($0) }
@@ -196,7 +214,7 @@ func repeatOrders(_ vector: FitsVectors.Orders) {
     try database.write {
       try OwnValues.changeJob(
         to: [pattern("day")], sequence: ["day"], start: switchDay, anchor: switchDay,
-        holidayCountry: "JP", now: 2, in: $0)
+        holidayCountry: "JP", of: "", now: 2, in: $0)
     }
   }
   #expect(try database.read { try OutboxEdit.all.fetchCount($0) } == kept)
@@ -207,12 +225,12 @@ func repeatOrders(_ vector: FitsVectors.Orders) {
   try database.write { db in
     let day = Day(year: 2026, month: 11, day: 2)
     #expect(throws: Unfit.self) {
-      try OwnValues.setNote(day, to: String(repeating: "あ", count: 101), now: 1, in: db)
+      try OwnValues.setNote(day, to: String(repeating: "あ", count: 101), of: "", now: 1, in: db)
     }
     #expect(throws: Unfit.self) { try OwnValues.addCoworker(named: "  ", now: 1, in: db) }
     let crowd = (1...51).map { "p\($0)" }
     #expect(throws: Unfit.self) {
-      try OwnValues.set(day, to: DayEntry(shift: "day", people: crowd), now: 1, in: db)
+      try OwnValues.set(day, to: DayEntry(shift: "day", people: crowd), of: "", now: 1, in: db)
     }
     let waiting = try OutboxEdit.all.fetchCount(db)
     #expect(waiting == 0)

@@ -46,7 +46,8 @@ public struct PutEvent<ID: Sendable>: Sendable {
 
 /// Pochical's mark on an event it puts in: the site's link to the event's
 /// day and whose shift it is, `https://pochical.app/day/YYYY-MM-DD#by=<user id>`
-/// (`siteDayLink`), user ids being of letters and digits alone, in the
+/// (`siteDayLink`), user ids being of letters and digits alone, then for a
+/// calendar but `""` which one, `&calendar=<calendar id>`, in the
 /// fragment, which a browser opening the link never sends to the site. It goes
 /// in the event's notes, which every calendar keeps, Google's sync too,
 /// where a link or a property of the app's own may not survive, and which
@@ -55,13 +56,19 @@ public struct PutEvent<ID: Sendable>: Sendable {
 public struct EventMark: Hashable, Sendable {
   public let day: Day
   public let user: String
+  /// The calendar of the person's the event is of.
+  public let calendar: CalendarID
 
-  public init(day: Day, user: String) {
+  public init(day: Day, user: String, calendar: CalendarID) {
     self.day = day
     self.user = user
+    self.calendar = calendar
   }
 
-  public var link: String { "\(siteDayLink(day).absoluteString)#by=\(user)" }
+  public var link: String {
+    let named = calendar.isEmpty ? "" : "&calendar=\(calendar)"
+    return "\(siteDayLink(day).absoluteString)#by=\(user)\(named)"
+  }
 
   /// The notes an event goes in with: its own, then the mark on a line of
   /// its own.
@@ -75,15 +82,19 @@ public struct EventMark: Hashable, Sendable {
   /// Lines end at a line feed, each taken without the spaces, tabs and
   /// carriage return around it, as Android reads them.
   public init?(notes: String?) {
-    let found = notes?.components(separatedBy: "\n").reversed().lazy.compactMap { line -> (day: Day, user: String)? in
+    let found = notes?.components(separatedBy: "\n").reversed().lazy.compactMap { line -> EventMark? in
       let line = line.trimmingCharacters(in: CharacterSet(charactersIn: " \t\r"))
       guard line.hasPrefix(siteDayLinks) else { return nil }
       return line.dropFirst(siteDayLinks.count)
-        .wholeMatch(of: /(\d{4}-\d{2}-\d{2})#by=([A-Za-z0-9]+)/)
-        .flatMap { match in Day(String(match.1)).map { (day: $0, user: String(match.2)) } }
+        .wholeMatch(of: /(\d{4}-\d{2}-\d{2})#by=([A-Za-z0-9]+)(?:&calendar=([^&=#\s]+))?/)
+        .flatMap { match in
+          Day(String(match.1)).map {
+            EventMark(day: $0, user: String(match.2), calendar: match.3.map(String.init) ?? "")
+          }
+        }
     }.first
     guard let found else { return nil }
-    self.init(day: found.day, user: found.user)
+    self = found
   }
 }
 
@@ -117,19 +128,21 @@ public enum ShiftEvents {
       .map(\.id))
   }
 
-  /// What putting `wanted` in as `user`'s changes, `there` being the
-  /// events of those days carrying the user's mark now (spec/calendar.md,
-  /// Reflecting automatically): an event in the calendar picked that says
-  /// what a wanted one of its day would with its mark on stays, the first
-  /// of several, so nothing that did not change is written again; the
-  /// others there are taken out, and the wanted ones none stays for go in.
+  /// What putting `wanted` in as `user`'s, of their calendar `calendar`,
+  /// changes, `there` being the events of those days carrying the user's
+  /// mark of that calendar now (spec/calendar.md, Reflecting
+  /// automatically): an event in the calendar picked that says what a
+  /// wanted one of its day would with its mark on stays, the first of
+  /// several, so nothing that did not change is written again; the others
+  /// there are taken out, and the wanted ones none stays for go in.
   public static func reflection<ID>(
-    of wanted: [ShiftEvent], by user: String, over there: [PutEvent<ID>]
+    of wanted: [ShiftEvent], by user: String, calendar: CalendarID, over there: [PutEvent<ID>]
   ) -> (remove: [ID], add: [ShiftEvent]) {
     var left = there
     var add: [ShiftEvent] = []
     for event in wanted {
-      let notes = noteLines(EventMark(day: event.day, user: user).appended(to: event.notes))
+      let mark = EventMark(day: event.day, user: user, calendar: calendar)
+      let notes = noteLines(mark.appended(to: event.notes))
       let kept = left.firstIndex { found in
         found.inTarget && found.event.day == event.day && found.event.title == event.title
           && found.event.start == event.start && found.event.end == event.end
@@ -231,12 +244,16 @@ extension OwnCalendar {
     }
   }
 
-  /// What 端末カレンダーに追加 puts in for the days of `span` as `putting`
-  /// has it: the patterns picked, and the memos and people when asked for.
-  public func shiftEvents(in span: Period, putting: CalendarAdd) -> [ShiftEvent] {
+  /// What 端末カレンダーに追加 puts in for the days of `span` of this, the
+  /// calendar `calendar`, as `putting` has it: its patterns picked, and the
+  /// memos and people when asked for.
+  public func shiftEvents(in span: Period, of calendar: CalendarID, putting: CalendarAdd)
+    -> [ShiftEvent]
+  {
     let shown = shown(from: span.first, through: span.last)
     return ShiftEvents.page(
-      span, days: shown, patterns: patternsByID, shown: putting.shown(of: patterns),
+      span, days: shown, patterns: patternsByID,
+      shown: putting.shown(of: patterns, in: calendar),
       notes: putting.notes ? memos(in: span) : [:],
       people: putting.people ? peopleNames(on: shown) : [:])
   }

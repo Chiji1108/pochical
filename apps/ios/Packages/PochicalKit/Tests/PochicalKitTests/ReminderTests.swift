@@ -14,7 +14,7 @@ struct ReminderVectors: Decodable, Sendable {
 
     var reminder: Reminder {
       Reminder(
-        id: "r", skip: skip,
+        id: "r", skips: skip.isEmpty ? [:] : ["": skip],
         kind: kind == "dayBefore" ? .dayBefore(time: time ?? "") : .beforeStart(minutes: minutes ?? 0))
     }
   }
@@ -83,7 +83,7 @@ func reminderFirings(_ vector: ReminderVectors.Firings) throws {
       (Day(key)!, DayEntry(shift: day.shift, start: day.start, end: day.end))
     })
   let firings = vector.reminder.reminder.firings(
-    days: days, patterns: Dictionary(uniqueKeysWithValues: patterns.map { ($0.id, $0) }),
+    days: days, patterns: Dictionary(uniqueKeysWithValues: patterns.map { ($0.id, $0) }), of: "",
     from: Day(vector.from)!, through: Day(vector.through)!)
   #expect(
     firings.map {
@@ -110,4 +110,19 @@ func reminderRemindable(_ vector: ReminderVectors.Remindable) throws {
   #expect(settings.reminders == Reminder.defaults)
   let kept = try JSONEncoder().encode(settings)
   #expect(try JSONDecoder().decode(DeviceSettings.self, from: kept).reminders == Reminder.defaults)
+}
+
+/// What a reminder skipped before calendars is what it skips of the ""
+/// calendar; another calendar's pattern of the same id is reminded of.
+@Test func aReminderKeptBeforeCalendarsSkipsTheFirstCalendarsPatterns() throws {
+  let kept = Data(#"{"id":"r","on":true,"skip":["off"],"kind":{"dayBefore":{"time":"21:00"}}}"#.utf8)
+  let reminder = try JSONDecoder().decode(Reminder.self, from: kept)
+  #expect(reminder.skips == ["": ["off"]])
+  #expect(reminder.skips("off", of: ""))
+  #expect(!reminder.skips("off", of: "oshi"))
+  let again = try JSONDecoder().decode(Reminder.self, from: try JSONEncoder().encode(reminder))
+  #expect(again == reminder)
+  var changed = reminder
+  changed.skip("off", of: "", false)
+  #expect(changed.skips.isEmpty)
 }

@@ -1,5 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import type { MessageInitShape } from "@bufbuild/protobuf";
+import { syncLimits } from "@pochical/design/limits";
 import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
@@ -28,7 +29,8 @@ import {
 } from "./sync-helpers";
 
 // Calendars on the wire (spec/sync-protocol.md, Calendars): the User DO
-// holds the "" calendar alone so far, and an app of protocol 2 is sent
+// holds the calendars the user makes beside the "" calendar, groups are
+// shown the "" calendar alone so far, and an app of protocol 2 is sent
 // nothing of any other.
 
 /** An edit of a calendar's value, as a device sends it. */
@@ -44,6 +46,13 @@ const calendarEdit = (
   },
   opId,
 });
+
+/** Whether a change's value is cleared: a calendar deleted, a day's field, a pattern, repeating orders. */
+const clearedOf = (kind: Change["kind"] | undefined): boolean =>
+  (kind?.case === "calendar" && kind.value.calendar === undefined) ||
+  (kind?.case === "day" && kind.value.value === undefined) ||
+  (kind?.case === "pattern" && kind.value.pattern === undefined) ||
+  (kind?.case === "repeatOrders" && kind.value.orders.length === 0);
 
 /** Every change up to the Acked of the edits sent, and the Acked. */
 const untilAckedWith = async (
@@ -104,6 +113,61 @@ const keepWorkDay = async (token: string): Promise<void> => {
   });
 };
 
+/**
+ * Sends a day, a pattern and a timeline of orders of the calendar "oshi",
+ * each in a frame of its own, as a device does.
+ */
+const keepOshi = async (socket: WebSocket, ms = 2000): Promise<void> => {
+  const day = edit("day", "2026-12-01", DayField.PATTERN, "live", ms);
+  sendFrame(socket, {
+    case: "dayEdits",
+    value: { edits: [{ ...day, value: { ...day.value, calendarId: "oshi" } }] },
+  });
+  sendFrame(socket, {
+    case: "patternEdits",
+    value: {
+      edits: [
+        {
+          kind: {
+            case: "pattern",
+            value: {
+              calendarId: "oshi",
+              hlc: clock(ms),
+              id: "live",
+              pattern: {
+                color: 6,
+                emoji: "🎤",
+                icon: "microphone",
+                name: "ライブ",
+                symbol: "ラ",
+              },
+            },
+          },
+          opId: "pattern",
+        },
+      ],
+    },
+  });
+  sendFrame(socket, {
+    case: "repeatOrdersEdits",
+    value: {
+      edits: [
+        {
+          opId: "orders",
+          orders: {
+            calendarId: "oshi",
+            hlc: clock(ms),
+            orders: [
+              { holidayCountry: "JP", sequence: ["live"], start: "2026-12-02" },
+            ],
+          },
+        },
+      ],
+    },
+  });
+  await Promise.resolve();
+};
+
 describe("calendars on the wire", () => {
   it('takes the "" calendar\'s value and sends it to protocol 3 alone', async () => {
     const token = await signInAnonymously();
@@ -143,18 +207,24 @@ describe("calendars on the wire", () => {
     await expect(caughtUp(token, 3)).resolves.toStrictEqual(["calendar"]);
   });
 
-  it("acknowledges and drops calendars it does not hold, their order and shares", async () => {
+  it("takes the calendars made and their order, and drops which a group is shown", async () => {
     const token = await signInAnonymously();
     const phone = await device(token);
+    const old = await device(token, 0n, 2);
     sendFrame(phone.socket, {
       case: "calendarEdits",
       value: {
         edits: [
-          calendarEdit("other", "work", { name: "仕事" }, 1000),
+          calendarEdit(
+            "made",
+            "oshi",
+            { blanks: Calendar_Blanks.NONE, name: "推し活", planSet: "oshi" },
+            1000
+          ),
           {
             kind: {
               case: "order",
-              value: { hlc: clock(1000), ids: ["", "work"] },
+              value: { hlc: clock(1000), ids: ["oshi", ""] },
             },
             opId: "order",
           },
@@ -169,12 +239,189 @@ describe("calendars on the wire", () => {
       },
     });
     const { acked, changes } = await untilAckedWith(phone.frames);
-    expect(changes).toStrictEqual([]);
+    expect(changes).toMatchObject([
+      {
+        kind: {
+          case: "calendar",
+          value: {
+            calendar: { blanks: Calendar_Blanks.NONE, name: "推し活" },
+            id: "oshi",
+          },
+        },
+      },
+      { kind: { case: "calendarOrder", value: { ids: ["oshi", ""] } } },
+    ]);
     expect(acked.kind).toMatchObject({
       case: "acked",
-      value: { opIds: ["other", "order", "shares"] },
+      value: { opIds: ["made", "order", "shares"] },
     });
-    await expect(caughtUp(token, 3)).resolves.toStrictEqual([]);
+    await expect(settled(old.socket, old.frames)).resolves.toMatchObject({
+      kind: { case: "pong" },
+    });
+    await expect(caughtUp(token, 2)).resolves.toStrictEqual([]);
+    await expect(caughtUp(token, 3)).resolves.toStrictEqual([
+      "calendar",
+      "calendarOrder",
+    ]);
+  });
+
+  it("takes the days, patterns and orders of a calendar made", async () => {
+    const token = await signInAnonymously();
+    const phone = await device(token);
+    sendFrame(phone.socket, {
+      case: "calendarEdits",
+      value: {
+        edits: [calendarEdit("made", "oshi", { name: "推し活" }, 1000)],
+      },
+    });
+    await untilAcked(phone.frames);
+    await keepOshi(phone.socket);
+    for (const opId of ["day", "pattern", "orders"]) {
+      // oxlint-disable-next-line no-await-in-loop -- one frame after another
+      const { acked, changes } = await untilAckedWith(phone.frames);
+      expect(changes).toHaveLength(1);
+      expect(acked.kind).toMatchObject({ value: { opIds: [opId] } });
+    }
+    await expect(caughtUp(token, 3)).resolves.toStrictEqual([
+      "calendar",
+      'day of "oshi"',
+      "pattern",
+      "repeatOrders",
+    ]);
+  });
+
+  it("clears a calendar deleted, for good", async () => {
+    const token = await signInAnonymously();
+    const phone = await device(token);
+    sendFrame(phone.socket, {
+      case: "calendarEdits",
+      value: {
+        edits: [calendarEdit("made", "oshi", { name: "推し活" }, 1000)],
+      },
+    });
+    await untilAcked(phone.frames);
+    await keepOshi(phone.socket);
+    for (let frame = 0; frame < 3; frame += 1) {
+      // oxlint-disable-next-line no-await-in-loop -- one frame after another
+      await untilAcked(phone.frames);
+    }
+    sendFrame(phone.socket, {
+      case: "calendarEdits",
+      value: { edits: [calendarEdit("deleted", "oshi", undefined, 3000)] },
+    });
+    const { changes } = await untilAckedWith(phone.frames);
+    expect(changes.map(({ kind }) => kind.case)).toStrictEqual([
+      "calendar",
+      "day",
+      "pattern",
+      "repeatOrders",
+    ]);
+    expect(changes.map(({ kind }) => kind.value)).toMatchObject([
+      { id: "oshi" },
+      { calendarId: "oshi", date: "2026-12-01" },
+      { calendarId: "oshi", id: "live" },
+      { calendarId: "oshi", orders: [] },
+    ]);
+    expect(changes.map(({ kind }) => clearedOf(kind))).toStrictEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
+
+    // An edit of it made before it was deleted, or after, brings nothing
+    // back: its days are dropped, and the calendar is answered as deleted.
+    await keepOshi(phone.socket, 4000);
+    for (const opId of ["day", "pattern", "orders"]) {
+      // oxlint-disable-next-line no-await-in-loop -- one frame after another
+      const { acked, changes: none } = await untilAckedWith(phone.frames);
+      expect(none).toStrictEqual([]);
+      expect(acked.kind).toMatchObject({ value: { opIds: [opId] } });
+    }
+    sendFrame(phone.socket, {
+      case: "calendarEdits",
+      value: { edits: [calendarEdit("back", "oshi", { name: "戻す" }, 5000)] },
+    });
+    const answered = await untilAckedWith(phone.frames);
+    expect(answered.changes).toMatchObject([
+      { kind: { case: "calendar", value: { hlc: { deviceId: "server" } } } },
+    ]);
+    expect(answered.changes.map(({ kind }) => clearedOf(kind))).toStrictEqual([
+      true,
+    ]);
+  });
+
+  it('deletes the "" calendar while another is kept, and never the last', async () => {
+    const token = await signInAnonymously();
+    const phone = await device(token);
+    sendFrame(phone.socket, {
+      case: "calendarEdits",
+      value: {
+        edits: [
+          calendarEdit("made", "oshi", { name: "推し活" }, 1000),
+          calendarEdit("own", "", undefined, 2000),
+          calendarEdit("last", "oshi", undefined, 3000),
+        ],
+      },
+    });
+    const { changes } = await untilAckedWith(phone.frames);
+    expect(changes.map(({ kind }) => clearedOf(kind))).toStrictEqual([
+      false,
+      true,
+      false,
+    ]);
+    expect(changes.map(({ kind }) => kind.value)).toMatchObject([
+      { calendar: { name: "推し活" }, id: "oshi" },
+      { hlc: { deviceId: "phone" }, id: "" },
+      { calendar: { name: "推し活" }, hlc: { deviceId: "server" }, id: "oshi" },
+    ]);
+  });
+
+  it("refuses a calendar past syncLimits.calendars, as deleted", async () => {
+    const token = await signInAnonymously();
+    const phone = await device(token);
+    const made = Array.from({ length: syncLimits.calendars }, (_, index) =>
+      calendarEdit(`c${index}`, `c${index}`, { name: "" }, 1000 + index)
+    );
+    sendFrame(phone.socket, { case: "calendarEdits", value: { edits: made } });
+    const { changes } = await untilAckedWith(phone.frames);
+    const answers = changes.map(({ kind }) => kind.value);
+    // With "" the account keeps syncLimits.calendars; the last one is one
+    // past them.
+    expect(answers.at(-2)).toMatchObject({ hlc: { deviceId: "phone" } });
+    expect(clearedOf(changes.at(-1)?.kind)).toBeTruthy();
+    expect(answers.at(-1)).toMatchObject({
+      hlc: { deviceId: "server" },
+      id: `c${syncLimits.calendars - 1}`,
+    });
+  });
+
+  it("corrects an order of calendars that does not fit", async () => {
+    const token = await signInAnonymously();
+    const phone = await device(token);
+    sendFrame(phone.socket, {
+      case: "calendarEdits",
+      value: {
+        edits: [
+          {
+            kind: { case: "order", value: { hlc: clock(1000), ids: [""] } },
+            opId: "order",
+          },
+          {
+            kind: {
+              case: "order",
+              value: { hlc: clock(2000), ids: ["", ""] },
+            },
+            opId: "twice",
+          },
+        ],
+      },
+    });
+    const { changes } = await untilAckedWith(phone.frames);
+    expect(changes.map(({ kind }) => kind.value)).toMatchObject([
+      { hlc: { deviceId: "phone" }, ids: [""] },
+      { hlc: { deviceId: "server" }, ids: [""] },
+    ]);
   });
 
   it('corrects the "" calendar deleted, moved or not fitting', async () => {
@@ -400,6 +647,75 @@ describe("a member's calendar in their groups", () => {
     ).toBe("");
     // An app of protocol 2 reads every blank day as not entered, as ever.
     await expect(settled(old.socket, old.frames)).resolves.toMatchObject({
+      kind: { case: "pong" },
+    });
+  });
+});
+
+describe("a calendar deleted, in groups", () => {
+  it("drops a day set after the deletion on a device's clock", async () => {
+    const { groupId, guest, maker, makerId } = await pair();
+    const group = await syncSocket(
+      `/v1/groups/${groupId}/socket`,
+      guest,
+      PAIR_ROSTER
+    );
+    const phone = await device(maker);
+    // A day of the "" calendar on a clock past the deletion's, which a
+    // device's clock running fast may send first.
+    sendFrame(phone.socket, {
+      case: "dayEdits",
+      value: {
+        edits: [edit("day", "2026-12-01", DayField.PATTERN, "day", 5000)],
+      },
+    });
+    await untilAcked(phone.frames);
+    await push(makerId);
+    expect(
+      shiftsIn(await group.frames.next()).map(({ kind }) => kind.case)
+    ).toContain("memberDay");
+    sendFrame(phone.socket, {
+      case: "calendarEdits",
+      value: {
+        edits: [
+          calendarEdit("made", "oshi", { name: "推し活" }, 1000),
+          calendarEdit("deleted", "", undefined, 2000),
+        ],
+      },
+    });
+    await untilAcked(phone.frames, "deleted");
+    await push(makerId);
+    const days = shiftsIn(await group.frames.next()).flatMap(({ kind }) =>
+      kind.case === "memberDay" ? [kind.value.day] : []
+    );
+    expect(days).toMatchObject([{ date: "2026-12-01" }]);
+    expect(days[0]?.value).toBeUndefined();
+  });
+});
+
+describe("a calendar made, in groups", () => {
+  it("shows the groups nothing of it yet", async () => {
+    const { groupId, guest, maker, makerId } = await pair();
+    const group = await syncSocket(
+      `/v1/groups/${groupId}/socket`,
+      guest,
+      PAIR_ROSTER
+    );
+    const phone = await device(maker);
+    sendFrame(phone.socket, {
+      case: "calendarEdits",
+      value: {
+        edits: [calendarEdit("made", "oshi", { name: "推し活" }, 1000)],
+      },
+    });
+    await untilAcked(phone.frames);
+    await keepOshi(phone.socket);
+    for (let frame = 0; frame < 3; frame += 1) {
+      // oxlint-disable-next-line no-await-in-loop -- one frame after another
+      await untilAcked(phone.frames);
+    }
+    await push(makerId);
+    await expect(settled(group.socket, group.frames)).resolves.toMatchObject({
       kind: { case: "pong" },
     });
   });

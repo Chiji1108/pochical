@@ -36,6 +36,13 @@ fun fitsDayNote(note: String): Boolean = withinLimit(note, TextLimits.dayNote)
 fun fitsDayPeople(ids: List<String>): Boolean =
   ids.isNotEmpty() && ids.size <= SyncLimits.peopleADay && ids.toSet().size == ids.size && ids.all(::isId)
 
+/** A calendar's name: 1 to `TextLimits.calendarName` characters, not only spaces, or none, which the apps name for it. */
+fun fitsCalendarName(name: String): Boolean = name.isEmpty() || fitsText(name, TextLimits.calendarName)
+
+/** The calendars' order: ids each once, "" or an id, and `SyncLimits.calendars` at most (spec/vectors/fits.json, calendarOrder). */
+fun fitsCalendarOrder(ids: List<String>): Boolean =
+  ids.size <= SyncLimits.calendars && ids.toSet().size == ids.size && ids.all { it == ORIGINAL_CALENDAR || isId(it) }
+
 /** A coworker's name: 1 to `TextLimits.personName` characters, not only spaces. */
 fun fitsCoworkerName(name: String): Boolean = fitsText(name, TextLimits.personName)
 

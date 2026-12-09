@@ -47,20 +47,22 @@ public  final class CalendarAddPreferenceV2 extends
     return chosen_;
   }
   @java.lang.Override
-
+  @java.lang.Deprecated 
   public int getChosenCount() {
     return internalGetChosen().size();
   }
   /**
    * <pre>
-   * The patterns the person picked, by pattern id: put in, or left out; a
-   * pattern not in it as it starts (spec/calendar.md).
+   * The picks as kept before calendars, of the calendar there was then
+   * (""), by pattern id. Accounts hold it from the test builds of 1.7.0
+   * (#1356), so it is read as the "" calendar's while `calendars` has no ""
+   * of its own, and is never written again.
    * </pre>
    *
-   * <code>map&lt;string, bool&gt; chosen = 1 [json_name = "chosen"];</code>
+   * <code>map&lt;string, bool&gt; chosen = 1 [json_name = "chosen", deprecated = true];</code>
    */
   @java.lang.Override
-
+  @java.lang.Deprecated 
   public boolean containsChosen(
       java.lang.String key) {
     java.util.Objects.requireNonNull(key);
@@ -76,28 +78,32 @@ public  final class CalendarAddPreferenceV2 extends
   }
   /**
    * <pre>
-   * The patterns the person picked, by pattern id: put in, or left out; a
-   * pattern not in it as it starts (spec/calendar.md).
+   * The picks as kept before calendars, of the calendar there was then
+   * (""), by pattern id. Accounts hold it from the test builds of 1.7.0
+   * (#1356), so it is read as the "" calendar's while `calendars` has no ""
+   * of its own, and is never written again.
    * </pre>
    *
-   * <code>map&lt;string, bool&gt; chosen = 1 [json_name = "chosen"];</code>
+   * <code>map&lt;string, bool&gt; chosen = 1 [json_name = "chosen", deprecated = true];</code>
    */
   @java.lang.Override
-
+  @java.lang.Deprecated 
   public java.util.Map<java.lang.String, java.lang.Boolean> getChosenMap() {
     return java.util.Collections.unmodifiableMap(
         internalGetChosen());
   }
   /**
    * <pre>
-   * The patterns the person picked, by pattern id: put in, or left out; a
-   * pattern not in it as it starts (spec/calendar.md).
+   * The picks as kept before calendars, of the calendar there was then
+   * (""), by pattern id. Accounts hold it from the test builds of 1.7.0
+   * (#1356), so it is read as the "" calendar's while `calendars` has no ""
+   * of its own, and is never written again.
    * </pre>
    *
-   * <code>map&lt;string, bool&gt; chosen = 1 [json_name = "chosen"];</code>
+   * <code>map&lt;string, bool&gt; chosen = 1 [json_name = "chosen", deprecated = true];</code>
    */
   @java.lang.Override
-
+  @java.lang.Deprecated 
   public boolean getChosenOrDefault(
       java.lang.String key,
       boolean defaultValue) {
@@ -109,14 +115,16 @@ public  final class CalendarAddPreferenceV2 extends
   }
   /**
    * <pre>
-   * The patterns the person picked, by pattern id: put in, or left out; a
-   * pattern not in it as it starts (spec/calendar.md).
+   * The picks as kept before calendars, of the calendar there was then
+   * (""), by pattern id. Accounts hold it from the test builds of 1.7.0
+   * (#1356), so it is read as the "" calendar's while `calendars` has no ""
+   * of its own, and is never written again.
    * </pre>
    *
-   * <code>map&lt;string, bool&gt; chosen = 1 [json_name = "chosen"];</code>
+   * <code>map&lt;string, bool&gt; chosen = 1 [json_name = "chosen", deprecated = true];</code>
    */
   @java.lang.Override
-
+  @java.lang.Deprecated 
   public boolean getChosenOrThrow(
       java.lang.String key) {
     java.util.Objects.requireNonNull(key);
@@ -130,15 +138,144 @@ public  final class CalendarAddPreferenceV2 extends
   }
   /**
    * <pre>
-   * The patterns the person picked, by pattern id: put in, or left out; a
-   * pattern not in it as it starts (spec/calendar.md).
+   * The picks as kept before calendars, of the calendar there was then
+   * (""), by pattern id. Accounts hold it from the test builds of 1.7.0
+   * (#1356), so it is read as the "" calendar's while `calendars` has no ""
+   * of its own, and is never written again.
    * </pre>
    *
-   * <code>map&lt;string, bool&gt; chosen = 1 [json_name = "chosen"];</code>
+   * <code>map&lt;string, bool&gt; chosen = 1 [json_name = "chosen", deprecated = true];</code>
    */
   private java.util.Map<java.lang.String, java.lang.Boolean>
   getMutableChosenMap() {
     return internalGetMutableChosen();
+  }
+
+  public static final int CALENDARS_FIELD_NUMBER = 4;
+  private static final class CalendarsDefaultEntryHolder {
+    static final com.google.protobuf.MapEntryLite<
+        java.lang.String, app.pochical.v1.CalendarAddPicks> defaultEntry =
+            com.google.protobuf.MapEntryLite
+            .<java.lang.String, app.pochical.v1.CalendarAddPicks>newDefaultInstance(
+                com.google.protobuf.WireFormat.FieldType.STRING,
+                "",
+                com.google.protobuf.WireFormat.FieldType.MESSAGE,
+                app.pochical.v1.CalendarAddPicks.getDefaultInstance());
+  }
+  private com.google.protobuf.MapFieldLite<
+      java.lang.String, app.pochical.v1.CalendarAddPicks> calendars_ =
+          com.google.protobuf.MapFieldLite.emptyMapField();
+  private com.google.protobuf.MapFieldLite<java.lang.String, app.pochical.v1.CalendarAddPicks>
+  internalGetCalendars() {
+    return calendars_;
+  }
+  private com.google.protobuf.MapFieldLite<java.lang.String, app.pochical.v1.CalendarAddPicks>
+  internalGetMutableCalendars() {
+    if (!calendars_.isMutable()) {
+      calendars_ = calendars_.mutableCopy();
+    }
+    return calendars_;
+  }
+  @java.lang.Override
+
+  public int getCalendarsCount() {
+    return internalGetCalendars().size();
+  }
+  /**
+   * <pre>
+   * The patterns the person picked under 入れるシフト, of each calendar by
+   * its id ("" the one there was before calendars; spec/sync-protocol.md,
+   * Calendars), as each calendar has patterns of its own.
+   * </pre>
+   *
+   * <code>map&lt;string, .pochical.v1.CalendarAddPicks&gt; calendars = 4 [json_name = "calendars"];</code>
+   */
+  @java.lang.Override
+
+  public boolean containsCalendars(
+      java.lang.String key) {
+    java.util.Objects.requireNonNull(key);
+    return internalGetCalendars().containsKey(key);
+  }
+  /**
+   * Use {@link #getCalendarsMap()} instead.
+   */
+  @java.lang.Override
+  @java.lang.Deprecated
+  public java.util.Map<java.lang.String, app.pochical.v1.CalendarAddPicks> getCalendars() {
+    return getCalendarsMap();
+  }
+  /**
+   * <pre>
+   * The patterns the person picked under 入れるシフト, of each calendar by
+   * its id ("" the one there was before calendars; spec/sync-protocol.md,
+   * Calendars), as each calendar has patterns of its own.
+   * </pre>
+   *
+   * <code>map&lt;string, .pochical.v1.CalendarAddPicks&gt; calendars = 4 [json_name = "calendars"];</code>
+   */
+  @java.lang.Override
+
+  public java.util.Map<java.lang.String, app.pochical.v1.CalendarAddPicks> getCalendarsMap() {
+    return java.util.Collections.unmodifiableMap(
+        internalGetCalendars());
+  }
+  /**
+   * <pre>
+   * The patterns the person picked under 入れるシフト, of each calendar by
+   * its id ("" the one there was before calendars; spec/sync-protocol.md,
+   * Calendars), as each calendar has patterns of its own.
+   * </pre>
+   *
+   * <code>map&lt;string, .pochical.v1.CalendarAddPicks&gt; calendars = 4 [json_name = "calendars"];</code>
+   */
+  @java.lang.Override
+
+  public /* nullable */
+app.pochical.v1.CalendarAddPicks getCalendarsOrDefault(
+      java.lang.String key,
+      /* nullable */
+app.pochical.v1.CalendarAddPicks defaultValue) {
+    java.util.Objects.requireNonNull(key);
+    java.util.Map<java.lang.String, app.pochical.v1.CalendarAddPicks> map =
+        internalGetCalendars();
+    app.pochical.v1.CalendarAddPicks v = map.get(key);
+    return v != null ? v : defaultValue;
+  }
+  /**
+   * <pre>
+   * The patterns the person picked under 入れるシフト, of each calendar by
+   * its id ("" the one there was before calendars; spec/sync-protocol.md,
+   * Calendars), as each calendar has patterns of its own.
+   * </pre>
+   *
+   * <code>map&lt;string, .pochical.v1.CalendarAddPicks&gt; calendars = 4 [json_name = "calendars"];</code>
+   */
+  @java.lang.Override
+
+  public app.pochical.v1.CalendarAddPicks getCalendarsOrThrow(
+      java.lang.String key) {
+    java.util.Objects.requireNonNull(key);
+    java.util.Map<java.lang.String, app.pochical.v1.CalendarAddPicks> map =
+        internalGetCalendars();
+    app.pochical.v1.CalendarAddPicks v = map.get(key);
+    if (v == null) {
+      throw new java.lang.IllegalArgumentException();
+    }
+    return v;
+  }
+  /**
+   * <pre>
+   * The patterns the person picked under 入れるシフト, of each calendar by
+   * its id ("" the one there was before calendars; spec/sync-protocol.md,
+   * Calendars), as each calendar has patterns of its own.
+   * </pre>
+   *
+   * <code>map&lt;string, .pochical.v1.CalendarAddPicks&gt; calendars = 4 [json_name = "calendars"];</code>
+   */
+  private java.util.Map<java.lang.String, app.pochical.v1.CalendarAddPicks>
+  getMutableCalendarsMap() {
+    return internalGetMutableCalendars();
   }
 
   public static final int NOTES_FIELD_NUMBER = 2;
@@ -343,26 +480,28 @@ public  final class CalendarAddPreferenceV2 extends
 
 
     @java.lang.Override
-
+    @java.lang.Deprecated 
     public int getChosenCount() {
       return instance.getChosenMap().size();
     }
     /**
      * <pre>
-     * The patterns the person picked, by pattern id: put in, or left out; a
-     * pattern not in it as it starts (spec/calendar.md).
+     * The picks as kept before calendars, of the calendar there was then
+     * (""), by pattern id. Accounts hold it from the test builds of 1.7.0
+     * (#1356), so it is read as the "" calendar's while `calendars` has no ""
+     * of its own, and is never written again.
      * </pre>
      *
-     * <code>map&lt;string, bool&gt; chosen = 1 [json_name = "chosen"];</code>
+     * <code>map&lt;string, bool&gt; chosen = 1 [json_name = "chosen", deprecated = true];</code>
      */
     @java.lang.Override
-
+    @java.lang.Deprecated 
     public boolean containsChosen(
         java.lang.String key) {
       java.util.Objects.requireNonNull(key);
       return instance.getChosenMap().containsKey(key);
     }
-
+    @java.lang.Deprecated 
     public Builder clearChosen() {
       copyOnWrite();
       instance.getMutableChosenMap().clear();
@@ -370,13 +509,15 @@ public  final class CalendarAddPreferenceV2 extends
     }
     /**
      * <pre>
-     * The patterns the person picked, by pattern id: put in, or left out; a
-     * pattern not in it as it starts (spec/calendar.md).
+     * The picks as kept before calendars, of the calendar there was then
+     * (""), by pattern id. Accounts hold it from the test builds of 1.7.0
+     * (#1356), so it is read as the "" calendar's while `calendars` has no ""
+     * of its own, and is never written again.
      * </pre>
      *
-     * <code>map&lt;string, bool&gt; chosen = 1 [json_name = "chosen"];</code>
+     * <code>map&lt;string, bool&gt; chosen = 1 [json_name = "chosen", deprecated = true];</code>
      */
-
+    @java.lang.Deprecated 
     public Builder removeChosen(
         java.lang.String key) {
       java.util.Objects.requireNonNull(key);
@@ -394,27 +535,31 @@ public  final class CalendarAddPreferenceV2 extends
     }
     /**
      * <pre>
-     * The patterns the person picked, by pattern id: put in, or left out; a
-     * pattern not in it as it starts (spec/calendar.md).
+     * The picks as kept before calendars, of the calendar there was then
+     * (""), by pattern id. Accounts hold it from the test builds of 1.7.0
+     * (#1356), so it is read as the "" calendar's while `calendars` has no ""
+     * of its own, and is never written again.
      * </pre>
      *
-     * <code>map&lt;string, bool&gt; chosen = 1 [json_name = "chosen"];</code>
+     * <code>map&lt;string, bool&gt; chosen = 1 [json_name = "chosen", deprecated = true];</code>
      */
     @java.lang.Override
-    public java.util.Map<java.lang.String, java.lang.Boolean> getChosenMap() {
+    @java.lang.Deprecated public java.util.Map<java.lang.String, java.lang.Boolean> getChosenMap() {
       return java.util.Collections.unmodifiableMap(
           instance.getChosenMap());
     }
     /**
      * <pre>
-     * The patterns the person picked, by pattern id: put in, or left out; a
-     * pattern not in it as it starts (spec/calendar.md).
+     * The picks as kept before calendars, of the calendar there was then
+     * (""), by pattern id. Accounts hold it from the test builds of 1.7.0
+     * (#1356), so it is read as the "" calendar's while `calendars` has no ""
+     * of its own, and is never written again.
      * </pre>
      *
-     * <code>map&lt;string, bool&gt; chosen = 1 [json_name = "chosen"];</code>
+     * <code>map&lt;string, bool&gt; chosen = 1 [json_name = "chosen", deprecated = true];</code>
      */
     @java.lang.Override
-
+    @java.lang.Deprecated 
     public boolean getChosenOrDefault(
         java.lang.String key,
         boolean defaultValue) {
@@ -425,14 +570,16 @@ public  final class CalendarAddPreferenceV2 extends
     }
     /**
      * <pre>
-     * The patterns the person picked, by pattern id: put in, or left out; a
-     * pattern not in it as it starts (spec/calendar.md).
+     * The picks as kept before calendars, of the calendar there was then
+     * (""), by pattern id. Accounts hold it from the test builds of 1.7.0
+     * (#1356), so it is read as the "" calendar's while `calendars` has no ""
+     * of its own, and is never written again.
      * </pre>
      *
-     * <code>map&lt;string, bool&gt; chosen = 1 [json_name = "chosen"];</code>
+     * <code>map&lt;string, bool&gt; chosen = 1 [json_name = "chosen", deprecated = true];</code>
      */
     @java.lang.Override
-
+    @java.lang.Deprecated 
     public boolean getChosenOrThrow(
         java.lang.String key) {
       java.util.Objects.requireNonNull(key);
@@ -445,13 +592,15 @@ public  final class CalendarAddPreferenceV2 extends
     }
     /**
      * <pre>
-     * The patterns the person picked, by pattern id: put in, or left out; a
-     * pattern not in it as it starts (spec/calendar.md).
+     * The picks as kept before calendars, of the calendar there was then
+     * (""), by pattern id. Accounts hold it from the test builds of 1.7.0
+     * (#1356), so it is read as the "" calendar's while `calendars` has no ""
+     * of its own, and is never written again.
      * </pre>
      *
-     * <code>map&lt;string, bool&gt; chosen = 1 [json_name = "chosen"];</code>
+     * <code>map&lt;string, bool&gt; chosen = 1 [json_name = "chosen", deprecated = true];</code>
      */
-    public Builder putChosen(
+    @java.lang.Deprecated public Builder putChosen(
         java.lang.String key,
         boolean value) {
       java.util.Objects.requireNonNull(key);
@@ -462,16 +611,160 @@ public  final class CalendarAddPreferenceV2 extends
     }
     /**
      * <pre>
-     * The patterns the person picked, by pattern id: put in, or left out; a
-     * pattern not in it as it starts (spec/calendar.md).
+     * The picks as kept before calendars, of the calendar there was then
+     * (""), by pattern id. Accounts hold it from the test builds of 1.7.0
+     * (#1356), so it is read as the "" calendar's while `calendars` has no ""
+     * of its own, and is never written again.
      * </pre>
      *
-     * <code>map&lt;string, bool&gt; chosen = 1 [json_name = "chosen"];</code>
+     * <code>map&lt;string, bool&gt; chosen = 1 [json_name = "chosen", deprecated = true];</code>
      */
-    public Builder putAllChosen(
+    @java.lang.Deprecated public Builder putAllChosen(
         java.util.Map<java.lang.String, java.lang.Boolean> values) {
       copyOnWrite();
       instance.getMutableChosenMap().putAll(values);
+      return this;
+    }
+
+    @java.lang.Override
+
+    public int getCalendarsCount() {
+      return instance.getCalendarsMap().size();
+    }
+    /**
+     * <pre>
+     * The patterns the person picked under 入れるシフト, of each calendar by
+     * its id ("" the one there was before calendars; spec/sync-protocol.md,
+     * Calendars), as each calendar has patterns of its own.
+     * </pre>
+     *
+     * <code>map&lt;string, .pochical.v1.CalendarAddPicks&gt; calendars = 4 [json_name = "calendars"];</code>
+     */
+    @java.lang.Override
+
+    public boolean containsCalendars(
+        java.lang.String key) {
+      java.util.Objects.requireNonNull(key);
+      return instance.getCalendarsMap().containsKey(key);
+    }
+
+    public Builder clearCalendars() {
+      copyOnWrite();
+      instance.getMutableCalendarsMap().clear();
+      return this;
+    }
+    /**
+     * <pre>
+     * The patterns the person picked under 入れるシフト, of each calendar by
+     * its id ("" the one there was before calendars; spec/sync-protocol.md,
+     * Calendars), as each calendar has patterns of its own.
+     * </pre>
+     *
+     * <code>map&lt;string, .pochical.v1.CalendarAddPicks&gt; calendars = 4 [json_name = "calendars"];</code>
+     */
+
+    public Builder removeCalendars(
+        java.lang.String key) {
+      java.util.Objects.requireNonNull(key);
+      copyOnWrite();
+      instance.getMutableCalendarsMap().remove(key);
+      return this;
+    }
+    /**
+     * Use {@link #getCalendarsMap()} instead.
+     */
+    @java.lang.Override
+    @java.lang.Deprecated
+    public java.util.Map<java.lang.String, app.pochical.v1.CalendarAddPicks> getCalendars() {
+      return getCalendarsMap();
+    }
+    /**
+     * <pre>
+     * The patterns the person picked under 入れるシフト, of each calendar by
+     * its id ("" the one there was before calendars; spec/sync-protocol.md,
+     * Calendars), as each calendar has patterns of its own.
+     * </pre>
+     *
+     * <code>map&lt;string, .pochical.v1.CalendarAddPicks&gt; calendars = 4 [json_name = "calendars"];</code>
+     */
+    @java.lang.Override
+    public java.util.Map<java.lang.String, app.pochical.v1.CalendarAddPicks> getCalendarsMap() {
+      return java.util.Collections.unmodifiableMap(
+          instance.getCalendarsMap());
+    }
+    /**
+     * <pre>
+     * The patterns the person picked under 入れるシフト, of each calendar by
+     * its id ("" the one there was before calendars; spec/sync-protocol.md,
+     * Calendars), as each calendar has patterns of its own.
+     * </pre>
+     *
+     * <code>map&lt;string, .pochical.v1.CalendarAddPicks&gt; calendars = 4 [json_name = "calendars"];</code>
+     */
+    @java.lang.Override
+
+    public /* nullable */
+app.pochical.v1.CalendarAddPicks getCalendarsOrDefault(
+        java.lang.String key,
+        /* nullable */
+app.pochical.v1.CalendarAddPicks defaultValue) {
+      java.util.Objects.requireNonNull(key);
+      java.util.Map<java.lang.String, app.pochical.v1.CalendarAddPicks> map =
+          instance.getCalendarsMap();
+      return map.containsKey(key) ? map.get(key) : defaultValue;
+    }
+    /**
+     * <pre>
+     * The patterns the person picked under 入れるシフト, of each calendar by
+     * its id ("" the one there was before calendars; spec/sync-protocol.md,
+     * Calendars), as each calendar has patterns of its own.
+     * </pre>
+     *
+     * <code>map&lt;string, .pochical.v1.CalendarAddPicks&gt; calendars = 4 [json_name = "calendars"];</code>
+     */
+    @java.lang.Override
+
+    public app.pochical.v1.CalendarAddPicks getCalendarsOrThrow(
+        java.lang.String key) {
+      java.util.Objects.requireNonNull(key);
+      java.util.Map<java.lang.String, app.pochical.v1.CalendarAddPicks> map =
+          instance.getCalendarsMap();
+      if (!map.containsKey(key)) {
+        throw new java.lang.IllegalArgumentException();
+      }
+      return map.get(key);
+    }
+    /**
+     * <pre>
+     * The patterns the person picked under 入れるシフト, of each calendar by
+     * its id ("" the one there was before calendars; spec/sync-protocol.md,
+     * Calendars), as each calendar has patterns of its own.
+     * </pre>
+     *
+     * <code>map&lt;string, .pochical.v1.CalendarAddPicks&gt; calendars = 4 [json_name = "calendars"];</code>
+     */
+    public Builder putCalendars(
+        java.lang.String key,
+        app.pochical.v1.CalendarAddPicks value) {
+      java.util.Objects.requireNonNull(key);
+      java.util.Objects.requireNonNull(value);
+      copyOnWrite();
+      instance.getMutableCalendarsMap().put(key, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The patterns the person picked under 入れるシフト, of each calendar by
+     * its id ("" the one there was before calendars; spec/sync-protocol.md,
+     * Calendars), as each calendar has patterns of its own.
+     * </pre>
+     *
+     * <code>map&lt;string, .pochical.v1.CalendarAddPicks&gt; calendars = 4 [json_name = "calendars"];</code>
+     */
+    public Builder putAllCalendars(
+        java.util.Map<java.lang.String, app.pochical.v1.CalendarAddPicks> values) {
+      copyOnWrite();
+      instance.getMutableCalendarsMap().putAll(values);
       return this;
     }
 
@@ -600,10 +893,12 @@ public  final class CalendarAddPreferenceV2 extends
             ChosenDefaultEntryHolder.defaultEntry,
             "notes_",
             "people_",
+            "calendars_",
+            CalendarsDefaultEntryHolder.defaultEntry,
           };
           java.lang.String info =
-              "\u0000\u0003\u0000\u0001\u0001\u0003\u0003\u0001\u0000\u0000\u00012\u0002\u1007\u0000" +
-              "\u0003\u1007\u0001";
+              "\u0000\u0004\u0000\u0001\u0001\u0004\u0004\u0002\u0000\u0000\u00012\u0002\u1007\u0000" +
+              "\u0003\u1007\u0001\u00042";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

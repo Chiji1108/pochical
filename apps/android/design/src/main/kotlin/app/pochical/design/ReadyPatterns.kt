@@ -124,7 +124,39 @@ object ReadyPatterns {
     JobTemplate(id = "weekdays", title = "会社勤め", note = "平日は出勤、土日は休み", patternIds = listOf("office", "remote", "off"), sequence = listOf("off", "office", "office", "office", "office", "office", "off"), weekly = true, custom = false),
     JobTemplate(id = "rotation-custom", title = "自分で作る", note = "並びを組み立てる", patternIds = listOf("off"), sequence = listOf(), weekly = false, custom = true),
   )
+
+  /** The ready-made sets of plans カレンダーを追加 offers, in its order. */
+  val planSets: List<PlanSet> = listOf(
+    PlanSet(id = "oshi", title = "推し活", note = "ライブ・配信・発売日・遠征", emoji = "🎤", patterns = listOf(
+      ReadyPattern(id = "live", name = "ライブ", emoji = "🎤", symbol = "ラ", icon = "microphone", color = 6, time = null, countsAsOff = false, nextDay = null),
+      ReadyPattern(id = "stream", name = "配信", emoji = "📺", symbol = "配", icon = "videoCamera", color = 3, time = null, countsAsOff = false, nextDay = null),
+      ReadyPattern(id = "event", name = "イベント", emoji = "🎫", symbol = "イ", icon = "ticket", color = 5, time = null, countsAsOff = false, nextDay = null),
+      ReadyPattern(id = "release", name = "発売日", emoji = "💿", symbol = "発", icon = "music", color = 2, time = null, countsAsOff = false, nextDay = null),
+      ReadyPattern(id = "lottery", name = "抽選", emoji = "🍀", symbol = "抽", icon = "star", color = 4, time = null, countsAsOff = false, nextDay = null),
+      ReadyPattern(id = "expedition", name = "遠征", emoji = "✈️", symbol = "遠", icon = "plane", color = 8, time = null, countsAsOff = false, nextDay = null),
+      ReadyPattern(id = "birthday", name = "誕生日", emoji = "🎂", symbol = "誕", icon = "cake", color = 9, time = null, countsAsOff = false, nextDay = null),
+    )),
+    PlanSet(id = "hobby", title = "趣味・習いごと", note = "ジム・習いごと・練習・旅行", emoji = "🏃", patterns = listOf(
+      ReadyPattern(id = "gym", name = "ジム", emoji = "🏋️", symbol = "ジ", icon = "dumbbell", color = 3, time = null, countsAsOff = false, nextDay = null),
+      ReadyPattern(id = "yoga", name = "ヨガ", emoji = "🧘", symbol = "ヨ", icon = "leaf", color = 4, time = null, countsAsOff = false, nextDay = null),
+      ReadyPattern(id = "lesson", name = "習いごと", emoji = "🎨", symbol = "習", icon = "palette", color = 6, time = null, countsAsOff = false, nextDay = null),
+      ReadyPattern(id = "practice", name = "練習", emoji = "🏃", symbol = "練", icon = "run", color = 2, time = null, countsAsOff = false, nextDay = null),
+      ReadyPattern(id = "match", name = "試合", emoji = "🏆", symbol = "試", icon = "trophy", color = 5, time = null, countsAsOff = false, nextDay = null),
+      ReadyPattern(id = "travel", name = "旅行", emoji = "🧳", symbol = "旅", icon = "suitcase", color = 8, time = null, countsAsOff = false, nextDay = null),
+    )),
+    PlanSet(id = "life", title = "くらし", note = "通院・美容院・飲み会・記念日", emoji = "🏠", patterns = listOf(
+      ReadyPattern(id = "clinic", name = "通院", emoji = "🏥", symbol = "通", icon = "hospital", color = 1, time = null, countsAsOff = false, nextDay = null),
+      ReadyPattern(id = "salon", name = "美容院", emoji = "✂️", symbol = "美", icon = "scissors", color = 6, time = null, countsAsOff = false, nextDay = null),
+      ReadyPattern(id = "drinks", name = "飲み会", emoji = "🍻", symbol = "飲", icon = "beer", color = 5, time = null, countsAsOff = false, nextDay = null),
+      ReadyPattern(id = "date", name = "デート", emoji = "💕", symbol = "デ", icon = "heart", color = 9, time = null, countsAsOff = false, nextDay = null),
+      ReadyPattern(id = "anniversary", name = "記念日", emoji = "🎁", symbol = "記", icon = "gift", color = 4, time = null, countsAsOff = false, nextDay = null),
+      ReadyPattern(id = "errand", name = "用事", emoji = "📌", symbol = "用", icon = "mapPin", color = 2, time = null, countsAsOff = false, nextDay = null),
+    )),
+  )
 }
+
+/** A ready-made set of plans a calendar of plans starts with (design/src/patterns.ts): [id] is the calendar's `plan_set`. */
+data class PlanSet(val id: String, val title: String, val note: String, val emoji: String, val patterns: List<ReadyPattern>)
 
 /** A kind of work はじめの設定 and 新しい仕事にする offer (design/src/patterns.ts). */
 data class JobTemplate(

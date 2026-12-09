@@ -27,11 +27,12 @@ public enum Sync {
   /// `calendar_id`, `Member.shown_calendars`), which the server sends only
   /// to apps of protocol 3 (#1314): this app, of protocol 2, is sent none,
   /// so the app that reads them raises it again. 13: calendars read, as
-  /// this app of protocol 3 is sent them.
+  /// this app of protocol 3 is sent them. 14: a calendar's `remind` and
+  /// `add_to_device_calendar`, kept in the calendar as it comes.
   /// `mise run sync:check` fails when `Change`'s messages in proto/ change
   /// while this stays, and its `--write` records each raise in
   /// `sync-wire.json`.
-  static let schema = 13
+  static let schema = 14
 
   /// A device that took its values under an older schema moves every
   /// cursor back to the start, its User DO's and every place's, so its
@@ -171,7 +172,7 @@ extension Sync {
     state.lastCounter = Int64(last.counter)
     try SyncState.upsert { state }.execute(db)
     // A waiting new job's order with its new clock may take back more.
-    try OwnValues.showDays(from: edits.compactMap(\.clearFrom), in: db)
+    try OwnValues.showDays(from: try OwnValues.clearing(edits), in: db)
   }
 }
 
@@ -237,21 +238,22 @@ extension Pochical_V1_ClientFrame {
       edit.opID = opID
       edit.finished = finished
       entryFinished = edit
-    case .calendar(let value):
+    case .calendar, .calendarOrder:
       switch kind {
       case nil, .calendarEdits: break
       default: return false
       }
       var edit = Pochical_V1_CalendarEdit()
       edit.opID = opID
-      edit.calendar = value
+      if case .calendar(let value) = change.kind { edit.calendar = value }
+      if case .calendarOrder(let order) = change.kind { edit.order = order }
       calendarEdits.edits.append(edit)
-    // The device edits a calendar's value alone (spec/sync-protocol.md,
-    // Calendars).
+    // The device edits calendars and their order, not yet which a group
+    // is shown (spec/sync-protocol.md, Calendars).
     case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
-      .chatLine, .readMark, .calendarOrder, .calendarShares, .memberCalendar, nil:
+      .chatLine, .readMark, .calendarShares, .memberCalendar, nil:
       return false
     }
     return true

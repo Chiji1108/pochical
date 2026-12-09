@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -62,6 +63,7 @@ import app.pochical.calendar.OwnCalendar
 import app.pochical.calendar.Pattern
 import app.pochical.calendar.TimeDialog
 import app.pochical.calendar.fullText
+import app.pochical.calendar.calendarName
 import app.pochical.calendar.row
 import app.pochical.chat.AppIcon
 import app.pochical.chat.GroupedMenu
@@ -110,7 +112,7 @@ fun RemindersRow(open: (RootPage) -> Unit) {
 fun RemindersPage(navigation: PageNavigation) {
   val settings = LocalDeviceSettings.current
   val reminders = settings.device.reminders
-  val calendar by LocalOwnDays.current.calendar.collectAsStateWithLifecycle()
+  val calendars by LocalOwnDays.current.reminded.collectAsStateWithLifecycle()
   val asking = LocalNotificationAsking.current
   SettingsPage(title = stringResource(R.string.reminders), onBack = navigation::back) { padding ->
     LazyColumn(contentPadding = padding) {
@@ -122,7 +124,7 @@ fun RemindersPage(navigation: PageNavigation) {
             row {
               ReminderRow(
                 reminder,
-                calendar,
+                calendars,
                 onOpen = { navigation.open(RootPage.ReminderEditor(reminder.id)) },
                 onSwitch = { on ->
                   settings.change { device -> device.copy(reminders = device.reminders.map { if (it.id == reminder.id) it.copy(on = on) else it }) }
@@ -162,13 +164,14 @@ private fun ExactAlarmCard(anyOn: Boolean) {
 }
 
 /**
- * A reminder as a row of the alarms' list: what it is and when it next goes off, opening it to edit,
- * and its switch, named by the reminder for a screen reader.
+ * A reminder as a row of the alarms' list: what it is and when it next goes off, of any of the
+ * [calendars] whose リマインド is on, opening it to edit, and its switch, named by the reminder for a
+ * screen reader.
  */
 @Composable
-private fun ReminderRow(reminder: Reminder, calendar: OwnCalendar, onOpen: () -> Unit, onSwitch: (Boolean) -> Unit) {
-  val shown = remindable(reminder, calendar.patterns)
-  val picked = shown.filter { it.id !in reminder.skip }
+private fun ReminderRow(reminder: Reminder, calendars: List<OwnCalendar>, onOpen: () -> Unit, onSwitch: (Boolean) -> Unit) {
+  val shown = calendars.flatMap { calendar -> remindable(reminder, calendar.patterns).map { calendar.id to it } }
+  val picked = shown.filter { (calendar, pattern) -> pattern.id !in reminder.skip(calendar) }.map { (_, pattern) -> pattern }
   SettingsRow(
     reminder.name,
     R.drawable.ic_alarm,
@@ -188,7 +191,7 @@ private fun ReminderRow(reminder: Reminder, calendar: OwnCalendar, onOpen: () ->
     },
     supportingContent = if (reminder.on) {
         {
-          val next = remember(reminder, calendar) { nextFiring(reminder, calendar) }
+          val next = remember(reminder, calendars) { nextFiring(reminder, calendars) }
           Text(
             next?.let { stringResource(R.string.reminder_next, it.text, it.shift) } ?: stringResource(R.string.reminder_none_ahead)
           )
@@ -216,14 +219,16 @@ fun ReminderEditorPage(id: String?, navigation: PageNavigation) {
   // As the page opened, so one deleted here stays itself while the page leaves.
   val reminder = remember { reminders.find { it.id == id } }
   val draftId = rememberSaveable { reminder?.id ?: newId() }
-  val calendar by LocalOwnDays.current.calendar.collectAsStateWithLifecycle()
+  val days = LocalOwnDays.current
+  val calendars by days.reminded.collectAsStateWithLifecycle()
+  val kept by days.calendars.collectAsStateWithLifecycle()
   val asking = LocalNotificationAsking.current
   var dayBefore by rememberSaveable { mutableStateOf(reminder?.kind !is Reminder.Kind.BeforeStart) }
   var time by rememberSaveable { mutableStateOf((reminder?.kind as? Reminder.Kind.DayBefore)?.time ?: Reminder.DEFAULT_TIME) }
   var minutes by rememberSaveable {
     mutableIntStateOf((reminder?.kind as? Reminder.Kind.BeforeStart)?.minutes ?: Reminder.DEFAULT_MINUTES)
   }
-  var skip by rememberSaveable { mutableStateOf(reminder?.skip.orEmpty()) }
+  var skips by rememberSaveable(stateSaver = SkipsSaver) { mutableStateOf(reminder?.skips.orEmpty()) }
   var pickingTime by rememberSaveable { mutableStateOf(false) }
   var pickingMinutes by rememberSaveable { mutableStateOf(false) }
   var deleting by rememberSaveable { mutableStateOf(false) }
@@ -231,22 +236,23 @@ fun ReminderEditorPage(id: String?, navigation: PageNavigation) {
     Reminder(
       id = draftId,
       on = reminder?.on ?: true,
-      skip = skip,
+      skips = skips,
       kind = if (dayBefore) Reminder.Kind.DayBefore(time) else Reminder.Kind.BeforeStart(minutes),
     )
-  val shown = remindable(draft, calendar.patterns)
-  val picked = shown.filter { it.id !in skip }
+  val anyPicked = calendars.any { calendar -> remindable(draft, calendar.patterns).any { it.id !in draft.skip(calendar.id) } }
   SettingsPage(
     title = stringResource(if (reminder == null) R.string.reminders_add else R.string.reminder_edit),
     onBack = navigation::back,
     actions = {
       ConfirmAction(
         stringResource(R.string.save),
-        enabled = picked.isNotEmpty(),
+        enabled = anyPicked,
         onClick = {
+          // Each calendar's row picks for its own; one gone meanwhile, deleted on another device, keeps nothing.
+          val saved = draft.copy(skips = draft.skips.filterKeys { calendar -> kept.any { it.id == calendar } })
           settings.change { device ->
-            val kept = device.reminders
-            device.copy(reminders = if (kept.any { it.id == draft.id }) kept.map { if (it.id == draft.id) draft else it } else kept + draft)
+            val reminders = device.reminders
+            device.copy(reminders = if (reminders.any { it.id == saved.id }) reminders.map { if (it.id == saved.id) saved else it } else reminders + saved)
           }
           // The moment a notification is first wanted.
           asking.askOnce()
@@ -291,22 +297,29 @@ fun ReminderEditorPage(id: String?, navigation: PageNavigation) {
           }
         }
       }
-      item {
-        SettingsSection(stringResource(R.string.reminder_shifts)) {
-          for (pattern in shown) {
-            val on = pattern.id !in skip
-            row {
-              SettingsCheckRow(
-                pattern.name,
-                checked = on,
-                onCheckedChange = { skip = if (on) skip + pattern.id else skip - pattern.id },
-                leading = { ShiftMark(pattern.icon, pattern.emoji, pattern.symbol, pattern.color, size = 24.dp) },
-              )
+      // Each calendar's patterns under its name, while there are two or more (spec/calendar.md, Reminders).
+      for (calendar in calendars) {
+        val shown = remindable(draft, calendar.patterns)
+        val named = kept.find { it.id == calendar.id }?.takeIf { calendars.size > 1 }
+        item(key = "calendar:${calendar.id}") {
+          val title = named?.let { calendarName(it) } ?: stringResource(R.string.reminder_shifts)
+          SettingsSection(title) {
+            for (pattern in shown) {
+              val skip = draft.skip(calendar.id)
+              val on = pattern.id !in skip
+              row {
+                SettingsCheckRow(
+                  pattern.name,
+                  checked = on,
+                  onCheckedChange = { skips = draft.skipping(calendar.id, if (on) skip + pattern.id else skip - pattern.id).skips },
+                  leading = { ShiftMark(pattern.icon, pattern.emoji, pattern.symbol, pattern.color, size = 24.dp) },
+                )
+              }
             }
           }
         }
       }
-      sample(draft, calendar)?.let { (firing, next) ->
+      sample(draft, calendars)?.let { (firing, next) ->
         item { SectionHeader(if (next) stringResource(R.string.reminder_next_sample, firing.text) else stringResource(R.string.reminder_sample)) }
         item { NotificationBanner(firing) }
       }
@@ -375,27 +388,38 @@ private fun remindable(reminder: Reminder, patterns: List<Pattern>): List<Patter
 /** How far ahead a row looks for the next one it sends, as iOS's. */
 private const val NEXT_DAYS = 60L
 
-/** The next notification [reminder] sends from now, if any day in the next two months has one. */
-private fun nextFiring(reminder: Reminder, calendar: OwnCalendar): ReminderFiring? {
+/** The next notification [reminder] sends from now of any of [calendars], if any day in the next two months has one. */
+private fun nextFiring(reminder: Reminder, calendars: List<OwnCalendar>): ReminderFiring? {
   val now = ZonedDateTime.now()
   val today = now.toLocalDate()
-  return calendar.firings(reminder, today, today.plusDays(NEXT_DAYS)).firstOrNull { it.at(now.zone) > now }
+  return calendars
+    .flatMap { it.firings(reminder, today, today.plusDays(NEXT_DAYS)) }
+    .filter { it.at(now.zone) > now }
+    .minByOrNull { it.at(now.zone) }
 }
 
 /**
  * The next one [draft] sends, and true; with nothing ahead, one for a shift it would go off for
  * tomorrow, so the words still show.
  */
-private fun sample(draft: Reminder, calendar: OwnCalendar): Pair<ReminderFiring, Boolean>? {
-  nextFiring(draft, calendar)?.let {
+private fun sample(draft: Reminder, calendars: List<OwnCalendar>): Pair<ReminderFiring, Boolean>? {
+  nextFiring(draft, calendars)?.let {
     return it to true
   }
   val tomorrow = LocalDate.now().plusDays(1)
-  return remindable(draft, calendar.patterns)
-    .filter { it.id !in draft.skip }
-    .firstNotNullOfOrNull { draft.firing(tomorrow, ShownDay(it.id), it.row) }
-    ?.let { it to false }
+  return calendars.firstNotNullOfOrNull { calendar ->
+    remindable(draft, calendar.patterns)
+      .filter { it.id !in draft.skip(calendar.id) }
+      .firstNotNullOfOrNull { draft.firing(calendar.id, tomorrow, ShownDay(it.id), it.row) }
+  }?.let { it to false }
 }
+
+/** What a reminder being edited skips, kept as the page is: each calendar's patterns by its id. */
+private val SkipsSaver =
+  Saver<Map<String, List<String>>, HashMap<String, ArrayList<String>>>(
+    save = { skips -> HashMap(skips.mapValues { ArrayList(it.value) }) },
+    restore = { it },
+  )
 
 /** One no reminder has had, so a new one never takes a deleted one's notifications for its own. */
 private fun newId(): String = "reminder-${UUID.randomUUID()}"

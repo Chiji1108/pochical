@@ -44,7 +44,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pochical.ConfirmAction
 import app.pochical.Footnote
 import app.pochical.LocalDeviceSettings
@@ -59,6 +58,7 @@ import app.pochical.SettingsPage
 import app.pochical.SettingsRow
 import app.pochical.SettingsSection
 import app.pochical.calendar.LocalOwnDays
+import app.pochical.calendar.boundCalendar
 import app.pochical.calendar.pattern
 import app.pochical.calendar.rememberReducedMotion
 import app.pochical.calendar.slashText
@@ -117,10 +117,10 @@ internal val readyById = readyCopies(ReadyPatterns.all.map { it.id }).associate 
  * taking over and its order from that day, or for a roster's work, its period as the calendar's page.
  */
 @Composable
-fun JobChangePage(navigation: PageNavigation) {
+fun JobChangePage(calendarId: String, navigation: PageNavigation) {
   val days = LocalOwnDays.current
   val settings = LocalDeviceSettings.current
-  val calendar by days.calendar.collectAsStateWithLifecycle()
+  val calendar = boundCalendar(calendarId) ?: return
   var start by rememberSaveable { mutableStateOf(nextMonthStart().toString()) }
   val first = LocalDate.parse(start)
   var steps by rememberSerializable { mutableStateOf(listOf<JobStep>(JobStep.Day)) }
@@ -161,7 +161,7 @@ fun JobChangePage(navigation: PageNavigation) {
     if (finishing) return
     finishing = true
     scope.launch {
-      if (!days.changeJob(ids, sequence, first, anchor)) {
+      if (!days.changeJob(calendarId, ids, sequence, first, anchor)) {
         finishing = false
         tooMany = true
         return@launch

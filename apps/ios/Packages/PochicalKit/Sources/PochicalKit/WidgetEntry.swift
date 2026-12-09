@@ -133,6 +133,9 @@ public struct WidgetEntry: Sendable {
   /// The group of someone picked whom the person or they have left: the
   /// widget asks for them to be picked again.
   public var pickAgain: String?
+  /// The person's calendar it is of, which its days open the app on
+  /// (spec/widgets.md, Opening the app).
+  public var calendarID: CalendarID
 }
 
 /// A month as the calendar lays it out.
@@ -354,9 +357,10 @@ public func widgetOffs(
 }
 
 extension OwnCalendar {
-  /// The person's widget entry at `now`, their own days alone.
+  /// The person's widget entry at `now`, their own days alone, this
+  /// being their calendar `id`.
   public func widgetEntry(
-    at now: Date, week: DeviceSettings.Week, calendar: Calendar = .current,
+    of id: CalendarID, at now: Date, week: DeviceSettings.Week, calendar: Calendar = .current,
     holiday: (Day) -> Bool = { $0.holidayName != nil }, companion: WidgetCompanion? = nil
   ) -> WidgetEntry {
     let today = Day(now, in: calendar)
@@ -397,7 +401,8 @@ extension OwnCalendar {
       month: WidgetMonth(today.firstOfMonth, week: week, day: day),
       nextMonth: WidgetMonth(next, week: week, day: day),
       with: companion?.with,
-      pair: companion.flatMap { pair($0, upcoming: upcoming, week: week, holiday: holiday) })
+      pair: companion.flatMap { pair($0, upcoming: upcoming, week: week, holiday: holiday) },
+      calendarID: id)
   }
 
   /// これから beside the one picked: their days under the person's, a day
@@ -466,7 +471,10 @@ extension WidgetEntry {
       upcoming: (0..<7).map { day(today.adding(days: $0)) },
       twoWeeks: (0..<14).map { day(weekStart.adding(days: $0)) },
       month: WidgetMonth(today.firstOfMonth, week: week, day: day),
-      nextMonth: WidgetMonth(today.firstOfMonth.addingMonths(1), week: week, day: day))
+      nextMonth: WidgetMonth(today.firstOfMonth.addingMonths(1), week: week, day: day),
+      // Of no calendar: a tap opens the one there was before calendars,
+      // the only one there is before the app has its database.
+      calendarID: "")
   }
 
   /// The day 次の休み opens: the widget's tap, its control and the
@@ -481,6 +489,7 @@ extension WidgetEntry {
   public static func nothingYet(
     at now: Date, week: DeviceSettings.Week, calendar: Calendar = .current
   ) -> WidgetEntry {
-    OwnCalendar.empty.widgetEntry(at: now, week: week, calendar: calendar)
+    // The one there was before calendars, the only one there is then.
+    OwnCalendar.empty.widgetEntry(of: "", at: now, week: week, calendar: calendar)
   }
 }

@@ -9,10 +9,11 @@ import SwiftUI
 // account, then the questions 新しい仕事にする asks, as large cards, ending
 // with the kind of work's patterns and its order.
 
-/// Whether the device holds any pattern, read again as that changes.
+/// Whether the device holds any pattern, of any calendar, read again as
+/// that changes.
 private struct HasPatternsRequest: FetchKeyRequest, Hashable {
   func fetch(_ db: Database) throws -> Bool {
-    try PatternRow.base.fetchCount(db) > 0
+    try PatternRow.fetchCount(db) > 0
   }
 }
 
@@ -99,14 +100,16 @@ struct AppRoot: View {
 /// (spec/widgets.md, Opening the app).
 func openPlaceLink(_ url: URL) {
   if let day = openedDay(of: url) {
+    OpenedDay.shared.calendar = openedCalendar(of: url)
     OpenedDay.shared.day = day
   } else if let link = openedGroup(of: url) {
     OpenedGroup.shared.link = link
   }
 }
 
-/// Where はじめの設定 is, past its welcome.
-private enum OnboardingStep: Hashable {
+/// Where はじめの設定 is, past its welcome, or the questions of a calendar
+/// of shifts just added.
+enum OnboardingStep: Hashable {
   case login, kind, roster, rotation
   /// The patterns to use, the kind of work's to start with.
   case patterns(JobTemplate)
@@ -121,8 +124,6 @@ private enum OnboardingStep: Hashable {
 /// はじめの設定: each step pushed as a page, the system's back going a
 /// question back.
 struct Onboarding: View {
-  @Environment(\.write) private var write
-  @Environment(Settings.self) private var settings
   @State private var path: [OnboardingStep] = []
   /// Starting over after deleting the account, which is said first.
   @Shared(.accountDeleted) private var deleted
@@ -142,82 +143,122 @@ struct Onboarding: View {
       }
       .navigationDestination(for: OnboardingStep.self) { step in
         Group {
-          switch step {
-          case .login:
+          if step == .login {
             LoginStep {
               // An account with nothing in it yet: on with the questions.
               path = [.kind]
             }
-          case .kind:
-            KindStep { path.append($0) }
-          case .roster:
-            TemplateStep(title: "近い働き方を選んでください", templates: ReadyPatterns.rosterTemplates) {
-              path.append(.patterns($0))
-            }
-          case .rotation:
-            TemplateStep(title: "近い働き方を選んでください", templates: ReadyPatterns.rotationTemplates) {
-              path.append(.patterns($0))
-            }
-          case .patterns(let template):
-            PatternsStep(template: template) { choose(template, patterns: $0) }
-          case .order(let template, let patterns):
-            OrderStep(template: template, patternIDs: patterns)
-          case .period(let patterns):
-            PeriodStep {
-              start(roster: patterns, period: ShiftPeriod(start: 1))
-            } onMidMonth: {
-              path.append(.periodDay(patterns))
-            }
-          case .periodDay(let patterns):
-            PeriodDayStep(action: "はじめる") { start in
-              self.start(roster: patterns, period: ShiftPeriod(start: start))
-            }
+          } else {
+            // The account's first calendar, the device's pages with it.
+            JobQuestions(path: $path, step: step, calendar: .first, asksPeriod: true)
           }
         }
         .readableWidth()
       }
     }
   }
+}
+
+/// The calendar a job is begun in: the account's first, or a calendar of
+/// shifts made with it, by its name, so one left before its job is
+/// answered is never made.
+enum JobCalendar: Hashable {
+  case first
+  case new(named: String)
+}
+
+/// はじめの設定's questions from 仕事の種類 on, the page of `step` in a
+/// stack `path` holds: the job they set up begins in `calendar`. A
+/// roster's work asks the period its shifts come for only with
+/// `asksPeriod`, as the period is the device's pages', set once in
+/// はじめの設定 and after in 設定 › カレンダー.
+struct JobQuestions: View {
+  @Environment(\.write) private var write
+  @Environment(Settings.self) private var settings
+  @Binding var path: [OnboardingStep]
+  let step: OnboardingStep
+  let calendar: JobCalendar
+  let asksPeriod: Bool
+  /// Said once the job is kept, with the calendar it is in.
+  var onBegun: (CalendarID) -> Void = { _ in }
+
+  var body: some View {
+    switch step {
+    case .login:
+      EmptyView()
+    case .kind:
+      KindStep { path.append($0) }
+    case .roster:
+      TemplateStep(title: "近い働き方を選んでください", templates: ReadyPatterns.rosterTemplates) {
+        path.append(.patterns($0))
+      }
+    case .rotation:
+      TemplateStep(title: "近い働き方を選んでください", templates: ReadyPatterns.rotationTemplates) {
+        path.append(.patterns($0))
+      }
+    case .patterns(let template):
+      PatternsStep(template: template) { choose(template, patterns: $0) }
+    case .order(let template, let patterns):
+      OrderStep(template: template, patternIDs: patterns) { sequence, anchor in
+        start(patterns, sequence: sequence, anchor: anchor)
+      }
+    case .period(let patterns):
+      PeriodStep {
+        start(patterns, sequence: [], anchor: .today, period: ShiftPeriod(start: 1))
+      } onMidMonth: {
+        path.append(.periodDay(patterns))
+      }
+    case .periodDay(let patterns):
+      PeriodDayStep(action: "はじめる") { day in
+        start(patterns, sequence: [], anchor: .today, period: ShiftPeriod(start: day))
+      }
+    }
+  }
 
   /// The patterns chosen: a weekly order ends the questions, an order
-  /// goes on to its first day, and a roster's work to its period.
+  /// goes on to its first day, and a roster's work to its period, or
+  /// begins where the period is not asked.
   private func choose(_ template: JobTemplate, patterns: [PatternID]) {
     if let sequence = template.sequence, template.weekly {
       // A week starts on Sunday: its order lines up with the weekdays.
       let month = Day.today.firstOfMonth
-      begin(patterns, sequence: sequence, anchor: month.adding(days: -month.weekday), write: write)
+      start(patterns, sequence: sequence, anchor: month.adding(days: -month.weekday))
     } else if template.sequence != nil {
       path.append(.order(template, patterns))
-    } else {
+    } else if asksPeriod {
       path.append(.period(patterns))
+    } else {
+      start(patterns, sequence: [], anchor: .today)
     }
   }
 
-  /// A roster's work begins, its pages the period its shifts come for,
-  /// once the patterns are kept, as 新しい仕事にする sets it.
-  private func start(roster patterns: [PatternID], period: ShiftPeriod) {
-    if begin(patterns, sequence: [], anchor: .today, write: write) {
-      settings.device.period = period
+  /// The patterns chosen become the calendar's and the order repeats; a
+  /// roster's work brings the period its shifts come for once kept, as
+  /// 新しい仕事にする sets it.
+  private func start(
+    _ patternIDs: [PatternID], sequence: [PatternID], anchor: Day, period: ShiftPeriod? = nil
+  ) {
+    let incoming = readyPatterns(patternIDs)
+    let now = Int64(Date.now.timeIntervalSince1970 * 1000)
+    var begun: CalendarID?
+    let kept = write { db in
+      // A new account's one calendar, the first of the order; else one
+      // made now, together with its job.
+      let calendar =
+        switch calendar {
+        case .first: try OwnValues.calendars(in: db).first?.id ?? ""
+        case .new(let name): try OwnValues.makeCalendar(named: name, plans: nil, now: now, in: db)
+        }
+      try OwnValues.begin(
+        with: incoming, sequence: sequence, anchor: anchor, today: .today,
+        holidayCountry: HolidayCountry.current, of: calendar, now: now, in: db)
+      begun = calendar
     }
+    guard kept, let begun else { return }
+    if let period { settings.device.period = period }
+    ReminderOffer.setUpOrder(sequence)
+    onBegun(begun)
   }
-}
-
-/// The patterns chosen become the person's, and the order repeats; true
-/// once kept.
-@discardableResult
-@MainActor private func begin(
-  _ patternIDs: [PatternID], sequence: [PatternID], anchor: Day, write: WriteAction
-) -> Bool {
-  let incoming = readyPatterns(patternIDs)
-  let now = Int64(Date.now.timeIntervalSince1970 * 1000)
-  let kept = write {
-    try OwnValues.begin(
-      with: incoming, sequence: sequence, anchor: anchor, today: .today,
-      holidayCountry: HolidayCountry.current, now: now, in: $0)
-  }
-  guard kept else { return false }
-  ReminderOffer.setUpOrder(sequence)
-  return true
 }
 
 // MARK: Steps
@@ -391,15 +432,17 @@ private struct PatternsStep: View {
 /// day, and 完了 asks nothing, as no day is there yet.
 private struct OrderStep: View {
   @Environment(\.themeColors) private var colors
-  @Environment(\.write) private var write
   let template: JobTemplate
   let patternIDs: [PatternID]
+  /// 完了: the order typed and its first day.
+  let onDone: ([PatternID], Day) -> Void
   @State private var sequence: [PatternID]
   @State private var anchor = Day.today.firstOfMonth
 
-  init(template: JobTemplate, patternIDs: [PatternID]) {
+  init(template: JobTemplate, patternIDs: [PatternID], onDone: @escaping ([PatternID], Day) -> Void) {
     self.template = template
     self.patternIDs = patternIDs
+    self.onDone = onDone
     _sequence = State(initialValue: template.sequence ?? [])
   }
 
@@ -416,7 +459,7 @@ private struct OrderStep: View {
     .toolbar {
       ToolbarItem(placement: .confirmationAction) {
         Button("完了", systemImage: "checkmark", role: .confirm) {
-          begin(patternIDs, sequence: sequence, anchor: anchor, write: write)
+          onDone(sequence, anchor)
         }
         .disabled(sequence.isEmpty)
       }

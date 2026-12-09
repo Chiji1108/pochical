@@ -60,7 +60,7 @@ class DeviceSettingsTest {
     val reminders =
       listOf(
         Reminder("reminder-0", on = false, kind = Reminder.Kind.DayBefore("20:30")),
-        Reminder("reminder-1", skip = listOf("off"), kind = Reminder.Kind.BeforeStart(90)),
+        Reminder("reminder-1", skips = mapOf(ORIGINAL_CALENDAR to listOf("off"), "oshi" to listOf("live")), kind = Reminder.Kind.BeforeStart(90)),
       )
     withStore { store -> store.updateData { it.copy(reminders = reminders) } }
 
@@ -130,7 +130,8 @@ class DeviceSettingsTest {
        "period":{"start":1},"heading":{"english":false,"surprise":true,"sky":null},
        "picture":{"options":{"names":true,"off":"highlight","offs":{}},"dark":true},
        "calendarAdd":{"chosen":{"p2":true},"notes":false,"people":true},
-       "deviceCalendar":7,"reminderOffered":true}
+       "deviceCalendar":7,"reminderOffered":true,
+       "reminders":[{"id":"reminder-1","on":true,"skip":["off"],"kind":{"type":"beforeStart","minutes":90}}]}
       """
     )
 
@@ -142,9 +143,11 @@ class DeviceSettingsTest {
         chosenWeek = ChosenWeek(start = 1),
         chosenHeading = ChosenHeading(surprise = true),
         chosenPicture = ChosenPicture(dark = true),
-        chosenCalendarAdd = ChosenCalendarAdd(chosen = mapOf("p2" to true), people = true),
+        chosenCalendarAdd = ChosenCalendarAdd(calendars = mapOf(ORIGINAL_CALENDAR to mapOf("p2" to true)), people = true),
         deviceCalendar = 7,
         reminderOffered = true,
+        // What a reminder skipped before calendars is of the calendar there was then.
+        reminders = listOf(Reminder("reminder-1", skips = mapOf(ORIGINAL_CALENDAR to listOf("off")), kind = Reminder.Kind.BeforeStart(90))),
       ),
       kept,
     )

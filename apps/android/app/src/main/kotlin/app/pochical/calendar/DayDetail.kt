@@ -114,29 +114,33 @@ fun DayDetail(
   reduceMotion: Boolean,
   modifier: Modifier = Modifier,
 ) {
-  // Above the keyboard, so the memo being written scrolls into sight.
-  Column(modifier.imePadding().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-      Text(
-        day.fullText,
-        Modifier.weight(1f).semantics { heading() },
-        style = MaterialTheme.typography.titleMedium,
-      )
-      val before = stringResource(R.string.day_before)
-      val after = stringResource(R.string.day_after)
-      Tip(before) { IconButton(onClick = { onStep(-1) }, enabled = canStep(-1)) { Icon(painterResource(R.drawable.ic_chevron_left), before) } }
-      Tip(after) { IconButton(onClick = { onStep(1) }, enabled = canStep(1)) { Icon(painterResource(R.drawable.ic_chevron_right), after) } }
-      if (onClose != null) {
-        val close = stringResource(R.string.close)
-        Tip(close) { IconButton(onClick = onClose) { Icon(painterResource(R.drawable.ic_close), close) } }
+  // Of its calendar alone: another shown in its place starts it afresh, so nothing open in it, a
+  // dialog or a picker, goes on to change the other's days.
+  key(calendar.id) {
+    // Above the keyboard, so the memo being written scrolls into sight.
+    Column(modifier.imePadding().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
+      Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+          day.fullText,
+          Modifier.weight(1f).semantics { heading() },
+          style = MaterialTheme.typography.titleMedium,
+        )
+        val before = stringResource(R.string.day_before)
+        val after = stringResource(R.string.day_after)
+        Tip(before) { IconButton(onClick = { onStep(-1) }, enabled = canStep(-1)) { Icon(painterResource(R.drawable.ic_chevron_left), before) } }
+        Tip(after) { IconButton(onClick = { onStep(1) }, enabled = canStep(1)) { Icon(painterResource(R.drawable.ic_chevron_right), after) } }
+        if (onClose != null) {
+          val close = stringResource(R.string.close)
+          Tip(close) { IconButton(onClick = onClose) { Icon(painterResource(R.drawable.ic_close), close) } }
+        }
       }
-    }
-    // Another day's crossfades in under the bar, as iOS's, the bar and its ‹ › staying put; with
-    // reduced motion it just changes.
-    holds.AnimatedContent(
-      transitionSpec = { if (reduceMotion) EnterTransition.None togetherWith ExitTransition.None else fadeIn() togetherWith fadeOut() },
-    ) { shown ->
-      DayHolds(shown, calendar, writing, days, peopleOpen, onPeopleOpenChange, onPickShift)
+      // Another day's crossfades in under the bar, as iOS's, the bar and its ‹ › staying put; with
+      // reduced motion it just changes.
+      holds.AnimatedContent(
+        transitionSpec = { if (reduceMotion) EnterTransition.None togetherWith ExitTransition.None else fadeIn() togetherWith fadeOut() },
+      ) { shown ->
+        DayHolds(shown, calendar, writing, days, peopleOpen, onPeopleOpenChange, onPickShift)
+      }
     }
   }
 }
@@ -171,14 +175,14 @@ private fun DayHolds(
         )
       }
       if (entry != null && time != null) {
-        row { HoursRow(entry, time) { days.set(day, it) } }
+        row { HoursRow(entry, time) { days.set(calendar.id, day, it) } }
         if (entry.start != null || entry.end != null) {
           row {
             val reset = stringResource(R.string.day_hours_reset, hoursText(time.start, time.end))
             SettingsRow(
               reset,
               icon = null,
-              onClick = { days.set(day, entry.copy(start = null, end = null)) },
+              onClick = { days.set(calendar.id, day, entry.copy(start = null, end = null)) },
               headlineContent = { Text(reset, color = MaterialTheme.colorScheme.primary) },
               end = RowEnd.None,
             )
@@ -187,11 +191,12 @@ private fun DayHolds(
       }
       if (people) row { PeopleRow(entry.people, calendar.coworkers, peopleOpen, onPeopleOpenChange) }
     }
-    if (people) PeopleChips(entry, calendar.coworkers, peopleOpen, days) { days.set(day, it) }
-    // A field of its own for each day, so the one left keeps its own memo as it goes.
-    key(day) { MemoField(day, calendar.note(day), days, writing, Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp)) }
+    if (people) PeopleChips(entry, calendar.coworkers, peopleOpen, days) { days.set(calendar.id, day, it) }
+    // A field of its own for each day of each calendar, so the one left keeps its own memo in its
+    // own calendar as it goes.
+    key(calendar.id, day) { MemoField(calendar.id, day, calendar.note(day), days, writing, Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp)) }
     if (entry != null && onPickShift != null) {
-      ClearButton(entry, calendar.coworkers) { days.set(day, null) }
+      ClearButton(entry, calendar.coworkers) { days.set(calendar.id, day, null) }
     }
   }
 }
@@ -396,7 +401,7 @@ private fun NameDialog(onAdd: (String) -> Unit, onDismiss: () -> Unit) {
  * each letter (spec/calendar.md, Text fields).
  */
 @Composable
-private fun MemoField(day: LocalDate, note: String?, days: OwnDays, writing: MemoWriting, modifier: Modifier = Modifier) {
+private fun MemoField(calendar: String, day: LocalDate, note: String?, days: OwnDays, writing: MemoWriting, modifier: Modifier = Modifier) {
   // The memo being written comes from the calendar, which keeps it above its layouts, so it moves
   // with its words, caret and focus as the window is widened or narrowed and the day moves between
   // the pane and the screen, whether the activity is made again or not (spec/calendar.md, On a wide
@@ -411,7 +416,7 @@ private fun MemoField(day: LocalDate, note: String?, days: OwnDays, writing: Mem
   }
   val keep by rememberUpdatedState {
     val memo = limitText(draft.text, TextLimits.dayNote)
-    if (memo != note.orEmpty()) days.setNote(day, memo)
+    if (memo != note.orEmpty()) days.setNote(calendar, day, memo)
   }
   DisposableEffect(Unit) { onDispose { keep() } }
   LifecycleEventEffect(Lifecycle.Event.ON_STOP) { keep() }
@@ -435,7 +440,7 @@ private fun MemoField(day: LocalDate, note: String?, days: OwnDays, writing: Mem
             IconButton(
               onClick = {
                 write(TextFieldValue())
-                days.setNote(day, "")
+                days.setNote(calendar, day, "")
               }
             ) {
               Icon(painterResource(R.drawable.ic_close), clear)

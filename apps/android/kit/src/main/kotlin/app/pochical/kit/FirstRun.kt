@@ -14,8 +14,8 @@ class FirstRun(private val database: AppDatabase) {
   /** Whether it is done, or the patterns of an account signed in to came. */
   val done: Flow<Boolean> = database.sync().firstRunDone().distinctUntilChanged()
 
-  /** Whether the database holds a pattern now, as an account signed in to brings its own. */
-  suspend fun holdsPatterns(): Boolean = database.read { patternIds().isNotEmpty() }
+  /** Whether the database holds a pattern now, of any calendar, as an account signed in to brings its own. */
+  suspend fun holdsPatterns(): Boolean = database.read { holdsPatterns() }
 
   /**
    * Whether the database holds a pattern once [signedIn] has brought what it brings: switched to an

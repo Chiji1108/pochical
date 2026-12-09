@@ -9,7 +9,9 @@ import WidgetKit
 /// app's month draws its days.
 struct CalendarWidget: Widget {
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: "calendar", provider: DayTimeline()) { moment in
+    AppIntentConfiguration(
+      kind: "calendar", intent: CalendarIntent.self, provider: ChosenTimeline<CalendarIntent>()
+    ) { moment in
       WidgetLook(settings: moment.settings) {
         CalendarView(entry: moment.entry, week: moment.settings.week)
       }
@@ -58,11 +60,12 @@ private struct CalendarView: View {
       } else if family == .systemLarge {
         MonthView(month: entry.month, rows: entry.month.weeks.count, entry: entry, week: week)
       } else {
-        TwoWeeksView(days: entry.twoWeeks, today: entry.date, week: week)
+        TwoWeeksView(
+          days: entry.twoWeeks, today: entry.date, week: week, calendar: entry.calendarID)
       }
     }
     // Elsewhere than a day, today.
-    .widgetURL(dayLink(entry.date))
+    .widgetURL(dayLink(entry.date, calendar: entry.calendarID))
   }
 
   /// The upright extra large (iOS 27), whose months stack.
@@ -146,7 +149,7 @@ private struct MonthView: View {
               ForEach(days, id: \.date) { day in
                 GridDay(
                   day: day, today: entry.date, markSize: named ? 16 : 20,
-                  inMonth: day.date.month == first.month)
+                  inMonth: day.date.month == first.month, calendar: entry.calendarID)
               }
             }
             // The weeks share the widget's height evenly, as the month's

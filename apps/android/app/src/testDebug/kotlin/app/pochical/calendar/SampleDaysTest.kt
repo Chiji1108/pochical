@@ -1,5 +1,6 @@
 package app.pochical.calendar
 
+import app.pochical.kit.ORIGINAL_CALENDAR
 import app.pochical.v1.DayField
 import app.pochical.v1.pattern
 import java.time.LocalDate
@@ -53,10 +54,10 @@ class SampleDaysTest {
     val calendar =
       TestDays().use { test ->
         runBlocking {
-          test.edits.savePattern("mine", markedPattern("出勤"))
+          test.edits.savePattern(ORIGINAL_CALENDAR, "mine", markedPattern("出勤"))
           putSampleDays(test.database, test.edits, today)
           // Written last, so the calendar showing it shows whatever the sample put in.
-          test.edits.setDay(marker.toString(), DayField.DAY_FIELD_NOTE, "end")
+          test.edits.setDay(ORIGINAL_CALENDAR, marker.toString(), DayField.DAY_FIELD_NOTE, "end")
         }
         test.awaitCalendar { it.note(marker) != null }
       }

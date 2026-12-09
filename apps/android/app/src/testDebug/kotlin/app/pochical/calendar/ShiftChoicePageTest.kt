@@ -8,6 +8,7 @@ import app.pochical.DeviceSettingsState
 import app.pochical.LocalDeviceSettings
 import app.pochical.PochicalTheme
 import app.pochical.kit.DeviceSettings
+import app.pochical.kit.ORIGINAL_CALENDAR
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -26,7 +27,7 @@ class ShiftChoicePageTest {
     val test = sampleDays(today)
     val days = test.days
     val someone = days.addCoworker("佐藤")
-    days.set(day, DayEntry("day", end = "20:00", people = listOf(someone.id)))
+    days.set(ORIGINAL_CALENDAR, day, DayEntry("day", end = "20:00", people = listOf(someone.id)))
     test.awaitCalendar(compose) { it.shown(day, day)[day]?.people?.isNotEmpty() == true }
     var backs = 0
     val settings = DeviceSettings()
@@ -35,7 +36,7 @@ class ShiftChoicePageTest {
         LocalDeviceSettings provides DeviceSettingsState(settings) {},
         LocalOwnDays provides days,
       ) {
-        PochicalTheme(settings) { ShiftChoicePage(day, onBack = { backs++ }) }
+        PochicalTheme(settings) { ShiftChoicePage(ORIGINAL_CALENDAR, day, onBack = { backs++ }) }
       }
     }
     compose.onNodeWithText("夜勤").performClick()

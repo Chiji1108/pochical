@@ -67,6 +67,13 @@ sealed interface RootPage : RootRoute, NavKey {
   val groupId: String?
     get() = null
 
+  /**
+   * The person's calendar a page edits, bound to as it opens ([boundCalendar]), none for a page of
+   * no one calendar: it goes once that calendar is gone ([RootNavigator.calendarsKept]).
+   */
+  val calendarId: String?
+    get() = null
+
   /** アカウント, from 設定. */
   @Serializable data object Account : RootPage
 
@@ -78,6 +85,15 @@ sealed interface RootPage : RootRoute, NavKey {
 
   /** カレンダー, from 設定's 表示. */
   @Serializable data object CalendarSettings : RootPage
+
+  /** カレンダーを追加, from the calendar menu. */
+  @Serializable data object NewCalendar : RootPage
+
+  /** The questions カレンダーを追加's calendar of shifts, named [name], asks for its patterns, as はじめの設定's. */
+  @Serializable data class NewCalendarJob(val name: String) : RootPage
+
+  /** カレンダーの設定 for the calendar [calendarId], the one shown, from the calendar menu. */
+  @Serializable data class CalendarOptions(override val calendarId: String) : RootPage
 
   /** チャット, from 設定's 通知. */
   @Serializable data object ChatNotifications : RootPage
@@ -91,14 +107,14 @@ sealed interface RootPage : RootRoute, NavKey {
   /** 画像で保存 for `month` ("YYYY-MM"), from the calendar's heading. */
   @Serializable data class MonthPicture(val month: String) : RootPage
 
-  /** 端末カレンダーに追加 for the page `month` ("YYYY-MM") names, from the calendar's heading. */
-  @Serializable data class DeviceCalendar(val month: String) : RootPage
+  /** 端末カレンダーに追加 of [calendarId] for the page `month` ("YYYY-MM") names, from the calendar's heading. */
+  @Serializable data class DeviceCalendar(override val calendarId: String, val month: String) : RootPage
 
-  /** 入れるシフト, from 端末カレンダーに追加 for `month`. */
-  @Serializable data class DeviceCalendarPatterns(val month: String) : RootPage
+  /** 入れるシフト of [calendarId], from 端末カレンダーに追加 for `month`. */
+  @Serializable data class DeviceCalendarPatterns(override val calendarId: String, val month: String) : RootPage
 
-  /** シフト for the day `date` ("YYYY-MM-DD"), from its detail. */
-  @Serializable data class ShiftChoice(val date: String) : RootPage
+  /** シフト of [calendarId] for the day `date` ("YYYY-MM-DD"), from its detail. */
+  @Serializable data class ShiftChoice(override val calendarId: String, val date: String) : RootPage
 
   /** グループを作る, from グループ. */
   @Serializable data object NewGroup : RootPage
@@ -146,26 +162,26 @@ sealed interface RootPage : RootRoute, NavKey {
   /** 参加の画面 for the invitation `code`, from its link or its QR code. */
   @Serializable data class Join(val code: String) : RootPage
 
-  /** シフトパターン, from 設定. */
-  @Serializable data object Patterns : RootPage
+  /** シフトパターン of [calendarId], the one shown, from 設定. */
+  @Serializable data class Patterns(override val calendarId: String) : RootPage
 
-  /** パターンを追加, from シフトパターン. */
-  @Serializable data object AddPattern : RootPage
+  /** パターンを追加 to [calendarId], from シフトパターン. */
+  @Serializable data class AddPattern(override val calendarId: String) : RootPage
 
-  /** パターンを編集 for the pattern `id`, or with `isNew` a pattern made from scratch under that id. */
-  @Serializable data class PatternEditor(val id: String, val isNew: Boolean = false) : RootPage
+  /** パターンを編集 for [calendarId]'s pattern `id`, or with `isNew` a pattern made from scratch under that id. */
+  @Serializable data class PatternEditor(override val calendarId: String, val id: String, val isNew: Boolean = false) : RootPage
 
-  /** 繰り返し, from 設定. */
-  @Serializable data object Repeat : RootPage
+  /** 繰り返し of [calendarId], the one shown, from 設定. */
+  @Serializable data class Repeat(override val calendarId: String) : RootPage
 
-  /** The period of 繰り返し starting on `start` ("YYYY-MM-DD"). */
-  @Serializable data class RepeatPeriod(val start: String) : RootPage
+  /** The period of [calendarId]'s 繰り返し starting on `start` ("YYYY-MM-DD"). */
+  @Serializable data class RepeatPeriod(override val calendarId: String, val start: String) : RootPage
 
-  /** An order typed on the calendar, set as `mode` says. */
-  @Serializable data class RepeatEditor(val mode: RepeatMode) : RootPage
+  /** An order of [calendarId] typed on the calendar, set as `mode` says. */
+  @Serializable data class RepeatEditor(override val calendarId: String, val mode: RepeatMode) : RootPage
 
-  /** 繰り返しをやめる, from 繰り返し. */
-  @Serializable data object StopRepeat : RootPage
+  /** 繰り返しをやめる of [calendarId], from 繰り返し. */
+  @Serializable data class StopRepeat(override val calendarId: String) : RootPage
 
   /** プロフィール, from 設定. */
   @Serializable data object Profile : RootPage
@@ -176,8 +192,8 @@ sealed interface RootPage : RootRoute, NavKey {
   /** Someone of 一緒に働く人, by `id`. */
   @Serializable data class CoworkerEditor(val id: String) : RootPage
 
-  /** 新しい仕事にする, from シフトパターン. */
-  @Serializable data object JobChange : RootPage
+  /** 新しい仕事にする of [calendarId], from シフトパターン. */
+  @Serializable data class JobChange(override val calendarId: String) : RootPage
 
   /** ライセンス, from 設定's ポチカルについて. */
   @Serializable data object Licenses : RootPage
@@ -276,13 +292,16 @@ class RootNavigator(
   }
 
   /** The day a link asks the calendar to open, until it has. */
-  var openingDay by mutableStateOf<LocalDate?>(null)
+  var openingDay by mutableStateOf<DayOpening?>(null)
 
-  /** Shows [day] in the calendar, opened as a tap opens it, in place of the pages open (spec/widgets.md, Opening the app). */
-  fun showDay(day: LocalDate) {
+  /**
+   * Shows [day] of the calendar [calendar], shown already, opened as a tap opens it, in place of the
+   * pages open (spec/widgets.md, Opening the app).
+   */
+  fun showDay(day: LocalDate, calendar: String) {
     pages.clear()
     tab = RootTab.Calendar
-    openingDay = day
+    openingDay = DayOpening(day, calendar)
   }
 
   /**
@@ -303,6 +322,15 @@ class RootNavigator(
    */
   fun restored(held: Set<String>) {
     pages.removeAll { page -> page.groupId.let { it != null && it != Chat.supportPlace && it !in held } }
+  }
+
+  /**
+   * The person keeps the calendars [kept] (never none once read): the pages of one gone, deleted on
+   * this device or another, go, every one of them and whichever is on top, so none edits another
+   * calendar in its place (spec/calendar.md, Calendars).
+   */
+  fun calendarsKept(kept: Collection<String>) {
+    pages.removeAll { page -> page.calendarId.let { it != null && it !in kept } }
   }
 
   /** Takes away every page, back to the tabs, as leaving a group does from its pages. */
@@ -399,3 +427,6 @@ private class KeptGroup(private val kept: SharedPreferences, private val state: 
     private const val KEY = "id"
   }
 }
+
+/** A day a link opens, of the calendar it is shown in, which the calendar opens once it shows that one. */
+data class DayOpening(val day: LocalDate, val calendar: String)

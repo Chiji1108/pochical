@@ -5,10 +5,9 @@ public func monthWeeks(_ month: Day, weekStart: Int) -> [[Day]] {
   Period(of: month, start: 1).weeks(weekStart: weekStart)
 }
 
-/// The person's own calendar as the device holds it, the base calendar's
-/// (`baseCalendarID`): its days, patterns, repeating orders and what its
-/// blank days mean, and the coworkers its days note, read from the tables
-/// that show them.
+/// One of the person's calendars as the device holds it: its days,
+/// patterns, repeating orders and what its blank days mean, and the
+/// coworkers its days note, read from the tables that show them.
 public struct OwnCalendar: Hashable, Sendable {
   /// Nothing entered: no days, patterns, orders or coworkers.
   public static let empty = OwnCalendar(days: [], patterns: [], patternOrder: [], orders: [])
@@ -19,7 +18,8 @@ public struct OwnCalendar: Hashable, Sendable {
   /// The coworkers in their order, as `ordered(_:by:)` has it.
   public let coworkers: [Coworker]
   let own: [Day: OwnDay]
-  let orders: [RepeatOrder]
+  /// Its repeating orders, in their timeline's order.
+  public let orders: [RepeatOrder]
   /// What its blank days are, the stretch worked out from the days it
   /// was made with.
   public let blanks: BlankDays
@@ -42,6 +42,21 @@ public struct OwnCalendar: Hashable, Sendable {
     self.coworkers = coworkers
     self.blanks = BlankDays(
       blanks, own: own, orders: self.orders, known: Set(self.patternsByID.keys))
+  }
+
+  /// Its patterns alone, with no days, orders or coworkers: what a preview
+  /// of the look draws from, no memo of the person's showing in it.
+  public var patternsAlone: OwnCalendar {
+    OwnCalendar(patterns: patterns)
+  }
+
+  private init(patterns: [Pattern]) {
+    own = [:]
+    self.patterns = patterns
+    patternsByID = Dictionary(patterns.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    orders = []
+    coworkers = []
+    blanks = .unentered
   }
 
   /// Every day from `from` through `through` that shows a shift: its own,

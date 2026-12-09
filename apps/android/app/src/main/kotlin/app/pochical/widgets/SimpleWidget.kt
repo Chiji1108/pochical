@@ -32,14 +32,14 @@ class SimpleWidget : PochicalWidget(previews = setOf(SMALL, MEDIUM)) {
       // Two cells across or more is the medium one.
       LocalSize.current.width >= MEDIUM_WIDTH ->
         Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-          SimpleDay(entry.today, drawn, GlanceModifier.defaultWeight().fillMaxHeight().opening(dayLink(entry.today.date)))
+          SimpleDay(entry.today, drawn, GlanceModifier.defaultWeight().fillMaxHeight().opening(dayLink(entry.today.date, entry.calendar)))
           Spacer(GlanceModifier.width(16.dp))
           Box(GlanceModifier.width(1.dp).fillMaxHeight().background(drawn.colors.line)) {}
           Spacer(GlanceModifier.width(16.dp))
           val tomorrow = entry.upcoming[1]
-          SimpleDay(tomorrow, drawn, GlanceModifier.defaultWeight().fillMaxHeight().opening(dayLink(tomorrow.date)), label = drawn.words.tomorrow)
+          SimpleDay(tomorrow, drawn, GlanceModifier.defaultWeight().fillMaxHeight().opening(dayLink(tomorrow.date, entry.calendar)), label = drawn.words.tomorrow)
         }
-      else -> SimpleDay(entry.today, drawn, GlanceModifier.fillMaxSize().opening(dayLink(entry.today.date)))
+      else -> SimpleDay(entry.today, drawn, GlanceModifier.fillMaxSize().opening(dayLink(entry.today.date, entry.calendar)))
     }
   }
 }

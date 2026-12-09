@@ -1,0 +1,115 @@
+{
+  "about": "The person's own calendars as the apps list and read them (spec/sync-protocol.md, Calendars). `kept` are the calendars the device keeps, by id, \"\" the calendar there was before calendars, which is kept until deleted even with no value of it; `order` is the CalendarOrder as last set, which may name a calendar no longer kept or leave out one kept since. shown: the calendars in the order the apps list them (the calendar menu, the widgets' カレンダー), `expected`: those `order` names that are kept, each once, in its order, then the kept ones it does not name by id, \"\" first. widget: the calendar a widget reads, `picked` its own pick or null for none yet: the pick while it is kept, else the first of `shown`. fixed: the calendar what answers without a calendar picked reads (Siri's and the launcher's 今日のシフト and 次の休み, the controls; spec/shortcuts.md), `kept` the calendars kept with what their blank days mean (unentered, off or none, as blanks.json): the first of `shown` that is a calendar of shifts (not none), else the first of `shown`. switches: whether リマインド and 端末カレンダーに追加 are on for a calendar of `blanks` (unentered, off or none, as blanks.json) when `remind` and `deviceCalendar` are as kept (null unset): as set, else on, but for a calendar of plans (none) off.",
+  "shown": [
+    {
+      "name": "the one there was before calendars alone",
+      "kept": [""],
+      "order": [],
+      "expected": [""]
+    },
+    {
+      "name": "in the order set",
+      "kept": ["", "oshi", "kenta"],
+      "order": ["kenta", "", "oshi"],
+      "expected": ["kenta", "", "oshi"]
+    },
+    {
+      "name": "one deleted is left out",
+      "kept": ["", "kenta"],
+      "order": ["oshi", "", "kenta"],
+      "expected": ["", "kenta"]
+    },
+    {
+      "name": "one the order does not name yet goes after, by id",
+      "kept": ["", "oshi", "kenta", "b"],
+      "order": ["oshi"],
+      "expected": ["oshi", "", "b", "kenta"]
+    },
+    {
+      "name": "the one there was before calendars deleted",
+      "kept": ["oshi", "kenta"],
+      "order": ["", "kenta", "oshi"],
+      "expected": ["kenta", "oshi"]
+    }
+  ],
+  "widget": [
+    {
+      "name": "none picked reads the first",
+      "kept": ["", "oshi"],
+      "order": ["oshi", ""],
+      "picked": null,
+      "expected": "oshi"
+    },
+    {
+      "name": "its pick",
+      "kept": ["", "oshi"],
+      "order": ["oshi", ""],
+      "picked": "",
+      "expected": ""
+    },
+    {
+      "name": "its pick deleted reads the first",
+      "kept": ["", "kenta"],
+      "order": ["", "kenta"],
+      "picked": "oshi",
+      "expected": ""
+    }
+  ],
+  "fixed": [
+    {
+      "name": "the one there was before calendars alone",
+      "kept": { "": "unentered" },
+      "order": [],
+      "expected": ""
+    },
+    {
+      "name": "the first calendar of shifts in the order",
+      "kept": { "": "unentered", "oshi": "none", "kenta": "off" },
+      "order": ["oshi", "kenta", ""],
+      "expected": "kenta"
+    },
+    {
+      "name": "only calendars of plans read the first",
+      "kept": { "oshi": "none", "b": "none" },
+      "order": ["oshi", "b"],
+      "expected": "oshi"
+    }
+  ],
+  "switches": [
+    {
+      "name": "a calendar of shifts, nothing set",
+      "blanks": "unentered",
+      "remind": null,
+      "deviceCalendar": null,
+      "expected": { "remind": true, "deviceCalendar": true }
+    },
+    {
+      "name": "a part-timer's shifts, nothing set",
+      "blanks": "off",
+      "remind": null,
+      "deviceCalendar": null,
+      "expected": { "remind": true, "deviceCalendar": true }
+    },
+    {
+      "name": "a calendar of plans, nothing set",
+      "blanks": "none",
+      "remind": null,
+      "deviceCalendar": null,
+      "expected": { "remind": false, "deviceCalendar": false }
+    },
+    {
+      "name": "as set",
+      "blanks": "none",
+      "remind": true,
+      "deviceCalendar": false,
+      "expected": { "remind": true, "deviceCalendar": false }
+    },
+    {
+      "name": "shifts turned off",
+      "blanks": "unentered",
+      "remind": false,
+      "deviceCalendar": false,
+      "expected": { "remind": false, "deviceCalendar": false }
+    }
+  ]
+}

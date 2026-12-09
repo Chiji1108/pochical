@@ -396,6 +396,102 @@ public  final class Calendar extends
 
   }
 
+  public static final int REMIND_FIELD_NUMBER = 5;
+  private boolean remind_;
+  /**
+   * <pre>
+   * Its shifts are reminded of (spec/calendar.md, Reminders), and kept in
+   * the device's calendar while 自動で反映 is on (Reflecting
+   * automatically). Unset: on, but for a calendar of blanks NONE, off
+   * (spec/vectors/calendars.json, switches).
+   * </pre>
+   *
+   * <code>optional bool remind = 5 [json_name = "remind"];</code>
+   * @return Whether the remind field is set.
+   */
+  @java.lang.Override
+  public boolean hasRemind() {
+    return ((bitField0_ & 0x00000002) != 0);
+  }
+  /**
+   * <pre>
+   * Its shifts are reminded of (spec/calendar.md, Reminders), and kept in
+   * the device's calendar while 自動で反映 is on (Reflecting
+   * automatically). Unset: on, but for a calendar of blanks NONE, off
+   * (spec/vectors/calendars.json, switches).
+   * </pre>
+   *
+   * <code>optional bool remind = 5 [json_name = "remind"];</code>
+   * @return The remind.
+   */
+  @java.lang.Override
+  public boolean getRemind() {
+    return remind_;
+  }
+  /**
+   * <pre>
+   * Its shifts are reminded of (spec/calendar.md, Reminders), and kept in
+   * the device's calendar while 自動で反映 is on (Reflecting
+   * automatically). Unset: on, but for a calendar of blanks NONE, off
+   * (spec/vectors/calendars.json, switches).
+   * </pre>
+   *
+   * <code>optional bool remind = 5 [json_name = "remind"];</code>
+   * @param value The remind to set.
+   */
+  private void setRemind(boolean value) {
+    bitField0_ |= 0x00000002;
+    remind_ = value;
+  }
+  /**
+   * <pre>
+   * Its shifts are reminded of (spec/calendar.md, Reminders), and kept in
+   * the device's calendar while 自動で反映 is on (Reflecting
+   * automatically). Unset: on, but for a calendar of blanks NONE, off
+   * (spec/vectors/calendars.json, switches).
+   * </pre>
+   *
+   * <code>optional bool remind = 5 [json_name = "remind"];</code>
+   */
+  private void clearRemind() {
+    bitField0_ = (bitField0_ & ~0x00000002);
+    remind_ = false;
+  }
+
+  public static final int ADD_TO_DEVICE_CALENDAR_FIELD_NUMBER = 6;
+  private boolean addToDeviceCalendar_;
+  /**
+   * <code>optional bool add_to_device_calendar = 6 [json_name = "addToDeviceCalendar"];</code>
+   * @return Whether the addToDeviceCalendar field is set.
+   */
+  @java.lang.Override
+  public boolean hasAddToDeviceCalendar() {
+    return ((bitField0_ & 0x00000004) != 0);
+  }
+  /**
+   * <code>optional bool add_to_device_calendar = 6 [json_name = "addToDeviceCalendar"];</code>
+   * @return The addToDeviceCalendar.
+   */
+  @java.lang.Override
+  public boolean getAddToDeviceCalendar() {
+    return addToDeviceCalendar_;
+  }
+  /**
+   * <code>optional bool add_to_device_calendar = 6 [json_name = "addToDeviceCalendar"];</code>
+   * @param value The addToDeviceCalendar to set.
+   */
+  private void setAddToDeviceCalendar(boolean value) {
+    bitField0_ |= 0x00000004;
+    addToDeviceCalendar_ = value;
+  }
+  /**
+   * <code>optional bool add_to_device_calendar = 6 [json_name = "addToDeviceCalendar"];</code>
+   */
+  private void clearAddToDeviceCalendar() {
+    bitField0_ = (bitField0_ & ~0x00000004);
+    addToDeviceCalendar_ = false;
+  }
+
   public static app.pochical.v1.Calendar parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -750,6 +846,106 @@ public  final class Calendar extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Its shifts are reminded of (spec/calendar.md, Reminders), and kept in
+     * the device's calendar while 自動で反映 is on (Reflecting
+     * automatically). Unset: on, but for a calendar of blanks NONE, off
+     * (spec/vectors/calendars.json, switches).
+     * </pre>
+     *
+     * <code>optional bool remind = 5 [json_name = "remind"];</code>
+     * @return Whether the remind field is set.
+     */
+    @java.lang.Override
+    public boolean hasRemind() {
+      return instance.hasRemind();
+    }
+    /**
+     * <pre>
+     * Its shifts are reminded of (spec/calendar.md, Reminders), and kept in
+     * the device's calendar while 自動で反映 is on (Reflecting
+     * automatically). Unset: on, but for a calendar of blanks NONE, off
+     * (spec/vectors/calendars.json, switches).
+     * </pre>
+     *
+     * <code>optional bool remind = 5 [json_name = "remind"];</code>
+     * @return The remind.
+     */
+    @java.lang.Override
+    public boolean getRemind() {
+      return instance.getRemind();
+    }
+    /**
+     * <pre>
+     * Its shifts are reminded of (spec/calendar.md, Reminders), and kept in
+     * the device's calendar while 自動で反映 is on (Reflecting
+     * automatically). Unset: on, but for a calendar of blanks NONE, off
+     * (spec/vectors/calendars.json, switches).
+     * </pre>
+     *
+     * <code>optional bool remind = 5 [json_name = "remind"];</code>
+     * @param value The remind to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRemind(boolean value) {
+      copyOnWrite();
+      instance.setRemind(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Its shifts are reminded of (spec/calendar.md, Reminders), and kept in
+     * the device's calendar while 自動で反映 is on (Reflecting
+     * automatically). Unset: on, but for a calendar of blanks NONE, off
+     * (spec/vectors/calendars.json, switches).
+     * </pre>
+     *
+     * <code>optional bool remind = 5 [json_name = "remind"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRemind() {
+      copyOnWrite();
+      instance.clearRemind();
+      return this;
+    }
+
+    /**
+     * <code>optional bool add_to_device_calendar = 6 [json_name = "addToDeviceCalendar"];</code>
+     * @return Whether the addToDeviceCalendar field is set.
+     */
+    @java.lang.Override
+    public boolean hasAddToDeviceCalendar() {
+      return instance.hasAddToDeviceCalendar();
+    }
+    /**
+     * <code>optional bool add_to_device_calendar = 6 [json_name = "addToDeviceCalendar"];</code>
+     * @return The addToDeviceCalendar.
+     */
+    @java.lang.Override
+    public boolean getAddToDeviceCalendar() {
+      return instance.getAddToDeviceCalendar();
+    }
+    /**
+     * <code>optional bool add_to_device_calendar = 6 [json_name = "addToDeviceCalendar"];</code>
+     * @param value The addToDeviceCalendar to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAddToDeviceCalendar(boolean value) {
+      copyOnWrite();
+      instance.setAddToDeviceCalendar(value);
+      return this;
+    }
+    /**
+     * <code>optional bool add_to_device_calendar = 6 [json_name = "addToDeviceCalendar"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAddToDeviceCalendar() {
+      copyOnWrite();
+      instance.clearAddToDeviceCalendar();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:pochical.v1.Calendar)
   }
   @java.lang.Override
@@ -771,10 +967,12 @@ public  final class Calendar extends
             "blanks_",
             "notifyChanges_",
             "planSet_",
+            "remind_",
+            "addToDeviceCalendar_",
           };
           java.lang.String info =
-              "\u0000\u0004\u0000\u0001\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u0208\u0002\f" +
-              "\u0003\u1007\u0000\u0004\u0208";
+              "\u0000\u0006\u0000\u0001\u0001\u0006\u0006\u0000\u0000\u0000\u0001\u0208\u0002\f" +
+              "\u0003\u1007\u0000\u0004\u0208\u0005\u1007\u0001\u0006\u1007\u0002";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

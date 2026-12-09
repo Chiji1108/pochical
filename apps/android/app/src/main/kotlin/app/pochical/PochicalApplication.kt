@@ -14,7 +14,7 @@ import app.pochical.calendar.SyncedDays
 import app.pochical.chat.chatImageLoader
 import app.pochical.chat.followForgotten
 import app.pochical.kit.PochicalKit
-import app.pochical.kit.ownedCalendar
+import app.pochical.kit.ownedCalendars
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -62,8 +62,15 @@ interface AppGraph : MetroAppComponentProviders {
 
   @Provides
   @SingleIn(AppScope::class)
-  fun ownDays(kit: PochicalKit): OwnDays =
-    SyncedDays(kit.database, kit.edits, kit.ownCalendar, CoroutineScope(SupervisorJob() + Dispatchers.Default))
+  fun ownDays(kit: PochicalKit, settings: SyncedSettings): OwnDays =
+    SyncedDays(
+      kit.database,
+      kit.edits,
+      kit.calendars,
+      settings.settings.map { it.shownCalendar }.distinctUntilChanged(),
+      { id -> settings.change { it.copy(shownCalendar = id) } },
+      CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    )
 
   /** The database, the edits and the account that syncs them. */
   @Provides
@@ -114,7 +121,7 @@ interface AppGraph : MetroAppComponentProviders {
   ): ReminderAlarms =
     ReminderAlarms(
       application,
-      kit.ownCalendar,
+      kit.database.ownedCalendars { it.reminds }.map { (_, calendars) -> calendars },
       settings.settings.map { it.reminders }.distinctUntilChanged(),
       permission.allowed,
       CoroutineScope(SupervisorJob() + Dispatchers.Default),
@@ -126,7 +133,7 @@ interface AppGraph : MetroAppComponentProviders {
   fun calendarReflection(application: Application, kit: PochicalKit, settings: SyncedSettings): CalendarReflection =
     CalendarReflection(
       DeviceCalendars(application),
-      kit.database.ownedCalendar(),
+      kit.database.ownedCalendars { it.addsToDeviceCalendar },
       settings.settings,
       settings::change,
       CoroutineScope(SupervisorJob() + Dispatchers.Default),
@@ -159,7 +166,7 @@ class PochicalApplication : Application(), MetroApplication, PochicalKit.Holder,
     get() = graph.kit
 
   /** What the widgets draw from: the kit's database and the settings. */
-  val widgetSources by lazy { WidgetSources(graph.kit.database, graph.kit.ownCalendar, graph.settings) }
+  val widgetSources by lazy { WidgetSources(graph.kit.database, graph.kit.calendars, graph.settings) }
 
   override val push: Push
     get() = graph.push

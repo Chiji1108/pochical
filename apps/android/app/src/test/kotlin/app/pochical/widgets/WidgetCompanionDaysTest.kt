@@ -2,6 +2,7 @@ package app.pochical.widgets
 
 import app.pochical.kit.Blanks
 import app.pochical.kit.GroupMember
+import app.pochical.kit.ORIGINAL_CALENDAR
 import app.pochical.kit.OwnCalendar
 import app.pochical.kit.OwnDay
 import app.pochical.kit.PatternRow
@@ -29,7 +30,7 @@ private fun them(calendar: OwnCalendar) = GroupMember("aya", "あや", photoId =
 private fun companion(kind: WidgetWith.Kind, vararg people: GroupMember) =
   WidgetCompanion(WidgetWith(kind, "あや", "g"), people.toList(), WidgetWith(WidgetWith.Kind.Person, "わたし", "g"))
 
-private fun OwnCalendar.entryWith(companion: WidgetCompanion) = widgetEntry(today.atTime(12, 0).atZone(ZoneId.of("Asia/Tokyo")), Week(), { false }, companion)
+private fun OwnCalendar.entryWith(companion: WidgetCompanion) = widgetEntry(ORIGINAL_CALENDAR, today.atTime(12, 0).atZone(ZoneId.of("Asia/Tokyo")), Week(), { false }, companion)
 
 // What the widgets set to someone or a group read of each one's blank days (spec/widgets.md, offs
 // and pair): a blank day off counts, the person's and theirs alike; a calendar of plans is never off.

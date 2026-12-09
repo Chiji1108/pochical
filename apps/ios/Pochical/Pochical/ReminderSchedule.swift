@@ -15,7 +15,7 @@ enum ReminderSchedule {
   /// Under iOS's 64, leaving room.
   private static let most = 60
 
-  @MainActor static func update(calendar: OwnCalendar, reminders: [Reminder], allowed: Bool) async {
+  @MainActor static func update(calendar: RemindedDays, reminders: [Reminder], allowed: Bool) async {
     let center = UNUserNotificationCenter.current()
     let waiting = await center.pendingNotificationRequests().map(\.identifier)
       .filter { $0.hasPrefix(prefix) }
@@ -26,17 +26,14 @@ enum ReminderSchedule {
     guard allowed else { return }
     let today = Day.today
     let through = today.adding(days: daysAhead)
-    let days = calendar.shown(from: today, through: through)
     let now = Date.now
     let firings = reminders.filter(\.on)
-      .flatMap {
-        $0.firings(days: days, patterns: calendar.patternsByID, from: today, through: through)
-      }
-      .map { ($0, date(of: $0)) }
+      .flatMap { calendar.firings(of: $0, from: today, through: through) }
+      .map { ($0, date(of: $0.firing)) }
       .filter { $0.1 > now }
       .sorted { $0.1 < $1.1 }
       .prefix(most)
-    for (firing, _) in firings {
+    for ((calendarID, firing), _) in firings {
       guard !Task.isCancelled else { return }
       let content = UNMutableNotificationContent()
       content.title = firing.title
@@ -46,7 +43,8 @@ enum ReminderSchedule {
       content.sound = .default
       let trigger = UNCalendarNotificationTrigger(
         dateMatching: firing.day.components(at: firing.minute, in: .current), repeats: false)
-      let id = "\(prefix)\(firing.reminderID).\(firing.shiftDay.key)"
+      // A day of two calendars is reminded of for each.
+      let id = "\(prefix)\(firing.reminderID).\(calendarID).\(firing.shiftDay.key)"
       try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
     }
   }
@@ -58,15 +56,16 @@ enum ReminderSchedule {
 }
 
 /// Puts the reminders in the queue anew as anything they read changes:
-/// the days and orders, the patterns, the reminders, the permission, and
-/// the day itself as the app comes back.
+/// the days and orders, the patterns, the calendars whose リマインド is on,
+/// the reminders, the permission, and the day itself as the app comes
+/// back.
 struct ReminderUpdates: ViewModifier {
   @Environment(Settings.self) private var settings
   @Environment(\.scenePhase) private var scenePhase
-  @Fetch(OwnCalendarRequest()) private var calendar = OwnCalendar.empty
+  @Fetch(SwitchedCalendarsRequest(.remind)) private var reminded = SwitchedCalendarsRequest.Value.empty
 
   private struct Key: Hashable {
-    let calendar: OwnCalendar
+    let calendar: RemindedDays
     let reminders: [Reminder]
     let allowed: Bool
     let today: Day
@@ -75,6 +74,7 @@ struct ReminderUpdates: ViewModifier {
 
   func body(content: Content) -> some View {
     let allowed = Notifications.shared.permission == .allowed
+    let calendar = RemindedDays(reminded.calendars)
     content.task(
       id: Key(
         calendar: calendar, reminders: settings.device.reminders, allowed: allowed, today: .today,

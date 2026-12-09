@@ -139,7 +139,7 @@ class GroupMembersTest {
       patternOf("sakura", "day"),
       dayOf("sakura", "2025-04-01", DayField.DAY_FIELD_PATTERN, "day"),
       dayOf("sakura", "2026-10-04", DayField.DAY_FIELD_PATTERN, "day"),
-      blanksOf(BASE_CALENDAR, Calendar.Blanks.BLANKS_OFF),
+      blanksOf(ORIGINAL_CALENDAR, Calendar.Blanks.BLANKS_OFF),
       blanksOf("plans", Calendar.Blanks.BLANKS_NONE),
     )
     // A day's window: the stretch still reads every day of theirs, since their blank days are 休み.

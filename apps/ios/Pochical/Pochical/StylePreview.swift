@@ -13,8 +13,7 @@ import SwiftUI
 struct StylePreview: View {
   @Environment(Settings.self) private var settings
   @Environment(\.colorScheme) private var colorScheme
-  @FetchAll(PatternRow.base) private var patterns: [PatternRow]
-  @FetchAll(PatternOrderRow.base) private var patternOrder: [PatternOrderRow]
+  @Environment(ShownCalendars.self) private var calendars
   var heading = false
   /// The light or dark picked by its ☀︎ / ☾, kept by the page, which may
   /// show more in it (スタイル's テーマ cards); the screen's until picked.
@@ -34,7 +33,7 @@ struct StylePreview: View {
     let shown = Binding { picked ?? colorScheme } set: { picked = $0 }
     let preview = PreviewDays(
       today: Day.today, week: settings.device.week,
-      calendar: OwnCalendar(days: [], patterns: patterns, patternOrder: patternOrder, orders: []))
+      calendar: calendars.calendar.patternsAlone)
     VStack(spacing: 4) {
       SwipePages(count: Self.pageNames.count, current: $page) { index in
         Group {
@@ -44,7 +43,7 @@ struct StylePreview: View {
                 calendarHeight = $0
               }
           } else {
-            HomePreview(preview: preview, height: calendarHeight)
+            HomePreview(preview: preview, height: calendarHeight, calendar: calendars.id)
           }
         }
         .padding(.horizontal, Self.pageGap)
@@ -142,6 +141,8 @@ private struct HomePreview: View {
   @Environment(\.themeColors) private var colors
   let preview: PreviewDays
   let height: CGFloat?
+  /// The calendar shown, whose patterns the preview draws.
+  let calendar: CalendarID
 
   /// The medium widget on a 6.3-inch iPhone, and the room the system keeps
   /// inside its edges.
@@ -159,7 +160,8 @@ private struct HomePreview: View {
     GeometryReader { space in
       let scale = min(
         1, (space.size.width - 2 * Self.side) / Self.widget.width, room / Self.widget.height)
-      TwoWeeksView(days: preview.widgetDays, today: preview.today, week: preview.week)
+      TwoWeeksView(
+        days: preview.widgetDays, today: preview.today, week: preview.week, calendar: calendar)
         .padding(Self.margin)
         .frame(width: Self.widget.width, height: Self.widget.height)
         .background(

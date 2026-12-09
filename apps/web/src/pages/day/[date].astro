@@ -5,12 +5,13 @@ import { ArrowUpRight } from "lucide-react";
 import AppDownload from "../../components/app-download.astro";
 import Link from "../../components/link.astro";
 import Site from "../../layouts/site.astro";
-import { linkedDay, openInApp } from "../../lib/app-links";
+import { dayPath, linkedDay, openInApp } from "../../lib/app-links";
 
 // A day's link, as a device calendar's event carries it (spec/calendar.md),
 // opens here without the app. Drawn on request, for its アプリで開く, and
-// from the day alone: the mark's `#by=` is the link's fragment, which the
-// browser keeps to itself.
+// from the day alone: the mark's `#by=` and `&calendar=` are the link's
+// fragment, which the browser keeps to itself, and which only the page's
+// script reads, to carry the calendar on to the app.
 export const prerender = false;
 
 const { date = "" } = Astro.params;
@@ -36,7 +37,8 @@ const named = new Intl.DateTimeFormat("ja-JP", {
     <p>ポチカルのアプリで、この日のシフトを開くリンクです。</p>
     <a
       class="button"
-      href={openInApp(`day/${date}`, Astro.request.headers.get("User-Agent"))}
+      data-day={date}
+      href={openInApp(dayPath(date), Astro.request.headers.get("User-Agent"))}
     >
       アプリで開く <ArrowUpRight aria-hidden="true" size={18} />
     </a>
@@ -50,3 +52,21 @@ const named = new Intl.DateTimeFormat("ja-JP", {
     </AppDownload>
   </main>
 </Site>
+
+<script>
+  import { dayPath, linkedCalendar, openInApp } from "../../lib/app-links";
+
+  // アプリで開く opens the day in the calendar the link names, which only
+  // the browser sees (spec/calendar.md).
+  const calendar = linkedCalendar(location.hash);
+  if (calendar !== undefined) {
+    for (const link of document.querySelectorAll<HTMLAnchorElement>(
+      "a[data-day]"
+    )) {
+      link.href = openInApp(
+        dayPath(link.dataset.day ?? "", calendar),
+        navigator.userAgent
+      );
+    }
+  }
+</script>

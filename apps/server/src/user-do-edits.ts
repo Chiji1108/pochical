@@ -1,6 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import { COWORKERS_MAX, syncLimits } from "@pochical/design/limits";
 import {
+  fitsCalendarOrder,
   fitsCoworkerName,
   fitsPatternOrder,
   isId,
@@ -9,10 +10,11 @@ import {
 import { and, asc, count, eq, gte, inArray, isNotNull } from "drizzle-orm";
 import type { DrizzleSqliteDODatabase } from "drizzle-orm/durable-sqlite";
 
-import { fitsCalendar } from "./calendars";
+import { fitsCalendar, isCalendarId, OWN_CALENDAR } from "./calendars";
 import { fitsField } from "./day-values";
 import { CalendarSchema } from "./gen/pochical/v1/sync_pb";
 import type {
+  CalendarOrder,
   CalendarValue,
   Change,
   CoworkerOrder,
@@ -23,7 +25,7 @@ import type {
   PreferenceValue,
   RepeatOrdersEdit,
 } from "./gen/pochical/v1/sync_pb";
-import { clockAfter } from "./hlc";
+import { clockAfter, compareClocks } from "./hlc";
 import type { Clock } from "./hlc";
 import { hasDeviceClock } from "./ids";
 import { givesWay, heldBackBy, ORDER_FIELDS } from "./order-clears";
@@ -32,6 +34,7 @@ import { fitsClearFrom, fitsCoworkerOrder, fitsOrders } from "./order-values";
 import { fitsPattern } from "./pattern-values";
 import { fitsPreference } from "./preference-values";
 import {
+  calendarOrder,
   calendars,
   coworkerOrder,
   coworkers,
@@ -44,6 +47,7 @@ import {
 } from "./user-do-schema";
 import {
   calendarChange,
+  calendarOrderChange,
   clockColumns,
   clockOfHlc,
   clockOfRow,
@@ -62,7 +66,9 @@ import {
   repeatOrdersChange,
 } from "./user-do-values";
 import type {
+  CalendarOrderRow,
   CalendarRow,
+  ClockColumns,
   CoworkerOrderRow,
   CoworkerRow,
   DayRow,
@@ -77,7 +83,7 @@ import type {
 // clock is newer than the one stored, checked against what it may hold
 // first. Days, patterns and orders are each within the calendar they name
 // (`calendarId`), as are the floors and the cap on patterns; which
-// calendars the user holds is the caller's to ask first.
+// calendars the user holds is the caller's to ask first (heldCalendarsOf).
 
 /**
  * The clock a value is written with: the edit's own when the value fits,
@@ -380,21 +386,211 @@ export const applyRepeatOrders = (
   return changes;
 };
 
+/** The user's calendars kept, by id, with their values. */
+const keptCalendars = (db: DrizzleSqliteDODatabase) => {
+  const rows = db
+    .select({ data: calendars.data, id: calendars.id })
+    .from(calendars)
+    .all();
+  const live = new Set(
+    rows.filter(({ data }) => data !== null).map(({ id }) => id)
+  );
+  // The calendar there was before calendars is kept until deleted, with no
+  // value of it or one.
+  if (!rows.some(({ id }) => id === OWN_CALENDAR)) {
+    live.add(OWN_CALENDAR);
+  }
+  return live;
+};
+
+/** Whether the user holds a calendar, to take edits of its days. */
+export type HeldCalendars = (calendarId: string) => boolean;
+
 /**
- * One of the user's calendars, taken as a pattern is, whole. A device
- * neither deletes nor moves one: the account keeps at least one calendar,
- * and "" is the only one it holds yet, and only the server moves one
- * (spec/sync-protocol.md, Calendars). Such an edit, one of a calendar
- * moved away, or one that does not fit, is answered with the value
- * stored, or with the "" calendar as it is before anything of it is kept.
+ * The calendars the user holds, read once for a frame of edits of days,
+ * patterns or orders: those kept, never one deleted or passed on, nor one
+ * never made. A device sends a calendar it makes before anything of it
+ * (spec/sync-protocol.md, Outbox), so an edit of one not held is of one
+ * gone, and is only acknowledged.
+ */
+export const heldCalendarsOf = (db: DrizzleSqliteDODatabase): HeldCalendars => {
+  const live = keptCalendars(db);
+  return (calendarId) => live.has(calendarId);
+};
+
+/**
+ * The clock a value of a calendar deleted is cleared with: past both the
+ * deletion's and the value's own, so every device and group takes it, a
+ * value set after the deletion on a device's clock included.
+ */
+const clearedClock = (deleted: Clock, stored: ClockColumns): Clock => {
+  const kept = clockOfRow(stored);
+  return clockAfter(compareClocks(kept, deleted) > 0 ? kept : deleted);
+};
+
+/**
+ * Clears what a calendar deleted holds, each value at a cursor of its own
+ * and a clock past what it held (clearedClock), so every device and group
+ * drops it as any value cleared: its days' fields, its patterns, their order
+ * and its repeating orders. Where its orders cleared days is let go with
+ * them.
+ */
+const clearCalendar = (
+  db: DrizzleSqliteDODatabase,
+  calendarId: string,
+  clock: Clock,
+  nextCursor: () => number
+): Change[] => {
+  const cleared = (stored: ClockColumns) =>
+    clockColumns(clearedClock(clock, stored));
+  const changes: Change[] = [];
+  const days = db
+    .select()
+    .from(dayFields)
+    .where(
+      and(eq(dayFields.calendarId, calendarId), isNotNull(dayFields.value))
+    )
+    .orderBy(asc(dayFields.date), asc(dayFields.field))
+    .all();
+  for (const kept of days) {
+    const row: DayRow = {
+      ...kept,
+      ...cleared(kept),
+      cursor: nextCursor(),
+      value: null,
+    };
+    db.update(dayFields)
+      .set(row)
+      .where(
+        and(
+          eq(dayFields.calendarId, calendarId),
+          eq(dayFields.date, row.date),
+          eq(dayFields.field, row.field)
+        )
+      )
+      .run();
+    changes.push(dayChange(row));
+  }
+  const kept = db
+    .select()
+    .from(patterns)
+    .where(and(eq(patterns.calendarId, calendarId), isNotNull(patterns.data)))
+    .orderBy(asc(patterns.id))
+    .all();
+  for (const pattern of kept) {
+    const row: PatternRow = {
+      ...pattern,
+      ...cleared(pattern),
+      cursor: nextCursor(),
+      data: null,
+    };
+    db.update(patterns)
+      .set(row)
+      .where(and(eq(patterns.calendarId, calendarId), eq(patterns.id, row.id)))
+      .run();
+    changes.push(patternChange(row));
+  }
+  const order = db
+    .select()
+    .from(patternOrder)
+    .where(eq(patternOrder.calendarId, calendarId))
+    .get();
+  if (order !== undefined && parseIds(order.ids).length > 0) {
+    const row: OrderRow = {
+      ...cleared(order),
+      calendarId,
+      cursor: nextCursor(),
+      ids: "[]",
+    };
+    db.update(patternOrder)
+      .set(row)
+      .where(eq(patternOrder.calendarId, calendarId))
+      .run();
+    changes.push(orderChange(row));
+  }
+  const orders = db
+    .select()
+    .from(repeatOrders)
+    .where(eq(repeatOrders.calendarId, calendarId))
+    .get();
+  if (orders !== undefined && ordersOfRow(orders).orders.length > 0) {
+    const row: RepeatOrdersRow = {
+      ...cleared(orders),
+      calendarId,
+      cursor: nextCursor(),
+      data: encodeOrders([]),
+    };
+    db.update(repeatOrders)
+      .set(row)
+      .where(eq(repeatOrders.calendarId, calendarId))
+      .run();
+    changes.push(repeatOrdersChange(row));
+  }
+  db.delete(orderClears).where(eq(orderClears.calendarId, calendarId)).run();
+  return changes;
+};
+
+/**
+ * Whether a calendar's edit is taken: never one of a calendar deleted or
+ * passed on, which is so for good, nor one only the server sets (where it
+ * went); a deletion while the account keeps another, as it keeps at least
+ * one; a value that fits, a calendar newly kept only below
+ * syncLimits.calendars.
+ */
+const takesCalendar = (
+  edit: CalendarValue,
+  live: Set<string>,
+  stored: CalendarRow | undefined
+): boolean => {
+  const gone = !live.has(edit.id) && stored !== undefined;
+  if (gone || edit.movedToGroup !== "" || edit.movedToUser !== "") {
+    return false;
+  }
+  if (edit.calendar === undefined) {
+    return live.size > 1;
+  }
+  const adding = !live.has(edit.id);
+  return (
+    fitsCalendar(edit.calendar) &&
+    !(adding && live.size >= syncLimits.calendars)
+  );
+};
+
+/**
+ * What a calendar's row holds after its edit: the edit's value when taken,
+ * else what was kept: for the "" calendar before anything of it was, a
+ * calendar with nothing set; for one never kept, none.
+ */
+const calendarDataOf = (
+  edit: CalendarValue,
+  stored: CalendarRow | undefined,
+  fits: boolean
+): CalendarRow["data"] => {
+  if (fits) {
+    return edit.calendar === undefined ? null : encodeCalendar(edit.calendar);
+  }
+  if (stored === undefined && edit.id === OWN_CALENDAR) {
+    return encodeCalendar(create(CalendarSchema));
+  }
+  return stored?.data ?? null;
+};
+
+/**
+ * One of the user's calendars, taken as a pattern is, whole: made, set or
+ * deleted (spec/sync-protocol.md, Calendars). A calendar deleted or passed
+ * on is so for good: an edit of it is answered with it as kept, as is one
+ * that does not fit, a deletion of the account's last calendar, or one
+ * that only the server sets (where it went). A calendar newly kept past
+ * syncLimits.calendars is refused, answered as deleted, as a pattern past
+ * its cap is. Deleting one clears what it holds (clearCalendar).
  */
 export const applyCalendar = (
   db: DrizzleSqliteDODatabase,
   edit: CalendarValue,
   nextCursor: () => number
-): Change | undefined => {
-  if (!hasDeviceClock(edit)) {
-    return undefined;
+): Change[] => {
+  if (!(isCalendarId(edit.id) && hasDeviceClock(edit))) {
+    return [];
   }
   const stored = db
     .select()
@@ -403,27 +599,22 @@ export const applyCalendar = (
     .get();
   const clock = clockOfHlc(edit.hlc);
   if (!isNewer(clock, stored)) {
-    return undefined;
+    return [];
   }
-  const { calendar } = edit;
-  // One moved away is the server's to change, never a device's.
-  const moved = stored !== undefined && stored.movedToGroup !== null;
-  const fits =
-    !moved &&
-    calendar !== undefined &&
-    fitsCalendar(calendar) &&
-    edit.movedToGroup === "" &&
-    edit.movedToUser === "";
-  // What does not fit leaves what was kept: for the "" calendar before
-  // anything of it was, a calendar with nothing set.
-  let data = stored?.data ?? null;
-  if (fits) {
-    data = encodeCalendar(calendar);
-  } else if (stored === undefined) {
-    data = encodeCalendar(create(CalendarSchema));
+  const live = keptCalendars(db);
+  // One never made has nothing to delete or correct.
+  if (
+    edit.calendar === undefined &&
+    stored === undefined &&
+    !live.has(edit.id)
+  ) {
+    return [];
   }
+  const fits = takesCalendar(edit, live, stored);
+  const data = calendarDataOf(edit, stored, fits);
+  const written = writtenClock(clock, fits);
   const row: CalendarRow = {
-    ...clockColumns(writtenClock(clock, fits)),
+    ...clockColumns(written),
     cursor: nextCursor(),
     data,
     id: edit.id,
@@ -433,7 +624,42 @@ export const applyCalendar = (
     .values(row)
     .onConflictDoUpdate({ set: row, target: calendars.id })
     .run();
-  return calendarChange(row);
+  const changes = [calendarChange(row)];
+  if (fits && edit.calendar === undefined) {
+    changes.push(...clearCalendar(db, edit.id, written, nextCursor));
+  }
+  return changes;
+};
+
+/**
+ * The order the user's calendars are shown in, taken as the coworkers'
+ * order is; one that does not fit keeps the order stored.
+ */
+export const applyCalendarOrder = (
+  db: DrizzleSqliteDODatabase,
+  edit: CalendarOrder,
+  nextCursor: () => number
+): Change | undefined => {
+  if (!hasDeviceClock(edit)) {
+    return undefined;
+  }
+  const stored = db.select().from(calendarOrder).get();
+  const clock = clockOfHlc(edit.hlc);
+  if (!isNewer(clock, stored)) {
+    return undefined;
+  }
+  const fits = fitsCalendarOrder(edit.ids);
+  const row: CalendarOrderRow = {
+    ...clockColumns(writtenClock(clock, fits)),
+    cursor: nextCursor(),
+    id: 1,
+    ids: fits ? JSON.stringify(edit.ids) : (stored?.ids ?? "[]"),
+  };
+  db.insert(calendarOrder)
+    .values(row)
+    .onConflictDoUpdate({ set: row, target: calendarOrder.id })
+    .run();
+  return calendarOrderChange(row);
 };
 
 /** Whether the user keeps COWORKERS_MAX coworkers already. */

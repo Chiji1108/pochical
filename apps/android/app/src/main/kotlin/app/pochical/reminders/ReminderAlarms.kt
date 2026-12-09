@@ -50,7 +50,8 @@ import kotlinx.coroutines.sync.withLock
  */
 class ReminderAlarms(
   private val application: Application,
-  private val calendar: Flow<OwnCalendar>,
+  /** The person's calendars whose リマインド is on, by id (spec/calendar.md, Reminders). */
+  private val calendars: Flow<Map<String, OwnCalendar>>,
   private val reminders: Flow<List<Reminder>>,
   private val allowed: StateFlow<Boolean>,
   private val scope: CoroutineScope,
@@ -80,7 +81,7 @@ class ReminderAlarms(
   /** Follows what the reminders read, as the app starts. */
   fun start() {
     scope.launch {
-      combine(calendar, reminders, allowed, exact) { calendar, reminders, allowed, _ -> Scheduled(calendar, reminders, allowed) }
+      combine(calendars, reminders, allowed, exact) { calendars, reminders, allowed, _ -> Scheduled(calendars, reminders, allowed) }
         .collectLatest(::schedule)
     }
   }
@@ -121,10 +122,10 @@ class ReminderAlarms(
     if (!scheduled.allowed) return
     val now = clock()
     val since = maxOf(at - 1, now.toInstant().toEpochMilli() - LATE_MOST_MILLIS - DELIVERY_MILLIS)
-    scheduled.reminders.sending(scheduled.calendar, Instant.ofEpochMilli(since).atZone(now.zone), now).forEach { show(it, now.zone) }
+    scheduled.reminders.sending(scheduled.calendars, Instant.ofEpochMilli(since).atZone(now.zone), now).forEach { show(it, now.zone) }
   }
 
-  private suspend fun current() = Scheduled(calendar.first(), reminders.first(), allowed.value)
+  private suspend fun current() = Scheduled(calendars.first(), reminders.first(), allowed.value)
 
   private suspend fun schedule(scheduled: Scheduled) = turn.withLock { set(scheduled, cleared = false) }
 
@@ -149,8 +150,8 @@ class ReminderAlarms(
     val next =
       if (!scheduled.allowed) null
       else
-        scheduled.reminders.sending(scheduled.calendar, after, now.plusDays(NEAR_DAYS)).firstOrNull()
-          ?: scheduled.reminders.sending(scheduled.calendar, after, now.plusDays(LOOK_AHEAD_DAYS)).firstOrNull()
+        scheduled.reminders.sending(scheduled.calendars, after, now.plusDays(NEAR_DAYS)).firstOrNull()
+          ?: scheduled.reminders.sending(scheduled.calendars, after, now.plusDays(LOOK_AHEAD_DAYS)).firstOrNull()
     if (next == null) {
       kept.edit { remove(KEY_SET_FOR) }
       alarms.cancel(waking(EXACT))
@@ -198,10 +199,10 @@ class ReminderAlarms(
         )
         .build()
     NotificationManagerCompat.from(application)
-      .postIfAllowed(application, "$TAG_PREFIX${firing.reminderId}.${firing.shiftDay}", NOTIFICATION_ID, notification)
+      .postIfAllowed(application, "$TAG_PREFIX${firing.reminderId}.${firing.calendar}.${firing.shiftDay}", NOTIFICATION_ID, notification)
   }
 
-  private data class Scheduled(val calendar: OwnCalendar, val reminders: List<Reminder>, val allowed: Boolean)
+  private data class Scheduled(val calendars: Map<String, OwnCalendar>, val reminders: List<Reminder>, val allowed: Boolean)
 
   private companion object {
     const val KEY_SET_FOR = "setFor"
@@ -213,7 +214,7 @@ class ReminderAlarms(
     /** How late past its hour of leeway the system may still deliver an inexact alarm, a minute. */
     const val DELIVERY_MILLIS = 60 * 1000L
 
-    /** The reminders' notifications are told apart by their tags, the reminder and the shift's day. */
+    /** The reminders' notifications are told apart by their tags, the reminder, the shift's calendar and its day. */
     const val TAG_PREFIX = "reminder."
     const val NOTIFICATION_ID = 2
 

@@ -1,5 +1,6 @@
 package app.pochical.calendar
 
+import app.pochical.kit.ORIGINAL_CALENDAR
 import android.provider.CalendarContract
 import android.provider.CalendarContract.Events
 import app.pochical.kit.DeviceSettings
@@ -38,7 +39,7 @@ class CalendarReflectionTest {
   private val day = ShiftEvent(LocalDate.of(2026, 11, 12), "日勤", 540, 1080)
   private val patterns = listOf(PatternRow("day", "日勤", "☀️", "日", "sun", 1, "09:00", "18:00", false, null, false))
   private val scope = CoroutineScope(Dispatchers.Default)
-  private val own = MutableStateFlow("" to KitCalendar.empty)
+  private val own = MutableStateFlow("" to emptyMap<String, KitCalendar>())
   private val settings = MutableStateFlow(DeviceSettings(deviceCalendar = 1, calendarReflects = true))
   private val reflection = CalendarReflection(calendars, own, settings, { change -> settings.update(change) }, scope, today = { today })
 
@@ -57,16 +58,16 @@ class CalendarReflectionTest {
 
   @Test
   fun dataThatIsNoOnesOrHoldsNoPatternWritesNothing() = runBlocking {
-    calendars.put(listOf(day), month, "me", 1)
+    calendars.put(mapOf(ORIGINAL_CALENDAR to listOf(day)), month, "me", 1)
     val written = provider.writes
 
     // Erased and not yet synced again: no one's, then the user's with nothing in it; then their
     // patterns, with which the days that show no shift lose their events.
     reflection.start()
-    own.value = "me" to KitCalendar.empty
+    own.value = "me" to mapOf(ORIGINAL_CALENDAR to KitCalendar.empty)
     reflection.foreground()
     assertEquals(written, provider.writes)
-    own.value = "me" to KitCalendar(patterns, emptyMap(), emptyList())
+    own.value = "me" to mapOf(ORIGINAL_CALENDAR to KitCalendar(patterns, emptyMap(), emptyList()))
     reflectedBy("me")
 
     assertEquals(emptyList<String?>(), marks())
@@ -74,11 +75,11 @@ class CalendarReflectionTest {
 
   @Test
   fun theUserBeforeIsTakenOutOfTheDaysKept() = runBlocking {
-    calendars.put(listOf(day), month, "before", 1)
-    calendars.put(listOf(day), month, "family", 1)
+    calendars.put(mapOf(ORIGINAL_CALENDAR to listOf(day)), month, "before", 1)
+    calendars.put(mapOf(ORIGINAL_CALENDAR to listOf(day)), month, "family", 1)
     settings.update { it.copy(calendarReflectedBy = "before") }
 
-    own.value = "me" to KitCalendar(patterns, emptyMap(), emptyList())
+    own.value = "me" to mapOf(ORIGINAL_CALENDAR to KitCalendar(patterns, emptyMap(), emptyList()))
     reflectedBy("me")
 
     assertEquals(listOf<String?>("family"), marks())

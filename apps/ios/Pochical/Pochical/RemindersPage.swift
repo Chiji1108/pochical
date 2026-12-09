@@ -11,7 +11,8 @@ import UIKit
 struct RemindersPage: View {
   @Environment(Settings.self) private var settings
   @Environment(\.themeColors) private var colors
-  @Fetch(OwnCalendarRequest()) private var calendar = OwnCalendar.empty
+  /// The days of every calendar whose リマインド is on.
+  @Fetch(SwitchedCalendarsRequest(.remind)) private var reminded = SwitchedCalendarsRequest.Value.empty
   /// The reminder open in the sheet, or a new one.
   @State private var editing: Editing?
 
@@ -22,6 +23,7 @@ struct RemindersPage: View {
 
   var body: some View {
     @Bindable var settings = settings
+    let calendar = RemindedDays(reminded.calendars)
     List {
       PermissionCard()
       Section {
@@ -51,9 +53,12 @@ struct RemindersPage: View {
 
   /// What it is and when it next goes off, opening it to edit, and its
   /// switch.
-  private func row(_ reminder: Binding<Reminder>, calendar: OwnCalendar) -> some View {
-    let shown = reminder.wrappedValue.remindable(calendar.patterns.inUse)
-    let picked = shown.filter { !reminder.wrappedValue.skip.contains($0.id) }
+  private func row(_ reminder: Binding<Reminder>, calendar: RemindedDays) -> some View {
+    let groups = calendar.remindable(by: reminder.wrappedValue)
+    let shown = groups.flatMap(\.patterns)
+    let picked = groups.flatMap { group in
+      group.patterns.filter { !reminder.wrappedValue.skips($0.id, of: group.calendar.id) }
+    }
     let next = nextFiring(reminder.wrappedValue, calendar: calendar)
     return HStack {
       Button {
@@ -66,7 +71,7 @@ struct RemindersPage: View {
             // The shifts it goes off for, when not all of them.
             if picked.count < shown.count {
               HStack(spacing: 4) {
-                ForEach(picked) { ShiftMark(pattern: $0, size: 16) }
+                ForEach(Array(picked.enumerated()), id: \.offset) { ShiftMark(pattern: $0.element, size: 16) }
               }
               .accessibilityElement(children: .ignore)
               .accessibilityLabel("\(picked.map(\.name).joined(separator: "・"))だけ")
@@ -104,14 +109,12 @@ struct RemindersPage: View {
 
 /// The next notification a reminder sends from now, if any day in the next
 /// two months has one.
-@MainActor func nextFiring(_ reminder: Reminder, calendar: OwnCalendar) -> ReminderFiring? {
+@MainActor func nextFiring(_ reminder: Reminder, calendar: RemindedDays) -> ReminderFiring? {
   let today = Day.today
   let through = today.adding(days: 60)
   let now = Date.now
-  return reminder.firings(
-    days: calendar.shown(from: today, through: through), patterns: calendar.patternsByID,
-    from: today, through: through
-  ).first { ReminderSchedule.date(of: $0) > now }
+  return calendar.firings(of: reminder, from: today, through: through).map(\.firing)
+    .first { ReminderSchedule.date(of: $0) > now }
 }
 
 /// Adding or changing a reminder: when it goes off, the shifts it goes off
@@ -122,17 +125,17 @@ private struct ReminderEditor: View {
   @Environment(\.themeColors) private var colors
   @Environment(\.dismiss) private var dismiss
   let reminder: Reminder?
-  let calendar: OwnCalendar
+  let calendar: RemindedDays
   let onSave: (Reminder) -> Void
   let onDelete: () -> Void
   @State private var dayBefore: Bool
   @State private var time: Date
   @State private var minutes: Int
-  @State private var skip: [PatternID]
+  @State private var skips: [CalendarID: [PatternID]]
   @State private var deleting = false
 
   init(
-    reminder: Reminder?, calendar: OwnCalendar, onSave: @escaping (Reminder) -> Void,
+    reminder: Reminder?, calendar: RemindedDays, onSave: @escaping (Reminder) -> Void,
     onDelete: @escaping () -> Void
   ) {
     self.reminder = reminder
@@ -152,13 +155,15 @@ private struct ReminderEditor: View {
     _dayBefore = State(initialValue: dayBefore)
     _time = State(initialValue: Self.date(of: time))
     _minutes = State(initialValue: minutes)
-    _skip = State(initialValue: reminder?.skip ?? [])
+    _skips = State(initialValue: reminder?.skips ?? [:])
   }
 
   var body: some View {
     let draft = self.draft
-    let shown = draft.remindable(calendar.patterns.inUse)
-    let picked = shown.filter { !skip.contains($0.id) }
+    let groups = calendar.remindable(by: draft)
+    let picked = groups.flatMap { group in
+      group.patterns.filter { !draft.skips($0.id, of: group.calendar.id) }
+    }
     NavigationStack {
       Form {
         Section {
@@ -181,32 +186,33 @@ private struct ReminderEditor: View {
           }
         }
         .settingsRows()
-        Section("届くシフト") {
-          ForEach(shown) { pattern in
-            let on = !skip.contains(pattern.id)
-            Button {
-              if on {
-                skip.append(pattern.id)
-              } else {
-                skip.removeAll { $0 == pattern.id }
+        // Each calendar's own, under its name while there are two or more.
+        ForEach(groups, id: \.calendar.id) { group in
+          Section(groups.count > 1 ? "届くシフト・\(group.calendar.name)" : "届くシフト") {
+            ForEach(group.patterns) { pattern in
+              let on = !draft.skips(pattern.id, of: group.calendar.id)
+              Button {
+                var changed = draft
+                changed.skip(pattern.id, of: group.calendar.id, on)
+                skips = changed.skips
+              } label: {
+                HStack(spacing: 12) {
+                  ShiftMark(pattern: pattern, size: 20)
+                  Text(pattern.name).foregroundStyle(colors.textPrimary)
+                  Spacer()
+                  Image(systemName: "checkmark")
+                    .fontWeight(.semibold)
+                    .foregroundStyle(colors.accentDefault)
+                    .opacity(on ? 1 : 0)
+                }
+                .contentShape(.rect)
               }
-            } label: {
-              HStack(spacing: 12) {
-                ShiftMark(pattern: pattern, size: 20)
-                Text(pattern.name).foregroundStyle(colors.textPrimary)
-                Spacer()
-                Image(systemName: "checkmark")
-                  .fontWeight(.semibold)
-                  .foregroundStyle(colors.accentDefault)
-                  .opacity(on ? 1 : 0)
-              }
-              .contentShape(.rect)
+              .buttonStyle(.plain)
+              .accessibilityAddTraits(on ? .isSelected : [])
             }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(on ? .isSelected : [])
           }
+          .settingsRows()
         }
-        .settingsRows()
         if let sample = sample(draft) {
           Section(sample.next ? "次の通知・\(sample.firing.text)" : "通知の例") {
             // On a ground of its own, as a notification lies over the lock
@@ -247,7 +253,7 @@ private struct ReminderEditor: View {
   private var draft: Reminder {
     let kind: Reminder.Kind = dayBefore ? .dayBefore(time: Self.text(of: time)) : .beforeStart(minutes: minutes)
     return Reminder(
-      id: reminder?.id ?? newID, on: reminder?.on ?? true, skip: skip, kind: kind)
+      id: reminder?.id ?? newID, on: reminder?.on ?? true, skips: skips, kind: kind)
   }
 
   /// One no other reminder has.
@@ -265,9 +271,13 @@ private struct ReminderEditor: View {
       return (next, true)
     }
     let tomorrow = Day.today.adding(days: 1)
-    for pattern in draft.remindable(calendar.patterns.inUse) where !draft.skip.contains(pattern.id) {
-      if let firing = draft.firing(on: tomorrow, entry: DayEntry(shift: pattern.id), pattern: pattern) {
-        return (firing, false)
+    for group in calendar.remindable(by: draft) {
+      for pattern in group.patterns where !draft.skips(pattern.id, of: group.calendar.id) {
+        if let firing = draft.firing(
+          on: tomorrow, entry: DayEntry(shift: pattern.id), pattern: pattern, of: group.calendar.id)
+        {
+          return (firing, false)
+        }
       }
     }
     return nil

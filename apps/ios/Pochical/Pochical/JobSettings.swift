@@ -28,12 +28,13 @@ private enum JobStep: Hashable {
   case periodDay([PatternID])
 }
 
-/// 新しい仕事にする.
+/// 新しい仕事にする, for the calendar it is bound to.
 struct JobChangePage: View {
   @Environment(\.themeColors) private var colors
   @Environment(\.dismiss) private var dismiss
   @Environment(\.write) private var write
   @Environment(Settings.self) private var settings
+  let calendar: BoundCalendar
   @State private var start = Day.today.firstOfMonth.addingMonths(1)
   /// The day a period starting mid-month starts on, as picked.
   @State private var periodStart = PeriodQuestion.firstPick
@@ -61,6 +62,7 @@ struct JobChangePage: View {
     } message: {
       Text(jobKeepsPatterns)
     }
+    .bound(to: calendar)
   }
 
   private func questions(_ step: JobStep) -> some View {
@@ -330,7 +332,7 @@ struct JobChangePage: View {
       {
         try OwnValues.changeJob(
           to: incoming, sequence: sequence, start: start, anchor: anchor,
-          holidayCountry: HolidayCountry.current, now: now, in: $0)
+          holidayCountry: HolidayCountry.current, of: calendar.id, now: now, in: $0)
       },
       refused: { (_: Unfit) in tooMany = true })
     guard kept else { return }

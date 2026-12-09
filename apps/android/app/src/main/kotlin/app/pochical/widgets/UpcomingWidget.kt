@@ -68,7 +68,7 @@ private fun UpcomingSmall(drawn: Drawn) {
   val entry = drawn.entry
   val colors = drawn.colors
   Column(
-    GlanceModifier.fillMaxSize().opening(dayLink(entry.date)),
+    GlanceModifier.fillMaxSize().opening(dayLink(entry.date, entry.calendar)),
     verticalAlignment = Alignment.CenterVertically,
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
