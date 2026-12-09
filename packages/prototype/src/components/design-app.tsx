@@ -30,10 +30,10 @@ import type { Entering } from "./design-calendar";
 import { CalendarOwners, useGroupCalendars } from "./design-calendar-owners";
 import {
   AddCalendarSheet,
-  AddedCalendarSheet,
   CalendarLabel,
   CalendarMenu,
   CalendarMenuButton,
+  CalendarSettingsPage,
   CalendarsPage,
   SideBySide,
   useFollow,
@@ -191,25 +191,50 @@ export function DesignApp({
       toast("空いた日を休みとして数えます");
     },
   });
-  // An added calendar whose settings are open.
+  // The calendar whose settings are pushed over カレンダー's list.
   const [settingsOf, setSettingsOf] = useState<string>();
   // The calendars in the person's order (並べ替え), and カレンダーの設定
   // open over the tab it was opened from.
   const [order, setOrder] = useState<string[]>([]);
   const [managing, setManaging] = useState(false);
-  const calendarsPage = (back: string, onBack: () => void) => (
-    <CalendarsPage
-      back={back}
-      calendars={calendars}
-      onAdd={() => {
-        setAdding(true);
-      }}
-      onBack={onBack}
-      onOrder={setOrder}
-      onSettings={setSettingsOf}
-      order={order}
-    />
-  );
+  const calendarsPage = (back: string, onBack: () => void) =>
+    settingsOf === undefined ? (
+      <CalendarsPage
+        back={back}
+        calendars={calendars}
+        onAdd={() => {
+          setAdding(true);
+        }}
+        onBack={onBack}
+        onOrder={setOrder}
+        onSettings={setSettingsOf}
+        order={order}
+      />
+    ) : (
+      <CalendarSettingsPage
+        calendars={calendars}
+        id={settingsOf}
+        key={settingsOf}
+        onBack={() => {
+          setSettingsOf(undefined);
+        }}
+        onRemove={() => {
+          const gone = calendars.find((one) => one.id === settingsOf);
+          if (!gone) {
+            return;
+          }
+          setCalendars((now) => now.filter((one) => one.id !== gone.id));
+          unpick(gone.id);
+          setSettingsOf(undefined);
+          toast(`「${gone.name}」を消しました`);
+        }}
+        onRename={(name) => {
+          setCalendars((now) =>
+            now.map((one) => (one.id === settingsOf ? { ...one, name } : one))
+          );
+        }}
+      />
+    );
   const calendarMenu = features.has("group") ? (
     <CalendarMenuButton />
   ) : undefined;
@@ -400,33 +425,6 @@ export function DesignApp({
                       }}
                       onOpenChange={setAdding}
                       open={adding}
-                    />
-                    <AddedCalendarSheet
-                      calendar={calendars.find((one) => one.id === settingsOf)}
-                      onClose={() => {
-                        setSettingsOf(undefined);
-                      }}
-                      onRemove={() => {
-                        const gone = calendars.find(
-                          (one) => one.id === settingsOf
-                        );
-                        if (!gone) {
-                          return;
-                        }
-                        setCalendars((now) =>
-                          now.filter((one) => one.id !== gone.id)
-                        );
-                        unpick(gone.id);
-                        setSettingsOf(undefined);
-                        toast(`「${gone.name}」を消しました`);
-                      }}
-                      onRename={(name) => {
-                        setCalendars((now) =>
-                          now.map((one) =>
-                            one.id === settingsOf ? { ...one, name } : one
-                          )
-                        );
-                      }}
                     />
                   </CalendarOwners>
                 </CalendarPeriodsContext>

@@ -259,7 +259,7 @@ export function CalendarsPage({
   onOrder: (order: string[]) => void;
   onBack: () => void;
   onAdd: () => void;
-  // An added calendar's settings, which are home's rather than a group's.
+  // A calendar's settings, pushed over the list.
   onSettings: (id: string) => void;
 }) {
   const owners = useCalendarOwners();
@@ -282,13 +282,6 @@ export function CalendarsPage({
     id,
     name: named.find((calendar) => calendar.id === id)?.name ?? OWN_NAME,
   }));
-  const open = (id: string) => {
-    if (calendars.some((calendar) => calendar.id === id)) {
-      onSettings(id);
-      return;
-    }
-    owners?.openCalendar(id === OWN_CALENDAR ? MINE : id);
-  };
   return (
     <>
       <PageHeader
@@ -327,7 +320,7 @@ export function CalendarsPage({
                 <button
                   className={styles.hiddenName}
                   onClick={() => {
-                    open(item.id);
+                    onSettings(item.id);
                   }}
                   type="button"
                 >
@@ -350,7 +343,7 @@ export function CalendarsPage({
                 key={item.id}
                 label={item.name}
                 onClick={() => {
-                  open(item.id);
+                  onSettings(item.id);
                 }}
               />
             )
@@ -401,65 +394,69 @@ export function CalendarLabel({
   return <> · {label}</>;
 }
 
-// An added calendar's settings (#1314), home's own as it is shown to no
-// group: its name, hiding it from home, and removing it.
-export function AddedCalendarSheet({
-  calendar,
-  onClose,
+// A calendar's settings (#1314), pushed over カレンダー's list as its
+// rows' › say, with the way back to it. An added calendar's are home's
+// own, as it is shown to no group: its name, its シフトの期間 if it holds
+// shifts, hiding it from home, and removing it, which goes back to the
+// list. One's own and the groups' are those the owners' sheet shows.
+export function CalendarSettingsPage({
+  id,
+  calendars,
+  onBack,
   onRename,
   onRemove,
 }: {
-  calendar: AddedCalendar | undefined;
-  onClose: () => void;
+  id: string;
+  calendars: AddedCalendar[];
+  onBack: () => void;
   onRename: (name: string) => void;
   onRemove: () => void;
 }) {
   const owners = useCalendarOwners();
+  const added = calendars.find((calendar) => calendar.id === id);
+  const owned = owners?.owners.calendars.find(
+    (calendar) => calendar.id === (id === OWN_CALENDAR ? MINE : id)
+  );
   const hidden = owners?.owners.hidden ?? [];
   return (
-    <Sheet
-      label="カレンダーの設定"
-      onOpenChange={(next) => {
-        if (!next) {
-          onClose();
-        }
-      }}
-      open={calendar !== undefined}
-    >
-      {calendar && (
-        <>
-          <SheetHeading onClose={onClose} title={calendar.name} />
-          <div className={styles.form}>
-            <input
-              aria-label="名前"
-              className={styles.field}
-              defaultValue={calendar.name}
-              key={calendar.id}
-              onBlur={(event) => {
-                const name = event.target.value.trim();
-                if (name && name !== calendar.name) {
-                  onRename(name);
-                }
+    <>
+      <PageHeader
+        leading={<BackButton onClick={onBack}>カレンダー</BackButton>}
+        title={added?.name ?? owned?.name ?? OWN_NAME}
+      />
+      {added ? (
+        <div className={styles.form}>
+          <input
+            aria-label="名前"
+            className={styles.field}
+            defaultValue={added.name}
+            key={added.id}
+            onBlur={(event) => {
+              const name = event.target.value.trim();
+              if (name && name !== added.name) {
+                onRename(name);
+              }
+            }}
+          />
+          {added.kind === "person" && <PeriodSection id={added.id} />}
+          <List>
+            <SwitchRow
+              checked={hidden.includes(added.id)}
+              detail="「カレンダーを編集」から、また表示できます"
+              label="ホームに表示しない"
+              onChange={(hide) => {
+                owners?.setHidden(added.id, hide);
               }}
             />
-            {calendar.kind === "person" && <PeriodSection id={calendar.id} />}
-            <List>
-              <SwitchRow
-                checked={hidden.includes(calendar.id)}
-                detail="「カレンダーを編集」から、また表示できます"
-                label="ホームに表示しない"
-                onChange={(hide) => {
-                  owners?.setHidden(calendar.id, hide);
-                }}
-              />
-            </List>
-            <List>
-              <RemoveCalendarRow name={calendar.name} onRemove={onRemove} />
-            </List>
-          </div>
-        </>
+          </List>
+          <List>
+            <RemoveCalendarRow name={added.name} onRemove={onRemove} />
+          </List>
+        </div>
+      ) : (
+        owners?.settingsOf(id === OWN_CALENDAR ? MINE : id, onBack)
       )}
-    </Sheet>
+    </>
   );
 }
 

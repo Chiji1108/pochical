@@ -83,6 +83,11 @@ type Api = {
   // A group's people besides the one looking.
   othersIn: (groupId: string) => Member[] | undefined;
   openCalendar: (id: string) => void;
+  // A calendar's settings, the main of what openCalendar opens, drawn
+  // under a page's heading (カレンダー's detail, #1314): its steps, as
+  // 編集できる人 or 持ち主を変える, still open in the sheet over it.
+  // Deleting it calls onDeleted, for the page to go back.
+  settingsOf: (id: string, onDeleted: () => void) => ReactNode;
   // Hiding a calendar from one's own home, or showing it again, and the
   // list of those hidden, to show again.
   setHidden: (id: string, hidden: boolean) => void;
@@ -438,6 +443,29 @@ export function CalendarOwners({
     othersIn,
     owners,
     receive,
+    settingsOf: (id, onDeleted) => {
+      const calendar = calendarOf(id);
+      if (!calendar) {
+        return null;
+      }
+      const props = settingsProps(calendar);
+      return (
+        <CalendarSheet
+          {...props}
+          heading={false}
+          onClose={() => undefined}
+          onDelete={() => {
+            props.onDelete();
+            onDeleted();
+          }}
+          onGive={() => undefined}
+          onStep={(step) => {
+            setOpened({ id, kind: "calendar", step });
+          }}
+          step={{ name: "main" }}
+        />
+      );
+    },
     rowsOf,
     setHidden,
   };
@@ -445,6 +473,44 @@ export function CalendarOwners({
   const close = () => {
     setOpened(undefined);
   };
+  const settingsProps = (calendar: OwnedCalendar) => ({
+    calendar,
+    editorsAfter,
+    enteredBy,
+    enterers,
+    hidden: owners.hidden.includes(calendar.id),
+    me,
+    nameIn,
+    onAsk: () => {
+      const groupId = groupFor(calendar, me);
+      if (groupId) {
+        startHandover({
+          asked: true,
+          calendar: calendar.id,
+          from: calendar.owner,
+          group: groupId,
+          to: me,
+        });
+        toast(`${nameIn(calendar.owner, groupId)}に伝えました`);
+      }
+      close();
+    },
+    onChange: (edit: (now: OwnedCalendar) => OwnedCalendar) => {
+      change(calendar.id, edit);
+    },
+    onDelete: () => {
+      setOwners((now) => ({
+        ...now,
+        calendars: now.calendars.filter((one) => one.id !== calendar.id),
+      }));
+      toast(`「${calendar.name}」を消しました`);
+      close();
+    },
+    onHidden: (hidden: boolean) => {
+      setHidden(calendar.id, hidden);
+    },
+    photoOf,
+  });
   const enterDay = useCallback((id: string, date: Date) => {
     setOpened({ date, id, kind: "enter" });
   }, []);
@@ -472,45 +538,8 @@ export function CalendarOwners({
         >
           {opened?.kind === "calendar" && calendar && (
             <CalendarSheet
-              calendar={calendar}
-              hidden={owners.hidden.includes(calendar.id)}
-              onHidden={(hidden) => {
-                setHidden(calendar.id, hidden);
-              }}
-              me={me}
-              enteredBy={enteredBy}
-              enterers={enterers}
-              editorsAfter={editorsAfter}
-              nameIn={nameIn}
-              photoOf={photoOf}
-              onAsk={() => {
-                const groupId = groupFor(calendar, me);
-                if (groupId) {
-                  startHandover({
-                    asked: true,
-                    calendar: calendar.id,
-                    from: calendar.owner,
-                    group: groupId,
-                    to: me,
-                  });
-                  toast(`${nameIn(calendar.owner, groupId)}に伝えました`);
-                }
-                close();
-              }}
-              onChange={(edit) => {
-                change(calendar.id, edit);
-              }}
+              {...settingsProps(calendar)}
               onClose={close}
-              onDelete={() => {
-                setOwners((now) => ({
-                  ...now,
-                  calendars: now.calendars.filter(
-                    (one) => one.id !== calendar.id
-                  ),
-                }));
-                toast(`「${calendar.name}」を消しました`);
-                close();
-              }}
               onGive={(to) => {
                 const { step } = opened;
                 const asked =
@@ -686,7 +715,10 @@ function CalendarSheet({
   onAsk,
   onDelete,
   onClose,
+  heading = true,
 }: {
+  // Its own heading, as a sheet; a page draws its own (settingsOf).
+  heading?: boolean;
   calendar: OwnedCalendar;
   // Hidden from the one looking's home, which they may change for any
   // calendar but their own shifts.
@@ -825,7 +857,7 @@ function CalendarSheet({
   const ownable = mine && calendar.id !== MINE;
   return (
     <>
-      <SheetHeading onClose={onClose} title={calendar.name} />
+      {heading && <SheetHeading onClose={onClose} title={calendar.name} />}
       <div className={styles.body}>
         <List>
           <ActionRow
