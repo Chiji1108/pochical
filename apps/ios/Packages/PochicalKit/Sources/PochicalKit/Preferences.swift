@@ -314,6 +314,11 @@ extension CalendarAdd {
   init(_ message: Pochical_V1_CalendarAddPreferenceV2) {
     self.init()
     calendars = message.calendars.mapValues(\.chosen)
+    // The picks 1.7.0's test builds kept before calendars, never written
+    // again: the "" calendar's while it has none of its own.
+    if calendars[""] == nil, !message.chosen.isEmpty {
+      calendars[""] = message.chosen
+    }
     chosenNotes = message.hasNotes ? message.notes : nil
     chosenPeople = message.hasPeople ? message.people : nil
   }
