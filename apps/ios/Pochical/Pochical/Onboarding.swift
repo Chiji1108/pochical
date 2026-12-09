@@ -251,19 +251,23 @@ struct JobQuestions: View {
     let now = Int64(Date.now.timeIntervalSince1970 * 1000)
     var begun: CalendarID?
     let kept = write { db in
-      // A new account's one calendar, the first of the order; else one
-      // made now, together with its job.
-      let calendar =
-        switch calendar {
-        case .first: try OwnValues.calendars(in: db).first?.id ?? ""
-        case .new(let name): try OwnValues.makeCalendar(named: name, plans: nil, now: now, in: db)
+      // A new account's one calendar, the first of the order, its period
+      // set as answered; else one made now with its own, the answer or
+      // the month where none is asked, together with its job.
+      let calendar: CalendarID
+      switch self.calendar {
+      case .first:
+        calendar = try OwnValues.calendars(in: db).first?.id ?? ""
+        if let period {
+          try OwnValues.setPeriod(period, of: calendar, now: now, in: db)
         }
+      case .new(let name):
+        calendar = try OwnValues.makeCalendar(
+          named: name, plans: nil, periodStart: period ?? 1, now: now, in: db)
+      }
       try OwnValues.begin(
         with: incoming, sequence: sequence, anchor: anchor, today: .today,
         holidayCountry: HolidayCountry.current, of: calendar, now: now, in: db)
-      if let period {
-        try OwnValues.setPeriod(period, of: calendar, now: now, in: db)
-      }
       begun = calendar
     }
     guard kept, let begun else { return }

@@ -246,18 +246,24 @@ extension OwnValues {
   /// last in the order, and gives back its id: of shifts with no
   /// patterns, its blank days not entered yet, its job begun by the caller
   /// in the same write (はじめの設定's questions), or with `plans` one of
-  /// plans, its blank days nothing and the set's patterns put in. Its
-  /// value goes first, so the server holds it by the time its patterns
-  /// come. One past `SyncLimits.calendars`, or a name the server would
-  /// refuse, makes none (`Unfit`).
+  /// plans, its blank days nothing and the set's patterns put in. It
+  /// keeps a シフトの期間 of its own, `periodStart`, in the same value: the
+  /// answer, or 1, the month, where none is asked, so it never takes the
+  /// account's of before (spec/calendar.md, Calendars). Its value goes
+  /// first, so the server holds it by the time its patterns come. One past
+  /// `SyncLimits.calendars`, a name the server would refuse, or a start no
+  /// month has, makes none (`Unfit`).
   public static func makeCalendar(
-    named name: String, plans: PlanSet?, now: Int64, in db: Database
+    named name: String, plans: PlanSet?, periodStart: Int, now: Int64, in db: Database
   ) throws -> CalendarID {
     let shown = try calendars(in: db).map(\.id)
     let id = UUID().uuidString.lowercased()
-    guard fitsCalendarName(name), fitsCalendarOrder(shown + [id]) else { throw Unfit() }
+    guard fitsCalendarName(name), fitsCalendarOrder(shown + [id]),
+      ShiftPeriod.starts.contains(periodStart)
+    else { throw Unfit() }
     var calendar = Pochical_V1_Calendar()
     calendar.name = name
+    calendar.periodStartDay = Int32(periodStart)
     calendar.blanks = plans == nil ? Blank.unentered.wire : Blank.nothing.wire
     if let plans {
       calendar.planSet = plans.id

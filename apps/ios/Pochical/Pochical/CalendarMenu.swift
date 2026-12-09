@@ -207,7 +207,9 @@ struct CalendarAddSheet: View {
     }
     var id: CalendarID?
     let kept = write { db in
-      id = try OwnValues.makeCalendar(named: name, plans: plans, now: nowMs(), in: db)
+      // A calendar of plans pages by the month.
+      id = try OwnValues.makeCalendar(
+        named: name, plans: plans, periodStart: 1, now: nowMs(), in: db)
     }
     if kept, let id { show(id) }
   }
