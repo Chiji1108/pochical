@@ -230,7 +230,7 @@ const styles = {
   back: css({
     flexShrink: 0,
     gap: "2px",
-    paddingInline: "8px 14px",
+    paddingInline: "8px 16px",
     textStyle: "body",
     whiteSpace: "nowrap",
   }),
@@ -252,7 +252,7 @@ const styles = {
     columnGap: "12px",
     display: "grid",
     gridTemplateColumns: "repeat(3, 1fr)",
-    rowGap: "18px",
+    rowGap: "16px",
   }),
   month: css({
     bg: "background.primary",

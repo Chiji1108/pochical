@@ -207,7 +207,7 @@ export const barCapsule = css({
   gap: "4px",
   height: "touch",
   minWidth: 0,
-  paddingInline: "14px",
+  paddingInline: "16px",
 });
 
 export function BarGroup({ children }: { children: ReactNode }) {
