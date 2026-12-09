@@ -80,12 +80,12 @@ struct StylePreview: View {
       isEntering: false, onSelect: nil)
     return VStack(alignment: .leading, spacing: 4) {
       if heading {
-        // The page holding today, as the calendar heads it: by its days
-        // with a シフトの期間.
+        // The page holding today, as the calendar shown heads it: by its
+        // days with a シフトの期間.
+        let period = calendars.bound.period(account: settings.device.period)
         MonthName(
-          position: PagerPosition(pages: 0),
-          monthAt: { _ in settings.device.period.month(holding: today) },
-          period: settings.device.period)
+          position: PagerPosition(pages: 0), monthAt: { _ in period.month(holding: today) },
+          period: period)
           .padding(.horizontal, 8)
           .padding(.bottom, 8)
       }
