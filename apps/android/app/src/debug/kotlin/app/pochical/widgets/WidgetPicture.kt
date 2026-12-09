@@ -11,6 +11,7 @@ import android.widget.FrameLayout
 import androidx.compose.ui.unit.DpSize
 import app.pochical.PochicalApplication
 import app.pochical.calendar.holidayCountry
+import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 
 /** A launcher's widget corners, as Android 12's system_app_widget_background_radius. */
@@ -43,7 +44,7 @@ suspend fun PochicalWidget.picture(context: Context, drawn: Drawn, size: DpSize)
  */
 suspend fun PochicalWidget.drawnNow(context: Context, choice: WidgetChoice?): Drawn {
   val sources = (context.applicationContext as PochicalApplication).widgetSources
-  val companion = choice?.let { sources.values.companion(it).first() }
+  val companion = choice?.let { sources.values.companion(it, LocalDate.now()).first() }
   val faces = companion?.let { widgetFaces(context, WidgetPhotos.of(it, ownFace = chooses == PochicalWidget.Choosing.People)) } ?: WidgetFaces()
   val settings = sources.settings.first()
   return Drawn(entryNow(sources.calendar.first(), settings, holidayCountry(), companion), settings, faces)

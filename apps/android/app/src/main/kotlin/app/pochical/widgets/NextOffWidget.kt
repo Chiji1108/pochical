@@ -74,6 +74,7 @@ private fun noOffWords(none: NoOff?, words: WidgetWords): String =
     }
     NoOff.Apart -> if (words.english) "No days off together yet" else "重なる休みはまだありません"
     NoOff.Alone -> if (words.english) "No one else in the group yet" else "ほかのメンバーがまだいません"
+    NoOff.Uncounted -> if (words.english) "No one else counts days off" else "休みを数えるメンバーがいません"
     NoOff.NotEntered,
     null -> words.nothingYet
   }

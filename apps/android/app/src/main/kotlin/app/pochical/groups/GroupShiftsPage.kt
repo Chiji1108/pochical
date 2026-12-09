@@ -178,7 +178,8 @@ private fun ShiftsPage(group: GroupRow, opening: LocalDate?, person: String?, ch
   val weekStart = LocalDeviceSettings.current.device.week.start
   val country = holidayCountry()
   val meId = rememberMeId()
-  val members = rememberGroupMembers(group.id)
+  val members =
+    rememberGroupMembers(group.id, thisMonth.minusMonths(MONTH_SPAN).atDay(1).minusDays(6), thisMonth.plusMonths(MONTH_SPAN).atEndOfMonth().plusDays(6))
   // What the person picked, kept as the activity is made anew.
   var pickedLayout by rememberSaveable { mutableStateOf<ShiftsLayout?>(null) }
   var pickedDay by rememberSaveable { mutableStateOf<String?>(null) }

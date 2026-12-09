@@ -36,7 +36,7 @@ private data class BlanksVectors(val stretch: List<Stretched>, val summary: List
     val expected: Counted,
   ) : VectorCase
 
-  @Serializable data class Offs(val today: Boolean, val next: String?)
+  @Serializable data class Offs(val today: Boolean, val next: String?, val none: String? = null)
 
   /** Someone 次の休み is set to, their patterns the person's. */
   @Serializable data class With(val name: String, val blanks: String, val shown: Map<String, String>)
@@ -49,6 +49,7 @@ private data class BlanksVectors(val stretch: List<Stretched>, val summary: List
     val patterns: List<Pattern>,
     val shown: Map<String, String>,
     val with: List<With> = emptyList(),
+    val group: Boolean = false,
     val expected: Offs,
   ) : VectorCase
 
@@ -117,8 +118,10 @@ class BlanksTest {
       fun day(inDays: Int) = calendar.widgetDay(today.plusDays(inDays.toLong()), shown, Week(), holiday = false)
       // Set to someone, as the app's widgets read a member: their calendar as a person beside the person's.
       val people = case.with.map { calendar(it.shown, it.blanks).widgetPerson(it.name, today, through) }
-      val offs = widgetOffs(day(0), people, dayAt = ::day)
-      BlanksVectors.Offs(offs.today, offs.next?.day?.date?.toString())
+      val offs = widgetOffs(day(0), people, case.group, ::day)
+      // Why nothing counts, where a case says.
+      val none = if (case.expected.none == null) null else (offs.none as? NoOff.Uncounted)?.let { "uncounted" }
+      BlanksVectors.Offs(offs.today, offs.next?.day?.date?.toString(), none)
     }
 
   @Test

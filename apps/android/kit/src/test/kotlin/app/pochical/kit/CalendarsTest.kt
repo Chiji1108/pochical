@@ -125,7 +125,7 @@ class CalendarsTest {
         )
       take(changes, groupId = "g")
     }
-    val calendar = database.values().groupMembers("g").first().single().calendar
+    val calendar = database.values().groupMembers("g", october, LocalDate.parse("2026-10-31")).first().single().calendar
     assertEquals(emptyList<PatternRow>(), calendar.patterns)
     assertEquals(emptyList<RepeatOrder>(), calendar.orders)
     assertEquals(setOf(LocalDate.parse("2026-10-05")), calendar.own.keys)
@@ -222,7 +222,7 @@ class CalendarsMigrationTest {
         assertEquals(listOf(BASE_CALENDAR), patterns().map { it.calendarId })
         assertEquals(listOf(BASE_CALENDAR), repeatOrders().map { it.calendarId })
       }
-      val member = values().groupMembers("g").first().single()
+      val member = values().groupMembers("g", LocalDate.parse("2026-10-01"), LocalDate.parse("2026-10-31")).first().single()
       assertEquals(listOf("night"), member.calendar.patterns.map { it.id })
       assertEquals(setOf(LocalDate.parse("2026-10-02")), member.calendar.own.keys)
       assertEquals(1, member.calendar.orders.size)

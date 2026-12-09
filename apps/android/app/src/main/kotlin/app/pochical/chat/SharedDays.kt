@@ -361,7 +361,9 @@ fun ShareDaysSheet(
   val shownMonth = YearMonth.parse(month)
   val from = minOf(shownMonth.atDay(1), today)
   val through = maxOf(today.plusDays(SUGGESTION_DAYS - 1), shownMonth.atEndOfMonth())
-  val read = rememberGroupMembers(groupId).orEmpty()
+  // Those last read stay while a month turned to is read, so the tints do not flash away.
+  var read by remember { mutableStateOf(emptyList<GroupMember>()) }
+  rememberGroupMembers(groupId, from, through)?.let { read = it }
   val members = remember(read, people) { read.filter { people == null || it.userId in people } }
   val together = remember(members, from, through) { groupDays(members, from, through).together.days.toSet() }
   val tooMany = stringResource(R.string.days_too_many, SHARED_DAYS_MAX)

@@ -189,6 +189,29 @@ export const calendarChange = (row: CalendarRow): Change =>
     },
   });
 
+/**
+ * A calendar as its owner's groups are shown it: what its blank days mean
+ * alone, named here as a day's shared fields are, so anything added to a
+ * calendar stays its owner's until it is named too; none once deleted.
+ */
+export const sharedCalendarChange = (row: CalendarRow): Change =>
+  create(ChangeSchema, {
+    cursor: BigInt(row.cursor),
+    kind: {
+      case: "calendar",
+      value: create(CalendarValueSchema, {
+        calendar:
+          row.data === null
+            ? undefined
+            : create(CalendarSchema, {
+                blanks: fromJsonString(CalendarSchema, row.data).blanks,
+              }),
+        hlc: hlcOf(row),
+        id: row.id,
+      }),
+    },
+  });
+
 export const coworkerChange = (row: CoworkerRow): Change =>
   create(ChangeSchema, {
     cursor: BigInt(row.cursor),

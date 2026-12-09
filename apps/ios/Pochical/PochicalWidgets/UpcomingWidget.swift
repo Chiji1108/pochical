@@ -311,12 +311,9 @@ private struct PairColumn: View {
     }
   }
 
-  /// Their day read aloud: their name, then the shift, 休み for a blank
-  /// day off, not entered where nothing is, and the name alone for a
-  /// calendar of plans' day.
+  /// Their day read aloud, as Android's WidgetWords.spokenTheirs says it.
   private var theirWords: String {
-    let shift = shown.theirs.map(\.shiftWords) ?? (english ? "not entered" : "未入力")
-    return shift.map { "\(name)\(english ? ", " : "さん、")\($0)" } ?? name
+    WidgetWords(english: english).theirs(name: name, day: shown.theirs)
   }
 
   /// A day's mark and its one line in the middle of its cell, on the

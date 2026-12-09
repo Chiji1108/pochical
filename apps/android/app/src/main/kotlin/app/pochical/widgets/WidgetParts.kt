@@ -219,17 +219,18 @@ abstract class PochicalWidget(
     val calendar = sources.calendar.first()
     val settings = sources.settings.first()
     val firstChoice = choiceIn(getAppWidgetState(context, stateDefinition, id))
-    val firstRead = Companion(firstChoice, firstChoice?.let { sources.values.companion(it).first() })
+    val firstRead = Companion(firstChoice, firstChoice?.let { sources.values.companion(it, LocalDate.now()).first() })
     provideContent {
       val shownCalendar by sources.calendar.collectAsState(calendar)
       // The next turn, asked for again as the calendar changes while the session runs.
       LaunchedEffect(shownCalendar) { WidgetDayReceiver.schedule(context, shownCalendar) }
       val shownSettings by sources.settings.collectAsState(settings)
       val at by remember(shownCalendar) { moments { turn(shownCalendar, it) } }.collectAsState(ZonedDateTime.now())
+      val today = at.toLocalDate()
       val choice = choiceIn(currentState())
       val read by
-        remember(choice) {
-          choice?.let { picked -> sources.values.companion(picked).map { Companion(picked, it) } } ?: flowOf(Companion(null, null))
+        remember(choice, today) {
+          choice?.let { picked -> sources.values.companion(picked, today).map { Companion(picked, it) } } ?: flowOf(Companion(null, null))
         }
           .collectAsState(firstRead)
       // Read for another choice than the one now kept: the person's own days until it is.

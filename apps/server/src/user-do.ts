@@ -122,6 +122,7 @@ import {
   patternChange,
   preferenceChange,
   repeatOrdersChange,
+  sharedCalendarChange,
   blockChange,
   chatMuteChange,
   chatSettingsChange,
@@ -1462,13 +1463,13 @@ export class UserDO extends DurableObject<Env> {
             .where(
               and(
                 gt(calendars.cursor, cursor),
-                // Groups are shown the "" calendar's value alone, so
-                // members read its blank days as the user does.
+                // Groups are shown the "" calendar alone, and of it what
+                // its blank days mean, so members read them as the user does.
                 sharedOnly ? eq(calendars.id, OWN_CALENDAR) : undefined
               )
             )
             .all()
-            .map(calendarChange),
+            .map(sharedOnly ? sharedCalendarChange : calendarChange),
         shared: true,
       },
       {

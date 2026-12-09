@@ -148,9 +148,12 @@ fun MemberMark(member: GroupMember, shift: MemberShift, size: Dp, modifier: Modi
   )
 }
 
-/** Everyone in the group with their days, as the group's socket last said; null until first read. */
+/**
+ * Everyone in the group with their days from [from] through [through], as the group's socket last
+ * said; null until first read.
+ */
 @Composable
-fun rememberGroupMembers(groupId: String): List<GroupMember>? {
+fun rememberGroupMembers(groupId: String, from: LocalDate, through: LocalDate): List<GroupMember>? {
   val values = LocalValues.current
-  return rememberRead(values, groupId) { values.groupMembers(groupId) }
+  return rememberRead(values, groupId, from, through) { values.groupMembers(groupId, from, through) }
 }

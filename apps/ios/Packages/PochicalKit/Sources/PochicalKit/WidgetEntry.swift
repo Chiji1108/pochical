@@ -65,6 +65,9 @@ public enum WidgetNoOff: Hashable, Sendable {
   case apart
   /// Set to a group the person is alone in: no day off is shared.
   case alone
+  /// Set to a group whose others all keep calendars of plans, which count
+  /// no day off: none is shared.
+  case uncounted
 }
 
 /// 次の休み: whether today is off, and the next day off after it, as far
@@ -91,10 +94,16 @@ public struct WidgetOffs: Hashable, Sendable {
 /// day, a blank day off among them, nil where they have not entered it.
 public struct WidgetPerson: Sendable {
   public var name: String
+  /// Whether their days count toward days off together: not a calendar of
+  /// plans', which a group's みんな休み leaves out.
+  public var sharesDaysOff: Bool
   public var offOn: @Sendable (Day) -> Bool?
 
-  public init(name: String, offOn: @escaping @Sendable (Day) -> Bool?) {
+  public init(
+    name: String, sharesDaysOff: Bool = true, offOn: @escaping @Sendable (Day) -> Bool?
+  ) {
     self.name = name
+    self.sharesDaysOff = sharesDaysOff
     self.offOn = offOn
   }
 }
@@ -292,8 +301,9 @@ public func widgetNow(at: Date, today: Day, calendar: Calendar, dayAt: (Int) -> 
 
 /// 次の休み from today, `dayAt` giving each day by how many days on it is,
 /// with `people` those the widget is set to; `group` when it is set to a
-/// group, which with no one else counted in it shares no day off, as the
-/// group's own screens show no みんな休み for one member. A blank day off
+/// group, which leaves out those whose calendar is one of plans, as the
+/// group's みんな休み does, and with no one else counted in it shares no day
+/// off, as the group's own screens show no みんな休み for one member. A blank day off
 /// counts as off, the person's and theirs alike, as their groups read
 /// them, so the widget and the group's 次のみんな休み agree.
 public func widgetOffs(
@@ -301,6 +311,10 @@ public func widgetOffs(
 ) -> WidgetOffs {
   if group && people.isEmpty {
     return WidgetOffs(today: false, nextDay: nil, nextInDays: nil, none: .alone)
+  }
+  let people = group ? people.filter(\.sharesDaysOff) : people
+  if group && people.isEmpty {
+    return WidgetOffs(today: false, nextDay: nil, nextInDays: nil, none: .uncounted)
   }
   func theirs(_ day: WidgetDay) -> [Bool?] { people.map { $0.offOn(day.date) } }
   func mine(_ day: WidgetDay) -> Bool? {
@@ -365,7 +379,9 @@ extension OwnCalendar {
     // where not entered.
     let people = (companion?.people ?? []).map { member in
       let offs = member.calendar.offDays(from: today, through: reached)
-      return WidgetPerson(name: member.name) { offs[$0] }
+      return WidgetPerson(
+        name: member.name, sharesDaysOff: member.calendar.blanks.blanks != .nothing
+      ) { offs[$0] }
     }
     let upcoming = (0..<7).map { day(today.adding(days: $0)) }
     return WidgetEntry(

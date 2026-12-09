@@ -48,6 +48,7 @@ struct BlanksVectors: Decodable, Sendable {
     struct Expected: Decodable, Sendable {
       let today: Bool
       let next: Day?
+      let none: String?
     }
 
     /// Someone the widget is set to.
@@ -63,6 +64,7 @@ struct BlanksVectors: Decodable, Sendable {
     let patterns: [BlankPattern]
     let shown: [String: String]
     let with: [With]?
+    let group: Bool?
     let expected: Expected
   }
 
@@ -144,7 +146,10 @@ func nextOff(_ vector: BlanksVectors.NextOff) {
           uniqueKeysWithValues: them.shown.compactMap { date, id in Day(date).map { ($0, id) } }),
         blanks: blank(them.blanks)))
   }
-  let shown = WidgetWith(kind: .person, name: people.first?.name ?? "", groupID: "g")
+  let shown =
+    vector.group == true
+    ? WidgetWith(kind: .group, name: "group", groupID: "g")
+    : WidgetWith(kind: .person, name: people.first?.name ?? "", groupID: "g")
   let companion = people.isEmpty
     ? nil
     : WidgetCompanion(
@@ -154,6 +159,9 @@ func nextOff(_ vector: BlanksVectors.NextOff) {
     companion: companion)
   #expect(entry.offs.today == vector.expected.today)
   #expect(entry.offs.next?.day.date == vector.expected.next)
+  if vector.expected.none == "uncounted" {
+    #expect(entry.offs.none == .uncounted)
+  }
 }
 
 @Test(arguments: try vectors("blanks", as: BlanksVectors.self).gaps)

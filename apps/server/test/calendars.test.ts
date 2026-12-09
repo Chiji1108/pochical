@@ -349,7 +349,7 @@ const change = (kind: MessageInitShape<typeof ChangeSchema>["kind"]) =>
   create(ChangeSchema, { kind });
 
 describe("a member's calendar in their groups", () => {
-  it('shows the group the "" calendar\'s value, to protocol 3 alone', async () => {
+  it('shows the group what the "" calendar\'s blank days mean, to protocol 3 alone', async () => {
     const { groupId, guest, maker, makerId } = await pair();
     const group = await syncSocket(
       `/v1/groups/${groupId}/socket`,
@@ -380,21 +380,24 @@ describe("a member's calendar in their groups", () => {
     await untilAcked(phone.frames);
     await push(makerId);
 
-    expect(shiftsIn(await group.frames.next())).toMatchObject([
+    const reached = shiftsIn(await group.frames.next());
+    expect(reached).toMatchObject([
       {
         cursor: PAIR_ROSTER + 1n,
         kind: {
           case: "memberCalendar",
           value: {
-            calendar: {
-              calendar: { blanks: Calendar_Blanks.OFF, name: "シフト" },
-              id: "",
-            },
+            calendar: { calendar: { blanks: Calendar_Blanks.OFF }, id: "" },
             userId: makerId,
           },
         },
       },
     ]);
+    // Its name is its owner's: a field goes to groups only once named.
+    const [{ kind }] = reached;
+    expect(
+      kind.case === "memberCalendar" ? kind.value.calendar?.calendar?.name : "?"
+    ).toBe("");
     // An app of protocol 2 reads every blank day as not entered, as ever.
     await expect(settled(old.socket, old.frames)).resolves.toMatchObject({
       kind: { case: "pong" },

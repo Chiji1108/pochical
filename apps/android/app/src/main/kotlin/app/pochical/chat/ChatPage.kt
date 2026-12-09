@@ -444,8 +444,10 @@ fun ChatPage(
         }
       }
     }
-  val withDays = if (sharedDays.isNotEmpty()) rememberGroupMembers(groupId).orEmpty() else emptyList()
-  val dayMembers = remember(withDays, direct, other, me) { if (direct) withDays.filter { it.userId == other || it.userId == me } else withDays }
+  val span = sharedDays.minOrNull()?.let(LocalDate::parse)
+  val spanEnd = sharedDays.maxOrNull()?.let(LocalDate::parse)
+  val spanMembers = if (span != null && spanEnd != null) rememberGroupMembers(groupId, span, spanEnd).orEmpty() else emptyList()
+  val dayMembers = remember(spanMembers, direct, other, me) { if (direct) spanMembers.filter { it.userId == other || it.userId == me } else spanMembers }
   // A line sent, from the composer or the days sheet: the chat goes to its foot, the latest laid out.
   val toFoot = {
     if (!chat.atEnd) from = null

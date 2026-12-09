@@ -1,5 +1,5 @@
 {
-  "about": "What a calendar's blank day means (spec/shift-patterns.md, What a blank day means; spec/sync-protocol.md, Calendars, `Calendar.blanks`): `blanks` is `unentered` (BLANKS_UNSPECIFIED, 未入力, the default), `off` (BLANKS_OFF, 休み) or `none` (BLANKS_NONE, 何もない, a calendar of plans). A blank day is one that shows no shift. Under `off` a blank day is a day off when it lies within the stretch, from the first day that shows a shift to the last, else 未入力 as under `unentered`; under `none` it is nothing, and no day is a day off, a pattern that counts as off neither. Today never changes what a day is. stretch: the first and last day that shows a shift, from the person's `own` days by date (\"\" is a day cleared, dayRules.noShift) and repeating `orders` (spec/vectors/repeat.json's shape), a day showing its own shift else its order's, and a shift being one of `patterns` (archived ones too). `expected` is [first, last], null for none; last is null too when the last order repeats on without end. In summary and nextOff, `shown` is every day of the calendar that shows a shift, by date, as the calendar shows them (worked out from own days and orders), the stretch running from its first to its last; `patterns` are the person's, in their order. summary: what 今月のお休み and 今月の内訳 count on a page from `first` through `last`, as spec/vectors/month.json's summary, with `blanks`: `daysOff` the page's days whose pattern counts as off and its blank days off (null under `none`), `plans` the page's days that show a shift under `none` (今月の予定, null otherwise), `counts` each pattern with its days on the page, `blankOff` the page's blank days off (入れていない日（休み）), and `unfilled` the page's blank days that are 未入力. nextOff: what 次の休み counts (spec/widgets.md, offs, as spec/vectors/widgets.json's offs has it), for the person alone, or with `with`, set to someone: each with their `name`, their calendar's `blanks` and the days it `shown`s, their patterns the person's, a day counting only when both are off, a blank day off of either among them (spec/shift-patterns.md, Days everyone is off): `expected.today`, today is a day off; `expected.next`, the first day after `today` that is one, looking no further than widgetRules.offLookaheadDays (62), or null. gaps: as spec/vectors/entering.json's gaps, the blank days 完了 asks about on `page`, given the days entered `days`, with `blanks`: asked only under `unentered`, so none under `off` or `none`. Read by iOS PochicalKit and Android :kit; the prototype has no `blanks` on main (design/calendars counts every blank day of the page under `off`, without the stretch).",
+  "about": "What a calendar's blank day means (spec/shift-patterns.md, What a blank day means; spec/sync-protocol.md, Calendars, `Calendar.blanks`): `blanks` is `unentered` (BLANKS_UNSPECIFIED, 未入力, the default), `off` (BLANKS_OFF, 休み) or `none` (BLANKS_NONE, 何もない, a calendar of plans). A blank day is one that shows no shift. Under `off` a blank day is a day off when it lies within the stretch, from the first day that shows a shift to the last, else 未入力 as under `unentered`; under `none` it is nothing, and no day is a day off, a pattern that counts as off neither. Today never changes what a day is. stretch: the first and last day that shows a shift, from the person's `own` days by date (\"\" is a day cleared, dayRules.noShift) and repeating `orders` (spec/vectors/repeat.json's shape), a day showing its own shift else its order's, and a shift being one of `patterns` (archived ones too). `expected` is [first, last], null for none; last is null too when the last order repeats on without end. In summary and nextOff, `shown` is every day of the calendar that shows a shift, by date, as the calendar shows them (worked out from own days and orders), the stretch running from its first to its last; `patterns` are the person's, in their order. summary: what 今月のお休み and 今月の内訳 count on a page from `first` through `last`, as spec/vectors/month.json's summary, with `blanks`: `daysOff` the page's days whose pattern counts as off and its blank days off (null under `none`), `plans` the page's days that show a shift under `none` (今月の予定, null otherwise), `counts` each pattern with its days on the page, `blankOff` the page's blank days off (入れていない日（休み）), and `unfilled` the page's blank days that are 未入力. nextOff: what 次の休み counts (spec/widgets.md, offs, as spec/vectors/widgets.json's offs has it), for the person alone, or with `with`, set to someone: each with their `name`, their calendar's `blanks` and the days it `shown`s, their patterns the person's, a day counting only when both are off, a blank day off of either among them (spec/shift-patterns.md, Days everyone is off); with `group`, true, set to a group of them, which leaves out those whose calendar is one of plans: `expected.today`, today is a day off; `expected.next`, the first day after `today` that is one, looking no further than widgetRules.offLookaheadDays (62), or null; `expected.none`, given in some cases, why nothing counts, as spec/vectors/widgets.json's offs has it, `uncounted` for a group whose others are all left out. gaps: as spec/vectors/entering.json's gaps, the blank days 完了 asks about on `page`, given the days entered `days`, with `blanks`: asked only under `unentered`, so none under `off` or `none`. Read by iOS PochicalKit and Android :kit; the prototype has no `blanks` on main (design/calendars counts every blank day of the page under `off`, without the stretch).",
   "stretch": [
     {
       "name": "own days only",
@@ -1031,6 +1031,103 @@
       "expected": {
         "today": false,
         "next": null
+      }
+    },
+    {
+      "name": "set to a group whose others all keep calendars of plans: no day off is shared",
+      "blanks": "unentered",
+      "today": "2026-10-15",
+      "patterns": [
+        {
+          "id": "day",
+          "countsAsOff": false
+        },
+        {
+          "id": "night",
+          "countsAsOff": false
+        },
+        {
+          "id": "off",
+          "countsAsOff": true
+        },
+        {
+          "id": "paid",
+          "countsAsOff": true,
+          "archived": true
+        }
+      ],
+      "shown": {
+        "2026-10-15": "off",
+        "2026-10-16": "off"
+      },
+      "with": [
+        {
+          "name": "あや",
+          "blanks": "none",
+          "shown": {
+            "2026-10-16": "off"
+          }
+        },
+        {
+          "name": "ゆき",
+          "blanks": "none",
+          "shown": {}
+        }
+      ],
+      "group": true,
+      "expected": {
+        "today": false,
+        "next": null,
+        "none": "uncounted"
+      }
+    },
+    {
+      "name": "set to a group, a member whose calendar is one of plans is left out",
+      "blanks": "unentered",
+      "today": "2026-10-15",
+      "patterns": [
+        {
+          "id": "day",
+          "countsAsOff": false
+        },
+        {
+          "id": "night",
+          "countsAsOff": false
+        },
+        {
+          "id": "off",
+          "countsAsOff": true
+        },
+        {
+          "id": "paid",
+          "countsAsOff": true,
+          "archived": true
+        }
+      ],
+      "shown": {
+        "2026-10-15": "day",
+        "2026-10-16": "off"
+      },
+      "with": [
+        {
+          "name": "あや",
+          "blanks": "none",
+          "shown": {
+            "2026-10-16": "day"
+          }
+        },
+        {
+          "name": "ゆき",
+          "blanks": "unentered",
+          "shown": {
+            "2026-10-16": "off"
+          }
+        }
+      ],
+      "group": true,
+      "expected": {
+        "today": false,
+        "next": "2026-10-16"
       }
     }
   ],

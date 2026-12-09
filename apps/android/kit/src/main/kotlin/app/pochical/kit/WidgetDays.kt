@@ -130,6 +130,9 @@ sealed interface NoOff {
 
   /** Set to a group the person is alone in: no day off is shared. */
   data object Alone : NoOff
+
+  /** Set to a group whose others all keep calendars of plans, which count no day off: none is shared. */
+  data object Uncounted : NoOff
 }
 
 /** 次の休み: whether today is off, and the next day off after it, as far as days are entered; with someone picked, only days all are off. */
@@ -140,8 +143,11 @@ data class WidgetOffs(
   val none: NoOff?,
 )
 
-/** Someone a widget is set to, by name, with whether they are off on a day, null where they have not entered it. */
-class WidgetPerson(val name: String, val offOn: (LocalDate) -> Boolean?)
+/**
+ * Someone a widget is set to, by name, with whether they are off on a day, null where they have not
+ * entered it; [sharesDaysOff] false for a calendar of plans, which a group's みんな休み leaves out.
+ */
+class WidgetPerson(val name: String, val sharesDaysOff: Boolean = true, val offOn: (LocalDate) -> Boolean?)
 
 /**
  * Someone of the name [name] whose calendar this is, as a widget set to them reads it from [from]
@@ -150,17 +156,20 @@ class WidgetPerson(val name: String, val offOn: (LocalDate) -> Boolean?)
  */
 fun OwnCalendar.widgetPerson(name: String, from: LocalDate, through: LocalDate): WidgetPerson {
   val shown = shown(from, through)
-  return WidgetPerson(name) { offOn(it, shown) }
+  return WidgetPerson(name, sharesDaysOff) { offOn(it, shown) }
 }
 
 /**
  * 次の休み from [today], [dayAt] giving each day by how many days on it is, with [people] those the
- * widget is set to; [group] when it is set to a group, which with no one else in it shares no day
- * off, as the group's own screens show no みんな休み for one member.
+ * widget is set to; [group] when it is set to a group, which leaves out those whose calendar is one
+ * of plans, as the group's みんな休み does, and with no one else counted in it shares no day off, as
+ * the group's own screens show no みんな休み for one member.
  */
 fun widgetOffs(today: WidgetDay, people: List<WidgetPerson>, group: Boolean = false, dayAt: (Int) -> WidgetDay): WidgetOffs {
   if (group && people.isEmpty()) return WidgetOffs(today = false, next = null, none = NoOff.Alone)
-  fun theirs(day: WidgetDay) = people.map { it.offOn(day.date) }
+  val counted = if (group) people.filter { it.sharesDaysOff } else people
+  if (group && counted.isEmpty()) return WidgetOffs(today = false, next = null, none = NoOff.Uncounted)
+  fun theirs(day: WidgetDay) = counted.map { it.offOn(day.date) }
   fun together(day: WidgetDay) = allOff(listOf(day.offIfEntered) + theirs(day))
   val looked = mutableListOf(today)
   var next: NextOff? = null
@@ -178,12 +187,12 @@ fun widgetOffs(today: WidgetDay, people: List<WidgetPerson>, group: Boolean = fa
   for (day in looked) {
     val offs = theirs(day)
     if (!day.off || !mayAllBeOff(offs)) continue
-    offs.forEachIndexed { index, off -> if (off == null) waiting += people[index].name }
+    offs.forEachIndexed { index, off -> if (off == null) waiting += counted[index].name }
   }
   val none =
     when {
       waiting.isNotEmpty() -> NoOff.Waiting(waiting.toList())
-      looked.any { it.pattern != null } && people.isNotEmpty() -> NoOff.Apart
+      looked.any { it.pattern != null } && counted.isNotEmpty() -> NoOff.Apart
       else -> NoOff.NotEntered
     }
   return WidgetOffs(today = false, next = null, none = none)

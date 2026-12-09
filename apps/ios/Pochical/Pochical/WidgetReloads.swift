@@ -6,8 +6,8 @@ import WidgetKit
 
 /// Asks the widgets for new entries, and the controls for their values,
 /// at once as what they show changes on the device: the person's days,
-/// patterns or repeating orders, what their blank days mean, their groups
-/// and who is in them, or the settings they are drawn in (spec/widgets.md,
+/// patterns or repeating orders, what their blank days mean, their groups,
+/// who is in them and what those members' blank days mean, or the settings they are drawn in (spec/widgets.md,
 /// When an entry is made).
 struct WidgetReloads: ViewModifier {
   @Environment(Settings.self) private var settings
@@ -25,7 +25,7 @@ struct WidgetReloads: ViewModifier {
           tracking: [
             "days", "patterns", "patternOrder", "repeatOrders", "calendars", "groups",
             "groupMembers",
-            "memberDays", "memberPatterns", "memberOrders",
+            "memberDays", "memberPatterns", "memberOrders", "memberCalendars",
           ].map {
             GRDB.Table<GRDB.Row>($0)
           })

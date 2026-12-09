@@ -403,7 +403,7 @@ private fun RailAction(icon: Int, label: String, onClick: () -> Unit) {
 @Composable
 private fun GroupHub(group: GroupRow, actions: GroupsActions) {
   val today = rememberToday()
-  val members = rememberGroupMembers(group.id)
+  val members = rememberGroupMembers(group.id, today, today.plusDays(NEXT_TOGETHER_DAYS - 1))
   val me = rememberMeId()
   val chats = me?.let { rememberChatList(group.id, it) }
   val notifications = rememberChatNotifications()

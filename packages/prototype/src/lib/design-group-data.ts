@@ -136,10 +136,18 @@ function offsOn(members: Member[], date: Date) {
   });
 }
 
-// Everyone has a pattern that counts as a day off. An unfilled day does
-// not count, since nobody knows yet.
+// Everyone counted is off. An unfilled day does not count, since nobody
+// knows yet, and with no one counted there is no day everyone is off.
 export function everyoneOff(members: Member[], date: Date) {
-  return allOff(offsOn(members, date));
+  const offs = offsOn(members, date);
+  return offs.length > 0 && allOff(offs);
+}
+
+// Whether the group's days off can be shared ones: two members or more
+// counted, as one person's days off are not (spec/shift-patterns.md, Days
+// everyone is off).
+export function sharesDaysOff(members: Member[], date: Date) {
+  return offsOn(members, date).length > 1;
 }
 
 // A month's days everyone is off, and whether days not entered yet may
