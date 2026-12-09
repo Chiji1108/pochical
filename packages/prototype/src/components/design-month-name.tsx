@@ -1,6 +1,7 @@
 import { css, cva } from "@pochical/styled-system/css";
 import type { MotionValue } from "motion/react";
 import { Fragment } from "react";
+import type { ReactNode } from "react";
 
 import {
   formatMonth,
@@ -106,8 +107,11 @@ export function MonthName({
   progress,
   swiped = false,
   beside: besideMonths,
+  calendar,
 }: {
   month: Date;
+  // Which calendar it is, small after the year (#1314).
+  calendar?: ReactNode;
   // A シフトの期間's page, named by its days (spec/calendar.md, The shift
   // period): its first large, 10/15, its last after it as small as 月,
   // 〜11/14, with the year of each over them.
@@ -161,6 +165,7 @@ export function MonthName({
           text={yearOf(month)}
           turn={turn}
         />
+        {calendar}
       </span>
       <strong aria-hidden="true" className={monthName.month}>
         {/* A new piece for the other 月と曜日, so switching it does not
@@ -194,14 +199,6 @@ export function MonthName({
     </>
   );
 }
-
-export const inlineMonthTitle = css({
-  alignItems: "baseline",
-  display: "inline-flex",
-  fontSize: "24px",
-  fontWeight: 700,
-  lineHeight: 1.2,
-});
 
 const monthName = {
   month: css({ fontSize: "36px", fontWeight: 600, lineHeight: 1.1 }),

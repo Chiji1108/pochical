@@ -182,8 +182,11 @@ export function MonthHeading({
   progress,
   swiped,
   beside,
+  calendar,
 }: {
   month: Date;
+  // Which calendar the month is of, beside the year (#1314).
+  calendar?: ReactNode;
   // A シフトの期間's page, named by its days rather than its month.
   period?: Period;
   mode: "view" | "edit" | "week";
@@ -199,6 +202,7 @@ export function MonthHeading({
   const name = (
     <MonthName
       beside={beside}
+      calendar={calendar}
       month={month}
       period={period}
       progress={progress}

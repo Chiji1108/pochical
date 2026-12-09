@@ -1,7 +1,7 @@
 import { Menu } from "@ark-ui/react";
 import { css } from "@pochical/styled-system/css";
-import { CalendarDays, EyeOff, Plus, Settings } from "lucide-react";
-import { useEffect, useReducer, useRef, useState } from "react";
+import { CalendarDays, Check, EyeOff, Plus, Settings } from "lucide-react";
+import { useEffect, useReducer, useState } from "react";
 import type { ReactNode } from "react";
 
 import { MINE } from "../lib/design-calendar-owners";
@@ -12,19 +12,19 @@ import type {
   CalendarKind,
   PlanSet,
 } from "../lib/design-calendars";
-import { dateKey, formatYearMonth, monthAfter } from "../lib/design-days";
+import { dateKey, monthAfter } from "../lib/design-days";
 import type { Schedule } from "../lib/design-days";
 import { memberPatternOf, meFrom } from "../lib/design-group-data";
 import type { Group, Member, Profile } from "../lib/design-group-data";
 import type { Pattern } from "../lib/design-patterns";
 import { designToday } from "../lib/design-today";
 import { useCalendarOwners, useGroupCalendars } from "./design-calendar-owners";
-import { Chip } from "./design-choices";
 import { DayRow, DayRowsTable, densityOf } from "./design-group-shifts-days";
+import { List, ListRow, SwitchRow } from "./design-list";
 import { menuStyle } from "./design-menu";
 import { MiniMonth } from "./design-mini-month";
 import type { DayMark } from "./design-mini-month";
-import { inlineMonthTitle } from "./design-month-name";
+import { MonthName } from "./design-month-name";
 import { Sheet, SheetHeading } from "./design-sheet";
 import {
   iconButtonStyle,
@@ -44,18 +44,8 @@ const styles = {
     padding: "4px 12px",
   }),
   menuText: css({ flex: 1 }),
-  // One row, scrolling sideways when the calendars outrun the screen.
-  chips: css({
-    display: "flex",
-    flexShrink: 0,
-    gap: "8px",
-    overflowX: "auto",
-    padding: "0 16px 12px",
-    scrollbarWidth: "none",
-  }),
-  chip: css({ flexShrink: 0, whiteSpace: "nowrap" }),
   field: css({
-    bg: "background.secondary",
+    bg: "fill.quaternary",
     border: 0,
     borderRadius: "lg",
     fontSize: "17px",
@@ -95,52 +85,102 @@ function nameOf(calendars: AddedCalendar[], id: string) {
   return calendars.find((calendar) => calendar.id === id)?.name ?? OWN_NAME;
 }
 
+// The calendars home shows besides one's own (#1314): those added and the
+// groups' one owns or edits, less those hidden from home.
+export function useShownCalendars(calendars: AddedCalendar[]) {
+  const hidden = useCalendarOwners()?.owners.hidden ?? [];
+  return [
+    ...calendars.filter((calendar) => !hidden.includes(calendar.id)),
+    ...useGroupCalendars(),
+  ];
+}
+
 // The calendars' 📅 (#1314), always at the end of the month's corner, in
-// one piece of glass with 今月 and the save menu: where they are managed,
-// as the chips under the heading only turn them on and off. Its menu:
-// adding one, the settings of the one on (with more on, of the one picked
-// among them), and the calendars hidden from home, to show again. Hiding
-// is in a calendar's settings.
+// one piece of glass with 今月 and the save menu, and where they are all
+// managed. Its menu: the calendars, each turned on or off with a check
+// (one on shows its month, more lay them out side by side, the last one
+// staying on); then adding one, the settings of the one on (with more on,
+// of the one picked among them), and the calendars hidden from home, to
+// show again. Hiding is in a calendar's settings.
 export function CalendarMenu({
   calendars,
   picked,
+  onToggle,
   onAdd,
+  onSettings,
 }: {
   calendars: AddedCalendar[];
   picked: readonly string[];
+  onToggle: (id: string) => void;
   onAdd: () => void;
+  // An added calendar's settings, which are home's rather than a group's.
+  onSettings: (id: string) => void;
 }) {
   const owners = useCalendarOwners();
-  const groupCalendars = useGroupCalendars();
-  const all = [...calendars, ...groupCalendars];
+  const all = useShownCalendars(calendars);
   const ids = [OWN_CALENDAR, ...all.map((calendar) => calendar.id)];
-  // The calendars on that have settings: one's own and the groups'.
-  const settable = ids.filter(
-    (id) =>
-      picked.includes(id) &&
-      (id === OWN_CALENDAR ||
-        groupCalendars.some((calendar) => calendar.id === id))
-  );
+  const on = ids.filter((id) => picked.includes(id));
   const hidden = owners?.owners.hidden.length ?? 0;
   const openSettings = (id: string) => {
+    if (calendars.some((calendar) => calendar.id === id)) {
+      onSettings(id);
+      return;
+    }
     owners?.openCalendar(id === OWN_CALENDAR ? MINE : id);
   };
   return (
-    <Menu.Root positioning={{ gutter: 6, placement: "bottom-end" }}>
+    <Menu.Root
+      closeOnSelect={false}
+      positioning={{ gutter: 6, placement: "bottom-end" }}
+    >
       <Menu.Trigger aria-label="カレンダー" className={iconButtonStyle()}>
         <CalendarDays aria-hidden="true" size={21} />
       </Menu.Trigger>
       <Menu.Positioner>
         <Menu.Content className={menuStyle.content}>
-          <Menu.Item className={menuStyle.item} onSelect={onAdd} value="add">
+          {ids.length > 1 && (
+            <>
+              <Menu.ItemGroup>
+                <Menu.ItemGroupLabel className={styles.menuLabel}>
+                  表示するカレンダー
+                </Menu.ItemGroupLabel>
+                {ids.map((id) => (
+                  <Menu.CheckboxItem
+                    checked={picked.includes(id)}
+                    className={menuStyle.item}
+                    key={id}
+                    onCheckedChange={() => {
+                      onToggle(id);
+                    }}
+                    value={id}
+                  >
+                    <Menu.ItemText className={styles.menuText}>
+                      {nameOf(all, id)}
+                    </Menu.ItemText>
+                    <Menu.ItemIndicator>
+                      <Check aria-hidden="true" size={18} />
+                    </Menu.ItemIndicator>
+                  </Menu.CheckboxItem>
+                ))}
+              </Menu.ItemGroup>
+              <Menu.Separator className={menuStyle.separator} />
+            </>
+          )}
+          <Menu.Item
+            className={menuStyle.item}
+            closeOnSelect
+            onSelect={onAdd}
+            value="add"
+          >
             <Plus aria-hidden="true" size={20} />
             <Menu.ItemText>カレンダーを追加</Menu.ItemText>
           </Menu.Item>
-          {owners && settable.length === 1 && (
+          {on.length === 1 && (
             <Menu.Item
               className={menuStyle.item}
+              closeOnSelect
               onSelect={() => {
-                openSettings(settable[0] ?? OWN_CALENDAR);
+                openSettings(on[0] ?? OWN_CALENDAR);
               }}
               value="settings"
             >
@@ -148,16 +188,17 @@ export function CalendarMenu({
               <Menu.ItemText>カレンダーの設定</Menu.ItemText>
             </Menu.Item>
           )}
-          {owners && settable.length > 1 && (
+          {on.length > 1 && (
             <>
               <Menu.Separator className={menuStyle.separator} />
               <Menu.ItemGroup>
                 <Menu.ItemGroupLabel className={styles.menuLabel}>
                   カレンダーの設定
                 </Menu.ItemGroupLabel>
-                {settable.map((id) => (
+                {on.map((id) => (
                   <Menu.Item
                     className={menuStyle.item}
+                    closeOnSelect
                     key={id}
                     onSelect={() => {
                       openSettings(id);
@@ -178,6 +219,7 @@ export function CalendarMenu({
               <Menu.Separator className={menuStyle.separator} />
               <Menu.Item
                 className={menuStyle.item}
+                closeOnSelect
                 onSelect={() => {
                   owners.openHidden();
                 }}
@@ -196,63 +238,85 @@ export function CalendarMenu({
   );
 }
 
-// The calendars as chips under the heading (#1314), only once there is
-// more than one: each turns its calendar on or off, the last one staying
-// on; one on shows its month, more lay them out side by side. A row
-// longer than the screen scrolls sideways. Managing them is the 📅's.
-export function CalendarChips({
+// Which calendar the month is of, small beside its year (#1314): its
+// name, or how many are side by side; nothing while one's own is the only
+// one.
+export function CalendarLabel({
   calendars,
   picked,
-  onToggle,
 }: {
   calendars: AddedCalendar[];
   picked: readonly string[];
-  onToggle: (id: string) => void;
 }) {
-  const all = [...calendars, ...useGroupCalendars()];
-  const ids = [OWN_CALENDAR, ...all.map((calendar) => calendar.id)];
-  // The chip picked kept in sight, as one just added comes at the end:
-  // the row alone scrolls, never the page around it.
-  const row = useRef<HTMLDivElement>(null);
-  const first = ids.find((id) => picked.includes(id));
-  useEffect(() => {
-    const element = row.current;
-    const chip = element?.querySelector(`[data-calendar="${first}"]`);
-    if (!element || !chip) {
-      return;
-    }
-    const bounds = element.getBoundingClientRect();
-    const place = chip.getBoundingClientRect();
-    if (place.left < bounds.left) {
-      element.scrollLeft -= bounds.left - place.left;
-    } else if (place.right > bounds.right) {
-      element.scrollLeft += place.right - bounds.right;
-    }
-  }, [first]);
-  if (ids.length < 2) {
+  const all = useShownCalendars(calendars);
+  if (all.length === 0) {
     return null;
   }
+  const label =
+    picked.length > 1
+      ? `${picked.length}つのカレンダー`
+      : nameOf(all, picked[0] ?? OWN_CALENDAR);
+  return <> · {label}</>;
+}
+
+// An added calendar's settings (#1314), home's own as it is shown to no
+// group: its name, hiding it from home, and removing it.
+export function AddedCalendarSheet({
+  calendar,
+  onClose,
+  onRename,
+  onRemove,
+}: {
+  calendar: AddedCalendar | undefined;
+  onClose: () => void;
+  onRename: (name: string) => void;
+  onRemove: () => void;
+}) {
+  const owners = useCalendarOwners();
   return (
-    <div
-      aria-label="表示するカレンダー"
-      className={styles.chips}
-      ref={row}
-      role="group"
+    <Sheet
+      label="カレンダーの設定"
+      onOpenChange={(next) => {
+        if (!next) {
+          onClose();
+        }
+      }}
+      open={calendar !== undefined}
     >
-      {ids.map((id) => (
-        <Chip
-          className={styles.chip}
-          data-calendar={id}
-          key={id}
-          onClick={() => {
-            onToggle(id);
-          }}
-          selected={picked.includes(id)}
-        >
-          {nameOf(all, id)}
-        </Chip>
-      ))}
-    </div>
+      {calendar && (
+        <>
+          <SheetHeading onClose={onClose} title={calendar.name} />
+          <div className={styles.form}>
+            <input
+              aria-label="名前"
+              className={styles.field}
+              defaultValue={calendar.name}
+              key={calendar.id}
+              onBlur={(event) => {
+                const name = event.target.value.trim();
+                if (name && name !== calendar.name) {
+                  onRename(name);
+                }
+              }}
+            />
+            <List>
+              <SwitchRow
+                checked={false}
+                detail="非表示のカレンダーから、また表示できます"
+                label="ホームに表示しない"
+                onChange={() => {
+                  owners?.setHidden(calendar.id, true);
+                  onClose();
+                }}
+              />
+            </List>
+            <List>
+              <ListRow danger label="カレンダーを消す" onClick={onRemove} />
+            </List>
+          </div>
+        </>
+      )}
+    </Sheet>
   );
 }
 
@@ -293,7 +357,7 @@ export function SideBySide({
   patterns,
   profile,
   calendarMenu,
-  chips,
+  calendarLabel,
 }: {
   blanksOf: (id: string) => Blanks;
   // A swipe across the days turns the month, as on the month's page.
@@ -304,11 +368,11 @@ export function SideBySide({
   schedule: Schedule;
   patterns: Pattern[];
   profile: Profile;
-  // The 📅 and the chips, as on the month.
+  // The 📅, and the label beside the year, as on the month.
   calendarMenu: ReactNode;
-  chips: ReactNode;
+  calendarLabel: ReactNode;
 }) {
-  const all = [...calendars, ...useGroupCalendars()];
+  const all = useShownCalendars(calendars);
   useFollow(all);
   const mine = {
     ...meFrom(schedule, patterns, profile.photo),
@@ -338,11 +402,10 @@ export function SideBySide({
     <Screen>
       <div className={styles.bar}>
         <h3 className={styles.heading}>
-          <span className={inlineMonthTitle}>{formatYearMonth(month)}</span>
+          <MonthName calendar={calendarLabel} month={month} />
         </h3>
         {calendarMenu}
       </div>
-      {chips}
       <div
         className={styles.swipe}
         onPointerDown={(event) => {

@@ -30,7 +30,8 @@ import type { Entering } from "./design-calendar";
 import { CalendarOwners, useGroupCalendars } from "./design-calendar-owners";
 import {
   AddCalendarSheet,
-  CalendarChips,
+  AddedCalendarSheet,
+  CalendarLabel,
   CalendarMenu,
   SideBySide,
   useFollow,
@@ -178,19 +179,15 @@ export function DesignApp({
       toast("空いた日を休みとして数えます");
     },
   });
+  // An added calendar whose settings are open.
+  const [settingsOf, setSettingsOf] = useState<string>();
   const calendarMenu = features.has("group") ? (
     <CalendarMenu
       calendars={calendars}
       onAdd={() => {
         setAdding(true);
       }}
-      picked={picked}
-    />
-  ) : undefined;
-  // Each chip turns its calendar on or off, the last one staying on.
-  const chips = features.has("group") ? (
-    <CalendarChips
-      calendars={calendars}
+      onSettings={setSettingsOf}
       onToggle={(id) => {
         setPicked((now) => {
           if (!now.includes(id)) {
@@ -202,6 +199,15 @@ export function DesignApp({
       picked={picked}
     />
   ) : undefined;
+  const calendarLabel = features.has("group") ? (
+    <CalendarLabel calendars={calendars} picked={picked} />
+  ) : undefined;
+  const unpick = (id: string) => {
+    setPicked((now) => {
+      const rest = now.filter((one) => one !== id);
+      return rest.length > 0 ? rest : [OWN_CALENDAR];
+    });
+  };
   const calendarProps = {
     calendarAccess: variants.calendarAccess,
     covered: joining || sideBySide,
@@ -212,7 +218,7 @@ export function DesignApp({
     onTab: setTab,
     shown: tab === "calendar",
     calendarMenu,
-    chips,
+    calendarLabel,
   };
   return (
     <AppFeaturesContext value={features}>
@@ -225,12 +231,8 @@ export function DesignApp({
                   key={`${variants.shopViewer}-${variants.handoverSample}`}
                   rowLabel={variants.rowLabel}
                   sample={variants.handoverSample}
-                  onHidden={(id) => {
-                    setPicked((now) => {
-                      const rest = now.filter((one) => one !== id);
-                      return rest.length > 0 ? rest : [OWN_CALENDAR];
-                    });
-                  }}
+                  added={calendars}
+                  onHidden={unpick}
                   viewer={variants.shopViewer}
                 >
                   {tab === "settings" && (
@@ -303,8 +305,8 @@ export function DesignApp({
                       blanksOf={blanksOf}
                       calendars={calendars}
                       onMonth={setMonth}
+                      calendarLabel={calendarLabel}
                       calendarMenu={calendarMenu}
-                      chips={chips}
                       month={month}
                       patterns={ownPatterns}
                       picked={picked}
@@ -328,6 +330,33 @@ export function DesignApp({
                     }}
                     onOpenChange={setAdding}
                     open={adding}
+                  />
+                  <AddedCalendarSheet
+                    calendar={calendars.find((one) => one.id === settingsOf)}
+                    onClose={() => {
+                      setSettingsOf(undefined);
+                    }}
+                    onRemove={() => {
+                      const gone = calendars.find(
+                        (one) => one.id === settingsOf
+                      );
+                      if (!gone) {
+                        return;
+                      }
+                      setCalendars((now) =>
+                        now.filter((one) => one.id !== gone.id)
+                      );
+                      unpick(gone.id);
+                      setSettingsOf(undefined);
+                      toast(`「${gone.name}」を消しました`);
+                    }}
+                    onRename={(name) => {
+                      setCalendars((now) =>
+                        now.map((one) =>
+                          one.id === settingsOf ? { ...one, name } : one
+                        )
+                      );
+                    }}
                   />
                 </CalendarOwners>
                 <PhoneToasts toaster={toaster} />

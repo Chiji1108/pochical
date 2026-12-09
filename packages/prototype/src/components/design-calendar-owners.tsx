@@ -196,9 +196,12 @@ export function CalendarOwners({
   viewer,
   rowLabel,
   sample,
+  added = [],
   onHidden,
   children,
 }: {
+  // Home's added calendars, which hide from it and show again as these do.
+  added?: { id: string; name: string }[];
   viewer: ShopViewer;
   rowLabel: RowLabel;
   // The handover the shop's chat starts with.
@@ -405,12 +408,15 @@ export function CalendarOwners({
     if (hidden) {
       onHidden?.(id);
     }
-    const name = calendarOf(id)?.name ?? "";
-    toast(
-      hidden
+    const own = calendarOf(id);
+    const name = own?.name ?? added.find((one) => one.id === id)?.name ?? "";
+    let said = `「${name}」を表示しました`;
+    if (hidden) {
+      said = own
         ? `「${name}」を非表示にしました。ホームに出ず、変更のお知らせも届きません。グループの表には出ます`
-        : `「${name}」を表示しました`
-    );
+        : `「${name}」を非表示にしました`;
+    }
+    toast(said);
   };
   const api: Api = {
     askBeforeLeaving,
@@ -573,9 +579,16 @@ export function CalendarOwners({
           }}
         />
         <HiddenSheet
-          hidden={owners.calendars.filter((one) =>
-            owners.hidden.includes(one.id)
-          )}
+          hidden={[
+            ...owners.calendars
+              .filter((one) => owners.hidden.includes(one.id))
+              .map((one) => ({
+                detail: `持ち主 ${ownerPeople[one.owner]?.name ?? ""}`,
+                id: one.id,
+                name: one.name,
+              })),
+            ...added.filter((one) => owners.hidden.includes(one.id)),
+          ]}
           onClose={close}
           onShow={(id) => {
             setHidden(id, false);
@@ -1336,7 +1349,7 @@ function HiddenSheet({
   onShow,
   onClose,
 }: {
-  hidden: OwnedCalendar[];
+  hidden: { id: string; name: string; detail?: string }[];
   open: boolean;
   onShow: (id: string) => void;
   onClose: () => void;
@@ -1358,7 +1371,7 @@ function HiddenSheet({
             <ActionRow
               action="表示する"
               actionLabel={`「${calendar.name}」を表示する`}
-              detail={`持ち主 ${ownerPeople[calendar.owner]?.name ?? ""}`}
+              detail={calendar.detail}
               disabled={false}
               key={calendar.id}
               label={calendar.name}

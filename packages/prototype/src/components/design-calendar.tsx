@@ -87,7 +87,7 @@ export function DesignCalendar({
   onTab,
   calendarAccess = "granted",
   calendarMenu,
-  chips,
+  calendarLabel,
   ownShifts = true,
 }: {
   // The person's own shifts, which the reminders are for; an added
@@ -96,7 +96,7 @@ export function DesignCalendar({
   // The calendars' 📅 at the end of the corner's glass, and the chips
   // under the heading that switch between them (#1314).
   calendarMenu?: ReactNode;
-  chips?: ReactNode;
+  calendarLabel?: ReactNode;
   // How 端末カレンダーに追加 goes, as the demo picks.
   calendarAccess?: CalendarAccess;
   // Entering told from outside; without it, the person's own.
@@ -389,6 +389,7 @@ export function DesignCalendar({
         <div className={heading.bar}>
           <MonthHeading
             beside={besideMonths}
+            calendar={calendarLabel}
             mode={headingMode}
             month={month}
             onPick={goToMonth}
@@ -427,7 +428,6 @@ export function DesignCalendar({
             swiped={swipedTo === dateKey(month)}
           />
         </div>
-        {headingMode === "view" && chips}
         {/* The open week and the day's details under it can be pulled
         down to unfold the month again. */}
         <div className={calendarPage.pull} ref={pullRef}>
