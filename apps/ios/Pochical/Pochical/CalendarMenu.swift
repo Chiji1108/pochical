@@ -115,7 +115,7 @@ struct CalendarAddSheet: View {
   @Environment(Settings.self) private var settings
   @State private var name = ""
   @State private var ofShifts = true
-  @State private var plans = PlanSet.all[0]
+  @State private var plans = ReadyPatterns.planSets[0]
   /// The calendar of shifts made, whose questions follow.
   @State private var made: CalendarID?
   @State private var path: [OnboardingStep] = []
@@ -143,7 +143,7 @@ struct CalendarAddSheet: View {
         }
         if !ofShifts {
           Section {
-            ForEach(PlanSet.all) { set in
+            ForEach(ReadyPatterns.planSets) { set in
               Button {
                 plans = set
               } label: {

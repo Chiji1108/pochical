@@ -222,7 +222,8 @@ extension OwnValues {
     }
     try setCalendar(id, to: calendar, now: now, in: db)
     if let plans {
-      for pattern in plans.patterns {
+      let ids = Set(plans.patterns.map(\.id))
+      for pattern in plans.patterns.map({ Pattern($0, keeping: ids) }) {
         var value = Pochical_V1_PatternValue()
         value.calendarID = id
         value.id = pattern.id

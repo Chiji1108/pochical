@@ -372,7 +372,7 @@ func calendarSwitchesOn(_ vector: CalendarsVectors.SwitchesCase) throws {
   let database = try appDatabase()
   try database.write { db in
     #expect(try OwnValues.calendars(in: db).map(\.id) == [""])
-    let oshi = try #require(PlanSet.all.first)
+    let oshi = try #require(ReadyPatterns.planSets.first)
     let plans = try OwnValues.makeCalendar(named: "推し活", plans: oshi, now: 1_000, in: db)
     let shifts = try OwnValues.makeCalendar(named: "", plans: nil, now: 2_000, in: db)
     #expect(plans == plans.lowercased())
@@ -517,7 +517,7 @@ func calendarSwitchesOn(_ vector: CalendarsVectors.SwitchesCase) throws {
 @Test func theSwitchedCalendarsAreReadForEachSwitch() throws {
   let database = try appDatabase()
   try database.write { db in
-    _ = try OwnValues.makeCalendar(named: "推し活", plans: PlanSet.all[0], now: 1_000, in: db)
+    _ = try OwnValues.makeCalendar(named: "推し活", plans: ReadyPatterns.planSets[0], now: 1_000, in: db)
     let shifts = try OwnValues.makeCalendar(named: "副業", plans: nil, now: 2_000, in: db)
     try OwnValues.setAddsToDeviceCalendar(false, of: shifts, now: 3_000, in: db)
   }
@@ -535,13 +535,13 @@ func calendarSwitchesOn(_ vector: CalendarsVectors.SwitchesCase) throws {
 @Test func theCalendarShownIsOneListed() throws {
   let database = try appDatabase()
   let other = try database.write { db in
-    try OwnValues.makeCalendar(named: "推し活", plans: PlanSet.all[0], now: 1_000, in: db)
+    try OwnValues.makeCalendar(named: "推し活", plans: ReadyPatterns.planSets[0], now: 1_000, in: db)
   }
   try database.read { db in
     let picked = try ShownCalendarRequest(picked: other).fetch(db)
     #expect(picked.id == other)
     #expect(picked.shown?.name == "推し活")
-    #expect(picked.calendar.patterns.map(\.id) == PlanSet.all[0].patterns.map(\.id))
+    #expect(picked.calendar.patterns.map(\.id) == ReadyPatterns.planSets[0].patterns.map(\.id))
     #expect(try ShownCalendarRequest(picked: "gone").fetch(db).id == "")
     #expect(try ShownCalendarRequest(picked: nil).fetch(db).calendars.map(\.id) == ["", other])
   }
