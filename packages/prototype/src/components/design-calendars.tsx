@@ -1,7 +1,7 @@
 import { Menu } from "@ark-ui/react";
 import { css } from "@pochical/styled-system/css";
 import { CalendarDays, Check, EyeOff, Plus, Settings } from "lucide-react";
-import { useEffect, useReducer, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { MINE } from "../lib/design-calendar-owners";
@@ -262,14 +262,38 @@ export function CalendarChips({
 }) {
   const all = [...calendars, ...useGroupCalendars()];
   const ids = [OWN_CALENDAR, ...all.map((calendar) => calendar.id)];
+  // The chip picked kept in sight, as one just added comes at the end:
+  // the row alone scrolls, never the page around it.
+  const row = useRef<HTMLDivElement>(null);
+  const first = ids.find((id) => picked.includes(id));
+  useEffect(() => {
+    const element = row.current;
+    const chip = element?.querySelector(`[data-calendar="${first}"]`);
+    if (!element || !chip) {
+      return;
+    }
+    const bounds = element.getBoundingClientRect();
+    const place = chip.getBoundingClientRect();
+    if (place.left < bounds.left) {
+      element.scrollLeft -= bounds.left - place.left;
+    } else if (place.right > bounds.right) {
+      element.scrollLeft += place.right - bounds.right;
+    }
+  }, [first]);
   if (ids.length < 2) {
     return null;
   }
   return (
-    <div aria-label="表示するカレンダー" className={styles.chips} role="group">
+    <div
+      aria-label="表示するカレンダー"
+      className={styles.chips}
+      ref={row}
+      role="group"
+    >
       {ids.map((id) => (
         <Chip
           className={styles.chip}
+          data-calendar={id}
           key={id}
           onClick={() => {
             onPick(id);
