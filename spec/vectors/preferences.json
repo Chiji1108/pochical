@@ -1,5 +1,5 @@
 {
-  "about": "The preferences a device keeps with the account (spec/sync-protocol.md, Preferences): a key each, its value the part of the device's settings it names, as the message messages names for the key (messagesV1 for a key without .v2) (proto/pochical/v1/preferences.proto), written here in its JSON form, enums by number where the name is one the app does not know. A value holds only what the person chose, a field left out reading as the app's own default. defaults is what each key holds on a device where nothing was chosen yet, every key the account keeps: nothing. Each of roundTrips is one value of its key a device takes from the account and then holds for that key again, the other keys left as they were. Each of unreadable is a value a device cannot take (a name it has none of, or a number out of its range), or a key it has none of, or a key without .v2 once the account holds the key with .v2, which leaves a device holding the values of roundTrips as it was. Each of fromV1 is a value an app before 1.7.0 wrote under the key without .v2, every field written and a zero left out, and what a device holds for the key with .v2 after reading it while the account has none under that key: the fields the person chose, a field the same as the app's default then read as not chosen, and a shape's off, a copy of the default no one could choose, left out. Each of markLookToSend is the account's look (only its style and fill matter; null while the account keeps none) and the shape the account last said the user's marks are drawn in (Profile's mark_look; null before any device sent one), and what a device sends with SetMarkLook then, null for nothing (spec/sync-protocol.md, Profile).",
+  "about": "The preferences a device keeps with the account (spec/sync-protocol.md, Preferences): a key each, its value the part of the device's settings it names, as the message messages names for the key (messagesV1 for a key without .v2) (proto/pochical/v1/preferences.proto), written here in its JSON form, enums by number where the name is one the app does not know. A value holds only what the person chose, a field left out reading as the app's own default. defaults is what each key holds on a device where nothing was chosen yet, every key the account keeps: nothing. Each of roundTrips is one value of its key a device takes from the account and then holds for that key again, the other keys left as they were. Each of unreadable is a value a device cannot take (a name it has none of, or a number out of its range), or a key it has none of, or a key without .v2 once the account holds the key with .v2, which leaves a device holding the values of roundTrips as it was. Each of fromV1 is a value an app before 1.7.0 wrote under the key without .v2, every field written and a zero left out, and what a device holds for the key with .v2 after reading it while the account has none under that key: the fields the person chose, a field the same as the app's default then read as not chosen, and a shape's off, a copy of the default no one could choose, left out. Each of unreadableV1 is such a value a device cannot read, which leaves a device that holds nothing as it was. Each of markLookToSend is the account's look (only its style and fill matter; null while the account keeps none) and the shape the account last said the user's marks are drawn in (Profile's mark_look; null before any device sent one), and what a device sends with SetMarkLook then, null for nothing (spec/sync-protocol.md, Profile).",
   "messages": {
     "calendarAdd.v2": "pochical.v1.CalendarAddPreferenceV2",
     "heading.v2": "pochical.v1.HeadingPreferenceV2",
@@ -350,6 +350,52 @@
           "p1": false
         },
         "notes": true
+      }
+    }
+  ],
+  "unreadableV1": [
+    {
+      "name": "a shape the app does not know",
+      "key": "look",
+      "value": {
+        "style": "sparkle",
+        "fill": true,
+        "colored": true
+      }
+    },
+    {
+      "name": "a day off's look the app does not know",
+      "key": "picture",
+      "value": {
+        "names": true,
+        "off": "highlight",
+        "offs": {
+          "p1": "glow"
+        }
+      }
+    },
+    {
+      "name": "a week starting on a day there is none of",
+      "key": "week",
+      "value": {
+        "start": 7,
+        "sunday": true,
+        "saturday": true,
+        "holiday": true
+      }
+    },
+    {
+      "name": "a period starting on a day no month is sure to have",
+      "key": "period",
+      "value": {
+        "startDay": 29
+      }
+    },
+    {
+      "name": "a period starting on the 1st, which is the month, said as 0",
+      "key": "period",
+      "value": {
+        "startDay": 1
       }
     }
   ],

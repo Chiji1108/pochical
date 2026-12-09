@@ -134,6 +134,7 @@ struct PreferenceVectors: Decodable {
   let roundTrips: [Case]
   let unreadable: [Case]
   let fromV1: [FromV1]
+  let unreadableV1: [Case]
 }
 
 /// The message `key` names, with .v2 or without.
@@ -219,4 +220,11 @@ func aPreferenceOfAnAppBefore170IsTakenAsWhatWasChosen(_ vector: PreferenceVecto
   var device = DeviceSettings()
   device.adopt(try account([vector.key: vector.value]))
   #expect(try held(by: device)[part.key] == read([part.key: vector.expected])[part.key])
+}
+
+@Test(arguments: try vectors("preferences", as: PreferenceVectors.self).unreadableV1)
+func anUnreadablePreferenceOfAnAppBefore170LeavesTheDevicesOwn(_ vector: PreferenceVectors.Case) throws {
+  var device = DeviceSettings()
+  device.adopt(try account([vector.key: vector.value]))
+  #expect(device == DeviceSettings())
 }

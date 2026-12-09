@@ -36,6 +36,7 @@ private data class PreferenceVectors(
   val roundTrips: List<Case>,
   val unreadable: List<Case>,
   val fromV1: List<V1Case>,
+  val unreadableV1: List<Case>,
 ) {
   @Serializable data class Case(override val name: String, val key: String, val value: JsonObject) : VectorCase
 
@@ -185,6 +186,14 @@ class PreferencesTest {
     preferenceVectors.fromV1.checkEach(
       expected = { messageV2("${it.key}.v2", it.expected) },
       actual = { held(DeviceSettings().adopting(mapOf(it.key to encoded(it.key, it.value))))["${it.key}.v2"] },
+    )
+  }
+
+  @Test
+  fun anUnreadablePreferenceOfAnAppBefore170LeavesTheDevicesOwn() {
+    preferenceVectors.unreadableV1.checkEach(
+      expected = { DeviceSettings() },
+      actual = { DeviceSettings().adopting(mapOf(it.key to encoded(it.key, it.value))) },
     )
   }
 

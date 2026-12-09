@@ -465,7 +465,7 @@ internal fun DeviceSettings.fromV1() =
  * not chosen, and a file that cannot be read at all is the defaults, as on iOS.
  *
  * They are kept in [FILE], holding only what was chosen. The settings an app before 1.7.0 kept, in
- * [FILE_V1] with every field written, are read once while there is none in [FILE] (fromV1), and
+ * [FILE_V1] with every field written, are read while there is none in [FILE] (fromV1), and
  * left there.
  */
 fun deviceSettingsStore(
