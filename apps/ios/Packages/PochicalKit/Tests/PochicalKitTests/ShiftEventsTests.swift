@@ -227,6 +227,24 @@ func daysReflected(_ vector: DeviceCalendarVectors.SpanCase) throws {
   #expect(.init(first: span.first.key, last: span.last.key) == vector.expected)
 }
 
+/// Once the device is another user's, the user's before go from today's
+/// month and every calendar's pages kept: a period's page starting before
+/// the month reaches back, the month's own reaches on past a period's.
+@Test func theDaysAnotherUsersEventsGoFrom() throws {
+  let today = try #require(Day("2026-10-10"))
+  let fromThe15th = ShiftPeriod(start: 15).reflected(from: today)
+  let removed = Period.reflectedByAnyone([fromThe15th], from: today)
+  #expect(removed.first == fromThe15th.first)
+  #expect(removed.first < today.firstOfMonth)
+  #expect(removed.last == ShiftPeriod().reflected(from: today).last)
+  // With no calendar kept, the month's own.
+  #expect(Period.reflectedByAnyone([], from: today) == ShiftPeriod().reflected(from: today))
+  // A later page kept reaches past the month's.
+  let fromThe5th = ShiftPeriod(start: 5).reflected(from: today)
+  #expect(Period.reflectedByAnyone([fromThe5th], from: today).last == fromThe5th.last)
+  #expect(Period.reflectedByAnyone([fromThe5th], from: today).first == today.firstOfMonth)
+}
+
 @Test(arguments: try vectors("device-calendar", as: DeviceCalendarVectors.self).reflections)
 func eventsReflected(_ vector: DeviceCalendarVectors.ReflectionCase) throws {
   let wanted = try vector.wanted.map {

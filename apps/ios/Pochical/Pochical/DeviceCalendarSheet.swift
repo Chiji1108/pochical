@@ -268,12 +268,9 @@ struct CalendarReflection: ViewModifier {
         // The device was another user's when it last reflected: theirs
         // go from the days kept, every calendar's, which would else show
         // each day twice.
-        let spans = pages.values.map(\.span)
-        if let before = device.calendarReflectedBy, before != user,
-          let first = spans.map(\.first).min(), let last = spans.map(\.last).max()
-        {
+        if let before = device.calendarReflectedBy, before != user {
           _ = try await CalendarWriter.shared.remove(
-            Period(first: first, last: last), by: before, of: nil)
+            .reflectedByAnyone(pages.values.map(\.span), from: .today), by: before, of: nil)
         }
         if settings.device.calendarReflectedBy != user {
           settings.device.calendarReflectedBy = user

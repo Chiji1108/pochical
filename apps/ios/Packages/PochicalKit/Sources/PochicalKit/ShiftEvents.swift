@@ -228,6 +228,19 @@ extension ShiftPeriod {
   }
 }
 
+extension Period {
+  /// The days 自動で反映 takes the user's before out of once the device is
+  /// another user's (spec/calendar.md, Reflecting automatically): from the
+  /// first of today's month, or of any calendar's today's page that starts
+  /// before it, through the last of the latest page kept, `kept` each
+  /// calendar's days reflected.
+  public static func reflectedByAnyone(_ kept: [Period], from today: Day) -> Period {
+    let spans = kept + [ShiftPeriod().reflected(from: today)]
+    return Period(
+      first: spans.map(\.first).min() ?? today, last: spans.map(\.last).max() ?? today)
+  }
+}
+
 extension OwnCalendar {
   /// Each day's memo in `span`.
   public func memos(in span: Period) -> [Day: String] {
