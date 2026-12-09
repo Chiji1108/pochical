@@ -4,11 +4,14 @@
 // upgraded to by Cloudflare; `wrangler dev` cannot reach it, so a local
 // server sends nothing to iPhones.
 
+import * as z from "zod";
+
 import { fitted } from "./alert-size";
 import { signJwt } from "./jwt";
 import type { Alert, Outcome, Push, Recipient, Withdrawal } from "./push";
 import { postPush, refusal } from "./push-refusal";
 import type { Device } from "./push-tokens";
+import { jsonOf } from "./schema";
 
 /** The app's bundle id, the topic every notification is for. */
 const TOPIC = "app.pochical";
@@ -99,23 +102,12 @@ const fittedPayloadOf = (alert: Alert, recipient: Recipient): string => {
 const withdrawalOf = (withdrawal: Withdrawal): string =>
   JSON.stringify({ aps: { "content-available": 1 }, withdraw: withdrawal });
 
+/** APNs' refusal, as its JSON body says why. */
+const ApnsRefusalSchema = jsonOf(z.object({ reason: z.string() }));
+
 /** APNs' `reason`, from a refusal's JSON body, or the body itself. */
-const reasonOf = (body: string): string => {
-  try {
-    const parsed: unknown = JSON.parse(body);
-    if (
-      typeof parsed === "object" &&
-      parsed !== null &&
-      "reason" in parsed &&
-      typeof parsed.reason === "string"
-    ) {
-      return parsed.reason;
-    }
-  } catch {
-    // Not APNs' JSON: the body is all there is to say.
-  }
-  return body;
-};
+const reasonOf = (body: string): string =>
+  ApnsRefusalSchema.safeParse(body).data?.reason ?? body;
 
 /**
  * What APNs' answer says of the push. "gone" when the token is no longer

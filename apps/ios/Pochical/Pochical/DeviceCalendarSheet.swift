@@ -122,12 +122,12 @@ actor CalendarWriter {
         event.calendar = target
         event.title = shift.title
         if let start = shift.start, let end = shift.end {
-          event.startDate = date(of: shift.day, at: start)
-          event.endDate = date(of: shift.day, at: end)
+          event.startDate = shift.day.date(at: start, in: .current)
+          event.endDate = shift.day.date(at: end, in: .current)
         } else {
           event.isAllDay = true
-          event.startDate = date(of: shift.day, at: 0)
-          event.endDate = date(of: shift.day, at: 0)
+          event.startDate = shift.day.date(at: 0, in: .current)
+          event.endDate = shift.day.date(at: 0, in: .current)
         }
         let mark = EventMark(day: shift.day, user: user)
         event.url = URL(string: mark.link)
@@ -172,8 +172,8 @@ actor CalendarWriter {
     // From the first day to two past the last: a night's event ends the
     // day after it.
     let range = store.predicateForEvents(
-      withStart: date(of: span.first, at: 0),
-      end: date(of: span.last, at: 2 * 24 * 60), calendars: nil)
+      withStart: span.first.date(at: 0, in: .current),
+      end: span.last.date(at: 2 * 24 * 60, in: .current), calendars: nil)
     return store.events(matching: range).compactMap { event in
       guard let mark = EventMark(notes: event.notes), mark.user == user, span.contains(mark.day),
         event.calendar.allowsContentModifications
@@ -194,18 +194,8 @@ actor CalendarWriter {
       end: wholeDay ? nil : minutes(from: day, to: event.endDate), notes: event.notes)
   }
 
-  /// The clock time `minutes` after the start of `day`, a day on past
-  /// 24 hours: by the clock, so a changeover to summer time moves nothing.
-  private func date(of day: Day, at minutes: Int) -> Date {
-    let on = day.adding(days: minutes / (24 * 60))
-    let time = minutes % (24 * 60)
-    return Calendar.current.date(
-      from: DateComponents(
-        year: on.year, month: on.month, day: on.day, hour: time / 60, minute: time % 60))
-      ?? .now
-  }
-
-  /// `date` as minutes after the start of `day` by the clock, as `date(of:at:)` counts them.
+  /// `date` as minutes after the start of `day` by the clock, as
+  /// `Day.date(at:in:)` counts them.
   private func minutes(from day: Day, to date: Date) -> Int {
     let time = Calendar.current.dateComponents([.hour, .minute], from: date)
     return Day(date, in: .current).days(since: day) * 24 * 60 + (time.hour ?? 0) * 60

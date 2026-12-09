@@ -18,7 +18,6 @@ import { mentions } from "./chat-links";
 import {
   ChangeSchema,
   ChangesSchema,
-  DayField,
   ServerError_Code,
   TypingSchema,
 } from "./gen/pochical/v1/sync_pb";
@@ -37,6 +36,7 @@ import {
   chatChangesAfter,
   chatHead,
   chatPage,
+  shiftsPage,
   endAlertOf,
   alertOf,
   eraseMemberChat,
@@ -113,7 +113,6 @@ import { bucketRetryWait, countFailure, retryWait } from "./retry-wait";
 import {
   forgetKept,
   keepBefore,
-  ordersOf,
   shiftsDue,
   writeSettledLines,
   writeShiftsLine,
@@ -1580,6 +1579,12 @@ export class GroupDO extends DurableObject<Env> {
           },
         });
       },
+      chatShiftsRequest: (socket, userId, { beforeSeq }) => {
+        send(socket, {
+          case: "chatShifts",
+          value: { beforeSeq, ...shiftsPage(this.db, userId, beforeSeq) },
+        });
+      },
       typing: (_socket, userId, { threadId, on }) => {
         // Only writing in a chat they may write in is relayed.
         if (mayRead(threadId, userId)) {
@@ -1603,8 +1608,9 @@ export class GroupDO extends DurableObject<Env> {
    * pochical.v1.Changes' bytes: each value kept when newer, at the group's
    * own cursor, and sent to everyone with the group open. Pushes from
    * someone no longer in the group are dropped. Unless the push is all
-   * they have (`fromStart`, as on joining), the days it changes are kept
-   * as they were first (shift-changes.ts), and its finish of entering
+   * they have (`fromStart`, as on joining), the days, patterns and orders
+   * it changes are kept as they were first (shift-changes.ts), each before
+   * it is taken, and its finish of entering
    * writes what changed as their line in 全体チャット, the alarm coming
    * in its place should none come.
    */
@@ -1622,14 +1628,12 @@ export class GroupDO extends DurableObject<Env> {
     const taken = this.ctx.storage.transactionSync(() => {
       const kept: Change[] = [];
       const said: Change[] = [];
-      // The member's orders as they were before the push, read once.
-      const orders = fromStart ? [] : ordersOf(this.db, userId);
       for (const { kind } of changes) {
+        if (!fromStart) {
+          keepBefore(this.db, userId, kind, new Date());
+        }
         let change: Change | undefined;
         if (kind.case === "day") {
-          if (!fromStart && kind.value.field === DayField.PATTERN) {
-            keepBefore(this.db, userId, orders, kind.value.date, new Date());
-          }
           change = takeMemberDay(this.db, userId, kind.value, nextCursor);
         } else if (kind.case === "pattern") {
           change = takeMemberPattern(this.db, userId, kind.value, nextCursor);

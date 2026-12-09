@@ -88,12 +88,10 @@ export function useWorkChanges(schedule: Schedule) {
         ),
     });
     const rule = { ...job.rule, sequence };
-    if (
-      !(
-        fitsPatternOrder(patterns.map(({ id }) => id)) &&
-        fitsRepeatOrders(withOrder(rules, rule))
-      )
-    ) {
+    if (!(
+      fitsPatternOrder(patterns.map(({ id }) => id)) &&
+      fitsRepeatOrders(withOrder(rules, rule))
+    )) {
       return false;
     }
     setPatterns(patterns);

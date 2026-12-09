@@ -2,6 +2,7 @@ import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { syncLimits } from "@pochical/design/limits";
 import { socketRules } from "@pochical/design/socket";
+import * as z from "zod";
 
 import {
   ClientFrameSchema,
@@ -13,6 +14,7 @@ import type {
   ChatEdits,
   ChatPageRequest,
   ChatPhotosRequest,
+  ChatShiftsRequest,
   ClientFrame,
   CoworkerEdits,
   DayEdits,
@@ -23,6 +25,7 @@ import type {
   Typing,
 } from "./gen/pochical/v1/sync_pb";
 import { MIN_PROTOCOL_VERSION } from "./protocol";
+import { maybe } from "./schema";
 
 // The sync sockets User DOs and Group DOs share (spec/sync-protocol.md):
 // accepting one for a signed-in user, the handshake and keepalive, and
@@ -38,13 +41,15 @@ export const USER_HEADER = "X-Pochical-User";
 export const SESSION_HEADER = "X-Pochical-Session";
 
 /** Per-socket state that survives hibernation. */
-type SocketAttachment = {
-  userId: string;
-  // The session it was opened with, so ending the session closes it.
-  sessionId: string;
+const SocketAttachmentSchema = z.object({
   // Set once Hello is accepted.
-  protocolVersion?: number;
-};
+  protocolVersion: maybe(z.number()),
+  // The session it was opened with, so ending the session closes it.
+  sessionId: z.string(),
+  userId: z.string(),
+});
+
+type SocketAttachment = z.infer<typeof SocketAttachmentSchema>;
 
 type ServerFrameKind = MessageInitShape<typeof ServerFrameSchema>["kind"];
 
@@ -63,20 +68,22 @@ type EditHandlers = {
   [Kind in keyof EditFrames]?: (ws: WebSocket, edits: EditFrames[Kind]) => void;
 };
 
+// The frames a member sends a Group DO alone, by their kind.
+type ChatFrames = {
+  chatEdits: ChatEdits;
+  chatPageRequest: ChatPageRequest;
+  chatPhotosRequest: ChatPhotosRequest;
+  chatShiftsRequest: ChatShiftsRequest;
+  typing: Typing;
+};
+
 /** What a Group DO does with a member's chat frames. */
 type ChatHandlers = {
-  chatEdits?: (ws: WebSocket, userId: string, edits: ChatEdits) => void;
-  chatPageRequest?: (
+  [Kind in keyof ChatFrames]?: (
     ws: WebSocket,
     userId: string,
-    request: ChatPageRequest
+    frame: ChatFrames[Kind]
   ) => void;
-  chatPhotosRequest?: (
-    ws: WebSocket,
-    userId: string,
-    request: ChatPhotosRequest
-  ) => void;
-  typing?: (ws: WebSocket, userId: string, typing: Typing) => void;
 };
 
 /** What a DO does with a socket once it is past the handshake. */
@@ -97,24 +104,9 @@ const OWN_SOCKET_ONLY = "Edits go to the user's own socket";
 /** WebSocket close code for protocol violations (RFC 6455). */
 const POLICY_VIOLATION = 1008;
 
-const attachmentOf = (ws: WebSocket): SocketAttachment | null => {
-  const value: unknown = ws.deserializeAttachment();
-  if (
-    typeof value !== "object" ||
-    value === null ||
-    !("userId" in value) ||
-    typeof value.userId !== "string" ||
-    !("sessionId" in value) ||
-    typeof value.sessionId !== "string"
-  ) {
-    return null;
-  }
-  const protocolVersion =
-    "protocolVersion" in value && typeof value.protocolVersion === "number"
-      ? value.protocolVersion
-      : undefined;
-  return { protocolVersion, sessionId: value.sessionId, userId: value.userId };
-};
+/** A socket's attachment, as it was serialized; null for one of none. */
+const attachmentOf = (ws: WebSocket): SocketAttachment | null =>
+  SocketAttachmentSchema.safeParse(ws.deserializeAttachment()).data ?? null;
 
 const decodeClientFrame = (
   message: ArrayBuffer | string
@@ -381,6 +373,21 @@ const handleEdits = <Kind extends keyof EditFrames>(
   }
 };
 
+/** A member's chat frame, for a Group DO's socket alone. */
+const handleChat = <Kind extends keyof ChatFrames>(
+  ws: WebSocket,
+  userId: string,
+  { case: kind, value }: { case: Kind; value: ChatFrames[Kind] },
+  handlers: ChatHandlers
+): void => {
+  const handle = handlers[kind];
+  if (handle) {
+    handle(ws, userId, value);
+  } else {
+    rejectAndClose(ws, ServerError_Code.BAD_FRAME, GROUP_SOCKET_ONLY);
+  }
+};
+
 /**
  * A client's frame and its socket's state, when the frame decodes and the
  * socket's user may still use it; else none, the socket closed.
@@ -442,36 +449,12 @@ export const handleSyncMessage = (
       handleEdits(ws, kind, handlers);
       return;
     }
-    case "chatEdits": {
-      if (handlers.chatEdits) {
-        handlers.chatEdits(ws, attachment.userId, kind.value);
-      } else {
-        rejectAndClose(ws, ServerError_Code.BAD_FRAME, GROUP_SOCKET_ONLY);
-      }
-      return;
-    }
-    case "chatPageRequest": {
-      if (handlers.chatPageRequest) {
-        handlers.chatPageRequest(ws, attachment.userId, kind.value);
-      } else {
-        rejectAndClose(ws, ServerError_Code.BAD_FRAME, GROUP_SOCKET_ONLY);
-      }
-      return;
-    }
-    case "chatPhotosRequest": {
-      if (handlers.chatPhotosRequest) {
-        handlers.chatPhotosRequest(ws, attachment.userId, kind.value);
-      } else {
-        rejectAndClose(ws, ServerError_Code.BAD_FRAME, GROUP_SOCKET_ONLY);
-      }
-      return;
-    }
+    case "chatEdits":
+    case "chatPageRequest":
+    case "chatPhotosRequest":
+    case "chatShiftsRequest":
     case "typing": {
-      if (handlers.typing) {
-        handlers.typing(ws, attachment.userId, kind.value);
-      } else {
-        rejectAndClose(ws, ServerError_Code.BAD_FRAME, GROUP_SOCKET_ONLY);
-      }
+      handleChat(ws, attachment.userId, kind, handlers);
       return;
     }
     // A frame kind from a newer client decodes as undefined.

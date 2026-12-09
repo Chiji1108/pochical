@@ -3,6 +3,7 @@ package app.pochical.chat
 import android.content.res.Resources
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -25,6 +27,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.pochical.LocalAccount
 import app.pochical.LocalDeviceSettings
 import app.pochical.LocalThemeColors
 import app.pochical.PageScaffold
@@ -58,19 +63,23 @@ import app.pochical.calendar.fullText
 import app.pochical.calendar.slashText
 import app.pochical.calendar.weekdayName
 import app.pochical.design.Radius
+import app.pochical.groups.HoldSocket
 import app.pochical.groups.LocalValues
 import app.pochical.groups.MemberAvatar
 import app.pochical.groups.drawing
+import app.pochical.kit.ChatSocket
 import app.pochical.kit.ChatLine
 import app.pochical.kit.GroupMemberRow
 import app.pochical.kit.LineContent
 import app.pochical.kit.folds
 import app.pochical.kit.PhotoShelf
+import app.pochical.kit.ShiftChangesPaging
 import app.pochical.kit.ShiftChangeSaid
 import app.pochical.kit.shiftChangeSaid
 import app.pochical.kit.weekday
 import app.pochical.rememberRead
 import app.pochical.v1.ShiftChangeDay
+import kotlinx.coroutines.flow.onSubscription
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -149,9 +158,9 @@ private fun ChangedDay(day: ShiftChangeDay, look: app.pochical.kit.Look, unenter
   val date = runCatching { LocalDate.parse(day.date) }.getOrNull() ?: return
   val tone = dayTone(date)
   Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-    Row(Modifier.widthIn(min = 56.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-      Text(date.slashText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = tone, maxLines = 1)
-      Text(weekdayName(date.weekday, english), fontSize = 10.sp, color = tone, maxLines = 1)
+    Row(Modifier.widthIn(min = 56.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+      Text(date.slashText, Modifier.alignByBaseline(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = tone, maxLines = 1)
+      Text(weekdayName(date.weekday, english), Modifier.alignByBaseline(), fontSize = 10.sp, color = tone, maxLines = 1)
     }
     Text("${day.before.name} →", fontSize = 13.sp, color = colors.textTertiary, maxLines = 1)
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -188,6 +197,34 @@ fun ShiftChangesPage(groupId: String, onBack: () -> Unit, onOpen: (seq: Long) ->
   val havingOne = remember(lines, members) { members.filter { member -> lines.orEmpty().any { it.authorId == member.userId } } }
   val shown = lines.orEmpty().filter { pickedId == null || it.authorId == pickedId }
   val zone = remember { ZoneId.systemDefault() }
+  // The group's pages of them into the device's lines, the latest as it opens (ShiftChangesPaging).
+  HoldSocket(groupId)
+  val account = LocalAccount.current
+  val socket by remember(account, groupId) { account.chatSocket(groupId) }.collectAsStateWithLifecycle(null)
+  val paging = remember(groupId) { ShiftChangesPaging() }
+  var atStart by remember(groupId) { mutableStateOf(false) }
+  var endInSight by remember(groupId) { mutableStateOf(false) }
+  LaunchedEffect(socket) {
+    val socket = socket ?: return@LaunchedEffect
+    // A page asked for before it was listened to is asked again.
+    socket.shiftPages.onSubscription { paging.dropped(); paging.askOn(socket) }.collect { page ->
+      paging.take(page)
+      atStart = paging.atStart
+      paging.askOn(socket)
+    }
+  }
+  LaunchedEffect(socket) {
+    val socket = socket ?: return@LaunchedEffect
+    // Each time the socket opens: the page asked may have gone with the socket before it.
+    socket.openings.collect {
+      paging.dropped()
+      paging.askOn(socket)
+    }
+  }
+  LaunchedEffect(socket, endInSight) {
+    paging.inSight = endInSight
+    socket?.let { paging.askOn(it) }
+  }
   PageScaffold(
     topBar = {
       TopAppBar(
@@ -200,7 +237,7 @@ fun ShiftChangesPage(groupId: String, onBack: () -> Unit, onOpen: (seq: Long) ->
     },
   ) { padding ->
     if (lines == null) return@PageScaffold
-    if (lines.isEmpty()) {
+    if (lines.isEmpty() && atStart) {
       Column(Modifier.fillMaxSize().padding(padding), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(painterResource(R.drawable.ic_event), contentDescription = null, Modifier.size(48.dp), tint = colors.textTertiary)
         Text(stringResource(R.string.shifts_list_none), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium, color = colors.textSecondary)
@@ -208,7 +245,7 @@ fun ShiftChangesPage(groupId: String, onBack: () -> Unit, onOpen: (seq: Long) ->
       return@PageScaffold
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
-      item(key = "chips") {
+      if (lines.isNotEmpty()) item(key = "chips") {
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           item { FilterChip(selected = pickedId == null, onClick = { pickedId = null }, label = { Text(stringResource(R.string.shifts_list_all)) }) }
           items(havingOne, key = { it.userId }) { member ->
@@ -233,8 +270,25 @@ fun ShiftChangesPage(groupId: String, onBack: () -> Unit, onOpen: (seq: Long) ->
         }
         items(written, key = { it.seq }) { line -> ShiftChangeRow(line, writers[line.authorId], groupId, deleted) { onOpen(line.seq) } }
       }
+      if (!atStart) item(key = "end") { Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { ListEnd { endInSight = it } } }
     }
   }
+}
+
+/** The page the list wants now, asked once until it comes. */
+private fun ShiftChangesPaging.askOn(socket: ChatSocket) {
+  val before = ask() ?: return
+  if (!socket.requestShifts(before)) unasked(before)
+}
+
+/** The list's end, while the group has more: Material's spinner, telling [inSight] while it is drawn. */
+@Composable
+private fun ListEnd(inSight: (Boolean) -> Unit) {
+  DisposableEffect(Unit) {
+    inSight(true)
+    onDispose { inSight(false) }
+  }
+  CircularProgressIndicator()
 }
 
 /** A line of shifts changed as シフトの変更 lists it: the writer's face and name, its time on the right, and under them the days it changed. */

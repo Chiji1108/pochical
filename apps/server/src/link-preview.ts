@@ -251,10 +251,7 @@ const pageKey = async (url: string): Promise<string> => {
     "SHA-256",
     new TextEncoder().encode(url)
   );
-  const hex = [...new Uint8Array(digest)]
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
-  return `previews/pages/${hex}.json`;
+  return `previews/pages/${new Uint8Array(digest).toHex()}.json`;
 };
 
 /** The page's picture kept in the bucket, with its size, if it reads. */

@@ -26,7 +26,7 @@ private func request(_ photoID: String, of shelf: PhotoShelf) -> ImageRequest {
   return request
 }
 
-@Test func aGroupLeftLetsGoOfItsOwnPhotosAloneFromMemoryAndTheDisk() throws {
+@Test func aGroupLeftLetsGoOfItsOwnPhotosAloneFromMemoryAndTheDisk() async throws {
   let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
   defer { try? FileManager.default.removeItem(at: folder) }
   let caches = PhotoCaches(in: folder)
@@ -37,10 +37,10 @@ private func request(_ photoID: String, of shelf: PhotoShelf) -> ImageRequest {
     pipeline.cache.storeCachedData(Data([1]), for: request("p", of: shelf))
   }
 
-  caches.forget(.group("g1"))
+  await caches.forget(.group("g1"))
 
   // Read as the disk holds them, past what it holds still to write.
-  caches.disk?.flush()
+  await caches.disk?.flush()
   let kept = shelves.map { shelf in
     (
       pipeline.cache[request("p", of: shelf)] != nil,

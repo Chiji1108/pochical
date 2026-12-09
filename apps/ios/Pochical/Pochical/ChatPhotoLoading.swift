@@ -48,7 +48,7 @@ enum ChatPhotoLoading {
       options: held ? [.disableDiskCache] : [])
     request.shelf = shelf
     if let pixels {
-      request.thumbnail = ImageRequest.ThumbnailOptions(maxPixelSize: Float(pixels))
+      request.thumbnail = ImageRequest.ThumbnailOptions(maxPixelSize: CGFloat(pixels))
     }
     return request
   }
@@ -102,13 +102,12 @@ enum ChatPhotoLoading {
     "\(shelf.key)/\(photoID)\(small ? "?size=small" : "")"
   }
 
-  /// `photo` as a line shows it in its box at `scale`: a photo's, or a
-  /// sticker's (`shown`).
+  /// `photo` as a line shows it in its box at `scale`.
   static func lineRequest(
-    _ photo: LinePhoto, in shelf: PhotoShelf, shown: CGSize? = nil, scale: CGFloat,
-    calls: GroupCalls, held: Bool = false
+    _ photo: LinePhoto, in shelf: PhotoShelf, scale: CGFloat, calls: GroupCalls,
+    held: Bool = false
   ) -> ImageRequest? {
-    pixels(of: photo, shown: shown ?? PhotoBox.size(of: photo), scale: scale).map {
+    pixels(of: photo, shown: PhotoBox.size(of: photo), scale: scale).map {
       request(photo, in: shelf, pixels: $0, calls: calls, held: held)
     }
   }
@@ -143,7 +142,7 @@ enum ChatPhotoLoading {
     // it is told from within the sync.
     center.addObserver(forName: groupLeft, object: nil, queue: nil) { note in
       guard let groupID = note.userInfo?["groupID"] as? String else { return }
-      DispatchQueue.global(qos: .utility).async { caches.forget(.group(groupID)) }
+      Task(priority: .utility) { await caches.forget(.group(groupID)) }
     }
   }
 
@@ -252,17 +251,17 @@ enum PhotoBox {
     _ photos: [LinePhoto], stickers: [LineSticker] = [], in shelf: PhotoShelf, scale: CGFloat,
     calls: GroupCalls
   ) {
-    let shown =
-      photos.map { ($0, PhotoBox.size(of: $0)) }
-      + stickers.map { ($0.photo, StickerBox.size(of: $0)) }
     var requests: [String: ImageRequest] = [:]
-    for (photo, size) in shown {
-      if let request = ChatPhotoLoading.lineRequest(
-        photo, in: shelf, shown: size, scale: scale, calls: calls,
+    for photo in photos {
+      requests[photo.id] = ChatPhotoLoading.lineRequest(
+        photo, in: shelf, scale: scale, calls: calls,
         held: ChatPhotos.heldFile(photo.id, in: shelf) != nil)
-      {
-        requests[photo.id] = request
-      }
+    }
+    // Whole, as a moving sticker is read (StickerLook.moving).
+    for sticker in stickers {
+      requests[sticker.id] = ChatPhotoLoading.request(
+        sticker.photo, in: shelf, pixels: nil, calls: calls,
+        held: ChatPhotos.heldFile(sticker.id, in: shelf) != nil)
     }
     near(requests)
   }

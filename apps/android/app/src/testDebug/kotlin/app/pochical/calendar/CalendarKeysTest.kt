@@ -3,8 +3,10 @@ package app.pochical.calendar
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isRoot
@@ -41,7 +43,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp")
 class CalendarKeysTest {
-  @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+  // In the input mode a hardware keyboard puts the window in, as the keys below come from one: the
+  // rule starts in touch mode otherwise, where nothing is focusable but text fields.
+  @get:Rule val compose = createAndroidComposeRule<ComponentActivity>(ComposeUiTestConfig(inputMode = InputMode.Keyboard))
 
   private val today = LocalDate.now()
   private val month = YearMonth.from(today)
@@ -80,7 +84,8 @@ class CalendarKeysTest {
       ?.getOrElseNullable(SemanticsProperties.ContentDescription) { null }
       ?.single()
 
-  private fun LocalDate.said() = "$monthDayText("
+  /** Whether the focused element is [day], read as 今日、12月8日(火)、日勤 on today and without 今日 on others. */
+  private fun focusedOn(day: LocalDate) = focused()?.split("、")?.contains(day.fullText) == true
 
   private fun theMonthIsStill(month: YearMonth) =
     compose.onNodeWithContentDescription(month.yearMonthText).assertIsDisplayed()
@@ -90,9 +95,9 @@ class CalendarKeysTest {
     repeat(MAX_TABS) {
       press(Key.Tab)
       theMonthIsStill(month)
-      if (focused()?.startsWith(day.said()) == true) return
+      if (focusedOn(day)) return
     }
-    error("Tab never reached ${day.said()}")
+    error("Tab never reached ${day.fullText}")
   }
 
   @Test
@@ -129,7 +134,7 @@ class CalendarKeysTest {
     val first = month.atDay(1)
     tabTo(first)
     press(Key.DirectionDown)
-    assertTrue(focused().toString(), focused()!!.startsWith(first.plusWeeks(1).said()))
+    assertTrue(focused().toString(), focusedOn(first.plusWeeks(1)))
     // To the week's end, and no further: the next month is not turned to.
     repeat(7) { press(Key.DirectionRight) }
     val weeksEnd = focused()

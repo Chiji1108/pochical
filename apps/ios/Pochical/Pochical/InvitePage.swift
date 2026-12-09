@@ -11,14 +11,15 @@ import UIKit
 struct InvitePage: View {
   @Environment(\.themeColors) private var colors
   @Environment(\.groupCalls) private var groupCalls
+  @Environment(\.verticalSizeClass) private var verticalSizeClass
   let group: GroupRow
   @State private var link: URL?
   @State private var failed = false
   @State private var confirmingRemake = false
   @State private var remakeFailed = false
   @State private var copied = false
-  /// Whether the QR code was saved to Photos, for a moment.
-  @State private var notice: String?
+  /// What a save or a copy did, said for a moment.
+  @State private var notice = Notice()
   /// Saves and copies done, each felt as it is (spec/haptics.md).
   @State private var done = 0
 
@@ -52,7 +53,7 @@ struct InvitePage: View {
               ProgressView()
             }
           }
-          .frame(width: 200, height: 200)
+          .frame(width: qrSide, height: qrSide)
           Text(failed ? "リンクを読み込めませんでした" : "この画面を相手に読み取ってもらいます")
             .font(.caption)
             .foregroundStyle(colors.textTertiary)
@@ -101,8 +102,8 @@ struct InvitePage: View {
     .background(colors.backgroundBase)
     .sensoryFeedback(.success, trigger: done)
     .overlay(alignment: .top) {
-      if let notice {
-        NoticeCapsule(words: notice)
+      if let words = notice.words {
+        NoticeCapsule(words: words)
           .comesAsNotice()
       }
     }
@@ -124,6 +125,13 @@ struct InvitePage: View {
     }
   }
 
+  /// The QR code's side: smaller on an iPhone on its side, whose height is
+  /// compact, so 招待リンクを送る shows under it (spec/calendar.md, In a
+  /// short window).
+  private var qrSide: CGFloat {
+    verticalSizeClass == .compact ? Metrics.qrCodeShort : Metrics.qrCode
+  }
+
   /// Saves the QR code to Photos, and says whether it was.
   private func save(_ qr: UIImage) async {
     guard let data = qr.pngData() else { return }
@@ -134,7 +142,7 @@ struct InvitePage: View {
       }
       sayDone("写真に保存しました")
     } catch {
-      say("保存できませんでした")
+      notice.say("保存できませんでした")
     }
   }
 
@@ -142,17 +150,7 @@ struct InvitePage: View {
   /// happens out of sight, in Photos or on the clipboard.
   private func sayDone(_ words: String) {
     done += 1
-    say(words)
-  }
-
-  private func say(_ words: String) {
-    withAnimation { notice = words }
-    Task { @MainActor in
-      try? await Task.sleep(for: .seconds(2.5))
-      if notice == words {
-        withAnimation { notice = nil }
-      }
-    }
+    notice.say(words)
   }
 
   private func load(remaking: Bool = false) async {

@@ -33,6 +33,7 @@ public  final class ServerFrame extends
     CHAT_PAGE(7),
     TYPING(8),
     CHAT_PHOTOS(10),
+    CHAT_SHIFTS(11),
     KIND_NOT_SET(0);
     private final int value;
     private KindCase(int value) {
@@ -57,6 +58,7 @@ public  final class ServerFrame extends
         case 7: return CHAT_PAGE;
         case 8: return TYPING;
         case 10: return CHAT_PHOTOS;
+        case 11: return CHAT_SHIFTS;
         case 0: return KIND_NOT_SET;
         default: return null;
       }
@@ -663,6 +665,81 @@ public  final class ServerFrame extends
    */
   private void clearChatPhotos() {
     if (kindCase_ == 10) {
+      kindCase_ = 0;
+      kind_ = null;
+    }
+  }
+
+  public static final int CHAT_SHIFTS_FIELD_NUMBER = 11;
+  /**
+   * <pre>
+   * A page of 全体チャット's lines of shifts changed, answering a
+   * ChatShiftsRequest.
+   * </pre>
+   *
+   * <code>.pochical.v1.ChatShifts chat_shifts = 11 [json_name = "chatShifts"];</code>
+   */
+  @java.lang.Override
+  public boolean hasChatShifts() {
+    return kindCase_ == 11;
+  }
+  /**
+   * <pre>
+   * A page of 全体チャット's lines of shifts changed, answering a
+   * ChatShiftsRequest.
+   * </pre>
+   *
+   * <code>.pochical.v1.ChatShifts chat_shifts = 11 [json_name = "chatShifts"];</code>
+   */
+  @java.lang.Override
+  public app.pochical.v1.ChatShifts getChatShifts() {
+    if (kindCase_ == 11) {
+       return (app.pochical.v1.ChatShifts) kind_;
+    }
+    return app.pochical.v1.ChatShifts.getDefaultInstance();
+  }
+  /**
+   * <pre>
+   * A page of 全体チャット's lines of shifts changed, answering a
+   * ChatShiftsRequest.
+   * </pre>
+   *
+   * <code>.pochical.v1.ChatShifts chat_shifts = 11 [json_name = "chatShifts"];</code>
+   */
+  private void setChatShifts(app.pochical.v1.ChatShifts value) {
+    java.util.Objects.requireNonNull(value);
+    kind_ = value;
+    kindCase_ = 11;
+  }
+  /**
+   * <pre>
+   * A page of 全体チャット's lines of shifts changed, answering a
+   * ChatShiftsRequest.
+   * </pre>
+   *
+   * <code>.pochical.v1.ChatShifts chat_shifts = 11 [json_name = "chatShifts"];</code>
+   */
+  private void mergeChatShifts(app.pochical.v1.ChatShifts value) {
+    java.util.Objects.requireNonNull(value);
+    if (kindCase_ == 11 &&
+        kind_ != app.pochical.v1.ChatShifts.getDefaultInstance()) {
+      kind_ = app.pochical.v1.ChatShifts.newBuilder((app.pochical.v1.ChatShifts) kind_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      kind_ = value;
+    }
+    kindCase_ = 11;
+  }
+  /**
+   * <pre>
+   * A page of 全体チャット's lines of shifts changed, answering a
+   * ChatShiftsRequest.
+   * </pre>
+   *
+   * <code>.pochical.v1.ChatShifts chat_shifts = 11 [json_name = "chatShifts"];</code>
+   */
+  private void clearChatShifts() {
+    if (kindCase_ == 11) {
       kindCase_ = 0;
       kind_ = null;
     }
@@ -1381,6 +1458,84 @@ public  final class ServerFrame extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A page of 全体チャット's lines of shifts changed, answering a
+     * ChatShiftsRequest.
+     * </pre>
+     *
+     * <code>.pochical.v1.ChatShifts chat_shifts = 11 [json_name = "chatShifts"];</code>
+     */
+    @java.lang.Override
+    public boolean hasChatShifts() {
+      return instance.hasChatShifts();
+    }
+    /**
+     * <pre>
+     * A page of 全体チャット's lines of shifts changed, answering a
+     * ChatShiftsRequest.
+     * </pre>
+     *
+     * <code>.pochical.v1.ChatShifts chat_shifts = 11 [json_name = "chatShifts"];</code>
+     */
+    @java.lang.Override
+    public app.pochical.v1.ChatShifts getChatShifts() {
+      return instance.getChatShifts();
+    }
+    /**
+     * <pre>
+     * A page of 全体チャット's lines of shifts changed, answering a
+     * ChatShiftsRequest.
+     * </pre>
+     *
+     * <code>.pochical.v1.ChatShifts chat_shifts = 11 [json_name = "chatShifts"];</code>
+     */
+    public Builder setChatShifts(app.pochical.v1.ChatShifts value) {
+      copyOnWrite();
+      instance.setChatShifts(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A page of 全体チャット's lines of shifts changed, answering a
+     * ChatShiftsRequest.
+     * </pre>
+     *
+     * <code>.pochical.v1.ChatShifts chat_shifts = 11 [json_name = "chatShifts"];</code>
+     */
+    public Builder setChatShifts(
+        app.pochical.v1.ChatShifts.Builder builderForValue) {
+      copyOnWrite();
+      instance.setChatShifts(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * A page of 全体チャット's lines of shifts changed, answering a
+     * ChatShiftsRequest.
+     * </pre>
+     *
+     * <code>.pochical.v1.ChatShifts chat_shifts = 11 [json_name = "chatShifts"];</code>
+     */
+    public Builder mergeChatShifts(app.pochical.v1.ChatShifts value) {
+      copyOnWrite();
+      instance.mergeChatShifts(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A page of 全体チャット's lines of shifts changed, answering a
+     * ChatShiftsRequest.
+     * </pre>
+     *
+     * <code>.pochical.v1.ChatShifts chat_shifts = 11 [json_name = "chatShifts"];</code>
+     */
+    public Builder clearChatShifts() {
+      copyOnWrite();
+      instance.clearChatShifts();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:pochical.v1.ServerFrame)
   }
   @java.lang.Override
@@ -1408,10 +1563,12 @@ public  final class ServerFrame extends
             app.pochical.v1.ChatPage.class,
             app.pochical.v1.Typing.class,
             app.pochical.v1.ChatPhotos.class,
+            app.pochical.v1.ChatShifts.class,
           };
           java.lang.String info =
-              "\u0000\t\u0001\u0000\u0001\n\t\u0000\u0000\u0000\u0001<\u0000\u0002<\u0000\u0003" +
-              "<\u0000\u0004<\u0000\u0005<\u0000\u0006<\u0000\u0007<\u0000\b<\u0000\n<\u0000";
+              "\u0000\n\u0001\u0000\u0001\u000b\n\u0000\u0000\u0000\u0001<\u0000\u0002<\u0000\u0003" +
+              "<\u0000\u0004<\u0000\u0005<\u0000\u0006<\u0000\u0007<\u0000\b<\u0000\n<\u0000\u000b" +
+              "<\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

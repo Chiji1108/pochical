@@ -81,19 +81,14 @@ struct LatestButton: View {
   }
 }
 
-/// What a pin or a copy did, said over a chat's lines for a moment.
-/// Observed where it shows, in the host of the chat's pins (ChatStage):
-/// the chat's own state reaches that host only as a new root, which
-/// takes no animation with it.
-@MainActor @Observable final class ChatNotice {
-  var words: String?
-}
-
 /// Hanging under a chat's pins: the day of the lines at the top, and a
 /// notice in its place while one is said.
 struct UnderPins: View {
   let scroll: ChatScroll
-  let notice: ChatNotice
+  /// Observed here, in the host of the chat's pins (ChatStage): the
+  /// chat's own state reaches that host only as a new root, which takes
+  /// no animation with it, while the notice's own change does.
+  let notice: Notice
 
   var body: some View {
     ZStack(alignment: .top) {
@@ -103,7 +98,6 @@ struct UnderPins: View {
           .comesAsNotice()
       }
     }
-    .animation(.default, value: notice.words)
   }
 }
 

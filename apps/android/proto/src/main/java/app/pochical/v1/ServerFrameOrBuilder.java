@@ -165,5 +165,26 @@ public interface ServerFrameOrBuilder extends
    */
   app.pochical.v1.ChatPhotos getChatPhotos();
 
+  /**
+   * <pre>
+   * A page of 全体チャット's lines of shifts changed, answering a
+   * ChatShiftsRequest.
+   * </pre>
+   *
+   * <code>.pochical.v1.ChatShifts chat_shifts = 11 [json_name = "chatShifts"];</code>
+   * @return Whether the chatShifts field is set.
+   */
+  boolean hasChatShifts();
+  /**
+   * <pre>
+   * A page of 全体チャット's lines of shifts changed, answering a
+   * ChatShiftsRequest.
+   * </pre>
+   *
+   * <code>.pochical.v1.ChatShifts chat_shifts = 11 [json_name = "chatShifts"];</code>
+   * @return The chatShifts.
+   */
+  app.pochical.v1.ChatShifts getChatShifts();
+
   public app.pochical.v1.ServerFrame.KindCase getKindCase();
 }

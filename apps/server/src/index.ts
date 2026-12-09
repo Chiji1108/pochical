@@ -1,25 +1,29 @@
 import { createConnectRouter } from "@connectrpc/connect";
 import { createFetchHandler } from "@connectrpc/connect/protocol";
+import { Hono } from "hono";
+import { createMiddleware } from "hono/factory";
+import { HTTPException } from "hono/http-exception";
 
 import { eraseNotedSlackThreads } from "./account-deletion";
-import { appleHandoff, eraseExpiredHandoffs } from "./apple-handoff";
+import {
+  answered,
+  APPLE_CALLBACK_PATH,
+  authorize,
+  eraseExpiredHandoffs,
+  redeem,
+} from "./apple-handoff";
 import { registerChatService } from "./chat-service";
 import { registerGroupService } from "./group-service";
 import { registerInviteService } from "./invite-service";
-import { isMemberOf } from "./membership";
+import { isMemberOf, listsGroup } from "./membership";
 import {
-  getPhoto,
   getInviteMark,
   getInvitePhoto,
+  getPersonPhoto,
+  getPhoto,
   getPreviewImage,
-  INVITE_MARK_PATH,
-  INVITE_PHOTO_PATH,
-  PHOTO_PATH,
-  PREVIEW_IMAGE_PATH,
-  PERSON_PHOTO_PATH,
-  personPhoto,
+  putPersonPhoto,
   putPhoto,
-  SUPPORT_PHOTO_PATH,
 } from "./photos";
 import { tooManySignIns } from "./rate-limits";
 import { eraseDueReports } from "./report-retention";
@@ -37,26 +41,58 @@ export { AdminEntrypoint } from "./admin-entrypoint";
 export { GroupDO } from "./group-do";
 export { UserDO } from "./user-do";
 
-const router = createConnectRouter({ grpc: false, grpcWeb: false });
-registerSystemService(router);
-registerInviteService(router);
-registerGroupService(router);
-registerUserService(router);
-registerChatService(router);
+/** What a route has: the Worker's bindings, and the user once signed in. */
+type Server = { Bindings: Env; Variables: { user: SessionUser } };
 
-const rpcHandlers = new Map(
-  router.handlers.map((handler) => [
-    handler.requestPath,
-    createFetchHandler(handler),
-  ])
-);
+const app = new Hono<Server>();
 
-const AUTH_PATH = "/api/auth/";
-const ANONYMOUS_SIGN_IN = "/api/auth/sign-in/anonymous";
-const USER_SOCKET_PATH = "/v1/me/socket";
-const SUPPORT_SOCKET_PATH = "/v1/me/support/socket";
-const SLACK_EVENTS_PATH = "/slack/events";
-const GROUP_SOCKET_PATH = /^\/v1\/groups\/(?<groupId>[^/]+)\/socket$/u;
+// A request a middleware turns away is answered as it says; any other
+// failure is the runtime's to answer and log, as it was before Hono.
+// oxlint-disable-next-line promise/prefer-await-to-callbacks -- Hono's error handler, not a callback to await
+app.onError((error) => {
+  if (error instanceof HTTPException) {
+    return error.getResponse();
+  }
+  throw error;
+});
+
+app.notFound(() => new Response("Not found", { status: 404 }));
+
+const methodNotAllowed = (): Response =>
+  new Response("Method not allowed", { status: 405 });
+
+/** The user behind the request's session, or 401. */
+const signedIn = createMiddleware<Server>(async (c, next) => {
+  const user = await sessionUser(c.req.raw.headers);
+  if (!user) {
+    throw new HTTPException(401, { message: "Sign in first" });
+  }
+  c.set("user", user);
+  await next();
+});
+
+/** The route's group as `isIn` finds the user in it, or 403. */
+const inGroup = (
+  isIn: (env: Env, userId: string, groupId: string) => Promise<boolean>
+) =>
+  createMiddleware<Server>(async (c, next) => {
+    if (!(await isIn(c.env, c.var.user.id, c.req.param("groupId") ?? ""))) {
+      throw new HTTPException(403, { message: "Not a member of this group" });
+    }
+    await next();
+  });
+
+/**
+ * The user's chat with Pochical's people, a place of its own kept as a
+ * group's chats are (spec/chat.md, Where a chat is kept), named by the
+ * user, so no one else's is reached; set up before its socket or a photo
+ * of it is reached.
+ */
+const supportSetUp = createMiddleware<Server>(async (c, next) => {
+  const userId = c.var.user.id;
+  await c.env.GROUPS.getByName(supportPlace(userId)).setUpSupport(userId);
+  await next();
+});
 
 // The socket request as a Durable Object receives it: naming the user the
 // session belongs to and the session, whatever the client sent under
@@ -68,211 +104,173 @@ const forUser = (request: Request, user: SessionUser): Request => {
   return new Request(request, { headers });
 };
 
-const signInFirst = (): Response =>
-  new Response("Sign in first", { status: 401 });
+// better-auth's own paths, anonymous sign-ins held back by address.
+app.use("/api/auth/sign-in/anonymous", async (c, next) => {
+  if (await tooManySignIns(c.env.SIGN_IN_LIMIT, c.req.raw)) {
+    throw new HTTPException(429, {
+      res: Response.json({
+        code: "TOO_MANY_REQUESTS",
+        message: "Try again in a minute",
+      }),
+    });
+  }
+  await next();
+});
+app.all("/api/auth/*", async (c) => await getAuth().handler(c.req.raw));
 
-/** A member's upload of one of the group's photos, or a read of one. */
-const photoRequest = async (
-  request: Request,
-  env: Env,
-  groupId: string,
-  photoId: string
-): Promise<Response> => {
-  const user = await sessionUser(request.headers);
-  if (!user) {
-    return signInFirst();
-  }
-  if (!(await isMemberOf(env, user.id, groupId))) {
-    return new Response("Not a member of this group", { status: 403 });
-  }
-  switch (request.method) {
-    case "PUT": {
-      return await putPhoto(request, env, groupId, photoId, user.id);
-    }
-    case "GET": {
-      return await getPhoto(request, env, groupId, photoId);
-    }
-    default: {
-      return new Response("Method not allowed", { status: 405 });
-    }
-  }
-};
+// Sign in with Apple's web page, for Android, and its handoff to the app.
+app.get(
+  "/apple/authorize",
+  async (c) => await authorize(new URL(c.req.url), c.env)
+);
+app.post(APPLE_CALLBACK_PATH, async (c) => await answered(c.req.raw, c.env));
+app.post("/apple/redeem", async (c) => await redeem(c.req.raw));
 
-/**
- * A picture anyone signed in may read by holding its link: a preview's, or
- * a face on a join screen; else none.
- */
-const sharedPictureRequest = async (
-  request: Request,
-  env: Env,
-  pathname: string
-): Promise<Response | undefined> => {
-  // A link preview's picture: its id comes only with a preview.
-  const previewImage = PREVIEW_IMAGE_PATH.exec(pathname)?.groups?.imageId;
-  // Faces on a join screen, for whoever holds a live invitation.
-  const invitePhoto = INVITE_PHOTO_PATH.exec(pathname)?.groups;
-  if (previewImage === undefined && invitePhoto === undefined) {
-    return undefined;
-  }
-  if (!(await sessionUser(request.headers))) {
-    return signInFirst();
-  }
-  if (previewImage !== undefined) {
-    return await getPreviewImage(env, previewImage);
-  }
-  return invitePhoto?.code !== undefined && invitePhoto.photoId !== undefined
-    ? await getInvitePhoto(env, invitePhoto.code, invitePhoto.photoId)
-    : undefined;
-};
+// Replies from Pochical's people's Slack, signed by Slack.
+app.post("/slack/events", async (c) => await slackEvents(c.req.raw, c.env));
 
-/**
- * One of the user's own photos: in their chat with Pochical's people, or
- * their usual one, for them alone; else none.
- */
-const ownPictureRequest = async (
-  request: Request,
-  env: Env,
-  pathname: string
-): Promise<Response | undefined> => {
-  const supportPhotoId = SUPPORT_PHOTO_PATH.exec(pathname)?.groups?.photoId;
-  const personPhotoId = PERSON_PHOTO_PATH.exec(pathname)?.groups?.photoId;
-  if (supportPhotoId === undefined && personPhotoId === undefined) {
-    return undefined;
-  }
-  const user = await sessionUser(request.headers);
-  if (!user) {
-    return signInFirst();
-  }
-  if (supportPhotoId === undefined) {
-    return await personPhoto(request, env, personPhotoId ?? "", user.id);
-  }
-  // The chat's place, set up as its socket sets it up, holds its photos.
-  const place = supportPlace(user.id);
-  await env.GROUPS.getByName(place).setUpSupport(user.id);
-  switch (request.method) {
-    case "PUT": {
-      return await putPhoto(request, env, place, supportPhotoId, user.id);
-    }
-    case "GET": {
-      return await getPhoto(request, env, place, supportPhotoId);
-    }
-    default: {
-      return new Response("Method not allowed", { status: 405 });
-    }
-  }
-};
+const router = createConnectRouter({ grpc: false, grpcWeb: false });
+registerSystemService(router);
+registerInviteService(router);
+registerGroupService(router);
+registerUserService(router);
+registerChatService(router);
+for (const handler of router.handlers) {
+  const rpc = createFetchHandler(handler);
+  app.all(handler.requestPath, async (c) => await rpc(c.req.raw));
+}
 
-/** A picture by its path: a preview's, a face, or a photo in a chat; else none. */
-const pictureRequest = async (
-  request: Request,
-  env: Env,
-  pathname: string
-): Promise<Response | undefined> => {
-  // A group's photo mark, shown with its name to anyone holding its link.
-  const mark = INVITE_MARK_PATH.exec(pathname)?.groups;
-  if (mark?.code !== undefined && mark.photoId !== undefined) {
-    return await getInviteMark(env, mark.code, mark.photoId);
-  }
-  const shared = await sharedPictureRequest(request, env, pathname);
-  if (shared) {
-    return shared;
-  }
-  const own = await ownPictureRequest(request, env, pathname);
-  if (own) {
-    return own;
-  }
-  // A group's photos: its members alone, as the group says.
-  const photo = PHOTO_PATH.exec(pathname)?.groups;
-  if (photo?.groupId !== undefined && photo.photoId !== undefined) {
-    return await photoRequest(request, env, photo.groupId, photo.photoId);
-  }
-  return undefined;
-};
+app.all(
+  "/v1/me/socket",
+  signedIn,
+  async (c) =>
+    await c.env.USERS.getByName(c.var.user.id).fetch(
+      forUser(c.req.raw, c.var.user)
+    )
+);
 
-/** better-auth's own paths, anonymous sign-ins held back by address. */
-const authRequest = async (
-  request: Request,
-  env: Env,
-  pathname: string
-): Promise<Response> => {
-  if (
-    pathname === ANONYMOUS_SIGN_IN &&
-    (await tooManySignIns(env.SIGN_IN_LIMIT, request))
-  ) {
-    return Response.json(
-      { code: "TOO_MANY_REQUESTS", message: "Try again in a minute" },
-      { status: 429 }
-    );
-  }
-  return await getAuth().handler(request);
-};
+app.all(
+  "/v1/me/support/socket",
+  signedIn,
+  supportSetUp,
+  async (c) =>
+    await c.env.GROUPS.getByName(supportPlace(c.var.user.id)).fetch(
+      forUser(c.req.raw, c.var.user)
+    )
+);
+
+// Only groups the user's own DO lists reach a Group DO, so an id that is
+// not theirs never wakes (or creates) one; the group then decides,
+// letting in its members alone (GroupDO.fetch).
+app.all(
+  "/v1/groups/:groupId/socket",
+  signedIn,
+  inGroup(listsGroup),
+  async (c) =>
+    await c.env.GROUPS.getByName(c.req.param("groupId")).fetch(
+      forUser(c.req.raw, c.var.user)
+    )
+);
+
+// A group's photo mark, shown with its name to anyone holding its link.
+app.all(
+  "/v1/invites/:code/mark/:photoId",
+  async (c) =>
+    await getInviteMark(c.env, c.req.param("code"), c.req.param("photoId"))
+);
+
+// A link preview's picture, for anyone signed in: its id comes only with a
+// preview.
+app.all(
+  "/v1/previews/:imageId",
+  signedIn,
+  async (c) => await getPreviewImage(c.env, c.req.param("imageId"))
+);
+
+// Faces on a join screen, for anyone signed in holding a live invitation.
+app.all(
+  "/v1/invites/:code/photos/:photoId",
+  signedIn,
+  async (c) =>
+    await getInvitePhoto(c.env, c.req.param("code"), c.req.param("photoId"))
+);
+
+// A photo in the user's chat with Pochical's people, kept with that
+// place's photos as a group's are, the user's uploads noted by it, read by
+// the user alone.
+const SUPPORT_PHOTO = "/v1/support/photos/:photoId";
+app.use(SUPPORT_PHOTO, signedIn, supportSetUp);
+app.put(
+  SUPPORT_PHOTO,
+  async (c) =>
+    await putPhoto(
+      c.req.raw,
+      c.env,
+      supportPlace(c.var.user.id),
+      c.req.param("photoId"),
+      c.var.user.id
+    )
+);
+app.get(
+  SUPPORT_PHOTO,
+  async (c) =>
+    await getPhoto(
+      c.req.raw,
+      c.env,
+      supportPlace(c.var.user.id),
+      c.req.param("photoId")
+    )
+);
+app.all(SUPPORT_PHOTO, methodNotAllowed);
+
+// The user's own photo, for them alone.
+const PERSON_PHOTO = "/v1/me/photos/:photoId";
+app.use(PERSON_PHOTO, signedIn);
+app.put(
+  PERSON_PHOTO,
+  async (c) =>
+    await putPersonPhoto(
+      c.req.raw,
+      c.env,
+      c.req.param("photoId"),
+      c.var.user.id
+    )
+);
+app.get(
+  PERSON_PHOTO,
+  async (c) =>
+    await getPersonPhoto(c.env, c.req.param("photoId"), c.var.user.id)
+);
+app.all(PERSON_PHOTO, methodNotAllowed);
+
+// A group's photos: its members alone, as the group says.
+const GROUP_PHOTO = "/v1/groups/:groupId/photos/:photoId";
+app.use(GROUP_PHOTO, signedIn, inGroup(isMemberOf));
+app.put(
+  GROUP_PHOTO,
+  async (c) =>
+    await putPhoto(
+      c.req.raw,
+      c.env,
+      c.req.param("groupId"),
+      c.req.param("photoId"),
+      c.var.user.id
+    )
+);
+app.get(
+  GROUP_PHOTO,
+  async (c) =>
+    await getPhoto(
+      c.req.raw,
+      c.env,
+      c.req.param("groupId"),
+      c.req.param("photoId")
+    )
+);
+app.all(GROUP_PHOTO, methodNotAllowed);
 
 export default {
-  async fetch(request, env) {
-    const url = new URL(request.url);
-    const { pathname } = url;
-
-    if (pathname.startsWith(AUTH_PATH)) {
-      return await authRequest(request, env, pathname);
-    }
-
-    // Sign in with Apple's web page, for Android, and its handoff to the app.
-    const apple = await appleHandoff(request, env, url);
-    if (apple) {
-      return apple;
-    }
-
-    // Replies from Pochical's people's Slack, signed by Slack.
-    if (pathname === SLACK_EVENTS_PATH && request.method === "POST") {
-      return await slackEvents(request, env);
-    }
-
-    const rpc = rpcHandlers.get(pathname);
-    if (rpc) {
-      return await rpc(request);
-    }
-
-    if (pathname === USER_SOCKET_PATH) {
-      const user = await sessionUser(request.headers);
-      if (!user) {
-        return signInFirst();
-      }
-      return await env.USERS.getByName(user.id).fetch(forUser(request, user));
-    }
-
-    // The user's chat with Pochical's people, a place of its own kept as a
-    // group's chats are (spec/chat.md, Where a chat is kept), named by the
-    // user, so no one else's is reached.
-    if (pathname === SUPPORT_SOCKET_PATH) {
-      const user = await sessionUser(request.headers);
-      if (!user) {
-        return signInFirst();
-      }
-      const place = env.GROUPS.getByName(supportPlace(user.id));
-      await place.setUpSupport(user.id);
-      return await place.fetch(forUser(request, user));
-    }
-
-    // Only groups the user's own DO lists reach a Group DO, so an id that
-    // is not theirs never wakes (or creates) one; the group then decides,
-    // letting in its members alone (GroupDO.fetch).
-    const groupId = GROUP_SOCKET_PATH.exec(pathname)?.groups?.groupId;
-    if (groupId !== undefined) {
-      const user = await sessionUser(request.headers);
-      if (!user) {
-        return signInFirst();
-      }
-      if (!(await env.USERS.getByName(user.id).isMember(groupId))) {
-        return new Response("Not a member of this group", { status: 403 });
-      }
-      return await env.GROUPS.getByName(groupId).fetch(forUser(request, user));
-    }
-
-    return (
-      (await pictureRequest(request, env, pathname)) ??
-      new Response("Not found", { status: 404 })
-    );
-  },
+  fetch: app.fetch,
   // Daily (`triggers.crons` in wrangler.jsonc): the reports whose year
   // after an account's deletion is up, what Slack has not yet taken of
   // erasing deleted accounts' chat threads, and Sign in with Apple's

@@ -3,6 +3,7 @@
 // each week went on, and how many groups took a second person. Counted as
 // the page opens from every user's own DO, people only, never what they
 // entered.
+import { japanDay } from "@pochical/design/japan";
 import { drizzle } from "drizzle-orm/d1";
 
 import { eachAtMost } from "./bucket-audit";
@@ -52,17 +53,15 @@ export type Numbers = {
   };
 };
 
-const JAPAN_MS = 9 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** The day in Japan, "YYYY-MM-DD". */
-const japanDay = (ms: number): string =>
-  new Date(ms + JAPAN_MS).toISOString().slice(0, 10);
 
 /** The Monday of the week in Japan. */
 const japanMonday = (ms: number): string => {
-  const sinceMonday = (new Date(ms + JAPAN_MS).getUTCDay() + 6) % 7;
-  return japanDay(ms - sinceMonday * DAY_MS);
+  const day = new Date(`${japanDay(ms)}T00:00:00Z`);
+  const sinceMonday = (day.getUTCDay() + 6) % 7;
+  return new Date(day.getTime() - sinceMonday * DAY_MS)
+    .toISOString()
+    .slice(0, 10);
 };
 
 /** The month after "YYYY-MM". */

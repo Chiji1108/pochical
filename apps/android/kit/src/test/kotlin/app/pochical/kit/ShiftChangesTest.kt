@@ -11,7 +11,9 @@ import app.pochical.v1.chatShiftChange
 import app.pochical.v1.pattern
 import app.pochical.v1.shiftChangeDay
 import app.pochical.v1.unreadCount
+import java.time.Duration
 import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -127,11 +129,14 @@ class ShiftChangesDatabaseTest {
 
   @Test
   fun aFinishOfEnteringGoesAfterTheDaysBeforeIt() = runTest {
-    val edits = OwnEdits(database)
+    // The finish says the today of the edits' own clock, as saving the orders does.
+    var now = LocalDate.parse("2026-09-30").atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    val edits = OwnEdits(database) { now }
     database.write { upsert(patternRow("day")) }
     edits.enter("day", LocalDate.parse("2026-10-01"))
-    edits.finishEntering(LocalDate.parse("2026-09-30"))
-    edits.finishEntering(LocalDate.parse("2026-10-01"))
+    edits.finishEntering()
+    now += Duration.ofDays(1).toMillis()
+    edits.finishEntering()
     val frames = database.read { frames(after = 0) }.first
     assertEquals(
       listOf(ClientFrame.KindCase.DAY_EDITS, ClientFrame.KindCase.ENTRY_FINISHED, ClientFrame.KindCase.ENTRY_FINISHED),

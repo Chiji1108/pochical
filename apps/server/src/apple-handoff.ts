@@ -17,14 +17,14 @@ import {
 import { generateRandomString } from "better-auth/crypto";
 import { and, like, lt } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
+import * as z from "zod";
 
 import { verification } from "./db/auth-schema";
 import { overLimit } from "./rate-limits";
+import { jsonOf } from "./schema";
 import { getAuth } from "./session";
 
-const APPLE_AUTHORIZE_PATH = "/apple/authorize";
-const APPLE_CALLBACK_PATH = "/apple/callback";
-const APPLE_REDEEM_PATH = "/apple/redeem";
+export const APPLE_CALLBACK_PATH = "/apple/callback";
 
 /** Where Apple's answer goes on to, in the app's own scheme. */
 const APP_RETURN = "pochical://apple-sign-in";
@@ -39,11 +39,19 @@ const CHALLENGE = /^[\w-]{43}$/u;
 const NONCE_HASH = /^[\da-f]{64}$/u;
 
 /** What the app redeems: Apple's answer, as iOS's sign-in gets it. */
-type Handoff = {
-  challenge: string;
-  idToken: string;
-  authorizationCode: string;
-};
+const HandoffSchema = z.object({
+  authorizationCode: z.string(),
+  challenge: z.string(),
+  idToken: z.string(),
+});
+
+type Handoff = z.infer<typeof HandoffSchema>;
+
+/** A handoff as it is kept, its JSON. */
+const KeptHandoffSchema = jsonOf(HandoffSchema);
+
+/** What the app sends to redeem a handoff. */
+const RedeemSchema = z.object({ code: z.string(), verifier: z.string() });
 
 /** Where Apple's page posts its answer, as the Services ID registers it. */
 export const appleCallbackUrl = (env: Env): string =>
@@ -52,16 +60,6 @@ export const appleCallbackUrl = (env: Env): string =>
 const HANDOFF = "apple-handoff:";
 
 const handoffId = (code: string): string => `${HANDOFF}${code}`;
-
-const isHandoff = (value: unknown): value is Handoff =>
-  typeof value === "object" &&
-  value !== null &&
-  "challenge" in value &&
-  typeof value.challenge === "string" &&
-  "idToken" in value &&
-  typeof value.idToken === "string" &&
-  "authorizationCode" in value &&
-  typeof value.authorizationCode === "string";
 
 /** Back to the app with `params`, which ends its Auth Tab. */
 const toApp = (params: Record<string, string>): Response =>
@@ -75,7 +73,7 @@ const toApp = (params: Record<string, string>): Response =>
  * for the email (linking needs it) with the app's nonce hash and its
  * challenge as the state, for Apple to post its answer back here.
  */
-const authorize = async (url: URL, env: Env): Promise<Response> => {
+export const authorize = async (url: URL, env: Env): Promise<Response> => {
   const challenge = url.searchParams.get("challenge") ?? "";
   const nonce = url.searchParams.get("nonce") ?? "";
   if (!CHALLENGE.test(challenge) || !NONCE_HASH.test(nonce)) {
@@ -102,7 +100,10 @@ const authorize = async (url: URL, env: Env): Promise<Response> => {
  * app with the state; or what went wrong, the person cancelling apart.
  * The ID token is checked where it is used, as one from iOS is.
  */
-const answered = async (request: Request, env: Env): Promise<Response> => {
+export const answered = async (
+  request: Request,
+  env: Env
+): Promise<Response> => {
   const form = await request.formData();
   const field = (name: string): string => {
     const value = form.get(name);
@@ -149,25 +150,21 @@ const refused = (): Response =>
  * not the verifier is the one it was asked with, so it cannot be guessed
  * at; one unknown, used or expired is refused alike.
  */
-const redeem = async (request: Request): Promise<Response> => {
-  const body: unknown = await request.json().catch(() => null);
-  const code =
-    typeof body === "object" && body !== null && "code" in body
-      ? body.code
-      : undefined;
-  const verifier =
-    typeof body === "object" && body !== null && "verifier" in body
-      ? body.verifier
-      : undefined;
-  if (typeof code !== "string" || typeof verifier !== "string") {
+export const redeem = async (request: Request): Promise<Response> => {
+  const body = RedeemSchema.safeParse(
+    await request.json().catch(() => null)
+  ).data;
+  if (body === undefined) {
     return refused();
   }
   const { internalAdapter } = await getAuth().$context;
-  const kept = await internalAdapter.consumeVerificationValue(handoffId(code));
-  const handoff: unknown = kept === null ? null : JSON.parse(kept.value);
+  const kept = await internalAdapter.consumeVerificationValue(
+    handoffId(body.code)
+  );
+  const handoff = KeptHandoffSchema.safeParse(kept?.value).data;
   if (
-    !isHandoff(handoff) ||
-    (await generateCodeChallenge(verifier)) !== handoff.challenge
+    handoff === undefined ||
+    (await generateCodeChallenge(body.verifier)) !== handoff.challenge
   ) {
     return refused();
   }
@@ -175,24 +172,6 @@ const redeem = async (request: Request): Promise<Response> => {
     authorizationCode: handoff.authorizationCode,
     idToken: handoff.idToken,
   });
-};
-
-/** The handoff's own paths; undefined for any other request. */
-export const appleHandoff = async (
-  request: Request,
-  env: Env,
-  url: URL
-): Promise<Response | undefined> => {
-  if (url.pathname === APPLE_AUTHORIZE_PATH && request.method === "GET") {
-    return await authorize(url, env);
-  }
-  if (url.pathname === APPLE_CALLBACK_PATH && request.method === "POST") {
-    return await answered(request, env);
-  }
-  if (url.pathname === APPLE_REDEEM_PATH && request.method === "POST") {
-    return await redeem(request);
-  }
-  return undefined;
 };
 
 /**

@@ -58,12 +58,10 @@ export const shareMarkPhoto = async (
   if (photoId === "" || photoId === current) {
     return;
   }
-  if (
-    !(
-      (await hasPersonPhoto(env, userId, photoId)) &&
-      (await sharePersonPhoto(env, userId, photoId, groupId))
-    )
-  ) {
+  if (!(
+    (await hasPersonPhoto(env, userId, photoId)) &&
+    (await sharePersonPhoto(env, userId, photoId, groupId))
+  )) {
     throw invalidMark();
   }
 };

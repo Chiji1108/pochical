@@ -249,7 +249,8 @@ extension Pochical_V1_ClientFrame {
     case .coworkerEdits(let edits): edits.edits.count
     case .preferenceEdits(let edits): edits.edits.count
     case .entryFinished: 1
-    case .hello, .ping, .chatEdits, .chatPageRequest, .chatPhotosRequest, .typing, nil: 0
+    case .hello, .ping, .chatEdits, .chatPageRequest, .chatPhotosRequest, .chatShiftsRequest,
+      .typing, nil: 0
     }
   }
 }

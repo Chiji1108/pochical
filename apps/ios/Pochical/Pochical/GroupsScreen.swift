@@ -1,6 +1,7 @@
 import PochicalDesign
 import PochicalKit
 import SQLiteData
+import Sharing
 import SwiftUI
 import Synchronization
 
@@ -60,24 +61,32 @@ struct GroupsScreen: View {
   var body: some View {
     Group {
       if let open = openGroup(openID, among: groups) {
+        // The hub starts under the heading where the bar's band is too
+        // short to hold it: on iPhone Duo's outer display, whose bar keeps
+        // its buttons down the screen's side, a phone's short bar on its
+        // side, or a heading grown with the text size.
+        let hubTop = max(0, barTop + headingHeight - barBottom)
         HStack(alignment: .top, spacing: 0) {
+          // In the middle of the height from the bar's top to the tab
+          // bar's, keeping from both its ends as far as the hub's first
+          // section is from the bar's top: level with that section at most,
+          // under the bar, which takes every touch in its band, beside its
+          // heading too (#1281). The safe area starts the bar's band under
+          // the bar's top, so the foot keeps that much more.
           GroupRail(
             groups: groups, openID: open.id, unread: unread,
-            onOpen: { pick($0, over: open.id) }, onNew: newGroup, onScan: onScan)
-          // In the safe area, under the bar, as the hub is: the bar takes
-          // every touch in its band, beside its heading too, so a mark
-          // there could not be pressed (#1281).
+            onOpen: { pick($0, over: open.id) }, onNew: newGroup, onScan: onScan
+          )
+          .frame(maxHeight: .infinity)
+          .padding(.top, hubTop + GroupHub.top)
+          .padding(.bottom, barBottom - barTop + hubTop + GroupHub.top)
           GroupHub(group: open) { day in
             navigator?.open(.group(.shifts(open, day: day)))
           } onChat: { thread, other in
             navigator?.open(.group(.chat(open, thread: thread, with: other)))
           }
           .padding(.horizontal, 16)
-          // Under the heading where the bar's band is too short to hold
-          // it: on iPhone Duo's outer display, whose bar keeps its buttons
-          // down the screen's side, a phone's short bar on its side, or
-          // a heading grown with the text size.
-          .padding(.top, max(0, barTop + headingHeight - barBottom))
+          .padding(.top, hubTop)
         }
         // The group's heading in the bar's band, beside its buttons, not
         // an item of the bar: an item there would turn into the next
@@ -366,7 +375,9 @@ private func sample(
 
 /// The groups down the left edge, as the messaging apps' server rails: a
 /// mark each, the open one ringed and flagged at the edge, then the ways to
-/// start or join one (/design's GroupRail).
+/// start or join one (/design's GroupRail). A band as long as they are,
+/// rounded at its two corners off the edge, in the middle of the height it
+/// is given; groups that outgrow it scroll within it.
 private struct GroupRail: View {
   @Environment(\.themeColors) private var colors
   let groups: [GroupRow]
@@ -375,97 +386,90 @@ private struct GroupRail: View {
   let onOpen: (String) -> Void
   let onNew: () -> Void
   let onScan: () -> Void
-  /// How far over the screen's foot the tab bar's top is: the rail fades
-  /// out above it.
-  @State private var barTop: CGFloat = 0
 
-  /// The height the rail fades out over, gone at the tab bar's top, as
-  /// /design's rail does over its 56 points' tab bar 20 over the foot.
-  private static var fade: CGFloat { 72 }
+  /// The room at the band's ends, which what scrolls fades out over.
+  private static var padding: CGFloat { 12 }
   /// The rail's width, which the page beside it starts after.
   static var width: CGFloat { 60 }
 
   var body: some View {
-    ScrollView {
-      VStack(spacing: 12) {
-        ForEach(groups) { group in
-          let isOpen = group.id == openID
-          let count = unread[group.id] ?? 0
-          Button {
-            onOpen(group.id)
-          } label: {
-            GroupMark(mark: group.mark, shelf: .group(group.id), isOpen: isOpen)
-              .frame(width: 60, height: 48)
-              .overlay(alignment: .leading) {
-                // The flag at the edge, by the open group.
-                UnevenRoundedRectangle(bottomTrailingRadius: Radius.xs, topTrailingRadius: Radius.xs)
-                  .fill(colors.accentDefault)
-                  .frame(width: 4, height: isOpen ? 32 : 0)
-              }
-              .overlay(alignment: .bottomTrailing) {
-                // Its chats' unread, ringed in the rail's ground.
-                if count > 0 {
-                  UnreadCount(count: count)
-                    .padding(2)
-                    .background(colors.fillQuaternary, in: Capsule())
-                    .offset(x: -1, y: 2)
-                    .accessibilityHidden(true)
-                }
-              }
-              .contentShape(.rect)
-          }
-          .buttonStyle(.plain)
-          .accessibilityLabel(group.name)
-          .accessibilityValue(count > 0 ? "未読\(count)件" : "")
-          .accessibilityAddTraits(isOpen ? .isSelected : [])
-        }
-        Capsule()
-          .fill(colors.borderDefault)
-          .frame(width: 28, height: 2)
-          .accessibilityHidden(true)
-        Button("グループを作る", systemImage: "plus", action: onNew)
-          .labelStyle(.iconOnly)
-          .font(.title3)
-          .foregroundStyle(colors.accentDefault)
-          .frame(width: 44, height: 44)
-          .background(colors.backgroundCard, in: Circle())
-          .buttonStyle(.plain)
-        Button("QRコードで参加", systemImage: "qrcode.viewfinder", action: onScan)
-          .labelStyle(.iconOnly)
-          .font(.title3)
-          .foregroundStyle(colors.accentDefault)
-          .frame(width: 44, height: 44)
-          .background(colors.backgroundCard, in: Circle())
-          .buttonStyle(.plain)
+    ViewThatFits(in: .vertical) {
+      marks
+      ScrollView {
+        marks
       }
-      .padding(.vertical, 12)
-      .animation(.easeOut(duration: 0.15), value: openID)
+      .scrollIndicators(.hidden)
+      // What scrolls fades out over the room at the band's ends.
+      .mask {
+        VStack(spacing: 0) {
+          LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+            .frame(height: Self.padding)
+          Color.black
+          LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+            .frame(height: Self.padding)
+        }
+      }
     }
-    .scrollIndicators(.hidden)
-    // Flat at its top, where the bar ends over it.
-    .scrollEdgeEffectHidden(true, for: .top)
-    // The last of many groups can rise clear of the fade.
-    .contentMargins(.bottom, barTop + Self.fade, for: .scrollContent)
     .frame(width: Self.width)
     .background(
       colors.fillQuaternary,
-      in: UnevenRoundedRectangle(topTrailingRadius: Radius.xl)
-    )
-    // Runs on to the screen's foot like the page beside it, fading out
-    // just over the tab bar with what scrolls in it, as Discord's rail
-    // does over its own panel.
-    .mask {
-      GeometryReader { proxy in
-        let height = max(proxy.size.height, 1)
-        LinearGradient(
-          stops: [
-            .init(color: .black, location: max(0, (height - barTop - Self.fade) / height)),
-            .init(color: .clear, location: max(0, (height - barTop) / height)),
-          ], startPoint: .top, endPoint: .bottom)
+      in: UnevenRoundedRectangle(bottomTrailingRadius: Radius.xl, topTrailingRadius: Radius.xl))
+  }
+
+  private var marks: some View {
+    VStack(spacing: 12) {
+      ForEach(groups) { group in
+        let isOpen = group.id == openID
+        let count = unread[group.id] ?? 0
+        Button {
+          onOpen(group.id)
+        } label: {
+          GroupMark(mark: group.mark, shelf: .group(group.id), isOpen: isOpen)
+            .frame(width: 60, height: 48)
+            .overlay(alignment: .leading) {
+              // The flag at the edge, by the open group.
+              UnevenRoundedRectangle(bottomTrailingRadius: Radius.xs, topTrailingRadius: Radius.xs)
+                .fill(colors.accentDefault)
+                .frame(width: 4, height: isOpen ? 32 : 0)
+            }
+            .overlay(alignment: .bottomTrailing) {
+              // Its chats' unread, ringed in the rail's ground.
+              if count > 0 {
+                UnreadCount(count: count)
+                  .padding(2)
+                  .background(colors.fillQuaternary, in: Capsule())
+                  .offset(x: -1, y: 2)
+                  .accessibilityHidden(true)
+              }
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(group.name)
+        .accessibilityValue(count > 0 ? "未読\(count)件" : "")
+        .accessibilityAddTraits(isOpen ? .isSelected : [])
       }
+      Capsule()
+        .fill(colors.borderDefault)
+        .frame(width: 28, height: 2)
+        .accessibilityHidden(true)
+      Button("グループを作る", systemImage: "plus", action: onNew)
+        .labelStyle(.iconOnly)
+        .font(.title3)
+        .foregroundStyle(colors.accentDefault)
+        .frame(width: 44, height: 44)
+        .background(colors.backgroundCard, in: Circle())
+        .buttonStyle(.plain)
+      Button("QRコードで参加", systemImage: "qrcode.viewfinder", action: onScan)
+        .labelStyle(.iconOnly)
+        .font(.title3)
+        .foregroundStyle(colors.accentDefault)
+        .frame(width: 44, height: 44)
+        .background(colors.backgroundCard, in: Circle())
+        .buttonStyle(.plain)
     }
-    .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { barTop = $0 }
-    .ignoresSafeArea(edges: .bottom)
+    .padding(.vertical, Self.padding)
+    .animation(.easeOut(duration: 0.15), value: openID)
   }
 }
 
@@ -502,6 +506,9 @@ private struct GroupHub: View {
   let onShifts: (Day?) -> Void
   /// Opens a chat: its thread, and the other member of a one-to-one chat.
   let onChat: (String, String?) -> Void
+
+  /// How far under its top the hub's first section (シフト) starts.
+  static var top: CGFloat { 8 }
 
   var body: some View {
     ScrollView {
@@ -540,7 +547,7 @@ private struct GroupHub: View {
       .padding(.bottom, 24)
     }
     .scrollIndicators(.hidden)
-    .contentMargins(.top, 8, for: .scrollContent)
+    .contentMargins(.top, Self.top, for: .scrollContent)
     .task(id: request) {
       _ = try? await $members.load(request)
     }
@@ -641,7 +648,7 @@ struct GroupMembersRequest: FetchKeyRequest, Hashable {
   func fetch(_ db: Database) throws -> [GroupMember] {
     #if DEBUG
       // As slow as a busy database, for the UI tests (POC-162).
-      let late = UserDefaults.standard.integer(forKey: "membersReadLate")
+      @Shared(.appStorage("membersReadLate")) var late = 0
       if late > 0 { Thread.sleep(forTimeInterval: Double(late) / 1000) }
     #endif
     return try GroupSync.members(of: groupID, from: from, through: through, in: db)

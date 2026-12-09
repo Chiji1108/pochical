@@ -7,7 +7,7 @@ import { i18nProvider, uiTranslations } from "fumadocs-ui/i18n";
 // left out.
 export const japanese = i18nProvider(
   defineTranslations().extend(uiTranslations()).add({
-    "Back to Home(404 page)": "デザイン資料へ",
+    "Back to Home(404 not found page)": "デザイン資料へ",
     "Close Search(search dialog)(aria-label)": "検索を閉じる",
     "Close Sidebar(aria-label)": "サイドバーを閉じる",
     "Close Sidebar(sidebar)(aria-label)": "サイドバーを閉じる",
@@ -26,7 +26,7 @@ export const japanese = i18nProvider(
     "On this page(table of contents)": "このページの内容",
     "Open Search(search trigger)(aria-label)": "検索を開く",
     "Open Sidebar(sidebar)(aria-label)": "サイドバーを開く",
-    "Page Not Found(404 page)": "ページが見つかりません",
+    "Page Not Found(404 not found page)": "ページが見つかりません",
     "Previous Page(pagination)": "前へ",
     "Search failed(search dialog)": "検索できませんでした",
     "Search failed, showing results for {query}(search dialog)":
@@ -35,8 +35,7 @@ export const japanese = i18nProvider(
     "Search(search trigger)": "検索",
     "Show Sidebar(sidebar)": "サイドバーを出す",
     "Table of Contents(inline table of contents)": "目次",
-    "The page you are looking for might have been removed, had its name changed, or is temporarily unavailable.(404 page)":
+    "The page you are looking for might have been removed, had its name changed, or is temporarily unavailable.(404 not found page)":
       "ページが移ったか、なくなったようです。",
-    "Toggle Menu(mobile menu)(aria-label)": "メニュー",
   })
 );
