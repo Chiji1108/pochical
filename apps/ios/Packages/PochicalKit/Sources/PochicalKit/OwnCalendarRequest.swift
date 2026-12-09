@@ -42,18 +42,19 @@ public enum CalendarSwitch: Hashable, Sendable {
   case remind, deviceCalendar
 }
 
-/// One of the person's calendars by its id, with its days.
+/// One of the person's calendars as listed, with its days.
 public struct IdentifiedCalendar: Hashable, Sendable {
-  public let id: CalendarID
-  /// Its name, as the person's calendars are listed.
-  public let name: String
+  public let kept: KeptCalendar
   public let calendar: OwnCalendar
 
-  public init(id: CalendarID, name: String, calendar: OwnCalendar) {
-    self.id = id
-    self.name = name
+  public init(_ kept: KeptCalendar, calendar: OwnCalendar) {
+    self.kept = kept
     self.calendar = calendar
   }
+
+  public var id: CalendarID { kept.id }
+  /// Its name, as the person's calendars are listed.
+  public var name: String { kept.name }
 }
 
 /// Every calendar of the person's whose switch is on, in their order, with
@@ -88,7 +89,7 @@ public struct SwitchedCalendarsRequest: FetchKeyRequest, Hashable {
     return Value(
       owner: try SyncState.find(1).fetchOne(db)?.owner ?? "",
       calendars: try calendars.map {
-        IdentifiedCalendar(id: $0.id, name: $0.name, calendar: try OwnCalendar(db, of: $0.id))
+        IdentifiedCalendar($0, calendar: try OwnCalendar(db, of: $0.id))
       })
   }
 }

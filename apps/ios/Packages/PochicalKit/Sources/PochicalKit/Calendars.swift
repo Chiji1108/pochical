@@ -89,7 +89,8 @@ extension RepeatOrderRow {
 }
 
 /// One of the person's calendars as the app lists it (spec/calendar.md,
-/// Calendars): its name, what its blank days mean, and its switches.
+/// Calendars): its name, what its blank days mean, its switches and its
+/// シフトの期間.
 public struct KeptCalendar: Hashable, Sendable, Identifiable {
   public let id: CalendarID
   /// Its name of its own, "" for none.
@@ -101,6 +102,9 @@ public struct KeptCalendar: Hashable, Sendable, Identifiable {
   public let addsToDeviceCalendar: Bool
   /// The set of plans it was made with, "" for none.
   public let planSet: String
+  /// The day its pages start on as it keeps it, nil for none of its own
+  /// (`period(account:)`), or one no month has.
+  public let periodStart: Int?
 
   init(id: CalendarID, _ calendar: Pochical_V1_Calendar) {
     self.id = id
@@ -112,6 +116,16 @@ public struct KeptCalendar: Hashable, Sendable, Identifiable {
     reminds = switches.remind
     addsToDeviceCalendar = switches.deviceCalendar
     planSet = calendar.planSet
+    periodStart =
+      calendar.hasPeriodStartDay && ShiftPeriod.starts.contains(Int(calendar.periodStartDay))
+      ? Int(calendar.periodStartDay) : nil
+  }
+
+  /// Its シフトの期間, which its pages hold: its own, else `account`, the
+  /// account's of before (period.v2), and the month for a calendar of
+  /// plans (`calendarPeriod`).
+  public func period(account: ShiftPeriod) -> ShiftPeriod {
+    calendarPeriod(blanks: blanks, own: periodStart, account: account)
   }
 
   /// A calendar of shifts, not of plans: one whose blank days are not
@@ -134,6 +148,15 @@ public func calendarSwitches(blanks: Blank, remind: Bool?, deviceCalendar: Bool?
 {
   let unset = blanks != .nothing
   return (remind ?? unset, deviceCalendar ?? unset)
+}
+
+/// The シフトの期間 a calendar whose blank days mean `blanks` pages by: its
+/// own start while it keeps one, else `account`, the one every calendar
+/// had before each had its own (period.v2), and the month for a calendar
+/// of plans whatever it keeps (spec/vectors/calendars.json, period).
+public func calendarPeriod(blanks: Blank, own start: Int?, account: ShiftPeriod) -> ShiftPeriod {
+  guard blanks != .nothing else { return ShiftPeriod() }
+  return start.map(ShiftPeriod.init(start:)) ?? account
 }
 
 /// The calendars in the order the apps list them: those `order` names
@@ -274,6 +297,16 @@ extension OwnValues {
     _ blank: Blank, of id: CalendarID, now: Int64, in db: Database
   ) throws {
     try change(id, now: now, in: db) { $0.blanks = blank.wire }
+  }
+
+  /// Sets the calendar's シフトの期間 (カレンダーの設定's, and as はじめの設定,
+  /// カレンダーを追加 and 新しい仕事にする set it up): the day its pages start
+  /// on, 1 for the month. One no month has is not kept (`Unfit`).
+  public static func setPeriod(_ start: Int, of id: CalendarID, now: Int64, in db: Database)
+    throws
+  {
+    guard ShiftPeriod.starts.contains(start) else { throw Unfit() }
+    try change(id, now: now, in: db) { $0.periodStartDay = Int32(start) }
   }
 
   /// Turns リマインド on or off for the calendar.
