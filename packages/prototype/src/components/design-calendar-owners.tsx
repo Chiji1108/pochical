@@ -55,7 +55,13 @@ import { ChoiceList, ChoiceRow, Tag } from "./design-choices";
 import { PhotoAvatar } from "./design-group-parts";
 import { profileIn } from "./design-group-settings";
 import { List, ListRow, listRow, SwitchRow, useRowClass } from "./design-list";
-import { Sheet, sheetBody, SheetHeading, sheetLead } from "./design-sheet";
+import {
+  ConfirmDialog,
+  Sheet,
+  sheetBody,
+  SheetHeading,
+  sheetLead,
+} from "./design-sheet";
 import { ToastContext } from "./design-toast";
 import { Button, Note, Section } from "./design-ui";
 
@@ -196,12 +202,12 @@ export function CalendarOwners({
   viewer,
   rowLabel,
   sample,
-  added = [],
+  added,
   onHidden,
   children,
 }: {
   // Home's added calendars, which hide from it and show again as these do.
-  added?: { id: string; name: string }[];
+  added: { id: string; name: string }[];
   viewer: ShopViewer;
   rowLabel: RowLabel;
   // The handover the shop's chat starts with.
@@ -894,16 +900,66 @@ function CalendarSheet({
                 onClick={onAsk}
               />
             )}
-            <ListRow
-              danger
-              disabled={!ownable}
-              label="カレンダーを消す"
+            <RemoveCalendarRow
               detail={mine ? undefined : onlyOwner}
-              onClick={ownable ? onDelete : undefined}
+              disabled={!ownable}
+              name={calendar.name}
+              onRemove={onDelete}
+              shown={groups.length > 0}
             />
           </List>
         </Section>
       </div>
+    </>
+  );
+}
+
+// カレンダーを消す, any calendar's: asked first, as everything hard to
+// undo is, naming what goes with it.
+export function RemoveCalendarRow({
+  name,
+  shown = false,
+  disabled = false,
+  detail,
+  onRemove,
+}: {
+  name: string;
+  // Shown to groups, whose tables lose it too.
+  shown?: boolean;
+  disabled?: boolean;
+  detail?: string;
+  onRemove: () => void;
+}) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <ListRow
+        danger
+        detail={detail}
+        disabled={disabled}
+        label="カレンダーを消す"
+        onClick={
+          disabled
+            ? undefined
+            : () => {
+                setAsking(true);
+              }
+        }
+      />
+      {asking && (
+        <ConfirmDialog
+          action="消す"
+          message={`入っている日とシフトがすべて消えます。${shown ? "グループの表からも消えます。" : ""}元に戻せません。`}
+          onCancel={() => {
+            setAsking(false);
+          }}
+          onConfirm={() => {
+            setAsking(false);
+            onRemove();
+          }}
+          title={`「${name}」を消しますか？`}
+        />
+      )}
     </>
   );
 }

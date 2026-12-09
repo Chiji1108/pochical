@@ -1,3 +1,4 @@
+import calendarSymbol from "@iconify-icons/material-symbols/calendar-month-outline-rounded";
 import descriptionSymbol from "@iconify-icons/material-symbols/description-outline-rounded";
 import handshakeSymbol from "@iconify-icons/material-symbols/handshake-outline-rounded";
 import helpSymbol from "@iconify-icons/material-symbols/help-outline-rounded";
@@ -102,8 +103,11 @@ export function DesignSettings({
   onRemoveRule,
   onChangeJob,
   onTab,
+  onCalendars,
   initialPage = "top",
 }: {
+  // The page of every calendar (#1314), where the app has more than one.
+  onCalendars?: () => void;
   patterns: Pattern[];
   rules: RepeatRule[];
   schedule: Schedule;
@@ -209,6 +213,7 @@ export function DesignSettings({
             <SettingsTop
               coworkerCount={coworkers.list.length}
               current={current}
+              onCalendars={onCalendars}
               onOpen={setPage}
               patternKeys={patternKeys}
               profile={profile}
@@ -399,7 +404,9 @@ function SettingsTop({
   coworkerCount,
   profile,
   onOpen,
+  onCalendars,
 }: {
+  onCalendars?: () => void;
   current: RepeatRule | undefined;
   patternKeys: Shift[];
   coworkerCount: number;
@@ -418,6 +425,15 @@ function SettingsTop({
   return (
     <>
       <PageHeader title="設定" />
+      {onCalendars && (
+        <ListSection title="カレンダー">
+          <ListRow
+            label="カレンダーの設定"
+            onClick={onCalendars}
+            symbol={calendarSymbol}
+          />
+        </ListSection>
+      )}
       <ListSection title="シフト">
         <ListRow
           label="シフトパターン"
