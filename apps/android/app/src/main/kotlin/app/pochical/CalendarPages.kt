@@ -42,8 +42,8 @@ import sh.calvin.reorderable.ReorderableItem
 /**
  * カレンダーを追加 (spec/calendar.md, Calendars): a name, and what the calendar holds, シフト or
  * 予定, a calendar of plans starting with the ready-made plans picked here. 作る makes it last in
- * the order and shows it at once; a calendar of shifts then asks for its patterns as はじめの設定
- * does ([NewCalendarJob]), in this page's place.
+ * the order and shows it at once; a calendar of shifts first asks for its patterns as はじめの設定
+ * does ([NewCalendarJob]), in this page's place, and is made with them.
  */
 @Composable
 fun NewCalendarPage(navigation: PageNavigation) {
@@ -62,8 +62,10 @@ fun NewCalendarPage(navigation: PageNavigation) {
     making = true
     scope.launch {
       try {
-        if (!days.addCalendar(trimmed, ReadyPatterns.planSets.find { it.id == planSet }.takeIf { plans })) failed = true
-        else if (plans) navigation.back() else navigation.replace(RootPage.NewCalendarJob)
+        // A calendar of shifts is made only once its job is answered, so one left partway is never made.
+        if (!plans) navigation.replace(RootPage.NewCalendarJob(trimmed))
+        else if (days.addCalendar(trimmed, ReadyPatterns.planSets.first { it.id == planSet })) navigation.back()
+        else failed = true
       } finally {
         making = false
       }

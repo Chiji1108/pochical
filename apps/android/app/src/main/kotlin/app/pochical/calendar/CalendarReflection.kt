@@ -33,7 +33,7 @@ internal class Adding(calendar: OwnCalendar, page: Period, putting: CalendarAdd)
   /** The patterns to pick from: those in use, and one left that still shows on the page. */
   val listed: List<Pattern> = calendar.patterns.filter { pattern -> !pattern.archived || shownDays.values.any { it.shift == pattern.id } }
 
-  val picked: Set<String> = putting.shown(rows)
+  val picked: Set<String> = putting.shown(calendar.id, rows)
 
   private val memos = page.days.mapNotNull { day -> calendar.note(day)?.takeIf { it.isNotEmpty() }?.let { day to it } }.toMap()
 

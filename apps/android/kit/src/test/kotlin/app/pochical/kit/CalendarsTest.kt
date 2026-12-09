@@ -99,7 +99,7 @@ class CalendarsTest {
     assertEquals(1, calendar.summary(october, LocalDate.parse("2026-10-31")).daysOff)
     assertEquals(LocalDate.parse("2026-10-05"), calendar.nextDayOff(october))
     val dayBefore = Reminder("r", kind = Reminder.Kind.DayBefore("21:00"))
-    assertEquals(listOf(LocalDate.parse("2026-10-05")), dayBefore.firings(calendar, october, october.plusMonths(2)).map { it.shiftDay })
+    assertEquals(listOf(LocalDate.parse("2026-10-05")), dayBefore.firings(ORIGINAL_CALENDAR, calendar, october, october.plusMonths(2)).map { it.shiftDay })
     assertEquals(null, calendar.widgetDay(LocalDate.parse("2026-10-06"), calendar.shown(october, october.plusDays(9)), Week(), false).pattern)
     // What the screens read by themselves.
     val values = database.values()
@@ -204,6 +204,18 @@ class CalendarsTest {
     val shifts = checkNotNull(edits.makeCalendar("けんた"))
     assertEquals(Blanks.Unentered, database.calendars().first().last().blanks)
     assertEquals(emptyList<PatternRow>(), database.ownCalendar(shifts).first().patterns)
+  }
+
+  @Test
+  fun aCalendarOfShiftsIsMadeWithItsJobAtOnceOrNotAtAll() = runTest {
+    val job = FirstJob(readyCopies(listOf("day", "night", "off")), listOf("day", "night", "off"), october, october, "JP")
+    val id = checkNotNull(edits.makeCalendar("けんた", job = job))
+    val made = database.ownCalendar(id).first()
+    assertEquals(listOf("day", "night", "off"), made.patterns.map { it.id })
+    assertEquals(listOf(listOf("day", "night", "off")), made.orders.map { it.sequence })
+    // A job the server would refuse makes no calendar either.
+    assertEquals(null, edits.makeCalendar("あや", job = job.copy(sequence = List(SyncLimits.sequence + 1) { "day" })))
+    assertEquals(listOf(ORIGINAL_CALENDAR, id), database.calendars().first().map { it.id })
   }
 
   @Test

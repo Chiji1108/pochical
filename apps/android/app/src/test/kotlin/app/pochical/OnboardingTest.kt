@@ -29,7 +29,7 @@ class OnboardingTest {
       // anything after the write resumes there.
       val page =
         launch(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
-          beginFirstRun(test.days, { change -> settings = change(settings) }, listOf("duty", "offDuty", "off"), listOf("duty", "offDuty", "off"), LocalDate.now())
+          beginFirstRun(test.days::begin, { change -> settings = change(settings) }, listOf("duty", "offDuty", "off"), listOf("duty", "offDuty", "off"), LocalDate.now())
         }
       withTimeout(5_000) { test.days.calendar.first { it.patterns.isNotEmpty() } }
       page.cancelAndJoin()
@@ -44,7 +44,7 @@ class OnboardingTest {
       var settings = DeviceSettings()
       val page =
         launch(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
-          beginFirstRun(test.days, { change -> settings = change(settings) }, listOf("day", "off"), emptyList(), LocalDate.now(), ChosenPeriod() to ChosenPeriod(15))
+          beginFirstRun(test.days::begin, { change -> settings = change(settings) }, listOf("day", "off"), emptyList(), LocalDate.now(), ChosenPeriod() to ChosenPeriod(15))
         }
       withTimeout(5_000) { test.days.calendar.first { it.patterns.isNotEmpty() } }
       page.cancelAndJoin()

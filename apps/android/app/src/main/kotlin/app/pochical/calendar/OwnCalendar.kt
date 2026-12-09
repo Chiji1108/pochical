@@ -113,10 +113,23 @@ interface OwnDays {
   fun show(id: String)
 
   /**
-   * カレンダーを追加: makes a calendar named [name], of plans of [planSet] or, with none, of shifts,
-   * last in the order, and shows it at once. False when none is made, past `syncLimits.calendars`.
+   * カレンダーを追加: makes a calendar of plans named [name], of [planSet], last in the order, and
+   * shows it at once. False when none is made, past `syncLimits.calendars`.
    */
-  suspend fun addCalendar(name: String, planSet: PlanSet?): Boolean
+  suspend fun addCalendar(name: String, planSet: PlanSet): Boolean
+
+  /**
+   * カレンダーを追加: makes a calendar of shifts named [name] with the job はじめの設定's questions
+   * gave (the ready-made patterns [ids], and [sequence] repeating counted from [anchor]), all at
+   * once, last in the order, and shows it. False when none is made.
+   */
+  suspend fun addCalendar(name: String, ids: List<String>, sequence: List<String>, anchor: LocalDate): Boolean
+
+  /** Whether any of the person's calendars has a pattern, null until read: はじめの設定 asks until one has. */
+  val holdsPatterns: StateFlow<Boolean?>
+
+  /** The person's calendars whose リマインド is on, in their order. */
+  val reminded: StateFlow<List<OwnCalendar>>
 
   /** Gives the calendar [id] a new name. */
   fun renameCalendar(id: String, name: String)

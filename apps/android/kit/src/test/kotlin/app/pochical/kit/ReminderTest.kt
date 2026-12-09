@@ -23,7 +23,7 @@ private data class ReminderVectors(
       get() =
         Reminder(
           "r",
-          skip = skip,
+          skips = if (skip.isEmpty()) emptyMap() else mapOf(ORIGINAL_CALENDAR to skip),
           kind = if (kind == "dayBefore") Reminder.Kind.DayBefore(checkNotNull(time)) else Reminder.Kind.BeforeStart(checkNotNull(minutes)),
         )
   }
@@ -63,7 +63,7 @@ class ReminderTest {
   @Test
   fun firings() =
     vectors.firings.checkEach({ it.expected }) { case ->
-      case.reminder.reminder.firings(calendar(case.days), LocalDate.parse(case.from), LocalDate.parse(case.through)).map {
+      case.reminder.reminder.firings(ORIGINAL_CALENDAR, calendar(case.days), LocalDate.parse(case.from), LocalDate.parse(case.through)).map {
         ReminderVectors.Firing(
           it.shiftDay.toString(),
           it.day.toString(),
@@ -83,8 +83,8 @@ class ReminderTest {
   fun aTimeItCannotReadSendsNothing() {
     val day = LocalDate.parse("2026-11-02")
     val pattern = patterns.first { it.id == "day" }
-    assertEquals(null, Reminder("r", kind = Reminder.Kind.DayBefore("夜")).firing(day, ShownDay("day"), pattern))
-    assertEquals(null, Reminder("r", kind = Reminder.Kind.BeforeStart(60)).firing(day, ShownDay("day", start = "7"), pattern))
+    assertEquals(null, Reminder("r", kind = Reminder.Kind.DayBefore("夜")).firing(ORIGINAL_CALENDAR, day, ShownDay("day"), pattern))
+    assertEquals(null, Reminder("r", kind = Reminder.Kind.BeforeStart(60)).firing(ORIGINAL_CALENDAR, day, ShownDay("day", start = "7"), pattern))
   }
 
   @Test

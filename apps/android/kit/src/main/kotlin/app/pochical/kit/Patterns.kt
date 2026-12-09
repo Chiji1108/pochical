@@ -82,6 +82,18 @@ fun ReadyPattern.personsCopy(keeping: Set<String>): PatternRow =
 fun readyCopies(ids: List<String>, keeping: Set<String> = ids.toSet()): List<PatternRow> =
   ids.mapNotNull { id -> ReadyPatterns.all.find { it.id == id }?.personsCopy(keeping) }
 
+/**
+ * A job as はじめの設定 takes it (spec/shift-patterns.md, The first run): [incoming] become the
+ * calendar's patterns, and [sequence], when there is one, repeats counted from [anchor].
+ */
+data class FirstJob(
+  val incoming: List<PatternRow>,
+  val sequence: List<String>,
+  val anchor: LocalDate,
+  val today: LocalDate,
+  val holidayCountry: String,
+)
+
 /** The patterns and order a new job brings, once its patterns take over the person's. */
 data class NewJob(val patterns: List<PatternRow>, val sequence: List<String>)
 

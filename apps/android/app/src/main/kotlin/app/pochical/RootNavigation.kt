@@ -82,8 +82,8 @@ sealed interface RootPage : RootRoute, NavKey {
   /** カレンダーを追加, from the calendar menu. */
   @Serializable data object NewCalendar : RootPage
 
-  /** The questions a calendar of shifts just made asks for its patterns, as はじめの設定's. */
-  @Serializable data object NewCalendarJob : RootPage
+  /** The questions カレンダーを追加's calendar of shifts, named [name], asks for its patterns, as はじめの設定's. */
+  @Serializable data class NewCalendarJob(val name: String) : RootPage
 
   /** カレンダーの設定, for the calendar shown, from the calendar menu. */
   @Serializable data object CalendarOptions : RootPage

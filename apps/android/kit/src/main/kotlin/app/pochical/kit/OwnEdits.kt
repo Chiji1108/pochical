@@ -235,11 +235,13 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
     anchor: LocalDate,
     today: LocalDate,
     holidayCountry: String,
-  ): Unit =
-    database.write {
-      val start = minOf(anchor, today.withDayOfMonth(1).minusMonths(1))
-      takeJob(calendar, incoming, sequence, start, anchor, holidayCountry, repeating = sequence.isNotEmpty())
-    }
+  ): Unit = database.write { begin(calendar, FirstJob(incoming, sequence, anchor, today, holidayCountry)) }
+
+  /** [job] taken as はじめの設定 takes it, into [calendar]; false when the server would refuse it. */
+  private suspend fun SyncDao.begin(calendar: String, job: FirstJob): Boolean {
+    val start = minOf(job.anchor, job.today.withDayOfMonth(1).minusMonths(1))
+    return takeJob(calendar, job.incoming, job.sequence, start, job.anchor, job.holidayCountry, repeating = job.sequence.isNotEmpty())
+  }
 
   /**
    * [incoming] take over the patterns from [start], a pattern of the person's still on a day before
@@ -342,16 +344,24 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
   /**
    * Makes a calendar of the person's (spec/calendar.md, Calendars: カレンダーを追加) named [name], and
    * gives back its id: a calendar of plans of [planSet], its blank days nothing and its plans put in
-   * as it is made, or with none a calendar of shifts with no patterns, its blank days not entered.
-   * Its value goes first, so the server holds it by the time what it holds comes, and it goes last
-   * in the calendars' order. None is made past `syncLimits.calendars`, or under a name the server
-   * would refuse: null.
+   * as it is made, or with none a calendar of shifts, its blank days not entered, with the patterns
+   * and order of [job] as はじめの設定 takes them, all at once, so a calendar left partway is never
+   * made. Its value goes first, so the server holds it by the time what it holds comes, and it goes
+   * last in the calendars' order. None is made past `syncLimits.calendars`, under a name the server
+   * would refuse, or with a job it would: null.
    */
-  suspend fun makeCalendar(name: String, planSet: PlanSet? = null): String? = database.write {
+  suspend fun makeCalendar(name: String, planSet: PlanSet? = null, job: FirstJob? = null): String? =
+    try {
+      database.write { madeCalendar(name, planSet, job) }
+    } catch (_: RefusedJob) {
+      null
+    }
+
+  private suspend fun SyncDao.madeCalendar(name: String, planSet: PlanSet?, job: FirstJob?): String? {
     val kept = keptCalendars().map { it.id }
     val id = newId()
     val order = kept + id
-    if (!fitsCalendarName(name) || !fitsCalendarOrder(order)) return@write null
+    if (!fitsCalendarName(name) || !fitsCalendarOrder(order)) return null
     val made =
       Calendar.newBuilder()
         .setName(name)
@@ -363,9 +373,14 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
       for (pattern in planSet.patterns) putPattern(id, pattern.id, pattern.personsCopy(keeping = emptySet()).wire)
       orderPatterns(id, planSet.patterns.map { it.id })
     }
+    // Refused, nothing of it is kept: the transaction goes back.
+    if (job != null && !begin(id, job)) throw RefusedJob()
     orderCalendars(order)
-    id
+    return id
   }
+
+  /** A calendar's job the server would refuse, which takes the calendar made with it back. */
+  private class RefusedJob : Exception()
 
   /** Gives the calendar [id] a new name; nothing for one the server would refuse. */
   suspend fun renameCalendar(id: String, name: String) {

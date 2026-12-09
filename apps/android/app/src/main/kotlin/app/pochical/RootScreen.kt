@@ -151,7 +151,7 @@ private fun Page(route: RootRoute, navigator: RootNavigator) {
     is RootPage.ReminderEditor -> ReminderEditorPage(route.id, rememberPageNavigation(navigator))
     RootPage.CalendarSettings -> CalendarSettingsPage(onBack = rememberPageNavigation(navigator)::back)
     RootPage.NewCalendar -> NewCalendarPage(rememberPageNavigation(navigator))
-    RootPage.NewCalendarJob -> NewCalendarJob(onClose = rememberPageNavigation(navigator)::back)
+    is RootPage.NewCalendarJob -> NewCalendarJob(route.name, onClose = rememberPageNavigation(navigator)::back)
     RootPage.CalendarOptions -> CalendarOptionsPage(rememberPageNavigation(navigator))
     is RootPage.MonthPicture -> MonthPicturePage(java.time.YearMonth.parse(route.month), onBack = rememberPageNavigation(navigator)::back)
     is RootPage.DeviceCalendar -> DeviceCalendarPage(java.time.YearMonth.parse(route.month), rememberPageNavigation(navigator))

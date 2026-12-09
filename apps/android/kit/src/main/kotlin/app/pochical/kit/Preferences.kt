@@ -13,6 +13,7 @@ import app.pochical.v1.ThemePreference
 import app.pochical.v1.ThemePreferenceV2
 import app.pochical.v1.WeekPreference
 import app.pochical.v1.WeekPreferenceV2
+import app.pochical.v1.calendarAddPicks
 import app.pochical.v1.calendarAddPreferenceV2
 import app.pochical.v1.headingPreferenceV2
 import app.pochical.v1.lookPreferenceV2
@@ -141,9 +142,13 @@ val preferenceParts: List<PreferencePart<*, *>> =
       "calendarAdd",
       CalendarAddPreferenceV2.getDefaultInstance(),
       { chosenCalendarAdd.message },
-      { copy(chosenCalendarAdd = ChosenCalendarAdd(it.chosenMap, chosen(it.hasNotes(), it.notes), chosen(it.hasPeople(), it.people))) },
+      { copy(chosenCalendarAdd = ChosenCalendarAdd(it.calendarsMap.mapValues { (_, picks) -> picks.chosenMap }, chosen(it.hasNotes(), it.notes), chosen(it.hasPeople(), it.people))) },
       CalendarAddPreference.getDefaultInstance(),
-      { copy(chosenCalendarAdd = ChosenCalendarAdd(it.chosenMap, it.notes, it.people).fromV1()) },
+      // The picks from before calendars are those of the calendar there was then, "".
+      {
+        val picks = if (it.chosenMap.isEmpty()) emptyMap() else mapOf(ORIGINAL_CALENDAR to it.chosenMap)
+        copy(chosenCalendarAdd = ChosenCalendarAdd(picks, it.notes, it.people).fromV1())
+      },
     ),
   )
 
@@ -281,7 +286,7 @@ private val ChosenHeading.message: HeadingPreferenceV2
 
 private val ChosenCalendarAdd.message: CalendarAddPreferenceV2
   get() = calendarAddPreferenceV2 {
-    chosen.putAll(this@message.chosen.toSortedMap())
+    for ((calendar, picked) in this@message.calendars.toSortedMap()) calendars.put(calendar, calendarAddPicks { chosen.putAll(picked.toSortedMap()) })
     this@message.notes?.let { notes = it }
     this@message.people?.let { people = it }
   }

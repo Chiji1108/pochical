@@ -21,6 +21,10 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.encodeToStream
 
@@ -268,10 +272,11 @@ data class PictureLook(
 
 /**
  * What 端末カレンダーに追加 puts in (spec/calendar.md), as it shows: the patterns picked otherwise
- * than they start, the day's memo and those on it, the last two off until turned on.
+ * than they start, of each calendar by its id, the day's memo and those on it, the last two off
+ * until turned on.
  */
 data class CalendarAdd(
-  val chosen: Map<String, Boolean> = emptyMap(),
+  val calendars: Map<String, Map<String, Boolean>> = emptyMap(),
   val notes: Boolean = false,
   val people: Boolean = false,
 )
@@ -434,16 +439,17 @@ data class ChosenPicture(
 
 /**
  * What the person chose of [CalendarAdd], each field null until chosen, and each pattern they
- * picked otherwise than it starts.
+ * picked otherwise than it starts, of each calendar by its id (spec/calendar.md: a calendar's
+ * patterns are its own).
  */
 @Serializable
 data class ChosenCalendarAdd(
-  val chosen: Map<String, Boolean> = emptyMap(),
+  val calendars: Map<String, Map<String, Boolean>> = emptyMap(),
   val notes: Boolean? = null,
   val people: Boolean? = null,
 ) {
   val resolved: CalendarAdd
-    get() = CalendarAdd().let { CalendarAdd(it.chosen + chosen, notes ?: it.notes, people ?: it.people) }
+    get() = CalendarAdd().let { CalendarAdd(it.calendars + calendars, notes ?: it.notes, people ?: it.people) }
 
   internal fun fromV1() = copy(notes = notes.chosenOver(BeforeV17.NOTES), people = people.chosenOver(BeforeV17.PEOPLE))
 }
@@ -496,7 +502,7 @@ private class KeptBefore17(private val file: File, private val due: () -> Boolea
 
   override suspend fun migrate(currentData: DeviceSettings): DeviceSettings =
     try {
-      file.inputStream().use { DeviceSettingsSerializer.json.decodeFromStream<DeviceSettings>(it) }.fromV1()
+      file.inputStream().use { DeviceSettingsSerializer.decode(it) }.fromV1()
     } catch (e: SerializationException) {
       // Settings no app reads are no one's: the defaults, as a file of the new shape that cannot be read.
       currentData
@@ -522,10 +528,28 @@ private object DeviceSettingsSerializer : Serializer<DeviceSettings> {
 
   override suspend fun readFrom(input: InputStream): DeviceSettings =
     try {
-      json.decodeFromStream(input)
+      decode(input)
     } catch (e: SerializationException) {
       throw CorruptionException("The device settings are not JSON this app reads", e)
     }
+
+  /**
+   * The settings in [input], those kept before calendars read as the calendar there was then's
+   * (`""`, spec/sync-protocol.md, Calendars): 入れるシフト's picks (`calendarAdd.chosen`), and what
+   * each reminder skips (`reminders[].skip`).
+   */
+  fun decode(input: InputStream): DeviceSettings {
+    val kept = json.decodeFromStream<JsonElement>(input)
+    return json.decodeFromJsonElement(if (kept is JsonObject) kept.beforeCalendars() else kept)
+  }
+
+  private fun JsonObject.beforeCalendars(): JsonObject {
+    fun JsonElement.byCalendar(old: String, new: String) =
+      if (this is JsonObject && old in this && new !in this) JsonObject(this - old + (new to JsonObject(mapOf(ORIGINAL_CALENDAR to getValue(old))))) else this
+    val add = get("calendarAdd")?.byCalendar("chosen", "calendars")
+    val reminders = (get("reminders") as? JsonArray)?.let { list -> JsonArray(list.map { it.byCalendar("skip", "skips") }) }
+    return JsonObject(this + listOfNotNull(add?.let { "calendarAdd" to it }, reminders?.let { "reminders" to it }))
+  }
 
   override suspend fun writeTo(t: DeviceSettings, output: OutputStream) {
     json.encodeToStream(t, output)

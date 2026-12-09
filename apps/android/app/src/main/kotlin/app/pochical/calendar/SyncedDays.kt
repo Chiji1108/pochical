@@ -8,7 +8,9 @@ import app.pochical.kit.KeptCalendar
 import app.pochical.kit.ORIGINAL_CALENDAR
 import app.pochical.design.PlanSet
 import app.pochical.design.ReadyPatterns
+import app.pochical.kit.FirstJob
 import app.pochical.kit.calendarPicked
+import app.pochical.kit.ownedCalendars
 import app.pochical.kit.OwnCalendar as KitCalendar
 import app.pochical.kit.OwnEdits
 import app.pochical.kit.PageSummary
@@ -77,8 +79,17 @@ class SyncedDays(
   private val shown: String
     get() = calendar.value.id
 
+  override val holdsPatterns: StateFlow<Boolean?> = database.values().hasPatterns().stateIn(scope, SharingStarted.Eagerly, null)
+
+  override val reminded: StateFlow<List<OwnCalendar>> =
+    database
+      .ownedCalendars { it.reminds }
+      .map { (_, calendars) -> calendars.map { (id, calendar) -> Synced(id, calendar) } }
+      .stateIn(scope, SharingStarted.Lazily, emptyList())
+
   override suspend fun awaitRead() {
     calendar.first { it !== unread }
+    holdsPatterns.first { it != null }
   }
 
   // One at a time in the order they were made: each reads the day as the one before left it.
@@ -145,10 +156,15 @@ class SyncedDays(
 
   override fun show(id: String) = pick(id)
 
-  override suspend fun addCalendar(name: String, planSet: PlanSet?): Boolean {
-    val id = inTurn { edits.makeCalendar(name, planSet) } ?: return false
-    pick(id)
-    return true
+  override suspend fun addCalendar(name: String, planSet: PlanSet): Boolean = made(inTurn { edits.makeCalendar(name, planSet) })
+
+  override suspend fun addCalendar(name: String, ids: List<String>, sequence: List<String>, anchor: LocalDate): Boolean =
+    made(inTurn { edits.makeCalendar(name, job = FirstJob(readyCopies(ids), sequence, anchor, LocalDate.now(), holidayCountry())) })
+
+  /** Shows the calendar just made, if one was. */
+  private fun made(id: String?): Boolean {
+    id?.let(pick)
+    return id != null
   }
 
   override fun renameCalendar(id: String, name: String) {
@@ -285,7 +301,7 @@ class SyncedDays(
     override fun hasOwnShift(day: LocalDate): Boolean = own.hasOwnShift(day)
 
     override fun firings(reminder: Reminder, from: LocalDate, through: LocalDate): List<ReminderFiring> =
-      reminder.firings(own, from, through)
+      reminder.firings(id, own, from, through)
   }
 }
 

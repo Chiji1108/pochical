@@ -17,10 +17,11 @@ import kotlinx.serialization.json.JsonDecoder
  * notification the device sends by itself, kept on the device like an alarm, several at once, each
  * on or off. It goes off the evening before a day with a shift (前日), or some time before the
  * shift starts (開始前), which only days with a time have. Like an alarm's days, it keeps the shifts
- * it skips, so a pattern added later is reminded of until it is turned off.
+ * it skips, so a pattern added later is reminded of until it is turned off: [skips], each
+ * calendar's patterns by the calendar's id, as two calendars may each have one of the same id.
  */
 @Serializable
-data class Reminder(val id: String, val on: Boolean = true, val skip: List<String> = emptyList(), val kind: Kind) {
+data class Reminder(val id: String, val on: Boolean = true, val skips: Map<String, List<String>> = emptyMap(), val kind: Kind) {
   @Serializable
   sealed interface Kind {
     /** The evening before, at "HH:MM". */
@@ -37,6 +38,12 @@ data class Reminder(val id: String, val on: Boolean = true, val skip: List<Strin
       is Kind.BeforeStart -> patterns.filter { it.time != null }
     }
 
+  /** The patterns of [calendar] it skips. */
+  fun skip(calendar: String): List<String> = skips[calendar].orEmpty()
+
+  /** It with the patterns of [calendar] it skips as [skip], a calendar skipping none keeping nothing. */
+  fun skipping(calendar: String, skip: List<String>): Reminder = copy(skips = if (skip.isEmpty()) skips - calendar else skips + (calendar to skip))
+
   /** What it is, as its row says: 前日 21:00, or 開始の1時間前. */
   val name: String
     get() =
@@ -46,11 +53,12 @@ data class Reminder(val id: String, val on: Boolean = true, val skip: List<Strin
       }
 
   /**
-   * When it goes off for the shift [shown] on [day], of [pattern], if it does: for a shift it does
-   * not skip, 前日 on every day with one, days off too, and 開始前 only for a shift with a time.
+   * When it goes off for the shift [shown] on [day] of [calendar], of [pattern], if it does: for a
+   * shift it does not skip, 前日 on every day with one, days off too, and 開始前 only for a shift
+   * with a time.
    */
-  fun firing(day: LocalDate, shown: ShownDay, pattern: PatternRow): ReminderFiring? {
-    if (shown.shift in skip) return null
+  fun firing(calendar: String, day: LocalDate, shown: ShownDay, pattern: PatternRow): ReminderFiring? {
+    if (shown.shift in skip(calendar)) return null
     val (at, minute) =
       when (kind) {
         is Kind.DayBefore -> day.minusDays(1) to (minutesOrNull(kind.time) ?: return null)
@@ -67,16 +75,16 @@ data class Reminder(val id: String, val on: Boolean = true, val skip: List<Strin
         is Kind.BeforeStart -> "あと${beforeText(kind.minutes)}で$shift"
       }
     val body = time?.let { hoursText(shown.start ?: it.start, shown.end ?: it.end) }
-    return ReminderFiring(id, day, at, minute, title, body, shift)
+    return ReminderFiring(id, day, at, minute, title, body, shift, calendar)
   }
 
-  /** Its firings for the shifts from [from] through [through] of [calendar], in order. */
-  fun firings(calendar: OwnCalendar, from: LocalDate, through: LocalDate): List<ReminderFiring> =
-    firings(calendar, calendar.shown(from, through))
+  /** Its firings for the shifts from [from] through [through] of [calendar], [id], in order. */
+  fun firings(id: String, calendar: OwnCalendar, from: LocalDate, through: LocalDate): List<ReminderFiring> =
+    firings(id, calendar, calendar.shown(from, through))
 
-  /** Its firings for the days [shown] of [calendar], in order. */
-  internal fun firings(calendar: OwnCalendar, shown: Map<LocalDate, ShownDay>): List<ReminderFiring> =
-    shown.entries.sortedBy { it.key }.mapNotNull { (day, entry) -> calendar.pattern(entry.shift)?.let { firing(day, entry, it) } }
+  /** Its firings for the days [shown] of [calendar], [id], in order. */
+  internal fun firings(id: String, calendar: OwnCalendar, shown: Map<LocalDate, ShownDay>): List<ReminderFiring> =
+    shown.entries.sortedBy { it.key }.mapNotNull { (day, entry) -> calendar.pattern(entry.shift)?.let { firing(id, day, entry, it) } }
 
   companion object {
     const val DEFAULT_TIME = "21:00"
@@ -136,7 +144,7 @@ fun List<Reminder>.sending(calendars: Map<String, OwnCalendar>, after: ZonedDate
     .flatMap { (id, calendar) ->
       // A shift's reminder comes on its day or the day before.
       val shown = calendar.shown(after.toLocalDate(), through.toLocalDate().plusDays(1))
-      on.flatMap { it.firings(calendar, shown) }.map { it.copy(calendar = id) }
+      on.flatMap { it.firings(id, calendar, shown) }
     }
     .map { it to it.at(after.zone) }
     .filter { (_, at) -> at > after && at <= through }

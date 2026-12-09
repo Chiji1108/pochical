@@ -484,7 +484,8 @@ fun DeviceCalendarPatternsPage(month: YearMonth, onBack: () -> Unit) {
   val calendar by LocalOwnDays.current.calendar.collectAsStateWithLifecycle()
   val page = settings.device.period.page(month)
   val rows = calendar.patterns.map { it.row }
-  val shown = settings.device.calendarAdd.shown(rows)
+  // The picks of the calendar shown, as each calendar's patterns are its own.
+  val shown = settings.device.calendarAdd.shown(calendar.id, rows)
   val listed = remember(calendar, page) { Adding(calendar, page, CalendarAdd()).listed }
   SettingsPage(stringResource(R.string.calendar_add_patterns), onBack) { padding ->
     LazyColumn(contentPadding = padding) {
@@ -497,7 +498,7 @@ fun DeviceCalendarPatternsPage(month: YearMonth, onBack: () -> Unit) {
                 pattern.name,
                 checked = on,
                 onCheckedChange = { checked ->
-                  settings.change { it.copy(chosenCalendarAdd = it.chosenCalendarAdd.picking(pattern.id, checked, calendar.patterns.map { p -> p.row })) }
+                  settings.change { it.copy(chosenCalendarAdd = it.chosenCalendarAdd.picking(calendar.id, pattern.id, checked, rows)) }
                 },
                 supporting = pattern.time?.let { hoursText(it.start, it.end) } ?: stringResource(R.string.pattern_no_time),
                 leading = { ShiftMark(pattern.icon, pattern.emoji, pattern.symbol, pattern.color, size = 24.dp) },

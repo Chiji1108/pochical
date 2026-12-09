@@ -3,6 +3,7 @@ package app.pochical.kit
 import app.pochical.v1.MarkStyle as MarkStyleMessage
 import app.pochical.v1.OffLook as OffLookMessage
 import app.pochical.v1.MarkOptionsV2
+import app.pochical.v1.calendarAddPicks
 import app.pochical.v1.calendarAddPreference
 import app.pochical.v1.calendarAddPreferenceV2
 import app.pochical.v1.headingPreference
@@ -95,7 +96,9 @@ private fun messageV2(key: String, json: JsonObject): MessageLite? =
     "picture.v2" -> optionsV2(json)
     "calendarAdd.v2" ->
       calendarAddPreferenceV2 {
-        chosen.putAll(json.map("chosen").mapValues { it.value.jsonPrimitive.boolean })
+        for ((calendar, picks) in json.map("calendars")) {
+          calendars.put(calendar, calendarAddPicks { chosen.putAll(picks.jsonObject.map("chosen").mapValues { it.value.jsonPrimitive.boolean }) })
+        }
         json.bool("notes")?.let { notes = it }
         json.bool("people")?.let { people = it }
       }

@@ -92,6 +92,16 @@ class SyncedDaysTest {
     assertEquals(ORIGINAL_CALENDAR, test.awaitCalendar { it.id != made }.id)
   }
 
+  /** spec/calendar.md, Calendars: a calendar of shifts is made with the job its questions gave, and shown. */
+  @Test
+  fun aCalendarOfShiftsIsMadeWithItsJobAndShown() = runBlocking {
+    assertEquals(true, days.addCalendar("けんた", listOf("day", "night", "off"), listOf("day", "night", "off"), LocalDate.parse("2026-10-01")))
+    val made = checkNotNull(test.picked.value)
+    val shown = test.awaitCalendar { it.id == made && it.patterns.size == 3 }
+    assertEquals("day", shown.shown(LocalDate.parse("2026-10-01"), LocalDate.parse("2026-10-01")).values.single().shift)
+    assertEquals(true, days.holdsPatterns.value)
+  }
+
   @Test
   fun onceReadTheCalendarHoldsWhatTheDeviceKeeps() = runBlocking {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

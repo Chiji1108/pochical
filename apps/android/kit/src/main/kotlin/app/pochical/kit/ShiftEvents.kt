@@ -99,20 +99,23 @@ fun shownAtFirst(patterns: List<PatternRow>): Set<String> {
   return patterns.filter { it.time != null || !(it.countsAsOff || it.id in following) }.mapTo(HashSet()) { it.id }
 }
 
-/** The patterns that go in: each as the person picked it, else as [shownAtFirst] has it. */
-fun CalendarAdd.shown(patterns: List<PatternRow>): Set<String> {
+/** The patterns of [calendar] that go in: each as the person picked it, else as [shownAtFirst] has it. */
+fun CalendarAdd.shown(calendar: String, patterns: List<PatternRow>): Set<String> {
   val atFirst = shownAtFirst(patterns)
+  val chosen = calendars[calendar].orEmpty()
   return patterns.filter { chosen[it.id] ?: (it.id in atFirst) }.mapTo(HashSet()) { it.id }
 }
 
 /**
- * [id] picked in or out, keeping only what differs from the first pick, and only for patterns still
- * there.
+ * [id] of [calendar], whose patterns are [patterns], picked in or out, keeping only what differs
+ * from the first pick, and only for patterns still there; a calendar left with nothing picked
+ * otherwise keeps nothing.
  */
-fun ChosenCalendarAdd.picking(id: String, on: Boolean, patterns: List<PatternRow>): ChosenCalendarAdd {
+fun ChosenCalendarAdd.picking(calendar: String, id: String, on: Boolean, patterns: List<PatternRow>): ChosenCalendarAdd {
   val ids = patterns.mapTo(HashSet()) { it.id }
-  val kept = chosen.filterKeys { it in ids && it != id }
-  return copy(chosen = if (on != (id in shownAtFirst(patterns))) kept + (id to on) else kept)
+  val kept = calendars[calendar].orEmpty().filterKeys { it in ids && it != id }
+  val picked = if (on != (id in shownAtFirst(patterns))) kept + (id to on) else kept
+  return copy(calendars = if (picked.isEmpty()) calendars - calendar else calendars + (calendar to picked))
 }
 
 private fun shiftEvent(
