@@ -40,7 +40,6 @@ import { MonthName } from "./design-month-name";
 import { Pager } from "./design-pager";
 import { usePages } from "./design-pages";
 import { settingsParts } from "./design-settings-parts";
-import { MonthSky } from "./design-surprise";
 import {
   ColorSchemeContext,
   presetOf,
@@ -195,7 +194,6 @@ export function StylePreview({
       ref={calendarRef}
       style={themeStyle(theme, shown)}
     >
-      <MonthSky />
       {heading && (
         <div className={settingsParts.previewHeading}>
           {/* The page holding today, as the calendar heads it: by its

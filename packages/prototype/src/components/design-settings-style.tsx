@@ -24,7 +24,7 @@ import {
   SegmentedControl,
 } from "./design-choices";
 import { PageHeader } from "./design-header";
-import { List, ListRow, SwitchRow } from "./design-list";
+import { ListRow } from "./design-list";
 import { Pager } from "./design-pager";
 import { PresetContexts } from "./design-providers";
 import { settingsParts } from "./design-settings-parts";
@@ -195,9 +195,6 @@ export function MarkPage({
       <Section title="テーマ">
         <ThemeChoices scheme={shown} />
       </Section>
-      <Section title="月の空">
-        <MonthSkySwitch />
-      </Section>
       {/* Emoji keep their own colors, so シフトの色 would change nothing;
           it comes back as it was with any other shape. */}
       {current !== "emoji" && (
@@ -216,22 +213,6 @@ export function MarkPage({
         </Section>
       )}
     </>
-  );
-}
-
-// The テーマ's own sky over the month's page, which the preview shows.
-function MonthSkySwitch() {
-  const on = useSettings((state) => state.device.monthSky);
-  const setOn = useSettings((state) => state.setMonthSky);
-  return (
-    <List>
-      <SwitchRow
-        checked={on}
-        detail="月のページの上に出ます"
-        label="テーマの空を出す"
-        onChange={setOn}
-      />
-    </List>
   );
 }
 

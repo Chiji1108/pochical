@@ -106,11 +106,7 @@ export function MonthName({
   progress,
   swiped = false,
   beside: besideMonths,
-  withYear = true,
 }: {
-  // Without the year over it, where the bar's way back names it, 〈 2026年
-  // (#1314).
-  withYear?: boolean;
   month: Date;
   // A シフトの期間's page, named by its days (spec/calendar.md, The shift
   // period): its first large, 10/15, its last after it as small as 月,
@@ -157,17 +153,15 @@ export function MonthName({
       <span className={srOnly}>
         {period ? formatPeriodInFull(period) : formatYearMonth(month)}
       </span>
-      {withYear && (
-        <span aria-hidden="true" className={monthName.year({ lower: english })}>
-          <RollingName
-            {...beside(yearOf)}
-            progress={progress}
-            still={reduceMotion}
-            text={yearOf(month)}
-            turn={turn}
-          />
-        </span>
-      )}
+      <span aria-hidden="true" className={monthName.year({ lower: english })}>
+        <RollingName
+          {...beside(yearOf)}
+          progress={progress}
+          still={reduceMotion}
+          text={yearOf(month)}
+          turn={turn}
+        />
+      </span>
       <strong aria-hidden="true" className={monthName.month}>
         {/* A new piece for the other 月と曜日, so switching it does not
             roll as a turn would. */}
@@ -201,7 +195,6 @@ export function MonthName({
   );
 }
 
-// On one line, 2026年9月, as a navigation bar's title.
 export const inlineMonthTitle = css({
   alignItems: "baseline",
   display: "inline-flex",

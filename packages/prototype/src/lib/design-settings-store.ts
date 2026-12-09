@@ -51,6 +51,11 @@ const defaultImageOptions: ImageOptions = {
 
 export type MonthName = "number" | "english";
 
+// What a tap on the calendar's month name does: open the month sheet, or
+// おたのしみ, which lights a sky at the calendar's top and changes its
+// colors on each tap.
+export type MonthTap = "pick" | "surprise";
+
 // 端末カレンダーに追加's メモも入れる and 一緒に働く人も入れる.
 export type CalendarAdd = {
   // The patterns picked otherwise than the first pick has them: put in,
@@ -73,8 +78,11 @@ export type DeviceSettings = {
   periodStart: number;
   // 月と曜日: the calendar's headings as 9月 and 日, or as sep. and S.
   monthName: MonthName;
-  // スタイル's 月の空: the テーマ's own sky over the month's page (#1314).
-  monthSky: boolean;
+  monthTap: MonthTap;
+  // Which of おたのしみ's skies is up, kept until the next tap; none until
+  // the month name is first tapped, so nothing gives it away, and then
+  // the テーマ's own.
+  sky?: string;
   appIcon: string;
   calendar: Record<ShiftMarkStyle, CalendarOptions>;
   // How 画像で保存 last drew the month.
@@ -100,7 +108,8 @@ type SettingsState = {
   setWeek: (week: WeekSettings) => void;
   setPeriodStart: (periodStart: number) => void;
   setMonthName: (monthName: MonthName) => void;
-  setMonthSky: (monthSky: boolean) => void;
+  setMonthTap: (monthTap: MonthTap) => void;
+  setSky: (sky: string) => void;
   setAppIcon: (icon: string) => void;
   setImageOptions: (options: ImageOptions) => void;
   setCalendarAdd: (calendarAdd: CalendarAdd) => void;
@@ -192,7 +201,7 @@ export const useSettings = create<SettingsState>()(
         calendarAdd: { chosen: {}, notes: false, people: false },
         imageOptions: defaultImageOptions,
         monthName: "number",
-        monthSky: false,
+        monthTap: "pick",
         periodStart: 1,
         preset: "pochical",
         reminders: defaultReminders,
@@ -230,8 +239,8 @@ export const useSettings = create<SettingsState>()(
       setMonthName: (monthName) => {
         set((state) => ({ device: { ...state.device, monthName } }));
       },
-      setMonthSky: (monthSky) => {
-        set((state) => ({ device: { ...state.device, monthSky } }));
+      setMonthTap: (monthTap) => {
+        set((state) => ({ device: { ...state.device, monthTap } }));
       },
       setOffLook: (shift, look, offPatterns) => {
         set((state) => {
@@ -275,6 +284,9 @@ export const useSettings = create<SettingsState>()(
       setShiftColors: (shiftColors) => {
         set((state) => ({ device: { ...state.device, shiftColors } }));
       },
+      setSky: (sky) => {
+        set((state) => ({ device: { ...state.device, sky } }));
+      },
       setWeek: (week) => {
         set((state) => ({ device: { ...state.device, week } }));
       },
@@ -282,13 +294,7 @@ export const useSettings = create<SettingsState>()(
     {
       // Settings added later keep their defaults when an older save loads.
       merge: (persisted, current) => {
-        const saved = savedDevice(persisted);
-        const device = { ...current.device, ...saved };
-        // おたのしみ, chosen on the month name's tap before 月の空, is the
-        // sky kept on.
-        if ("monthTap" in saved && saved.monthTap === "surprise") {
-          device.monthSky = true;
-        }
+        const device = { ...current.device, ...savedDevice(persisted) };
         // What 端末カレンダーに追加 puts in, filled to its newest shape.
         const calendarAdd = {
           ...current.device.calendarAdd,

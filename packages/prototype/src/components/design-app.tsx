@@ -31,6 +31,7 @@ import type { Entering } from "./design-calendar";
 import { CalendarOwners, useGroupCalendars } from "./design-calendar-owners";
 import {
   AddCalendarSheet,
+  CalendarChips,
   CalendarMenu,
   OWN_NAME,
   SideBySide,
@@ -207,7 +208,7 @@ export function DesignApp({
       },
     };
   };
-  const switcher = features.has("group") ? (
+  const calendarMenu = features.has("group") ? (
     <CalendarMenu
       calendars={calendars}
       companion={companionId}
@@ -228,6 +229,17 @@ export function DesignApp({
       picked={picked}
     />
   ) : undefined;
+  // A chip shows its calendar alone.
+  const chips = features.has("group") ? (
+    <CalendarChips
+      calendars={calendars}
+      onPick={(id) => {
+        setPicked([id]);
+        setCompanionId((now) => (now === id ? undefined : now));
+      }}
+      picked={picked}
+    />
+  ) : undefined;
   const calendarProps = {
     calendarAccess: variants.calendarAccess,
     covered: joining || sideBySide,
@@ -237,7 +249,8 @@ export function DesignApp({
     onMonth: setMonth,
     onTab: setTab,
     shown: tab === "calendar",
-    switcher,
+    calendarMenu,
+    chips,
     companion: sideBySide ? undefined : companionOf(companionId),
   };
   return (
@@ -329,7 +342,8 @@ export function DesignApp({
                       blanksOf={blanksOf}
                       calendars={calendars}
                       onMonth={setMonth}
-                      switcher={switcher}
+                      calendarMenu={calendarMenu}
+                      chips={chips}
                       month={month}
                       patterns={ownPatterns}
                       picked={picked}

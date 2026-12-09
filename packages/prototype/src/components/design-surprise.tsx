@@ -20,11 +20,15 @@ import {
 } from "./design-theme";
 import type { PresetId } from "./design-theme";
 
-// スタイル's 月の空 (#1314): the テーマ's own sky of pale light at the top
-// of the month's page and of the settings' preview, fading into the
-// ground below it, breathing slowly while it stays. Off at first. Plain
-// gradients, which SwiftUI's MeshGradient and Compose's brushes draw the
-// same. The site's sky drifts between the others (nextSkyId).
+// おたのしみ, the other choice for the calendar's month name: a sky of pale
+// light at the top of the calendar, fading into the ground below it. It
+// first comes with a tap on the name, never before (not even in the
+// settings' preview), and each tap drifts it to other colors, kept until
+// the next tap, so a sky someone likes can be screenshotted. The first is
+// the テーマ's own sky; the rest come at random, the テーマ's among them.
+// Only a tap changes it: a テーマ's sky stays after the テーマ changes.
+// Plain gradients, which SwiftUI's MeshGradient and Compose's brushes
+// draw the same.
 
 // 端末の色's sky: Android's color, and two steps cooler across.
 const WALLPAPER_SKY_STEP = 30;
@@ -80,7 +84,7 @@ const SKY_CHANGE = {
 } as const;
 
 // One sky fading in over the one before (key it by the sky), its light
-// breathing slowly while it stays: the calendar's 月の空 and the
+// breathing slowly while it stays: the calendar's おたのしみ and the
 // site's sky, each placing it with its own classes.
 export function SkyLight({
   background,
@@ -124,42 +128,46 @@ export function nextSkyId(id: string, theme: PresetId) {
   return others[Math.floor(Math.random() * others.length)] ?? own;
 }
 
-// The テーマ's own sky; 端末の色's follows Android's color.
-function themeSkyOf(theme: PresetId, wallpaperHue: number | undefined) {
-  if (theme === DEVICE_COLORS && wallpaperHue !== undefined) {
+// A sky by its id; 端末の色's follows Android's color.
+function skyOf(id: string | undefined, wallpaperHue: number | undefined) {
+  if (id === themeSkyId(DEVICE_COLORS) && wallpaperHue !== undefined) {
     return wallpaperSky(wallpaperHue);
   }
-  return allSkies[themeSkyId(theme)];
+  return id === undefined ? undefined : allSkies[id];
 }
 
-// The sky behind a calendar while 月の空 is on (its ground takes
-// `surpriseStyles.screen`), fading in and out as it is switched and as
-// the テーマ changes.
-export function MonthSky() {
-  const on = useSettings((state) => state.device.monthSky);
+// The sky behind the calendar's content while おたのしみ is chosen (its
+// Screen takes `surpriseStyles.screen`), and `play`, which drifts it to
+// another sky.
+export function useSurprise() {
+  const on = useSettings((state) => state.device.monthTap === "surprise");
+  const id = useSettings((state) => state.device.sky);
+  const setSky = useSettings((state) => state.setSky);
   const { theme, wallpaperHue } = useContext(ThemeContext);
   const scheme = useContext(ColorSchemeContext);
-  const sky = themeSkyOf(theme, wallpaperHue);
-  return (
+  function play() {
+    setSky(id === undefined ? themeSkyId(theme) : nextSkyId(id, theme));
+  }
+  const sky = skyOf(id, wallpaperHue);
+  const layer = (
     <div aria-hidden="true" className={surpriseStyles.layer}>
       <AnimatePresence initial={false}>
         {on && sky !== undefined ? (
           <SkyLight
             background={skyBackground(sky, scheme, darkGroundOf(theme))}
             className={surpriseStyles.sky}
-            key={`${theme}-${scheme}`}
+            key={id}
             lightClassName={surpriseStyles.light}
           />
         ) : null}
       </AnimatePresence>
     </div>
   );
+  return { layer, play };
 }
 
 export const surpriseStyles = {
   layer: css({
-    // Cut to its ground's corners, as the settings' preview's.
-    borderRadius: "inherit",
     inset: 0,
     overflow: "hidden",
     pointerEvents: "none",

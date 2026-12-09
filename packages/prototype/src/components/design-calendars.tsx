@@ -1,13 +1,6 @@
 import { Menu } from "@ark-ui/react";
-import { css, cx } from "@pochical/styled-system/css";
-import {
-  CalendarDays,
-  Check,
-  ChevronDown,
-  EyeOff,
-  Plus,
-  Settings,
-} from "lucide-react";
+import { css } from "@pochical/styled-system/css";
+import { CalendarDays, Check, EyeOff, Plus, Settings } from "lucide-react";
 import { useEffect, useReducer, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -26,19 +19,20 @@ import type { Group, Member, Profile } from "../lib/design-group-data";
 import type { Pattern } from "../lib/design-patterns";
 import { designToday } from "../lib/design-today";
 import { useCalendarOwners, useGroupCalendars } from "./design-calendar-owners";
+import { Chip } from "./design-choices";
 import { DayRow, DayRowsTable, densityOf } from "./design-group-shifts-days";
 import { menuStyle } from "./design-menu";
+import { MiniMonth } from "./design-mini-month";
+import type { DayMark } from "./design-mini-month";
 import { inlineMonthTitle } from "./design-month-name";
 import { Sheet, SheetHeading } from "./design-sheet";
 import {
-  barCapsule,
+  iconButtonStyle,
   OptionCard,
   Screen,
   ScreenScroll,
   optionList,
 } from "./design-ui";
-import { MiniMonth } from "./design-year";
-import type { DayMark } from "./design-year";
 
 // Trying several calendars (#1314): which one the calendar tab shows, the
 // person's own calendars side by side, and adding one.
@@ -50,18 +44,16 @@ const styles = {
     padding: "4px 12px",
   }),
   menuText: css({ flex: 1 }),
-  // The calendar button's words, as wide as the bar spares them.
-  named: css({ maxWidth: "200px", paddingInline: "12px" }),
-  icon: css({ flexShrink: 0 }),
-  name: css({
-    fontSize: "15px",
-    fontWeight: 600,
-    minWidth: 0,
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
+  // One row, scrolling sideways when the calendars outrun the screen.
+  chips: css({
+    display: "flex",
+    flexShrink: 0,
+    gap: "8px",
+    overflowX: "auto",
+    padding: "0 16px 12px",
+    scrollbarWidth: "none",
   }),
-  chevron: css({ color: "text.tertiary", flexShrink: 0 }),
+  chip: css({ flexShrink: 0, whiteSpace: "nowrap" }),
   field: css({
     bg: "background.secondary",
     border: 0,
@@ -103,14 +95,13 @@ function nameOf(calendars: AddedCalendar[], id: string) {
   return calendars.find((calendar) => calendar.id === id)?.name ?? OWN_NAME;
 }
 
-// Which calendars the calendar tab shows (#1314), from a button at the
-// end of the month's row, 〔📅 推し活 ▾〕 naming the calendar shown, none
-// while there is only one. Its menu only picks:
-// each calendar of one's own and of the groups' one edits on or off (one
-// on shows its month, more lay them out side by side, the last one
-// staying on), one to set beside the month's days (添えて見る), the
-// calendars hidden from home to show again, then the settings of the one
-// shown and adding one. Hiding is in a calendar's settings.
+// The calendars' 📅 (#1314), always at the end of the month's corner, in
+// one piece of glass with 今月 and the save menu: where they are managed,
+// as the chips under the heading only switch between them. Its menu:
+// adding one, the settings of the one shown, 並べて見る (each calendar on
+// or off, more than one laid out side by side, the last one staying on),
+// one set beside the month's days (添えて見る), and the calendars hidden
+// from home, to show again. Hiding is in a calendar's settings.
 export function CalendarMenu({
   calendars,
   picked,
@@ -140,65 +131,69 @@ export function CalendarMenu({
   ].filter((id) => id !== one);
   const hidden = owners?.owners.hidden.length ?? 0;
   const groupShown = groupCalendars.some((calendar) => calendar.id === one);
-  // The calendar shown, cut short with … when long.
-  const shownNames = shown.map((id) => nameOf(all, id)).join("・");
-  if (ids.length === 1) {
-    return null;
-  }
   return (
     <Menu.Root
       closeOnSelect={false}
       positioning={{ gutter: 6, placement: "bottom-end" }}
     >
-      <Menu.Trigger
-        aria-label={`表示するカレンダー: ${shownNames}`}
-        className={cx(barCapsule, styles.named)}
-      >
-        <CalendarDays aria-hidden="true" className={styles.icon} size={21} />
-        <span className={styles.name}>{shownNames}</span>
-        <ChevronDown aria-hidden="true" className={styles.chevron} size={16} />
+      <Menu.Trigger aria-label="カレンダー" className={iconButtonStyle()}>
+        <CalendarDays aria-hidden="true" size={21} />
       </Menu.Trigger>
       <Menu.Positioner>
         <Menu.Content className={menuStyle.content}>
-          <Menu.ItemGroup>
-            <Menu.ItemGroupLabel className={styles.menuLabel}>
-              表示するカレンダー
-            </Menu.ItemGroupLabel>
-            {ids.map((id) => (
-              <Menu.CheckboxItem
-                checked={picked.includes(id)}
-                className={menuStyle.item}
-                key={id}
-                onCheckedChange={() => {
-                  onToggle(id);
-                }}
-                value={id}
-              >
-                <Menu.ItemText className={styles.menuText}>
-                  {nameOf(all, id)}
-                </Menu.ItemText>
-                <Menu.ItemIndicator>
-                  <Check aria-hidden="true" size={18} />
-                </Menu.ItemIndicator>
-              </Menu.CheckboxItem>
-            ))}
-            {owners && hidden > 0 && (
-              <Menu.Item
-                className={menuStyle.item}
-                closeOnSelect
-                onSelect={() => {
-                  owners.openHidden();
-                }}
-                value="hidden"
-              >
-                <EyeOff aria-hidden="true" size={20} />
-                <Menu.ItemText className={styles.menuText}>
-                  非表示のカレンダー（{hidden}）
-                </Menu.ItemText>
-              </Menu.Item>
-            )}
-          </Menu.ItemGroup>
-          {one !== undefined && !groupShown && (
+          <Menu.Item
+            className={menuStyle.item}
+            closeOnSelect
+            onSelect={onAdd}
+            value="add"
+          >
+            <Plus aria-hidden="true" size={20} />
+            <Menu.ItemText>カレンダーを追加</Menu.ItemText>
+          </Menu.Item>
+          {owners && (one === OWN_CALENDAR || groupShown) && (
+            <Menu.Item
+              className={menuStyle.item}
+              closeOnSelect
+              onSelect={() => {
+                owners.openCalendar(
+                  one === OWN_CALENDAR ? MINE : (one ?? MINE)
+                );
+              }}
+              value="settings"
+            >
+              <Settings aria-hidden="true" size={20} />
+              <Menu.ItemText>カレンダーの設定</Menu.ItemText>
+            </Menu.Item>
+          )}
+          {ids.length > 1 && (
+            <>
+              <Menu.Separator className={menuStyle.separator} />
+              <Menu.ItemGroup>
+                <Menu.ItemGroupLabel className={styles.menuLabel}>
+                  並べて見る
+                </Menu.ItemGroupLabel>
+                {ids.map((id) => (
+                  <Menu.CheckboxItem
+                    checked={picked.includes(id)}
+                    className={menuStyle.item}
+                    key={id}
+                    onCheckedChange={() => {
+                      onToggle(id);
+                    }}
+                    value={id}
+                  >
+                    <Menu.ItemText className={styles.menuText}>
+                      {nameOf(all, id)}
+                    </Menu.ItemText>
+                    <Menu.ItemIndicator>
+                      <Check aria-hidden="true" size={18} />
+                    </Menu.ItemIndicator>
+                  </Menu.CheckboxItem>
+                ))}
+              </Menu.ItemGroup>
+            </>
+          )}
+          {one !== undefined && !groupShown && others.length > 0 && (
             <>
               <Menu.Separator className={menuStyle.separator} />
               <Menu.RadioItemGroup
@@ -229,34 +224,62 @@ export function CalendarMenu({
               </Menu.RadioItemGroup>
             </>
           )}
-          <Menu.Separator className={menuStyle.separator} />
-          {owners && (one === OWN_CALENDAR || groupShown) && (
-            <Menu.Item
-              className={menuStyle.item}
-              closeOnSelect
-              onSelect={() => {
-                owners.openCalendar(
-                  one === OWN_CALENDAR ? MINE : (one ?? MINE)
-                );
-              }}
-              value="settings"
-            >
-              <Settings aria-hidden="true" size={20} />
-              <Menu.ItemText>カレンダーの設定</Menu.ItemText>
-            </Menu.Item>
+          {owners && hidden > 0 && (
+            <>
+              <Menu.Separator className={menuStyle.separator} />
+              <Menu.Item
+                className={menuStyle.item}
+                closeOnSelect
+                onSelect={() => {
+                  owners.openHidden();
+                }}
+                value="hidden"
+              >
+                <EyeOff aria-hidden="true" size={20} />
+                <Menu.ItemText className={styles.menuText}>
+                  非表示のカレンダー（{hidden}）
+                </Menu.ItemText>
+              </Menu.Item>
+            </>
           )}
-          <Menu.Item
-            className={menuStyle.item}
-            closeOnSelect
-            onSelect={onAdd}
-            value="add"
-          >
-            <Plus aria-hidden="true" size={20} />
-            <Menu.ItemText>カレンダーを追加</Menu.ItemText>
-          </Menu.Item>
         </Menu.Content>
       </Menu.Positioner>
     </Menu.Root>
+  );
+}
+
+// The calendars as chips under the heading (#1314), only once there is
+// more than one: a tap shows that one alone, and a row longer than the
+// screen scrolls sideways. Managing them is the 📅's.
+export function CalendarChips({
+  calendars,
+  picked,
+  onPick,
+}: {
+  calendars: AddedCalendar[];
+  picked: readonly string[];
+  onPick: (id: string) => void;
+}) {
+  const all = [...calendars, ...useGroupCalendars()];
+  const ids = [OWN_CALENDAR, ...all.map((calendar) => calendar.id)];
+  if (ids.length < 2) {
+    return null;
+  }
+  return (
+    <div aria-label="表示するカレンダー" className={styles.chips} role="group">
+      {ids.map((id) => (
+        <Chip
+          className={styles.chip}
+          key={id}
+          onClick={() => {
+            onPick(id);
+          }}
+          selected={picked.includes(id)}
+        >
+          {nameOf(all, id)}
+        </Chip>
+      ))}
+    </div>
   );
 }
 
@@ -298,7 +321,8 @@ export function SideBySide({
   schedule,
   patterns,
   profile,
-  switcher,
+  calendarMenu,
+  chips,
 }: {
   blanksOf: (id: string) => Blanks;
   // A swipe across the days turns the month, as on the month's page.
@@ -309,8 +333,9 @@ export function SideBySide({
   schedule: Schedule;
   patterns: Pattern[];
   profile: Profile;
-  // The bar's calendar menu, as on the month.
-  switcher: ReactNode;
+  // The 📅 and the chips, as on the month.
+  calendarMenu: ReactNode;
+  chips: ReactNode;
 }) {
   const all = [...calendars, ...useGroupCalendars()];
   useFollow(all);
@@ -344,8 +369,9 @@ export function SideBySide({
         <h3 className={styles.heading}>
           <span className={inlineMonthTitle}>{formatYearMonth(month)}</span>
         </h3>
-        {switcher}
+        {calendarMenu}
       </div>
+      {chips}
       <div
         className={styles.swipe}
         onPointerDown={(event) => {

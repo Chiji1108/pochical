@@ -19,13 +19,14 @@ import {
   monthAfter,
 } from "../lib/design-days";
 import { useAppFeatures } from "../lib/design-features";
+import { useSettings } from "../lib/design-settings-store";
 import { designToday } from "../lib/design-today";
 import { useReducedMotion } from "../lib/device-media";
 import { DoneButton, TodayButton } from "./design-header";
 import { SummaryRow } from "./design-list";
 import { IconMenu, MenuItem } from "./design-menu";
 import { MonthName } from "./design-month-name";
-import { MonthTitleButton } from "./design-month-picker";
+import { MonthTitleButton, monthTitle } from "./design-month-picker";
 import { usePages } from "./design-pages";
 import {
   monthIndex,
@@ -62,7 +63,6 @@ export const heading = {
     alignSelf: "flex-end",
     display: "flex",
     marginBottom: "-4px",
-    minWidth: 0,
   }),
   bar: css({
     alignItems: "center",
@@ -83,16 +83,6 @@ export const heading = {
     width: "36px",
   }),
   title: css({ flexShrink: 0, fontWeight: 400, margin: 0 }),
-  // Under a year page, the month's large heading under the bar (#1314).
-  // On its right, the calendar shown, 〔📅 推し活 ▾〕.
-  large: css({
-    alignItems: "center",
-    display: "flex",
-    flexShrink: 0,
-    gap: "8px",
-    justifyContent: "space-between",
-    padding: "0 8px 12px",
-  }),
 };
 
 // 今月のお休み, or 10月のお休み away from this month. The month and the
@@ -180,31 +170,32 @@ export function MonthSummary({
 
 // The year over the month. Looking at months, its name opens a choice of
 // months, left plain like minical's so the heading stays a picture: the
-// swipe and the input's date picker are the ways that show. Under a year
-// page (#1314) the bar's 〈 2026年 names the year and goes to the months,
-// so the name is the month alone, 12月, a heading and no button.
+// swipe and the input's date picker are the ways that show. With the
+// カレンダー page's おたのしみ it changes the sky over the calendar
+// instead.
 export function MonthHeading({
   month,
   period,
   mode,
   onPick,
+  onSurprise,
   progress,
   swiped,
   beside,
-  underYear = false,
 }: {
-  underYear?: boolean;
   month: Date;
   // A シフトの期間's page, named by its days rather than its month.
   period?: Period;
   mode: "view" | "edit" | "week";
   onPick: (month: Date) => void;
+  onSurprise: () => void;
   // The pages being dragged, which the name follows to the month the page
   // coming in shows.
   progress: MotionValue<number>;
   swiped: boolean;
   beside?: { previous: Date; next: Date };
 }) {
+  const tap = useSettings((state) => state.device.monthTap);
   const name = (
     <MonthName
       beside={beside}
@@ -212,11 +203,24 @@ export function MonthHeading({
       period={period}
       progress={progress}
       swiped={swiped}
-      withYear={!underYear || period !== undefined}
     />
   );
-  if (mode !== "view" || underYear) {
+  if (mode !== "view") {
     return <h3 className={heading.title}>{name}</h3>;
+  }
+  if (tap === "surprise") {
+    return (
+      <h3 className={heading.title}>
+        <button
+          className={monthTitle}
+          data-month-title=""
+          onClick={onSurprise}
+          type="button"
+        >
+          <span>{name}</span>
+        </button>
+      </h3>
+    );
   }
   return (
     <h3 className={heading.title}>
@@ -238,7 +242,7 @@ export function MonthHeading({
 // screen readers, as a native calendar's accessibility actions, showing
 // only while the keyboard is on them.
 export function HeadingActions({
-  grouped = false,
+  calendarMenu,
   mode,
   month,
   detailDate,
@@ -252,9 +256,9 @@ export function HeadingActions({
   progress,
   swiped,
 }: {
-  // Under a year page (#1314): on the month, 今月 and the save menu in one
-  // piece of glass, 今月 there only while away, taking no room otherwise.
-  grouped?: boolean;
+  // The calendars' 📅 (#1314): on the month it joins 今月 and the save
+  // menu in one piece of glass, 今月 there only while away.
+  calendarMenu?: ReactNode;
   mode: "view" | "edit" | "week";
   month: Date;
   detailDate: Date | undefined;
@@ -340,11 +344,11 @@ export function HeadingActions({
           {back}
         </TodayCorner>
       }
+      calendarMenu={calendarMenu}
       closeLabel={closeLabel}
-      grouped={grouped}
-      today={atToday ? undefined : back}
       mode={mode}
       next={next}
+      today={atToday ? undefined : back}
       saveLabel={
         pages.byPeriod ? "この期間のシフトを保存" : "この月のシフトを保存"
       }
@@ -364,7 +368,7 @@ export function HeadingActions({
 // the eye to leaving rather than to the day. The month showing someone's
 // days has × too, as it is a view to leave, not a month to save.
 function SwipeCorner({
-  grouped,
+  calendarMenu,
   today,
   saveLabel,
   closeLabel,
@@ -376,7 +380,7 @@ function SwipeCorner({
   onCalendar,
   onDone,
 }: {
-  grouped: boolean;
+  calendarMenu?: ReactNode;
   // 今月 while away from this month, for the glass it shares.
   today?: ReactNode;
   saveLabel: string;
@@ -390,7 +394,6 @@ function SwipeCorner({
   onDone: () => void;
 }) {
   const saves = useAppFeatures().has("save");
-  const groupedView = grouped && mode === "view" && closeLabel === undefined;
   const saveMenu = (
     <IconMenu
       icon={<Download aria-hidden="true" size={21} />}
@@ -412,6 +415,10 @@ function SwipeCorner({
       </MenuItem>
     </IconMenu>
   );
+  // With the calendars' 📅, the month's corner is one piece of glass:
+  // 〔今月〕〔⤓〕〔📅〕, 今月 taking no room while at this month.
+  const grouped =
+    calendarMenu !== undefined && mode === "view" && closeLabel === undefined;
   return (
     <div className={heading.corner}>
       {mode !== "edit" && (
@@ -420,14 +427,15 @@ function SwipeCorner({
           {next}
         </div>
       )}
-      {mode !== "edit" && !groupedView && back}
-      {groupedView && (today !== undefined || saves) ? (
+      {mode !== "edit" && !grouped && back}
+      {grouped ? (
         <BarGroup>
           {today}
           {saves && saveMenu}
+          {calendarMenu}
         </BarGroup>
       ) : null}
-      {mode === "view" && closeLabel === undefined && !grouped && saves
+      {!grouped && mode === "view" && closeLabel === undefined && saves
         ? saveMenu
         : null}
       {mode === "edit" && <DoneButton onClick={onDone} />}

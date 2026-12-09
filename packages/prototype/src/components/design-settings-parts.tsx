@@ -68,8 +68,6 @@ export const settingsParts = {
     border: "1px solid token(colors.separator)",
     borderRadius: "2xl",
     color: "text.primary",
-    // 月の空 lies behind it.
-    isolation: "isolate",
     padding: "20px 8px 8px",
     pointerEvents: "none",
     position: "relative",
