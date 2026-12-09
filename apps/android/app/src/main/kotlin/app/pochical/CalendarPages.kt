@@ -32,7 +32,8 @@ import app.pochical.calendar.calendarName
 import app.pochical.design.Metrics
 import app.pochical.design.TextLimits
 import app.pochical.kit.Blanks
-import app.pochical.kit.PlanSet
+import app.pochical.design.PlanSet
+import app.pochical.design.ReadyPatterns
 import app.pochical.kit.fitsCalendarName
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
@@ -50,7 +51,7 @@ fun NewCalendarPage(navigation: PageNavigation) {
   val scope = rememberCoroutineScope()
   var name by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
   var plans by rememberSaveable { mutableStateOf(false) }
-  var planSet by rememberSaveable { mutableStateOf(PlanSet.all.first().id) }
+  var planSet by rememberSaveable { mutableStateOf(ReadyPatterns.planSets.first().id) }
   var making by remember { mutableStateOf(false) }
   var failed by remember { mutableStateOf(false) }
   val trimmed = name.text.trim()
@@ -61,7 +62,7 @@ fun NewCalendarPage(navigation: PageNavigation) {
     making = true
     scope.launch {
       try {
-        if (!days.addCalendar(trimmed, PlanSet.all.find { it.id == planSet }.takeIf { plans })) failed = true
+        if (!days.addCalendar(trimmed, ReadyPatterns.planSets.find { it.id == planSet }.takeIf { plans })) failed = true
         else if (plans) navigation.back() else navigation.replace(RootPage.NewCalendarJob)
       } finally {
         making = false
@@ -97,7 +98,7 @@ fun NewCalendarPage(navigation: PageNavigation) {
       if (plans) {
         item {
           SettingsSection(stringResource(R.string.calendar_new_plan_set)) {
-            for (set in PlanSet.all) {
+            for (set in ReadyPatterns.planSets) {
               row { SettingsRadioRow("${set.emoji} ${set.title}", set.id == planSet, onClick = { planSet = set.id }, supporting = set.note) }
             }
           }

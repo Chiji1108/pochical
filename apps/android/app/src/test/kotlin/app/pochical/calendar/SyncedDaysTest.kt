@@ -3,7 +3,8 @@ package app.pochical.calendar
 import app.pochical.kit.ORIGINAL_CALENDAR
 import androidx.room3.useReaderConnection
 import app.pochical.kit.RepeatOrder
-import app.pochical.kit.PlanSet
+import app.pochical.design.PlanSet
+import app.pochical.design.ReadyPatterns
 import app.pochical.kit.ShiftTime
 import app.pochical.kit.calendars
 import app.pochical.kit.ownCalendar
@@ -77,10 +78,10 @@ class SyncedDaysTest {
   /** spec/calendar.md, Calendars: a calendar added is shown at once, and the page's edits go to it. */
   @Test
   fun aCalendarAddedIsShownAndTakesTheEditsUntilDeleted() = runBlocking {
-    assertEquals(true, days.addCalendar("推し活", PlanSet.all.first()))
+    assertEquals(true, days.addCalendar("推し活", ReadyPatterns.planSets.first()))
     val made = checkNotNull(test.picked.value)
     val shown = test.awaitCalendar { it.id == made }
-    assertEquals(PlanSet.all.first().patterns.map { it.id }, shown.patterns.map { it.id })
+    assertEquals(ReadyPatterns.planSets.first().patterns.map { it.id }, shown.patterns.map { it.id })
     days.enter(day, "live")
     test.awaitCalendar { it.id == made && it.shown(day, day)[day]?.shift == "live" }
     // The calendar shown before keeps its own day.

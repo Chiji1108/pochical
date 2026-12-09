@@ -1,5 +1,6 @@
 package app.pochical.kit
 
+import app.pochical.design.PlanSet
 import app.pochical.v1.Calendar
 import app.pochical.v1.Change
 import app.pochical.v1.DayField
@@ -359,7 +360,7 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
         .build()
     putCalendar(id, made)
     if (planSet != null) {
-      for (pattern in planSet.patterns) putPattern(id, pattern.id, pattern.wire)
+      for (pattern in planSet.patterns) putPattern(id, pattern.id, pattern.personsCopy(keeping = emptySet()).wire)
       orderPatterns(id, planSet.patterns.map { it.id })
     }
     orderCalendars(order)

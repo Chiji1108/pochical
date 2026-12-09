@@ -3,7 +3,8 @@ package app.pochical.calendar
 import androidx.compose.runtime.staticCompositionLocalOf
 import app.pochical.kit.Blanks
 import app.pochical.kit.KeptCalendar
-import app.pochical.kit.PlanSet
+import app.pochical.design.PlanSet
+import app.pochical.design.ReadyPatterns
 import app.pochical.kit.PageSummary
 import app.pochical.kit.PatternRefusal
 import app.pochical.kit.Reminder

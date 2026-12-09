@@ -65,7 +65,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -81,7 +80,6 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.OutlinedButton
@@ -106,7 +104,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
@@ -945,37 +942,21 @@ private fun Heading(
   ) {
     val pickLabel = stringResource(R.string.calendar_pick_month)
     val skyLabel = stringResource(R.string.calendar_change_sky)
-    // The month's name is a button (spec/calendar.md, Calendars: the heading), its month rolling
-    // within it as the pages move. Only the month on its own opens 月を選ぶ, with its ▾, or with
-    // おたのしみ drifts the sky to another; entering and a day's week keep to the days around.
-    val picks = !dayOpen && !entering && !settings.device.heading.surprise
     MonthName(
       pages,
       range::monthAt,
       reduceMotion,
-      Modifier.offset(x = -MONTH_BUTTON_PADDING)
-        .clip(MaterialTheme.shapes.medium)
-        .then(
-          when {
-            dayOpen || entering -> Modifier
-            settings.device.heading.surprise ->
-              Modifier.clickable(onClickLabel = skyLabel, role = Role.Button) {
-                settings.change { it.copy(chosenHeading = it.chosenHeading.copy(sky = nextSky(it.heading.sky, it.theme))) }
-              }
-            else -> Modifier.clickable(onClickLabel = pickLabel, role = Role.Button) { picking = true }
+      // Only the month on its own opens 月を選ぶ, or with おたのしみ drifts the sky to another;
+      // entering and a day's week keep to the days around.
+      when {
+        dayOpen || entering -> Modifier
+        settings.device.heading.surprise ->
+          Modifier.clickable(onClickLabel = skyLabel, role = Role.Button) {
+            settings.change { it.copy(chosenHeading = it.chosenHeading.copy(sky = nextSky(it.heading.sky, it.theme))) }
           }
-        )
-        .padding(horizontal = MONTH_BUTTON_PADDING, vertical = 4.dp),
-    ) {
-      if (picks) {
-        Icon(
-          painterResource(R.drawable.ic_keyboard_arrow_down),
-          contentDescription = null,
-          tint = colors.textSecondary,
-          modifier = Modifier.padding(start = 2.dp, bottom = 6.dp),
-        )
-      }
-    }
+        else -> Modifier.clickable(onClickLabel = pickLabel, role = Role.Button) { picking = true }
+      },
+    )
     Spacer(Modifier.weight(1f))
     val away = if (dayOpen) (if (thisWeekAway) 1f else 0f) else abs(pages - todayPage).coerceAtMost(1f)
     if (entering) {
@@ -1023,9 +1004,6 @@ private fun Heading(
     MonthPicker(range.monthAt(pages.roundToInt()), range.months, onPick = onPick, onDismiss = { picking = false })
   }
 }
-
-/** The month button's room around the month's name, the name kept where it stood by the screen's edge. */
-private val MONTH_BUTTON_PADDING = 8.dp
 
 /**
  * 月を選ぶ: Material's date picker in a dialog, turned to the month shown,

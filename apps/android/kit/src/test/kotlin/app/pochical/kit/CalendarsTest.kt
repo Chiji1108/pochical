@@ -16,6 +16,7 @@ import app.pochical.v1.patternOrder
 import app.pochical.v1.patternValue
 import app.pochical.v1.repeatOrder
 import app.pochical.v1.repeatOrders
+import app.pochical.design.ReadyPatterns
 import app.pochical.design.SyncLimits
 import java.io.File
 import java.time.LocalDate
@@ -178,7 +179,7 @@ class CalendarsTest {
 
   @Test
   fun aCalendarOfPlansIsMadeWithItsPlansAndGoesLast() = runTest {
-    val oshi = PlanSet.all.first()
+    val oshi = ReadyPatterns.planSets.first()
     val id = checkNotNull(edits.makeCalendar("推し活", oshi))
     assertTrue(isId(id) && id == id.lowercase())
     val calendars = database.calendars().first()

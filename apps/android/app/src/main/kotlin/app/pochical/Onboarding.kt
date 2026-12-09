@@ -120,19 +120,23 @@ private sealed interface FirstRunStep : NavKey {
  * arriving, from the questions or from an account signed in to, end it (AccountRoot).
  */
 @Composable
-fun Onboarding() = JobQuestions(FirstRunStep.Welcome, onLeave = {}, onBegun = {})
+fun Onboarding() = JobQuestions(FirstRunStep.Welcome, asksPeriod = true, onLeave = {}, onBegun = {})
 
 /**
  * A calendar of shifts just made asks for its patterns as はじめの設定 does, from the same
  * ready-made jobs (spec/calendar.md, Calendars), into the calendar shown, which it is: from whether
- * shifts repeat, a back from there or the patterns kept closing it.
+ * shifts repeat, a back from there or the patterns kept closing it. A roster's work is not asked
+ * its シフトの期間, the account's own, which the calendars share, as iOS's does not.
  */
 @Composable
-fun NewCalendarJob(onClose: () -> Unit) = JobQuestions(FirstRunStep.Kind, onLeave = onClose, onBegun = onClose)
+fun NewCalendarJob(onClose: () -> Unit) = JobQuestions(FirstRunStep.Kind, asksPeriod = false, onLeave = onClose, onBegun = onClose)
 
-/** はじめの設定's questions from [first]; a back from it goes to [onLeave], and the patterns kept to [onBegun]. */
+/**
+ * はじめの設定's questions from [first], a roster's シフトの期間 among them when [asksPeriod]; a back
+ * from it goes to [onLeave], and the patterns kept to [onBegun].
+ */
 @Composable
-private fun JobQuestions(first: FirstRunStep, onLeave: () -> Unit, onBegun: () -> Unit) {
+private fun JobQuestions(first: FirstRunStep, asksPeriod: Boolean, onLeave: () -> Unit, onBegun: () -> Unit) {
   val days = LocalOwnDays.current
   val settings = LocalDeviceSettings.current
   val scope = rememberCoroutineScope()
@@ -173,7 +177,7 @@ private fun JobQuestions(first: FirstRunStep, onLeave: () -> Unit, onBegun: () -
       first(),
       onFinish = { patterns, sequence, anchor -> begin(patterns, sequence, anchor) },
       onOrder = { steps.add(FirstRunStep.Order(template.id, ids)) },
-      onPeriod = { steps.add(FirstRunStep.Period(ids)) },
+      onPeriod = { if (asksPeriod) steps.add(FirstRunStep.Period(ids)) else begin(ids, emptyList(), first()) },
     )
 
   // A roster's work begins, its pages the period its shifts come for.

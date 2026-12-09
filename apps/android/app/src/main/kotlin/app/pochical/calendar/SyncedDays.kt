@@ -6,7 +6,8 @@ import app.pochical.kit.AppDatabase
 import app.pochical.kit.Blanks
 import app.pochical.kit.KeptCalendar
 import app.pochical.kit.ORIGINAL_CALENDAR
-import app.pochical.kit.PlanSet
+import app.pochical.design.PlanSet
+import app.pochical.design.ReadyPatterns
 import app.pochical.kit.calendarPicked
 import app.pochical.kit.OwnCalendar as KitCalendar
 import app.pochical.kit.OwnEdits
