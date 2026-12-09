@@ -284,6 +284,19 @@ class CalendarsTest {
   }
 
   @Test
+  fun aCalendarMadeWithNoPeriodAskedKeepsTheMonth() = runTest {
+    val order = FirstJob(readyCopies(listOf("day", "off")), listOf("day", "off"), october, october, "JP")
+    for (id in listOf(edits.makeCalendar("推し活", ReadyPatterns.planSets.first()), edits.makeCalendar("けんた", job = order), edits.makeCalendar("あや"))) {
+      val value = database.calendars().first().single { it.id == id }.value
+      // In the value it is made with, so the account's of before is never read for it.
+      assertTrue(value.hasPeriodStartDay())
+      assertEquals(1, value.periodStartDay)
+    }
+    val sent = database.write { frames(after = 0) }.first.flatMap { it.calendarEdits.editsList }.filter { it.hasCalendar() }
+    assertTrue(sent.all { it.calendar.calendar.periodStartDay == 1 })
+  }
+
+  @Test
   fun aCalendarsPeriodIsItsValueSentWholeAndItsJobSetsIt() = runTest {
     database.write {
       takeOwn(change { calendar = calendarValue { id = ORIGINAL_CALENDAR; calendar = Calendar.newBuilder().setName("シフト").setRemind(false).build() } })

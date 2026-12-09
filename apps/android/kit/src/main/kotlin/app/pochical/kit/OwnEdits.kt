@@ -359,7 +359,8 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
    * gives back its id: a calendar of plans of [planSet], its blank days nothing and its plans put in
    * as it is made, or with none a calendar of shifts, its blank days not entered, with the patterns
    * and order of [job] as はじめの設定 takes them, all at once, so a calendar left partway is never
-   * made. Its value goes first, so the server holds it by the time what it holds comes, and it goes
+   * made. It keeps a シフトの期間 of its own in the same value, the job's answer, else the month,
+   * so it never takes the account's of before (spec/calendar.md, Calendars). Its value goes first, so the server holds it by the time what it holds comes, and it goes
    * last in the calendars' order. None is made past `syncLimits.calendars`, under a name the server
    * would refuse, or with a job it would: null.
    */
@@ -380,7 +381,8 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
         .setName(name)
         .setBlanks(if (planSet != null) Blanks.None.wire else Blanks.Unentered.wire)
         .setPlanSet(planSet?.id.orEmpty())
-        .apply { job?.period?.let { setPeriodStartDay(it.start) } }
+        // Its own period from the first, the answer or the month, never the account's of before.
+        .setPeriodStartDay((job?.period ?: ShiftPeriod()).start)
         .build()
     putCalendar(id, made)
     if (planSet != null) {
