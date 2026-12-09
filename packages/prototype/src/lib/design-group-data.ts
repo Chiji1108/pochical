@@ -39,6 +39,11 @@ export type Member = {
   // 早出 and 残業, shared with the group like the shift itself, with the
   // day's actual hours.
   changeOn?: (date: Date) => TimeChange | undefined;
+  // What a day of theirs with no shift is, by what their calendar's blank
+  // days mean (spec/shift-patterns.md, What a blank day means): 未入力,
+  // the default, 休み, or nothing on a calendar of plans, which leaves
+  // them out of みんな休み.
+  blankOn?: (date: Date) => Blank;
   // Their days changed that you have not seen yet (#1316), by date key: a
   // dot by each in 一覧 and 1人ずつ, kept as the page opened.
   changed?: string[];
@@ -114,10 +119,21 @@ export function patternOn(member: Member, date: Date) {
   return member.patterns.find((item) => item.id === id);
 }
 
+// What a day with no shift is: not entered, a day off, or nothing.
+export type Blank = "unentered" | "off" | "none";
+
 // Whether each member is off on the day, undefined where they have not
-// entered it.
+// entered it; a member whose calendar is one of plans is left out
+// (spec/vectors/together.json).
 function offsOn(members: Member[], date: Date) {
-  return members.map((member) => patternOn(member, date)?.off);
+  return members.flatMap((member) => {
+    const blank = member.blankOn?.(date) ?? "unentered";
+    if (blank === "none") {
+      return [];
+    }
+    const pattern = patternOn(member, date);
+    return [pattern ? pattern.off : blank === "off" || undefined];
+  });
 }
 
 // Everyone has a pattern that counts as a day off. An unfilled day does
