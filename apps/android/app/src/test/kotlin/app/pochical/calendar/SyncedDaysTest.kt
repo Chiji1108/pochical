@@ -3,8 +3,10 @@ package app.pochical.calendar
 import app.pochical.kit.ORIGINAL_CALENDAR
 import androidx.room3.useReaderConnection
 import app.pochical.kit.RepeatOrder
+import app.pochical.kit.PlanSet
 import app.pochical.kit.ShiftTime
 import app.pochical.kit.calendars
+import app.pochical.kit.ownCalendar
 import kotlinx.coroutines.flow.flowOf
 import app.pochical.v1.pattern
 import java.time.LocalDate
@@ -12,6 +14,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -69,6 +72,23 @@ class SyncedDaysTest {
     days.finishEntering()
     days.shownOnceWritten(day, day)
     assertEquals(before + 1, finishes())
+  }
+
+  /** spec/calendar.md, Calendars: a calendar added is shown at once, and the page's edits go to it. */
+  @Test
+  fun aCalendarAddedIsShownAndTakesTheEditsUntilDeleted() = runBlocking {
+    assertEquals(true, days.addCalendar("推し活", PlanSet.all.first()))
+    val made = checkNotNull(test.picked.value)
+    val shown = test.awaitCalendar { it.id == made }
+    assertEquals(PlanSet.all.first().patterns.map { it.id }, shown.patterns.map { it.id })
+    days.enter(day, "live")
+    test.awaitCalendar { it.id == made && it.shown(day, day)[day]?.shift == "live" }
+    // The calendar shown before keeps its own day.
+    assertEquals("day", test.database.ownCalendar(ORIGINAL_CALENDAR).first().shown(day, day)[day]?.shift)
+
+    // Deleted, it gives way to the first of the order.
+    days.deleteCalendar(made)
+    assertEquals(ORIGINAL_CALENDAR, test.awaitCalendar { it.id != made }.id)
   }
 
   @Test

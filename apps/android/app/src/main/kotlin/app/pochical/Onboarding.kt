@@ -120,13 +120,25 @@ private sealed interface FirstRunStep : NavKey {
  * arriving, from the questions or from an account signed in to, end it (AccountRoot).
  */
 @Composable
-fun Onboarding() {
+fun Onboarding() = JobQuestions(FirstRunStep.Welcome, onLeave = {}, onBegun = {})
+
+/**
+ * A calendar of shifts just made asks for its patterns as はじめの設定 does, from the same
+ * ready-made jobs (spec/calendar.md, Calendars), into the calendar shown, which it is: from whether
+ * shifts repeat, a back from there or the patterns kept closing it.
+ */
+@Composable
+fun NewCalendarJob(onClose: () -> Unit) = JobQuestions(FirstRunStep.Kind, onLeave = onClose, onBegun = onClose)
+
+/** はじめの設定's questions from [first]; a back from it goes to [onLeave], and the patterns kept to [onBegun]. */
+@Composable
+private fun JobQuestions(first: FirstRunStep, onLeave: () -> Unit, onBegun: () -> Unit) {
   val days = LocalOwnDays.current
   val settings = LocalDeviceSettings.current
   val scope = rememberCoroutineScope()
   val steps =
     rememberSerializable(serializer = NavBackStackSerializer(FirstRunStep.serializer())) {
-      NavBackStack<FirstRunStep>(FirstRunStep.Welcome)
+      NavBackStack<FirstRunStep>(first)
     }
 
   // While the patterns chosen are kept, once: the questions' last button waits.
@@ -139,6 +151,7 @@ fun Onboarding() {
     scope.launch {
       try {
         beginFirstRun(days, settings.change, ids, sequence, anchor, period?.let { before to ChosenPeriod(it.start) })
+        onBegun()
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
@@ -172,7 +185,7 @@ fun Onboarding() {
   val predictivePop = remember(motion) { motion.predictivePop<FirstRunStep>() }
   NavDisplay(
     backStack = steps,
-    onBack = { steps.removeAt(steps.lastIndex) },
+    onBack = { if (steps.size > 1) steps.removeAt(steps.lastIndex) else onLeave() },
     // On the theme's ground, so what shows through as a page fades is the テーマ's, not the window's.
     modifier = Modifier.background(MaterialTheme.colorScheme.background),
     transitionSpec = push,
@@ -180,7 +193,7 @@ fun Onboarding() {
     predictivePopTransitionSpec = predictivePop,
   ) { step ->
     NavEntry(step) {
-      val back: () -> Unit = { steps.removeAt(steps.lastIndex) }
+      val back: () -> Unit = { if (steps.size > 1) steps.removeAt(steps.lastIndex) else onLeave() }
       when (step) {
         FirstRunStep.Welcome -> Welcome(onStart = { steps.add(FirstRunStep.Kind) }, onSignIn = { steps.add(FirstRunStep.SignIn) })
         // An account with nothing in it yet goes on with the questions.

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The person's calendars (spec/calendar.md, Calendars): the calendar menu, カレンダーを追加 and カレンダーの設定. -->
+<resources>
+  <string name="calendars_shown">表示するカレンダー</string>
+  <string name="calendar_button">カレンダー: %1$s</string>
+  <string name="calendar_unnamed_shifts">シフト</string>
+  <string name="calendar_unnamed_plans">予定</string>
+  <string name="calendar_options">カレンダーの設定</string>
+  <string name="calendar_new">カレンダーを追加</string>
+  <string name="calendar_new_make">作る</string>
+  <string name="calendar_new_name_example">推し活、けんた など</string>
+  <string name="calendar_new_holds">入れるもの</string>
+  <string name="calendar_new_shifts">シフト</string>
+  <string name="calendar_new_plans">予定</string>
+  <string name="calendar_new_shifts_note">作ったあとで、シフトの種類と繰り返しを聞きます。</string>
+  <string name="calendar_new_plan_set">はじめに入れる予定</string>
+  <string name="calendar_new_failed">カレンダーを追加できませんでした</string>
+  <string name="calendar_option_reminds">リマインド</string>
+  <string name="calendar_option_reminds_note">オンにすると、このカレンダーのシフトもリマインドでお知らせします。</string>
+  <string name="calendar_option_device_note">オンにすると、自動で反映するときにこのカレンダーの予定も入れます。</string>
+  <string name="calendar_order">並べ替え</string>
+  <string name="calendar_move">%1$sを移動</string>
+  <string name="calendar_delete">カレンダーを消す</string>
+  <string name="calendar_delete_title">「%1$s」を消しますか？</string>
+  <string name="calendar_delete_text">入れた予定とシフトもすべて消えます。もとに戻せません。</string>
+  <string name="calendar_delete_confirm">消す</string>
+</resources>

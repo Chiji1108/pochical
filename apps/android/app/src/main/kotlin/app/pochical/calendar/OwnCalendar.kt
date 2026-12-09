@@ -153,8 +153,8 @@ interface OwnDays {
   /** Puts `shift` on each of `days`, the blank days 完了 asks about. */
   fun fill(days: List<LocalDate>, shift: String)
 
-  /** Sets what the calendar's blank days mean (カレンダーの設定's 入れていない日), writing nothing on the days. */
-  fun setBlanks(blanks: Blanks)
+  /** Sets what the calendar [id]'s blank days mean (カレンダーの設定's 入れていない日), writing nothing on the days. */
+  fun setBlanks(id: String, blanks: Blanks)
 
   /**
    * The person finished entering (spec/chat.md, Shifts changed): ポチポチ入力 and its question closed,

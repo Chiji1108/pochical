@@ -138,9 +138,8 @@ class SyncedDays(
     edited.update { it + 1 }
   }
 
-  override fun setBlanks(blanks: Blanks) {
-    val calendar = shown
-    writes.trySend { edits.setBlanks(calendar, blanks) }
+  override fun setBlanks(id: String, blanks: Blanks) {
+    writes.trySend { edits.setBlanks(id, blanks) }
   }
 
   override fun show(id: String) = pick(id)

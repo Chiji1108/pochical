@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -45,7 +46,14 @@ import kotlin.math.sign
  * first day and of its last when that is another.
  */
 @Composable
-fun MonthName(pages: Float, monthAt: (Int) -> YearMonth, reduceMotion: Boolean, modifier: Modifier = Modifier) {
+fun MonthName(
+  pages: Float,
+  monthAt: (Int) -> YearMonth,
+  reduceMotion: Boolean,
+  modifier: Modifier = Modifier,
+  /** What follows the name at its foot, within its button: the heading's ▾. */
+  trailing: @Composable () -> Unit = {},
+) {
   val colors = LocalThemeColors.current
   val period = LocalDeviceSettings.current.device.period
   val english = LocalDeviceSettings.current.device.heading.english
@@ -58,13 +66,14 @@ fun MonthName(pages: Float, monthAt: (Int) -> YearMonth, reduceMotion: Boolean, 
     val days = period.page(of)
     return if (days.first.year == days.last.year) days.first.year.toString() else "${days.first.year} – ${days.last.year}"
   }
-  Column(
+  Row(
     modifier.clearAndSetSemantics {
       heading()
       contentDescription = if (period.byPeriod) period.page(month).title(english = false) else month.yearMonthText
     },
-    verticalArrangement = Arrangement.spacedBy(4.dp),
+    verticalAlignment = Alignment.Bottom,
   ) {
+  Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     RollingText(year(month), year(coming), share, PochicalTextStyles.caption2.copy(color = colors.textTertiary))
     val large = TextStyle(fontSize = 36.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
     if (period.byPeriod) {
@@ -96,6 +105,8 @@ fun MonthName(pages: Float, monthAt: (Int) -> YearMonth, reduceMotion: Boolean, 
         )
       }
     }
+  }
+  trailing()
   }
 }
 
