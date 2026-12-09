@@ -89,4 +89,28 @@ public interface DayValueOrBuilder extends
    * @return The hlc.
    */
   app.pochical.v1.Hlc getHlc();
+
+  /**
+   * <pre>
+   * The calendar it is of; "" for the one there was before calendars,
+   * all an app of protocol 2 sends or is sent (spec/sync-protocol.md,
+   * Calendars).
+   * </pre>
+   *
+   * <code>string calendar_id = 5 [json_name = "calendarId"];</code>
+   * @return The calendarId.
+   */
+  java.lang.String getCalendarId();
+  /**
+   * <pre>
+   * The calendar it is of; "" for the one there was before calendars,
+   * all an app of protocol 2 sends or is sent (spec/sync-protocol.md,
+   * Calendars).
+   * </pre>
+   *
+   * <code>string calendar_id = 5 [json_name = "calendarId"];</code>
+   * @return The bytes for calendarId.
+   */
+  com.google.protobuf.ByteString
+      getCalendarIdBytes();
 }

@@ -12,8 +12,8 @@ public inline fun patternOrder(block: app.pochical.v1.PatternOrderKt.Dsl.() -> k
   app.pochical.v1.PatternOrderKt.Dsl._create(app.pochical.v1.PatternOrder.newBuilder()).apply { block() }._build()
 /**
  * ```
- * The order the owner's patterns are shown in, ポチポチ入力's buttons: one
- * last-writer-wins value.
+ * The order a calendar's patterns are shown in, ポチポチ入力's buttons: one
+ * last-writer-wins value a calendar.
  * ```
  *
  * Protobuf type `pochical.v1.PatternOrder`
@@ -130,6 +130,31 @@ public object PatternOrderKt {
 
     public val PatternOrderKt.Dsl.hlcOrNull: app.pochical.v1.Hlc?
       get() = _builder.hlcOrNull
+
+    /**
+     * ```
+     * The calendar it is of, as a DayValue's.
+     * ```
+     *
+     * `string calendar_id = 3 [json_name = "calendarId"];`
+     */
+    public var calendarId: kotlin.String
+      @kotlin.jvm.JvmName("getCalendarId")
+        get() = _builder.calendarId
+      @kotlin.jvm.JvmName("setCalendarId")
+        set(value) {
+        _builder.calendarId = value
+      }
+    /**
+     * ```
+     * The calendar it is of, as a DayValue's.
+     * ```
+     *
+     * `string calendar_id = 3 [json_name = "calendarId"];`
+     */
+    public fun clearCalendarId() {
+      _builder.clearCalendarId()
+    }
   }
 }
 public inline fun app.pochical.v1.PatternOrder.copy(block: `app.pochical.v1`.PatternOrderKt.Dsl.() -> kotlin.Unit): app.pochical.v1.PatternOrder =

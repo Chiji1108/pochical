@@ -306,6 +306,48 @@ public object MemberKt {
     public fun clearRemovedBy() {
       _builder.clearRemovedBy()
     }
+
+    /**
+     * ```
+     * The ids of their calendars they show the group (CalendarShares), in
+     * their order; unset, the "" calendar alone.
+     * ```
+     *
+     * `.pochical.v1.CalendarIds shown_calendars = 11 [json_name = "shownCalendars"];`
+     */
+    public var shownCalendars: app.pochical.v1.CalendarIds
+      @kotlin.jvm.JvmName("getShownCalendars")
+        get() = _builder.shownCalendars
+      @kotlin.jvm.JvmName("setShownCalendars")
+        set(value) {
+        _builder.shownCalendars = value
+      }
+    /**
+     * ```
+     * The ids of their calendars they show the group (CalendarShares), in
+     * their order; unset, the "" calendar alone.
+     * ```
+     *
+     * `.pochical.v1.CalendarIds shown_calendars = 11 [json_name = "shownCalendars"];`
+     */
+    public fun clearShownCalendars() {
+      _builder.clearShownCalendars()
+    }
+    /**
+     * ```
+     * The ids of their calendars they show the group (CalendarShares), in
+     * their order; unset, the "" calendar alone.
+     * ```
+     *
+     * `.pochical.v1.CalendarIds shown_calendars = 11 [json_name = "shownCalendars"];`
+     * @return Whether the shownCalendars field is set.
+     */
+    public fun hasShownCalendars(): kotlin.Boolean {
+      return _builder.hasShownCalendars()
+    }
+
+    public val MemberKt.Dsl.shownCalendarsOrNull: app.pochical.v1.CalendarIds?
+      get() = _builder.shownCalendarsOrNull
   }
 }
 public inline fun app.pochical.v1.Member.copy(block: `app.pochical.v1`.MemberKt.Dsl.() -> kotlin.Unit): app.pochical.v1.Member =
@@ -313,4 +355,7 @@ public inline fun app.pochical.v1.Member.copy(block: `app.pochical.v1`.MemberKt.
 
 public val app.pochical.v1.MemberOrBuilder.markLookOrNull: app.pochical.v1.MarkLook?
   get() = if (hasMarkLook()) getMarkLook() else null
+
+public val app.pochical.v1.MemberOrBuilder.shownCalendarsOrNull: app.pochical.v1.CalendarIds?
+  get() = if (hasShownCalendars()) getShownCalendars() else null
 

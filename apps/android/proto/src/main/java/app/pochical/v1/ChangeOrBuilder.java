@@ -361,5 +361,71 @@ public interface ChangeOrBuilder extends
    */
   app.pochical.v1.EntryFinished getEntryFinished();
 
+  /**
+   * <pre>
+   * On the User DO socket: one of the user's calendars, their order and
+   * which of them a group is shown (spec/sync-protocol.md, Calendars).
+   * Sent to sockets of protocol 3 on alone, as is any value of a
+   * calendar other than "".
+   * </pre>
+   *
+   * <code>.pochical.v1.CalendarValue calendar = 23 [json_name = "calendar"];</code>
+   * @return Whether the calendar field is set.
+   */
+  boolean hasCalendar();
+  /**
+   * <pre>
+   * On the User DO socket: one of the user's calendars, their order and
+   * which of them a group is shown (spec/sync-protocol.md, Calendars).
+   * Sent to sockets of protocol 3 on alone, as is any value of a
+   * calendar other than "".
+   * </pre>
+   *
+   * <code>.pochical.v1.CalendarValue calendar = 23 [json_name = "calendar"];</code>
+   * @return The calendar.
+   */
+  app.pochical.v1.CalendarValue getCalendar();
+
+  /**
+   * <code>.pochical.v1.CalendarOrder calendar_order = 24 [json_name = "calendarOrder"];</code>
+   * @return Whether the calendarOrder field is set.
+   */
+  boolean hasCalendarOrder();
+  /**
+   * <code>.pochical.v1.CalendarOrder calendar_order = 24 [json_name = "calendarOrder"];</code>
+   * @return The calendarOrder.
+   */
+  app.pochical.v1.CalendarOrder getCalendarOrder();
+
+  /**
+   * <code>.pochical.v1.CalendarShares calendar_shares = 25 [json_name = "calendarShares"];</code>
+   * @return Whether the calendarShares field is set.
+   */
+  boolean hasCalendarShares();
+  /**
+   * <code>.pochical.v1.CalendarShares calendar_shares = 25 [json_name = "calendarShares"];</code>
+   * @return The calendarShares.
+   */
+  app.pochical.v1.CalendarShares getCalendarShares();
+
+  /**
+   * <pre>
+   * On a Group DO socket: one of a member's calendars the group is shown.
+   * </pre>
+   *
+   * <code>.pochical.v1.MemberCalendar member_calendar = 26 [json_name = "memberCalendar"];</code>
+   * @return Whether the memberCalendar field is set.
+   */
+  boolean hasMemberCalendar();
+  /**
+   * <pre>
+   * On a Group DO socket: one of a member's calendars the group is shown.
+   * </pre>
+   *
+   * <code>.pochical.v1.MemberCalendar member_calendar = 26 [json_name = "memberCalendar"];</code>
+   * @return The memberCalendar.
+   */
+  app.pochical.v1.MemberCalendar getMemberCalendar();
+
   public app.pochical.v1.Change.KindCase getKindCase();
 }

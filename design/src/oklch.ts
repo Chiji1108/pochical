@@ -11,10 +11,14 @@ const fromLinear = (channel: number) =>
 
 type Oklab = { lightness: number; a: number; b: number };
 
+/** One channel of "#rrggbb", from its first digit at `start`, made linear. */
+const linearChannel = (hex: string, start: number): number =>
+  toLinear(Number.parseInt(hex.slice(start, start + 2), 16) / 255);
+
 function hexToOklab(hex: string): Oklab {
-  const [red, green, blue] = [1, 3, 5].map((start) =>
-    toLinear(Number.parseInt(hex.slice(start, start + 2), 16) / 255)
-  );
+  const red = linearChannel(hex, 1);
+  const green = linearChannel(hex, 3);
+  const blue = linearChannel(hex, 5);
   const long = Math.cbrt(
     0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue
   );

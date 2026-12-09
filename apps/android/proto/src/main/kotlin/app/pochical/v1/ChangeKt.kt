@@ -725,6 +725,135 @@ public object ChangeKt {
     public fun hasEntryFinished(): kotlin.Boolean {
       return _builder.hasEntryFinished()
     }
+
+    /**
+     * ```
+     * On the User DO socket: one of the user's calendars, their order and
+     * which of them a group is shown (spec/sync-protocol.md, Calendars).
+     * Sent to sockets of protocol 3 on alone, as is any value of a
+     * calendar other than "".
+     * ```
+     *
+     * `.pochical.v1.CalendarValue calendar = 23 [json_name = "calendar"];`
+     */
+    public var calendar: app.pochical.v1.CalendarValue
+      @kotlin.jvm.JvmName("getCalendar")
+        get() = _builder.calendar
+      @kotlin.jvm.JvmName("setCalendar")
+        set(value) {
+        _builder.calendar = value
+      }
+    /**
+     * ```
+     * On the User DO socket: one of the user's calendars, their order and
+     * which of them a group is shown (spec/sync-protocol.md, Calendars).
+     * Sent to sockets of protocol 3 on alone, as is any value of a
+     * calendar other than "".
+     * ```
+     *
+     * `.pochical.v1.CalendarValue calendar = 23 [json_name = "calendar"];`
+     */
+    public fun clearCalendar() {
+      _builder.clearCalendar()
+    }
+    /**
+     * ```
+     * On the User DO socket: one of the user's calendars, their order and
+     * which of them a group is shown (spec/sync-protocol.md, Calendars).
+     * Sent to sockets of protocol 3 on alone, as is any value of a
+     * calendar other than "".
+     * ```
+     *
+     * `.pochical.v1.CalendarValue calendar = 23 [json_name = "calendar"];`
+     * @return Whether the calendar field is set.
+     */
+    public fun hasCalendar(): kotlin.Boolean {
+      return _builder.hasCalendar()
+    }
+
+    /**
+     * `.pochical.v1.CalendarOrder calendar_order = 24 [json_name = "calendarOrder"];`
+     */
+    public var calendarOrder: app.pochical.v1.CalendarOrder
+      @kotlin.jvm.JvmName("getCalendarOrder")
+        get() = _builder.calendarOrder
+      @kotlin.jvm.JvmName("setCalendarOrder")
+        set(value) {
+        _builder.calendarOrder = value
+      }
+    /**
+     * `.pochical.v1.CalendarOrder calendar_order = 24 [json_name = "calendarOrder"];`
+     */
+    public fun clearCalendarOrder() {
+      _builder.clearCalendarOrder()
+    }
+    /**
+     * `.pochical.v1.CalendarOrder calendar_order = 24 [json_name = "calendarOrder"];`
+     * @return Whether the calendarOrder field is set.
+     */
+    public fun hasCalendarOrder(): kotlin.Boolean {
+      return _builder.hasCalendarOrder()
+    }
+
+    /**
+     * `.pochical.v1.CalendarShares calendar_shares = 25 [json_name = "calendarShares"];`
+     */
+    public var calendarShares: app.pochical.v1.CalendarShares
+      @kotlin.jvm.JvmName("getCalendarShares")
+        get() = _builder.calendarShares
+      @kotlin.jvm.JvmName("setCalendarShares")
+        set(value) {
+        _builder.calendarShares = value
+      }
+    /**
+     * `.pochical.v1.CalendarShares calendar_shares = 25 [json_name = "calendarShares"];`
+     */
+    public fun clearCalendarShares() {
+      _builder.clearCalendarShares()
+    }
+    /**
+     * `.pochical.v1.CalendarShares calendar_shares = 25 [json_name = "calendarShares"];`
+     * @return Whether the calendarShares field is set.
+     */
+    public fun hasCalendarShares(): kotlin.Boolean {
+      return _builder.hasCalendarShares()
+    }
+
+    /**
+     * ```
+     * On a Group DO socket: one of a member's calendars the group is shown.
+     * ```
+     *
+     * `.pochical.v1.MemberCalendar member_calendar = 26 [json_name = "memberCalendar"];`
+     */
+    public var memberCalendar: app.pochical.v1.MemberCalendar
+      @kotlin.jvm.JvmName("getMemberCalendar")
+        get() = _builder.memberCalendar
+      @kotlin.jvm.JvmName("setMemberCalendar")
+        set(value) {
+        _builder.memberCalendar = value
+      }
+    /**
+     * ```
+     * On a Group DO socket: one of a member's calendars the group is shown.
+     * ```
+     *
+     * `.pochical.v1.MemberCalendar member_calendar = 26 [json_name = "memberCalendar"];`
+     */
+    public fun clearMemberCalendar() {
+      _builder.clearMemberCalendar()
+    }
+    /**
+     * ```
+     * On a Group DO socket: one of a member's calendars the group is shown.
+     * ```
+     *
+     * `.pochical.v1.MemberCalendar member_calendar = 26 [json_name = "memberCalendar"];`
+     * @return Whether the memberCalendar field is set.
+     */
+    public fun hasMemberCalendar(): kotlin.Boolean {
+      return _builder.hasMemberCalendar()
+    }
     public val kindCase: app.pochical.v1.Change.KindCase
     @kotlin.jvm.JvmName("getKindCase")
       get() = _builder.kindCase
@@ -799,4 +928,16 @@ public val app.pochical.v1.ChangeOrBuilder.preferenceOrNull: app.pochical.v1.Pre
 
 public val app.pochical.v1.ChangeOrBuilder.entryFinishedOrNull: app.pochical.v1.EntryFinished?
   get() = if (hasEntryFinished()) getEntryFinished() else null
+
+public val app.pochical.v1.ChangeOrBuilder.calendarOrNull: app.pochical.v1.CalendarValue?
+  get() = if (hasCalendar()) getCalendar() else null
+
+public val app.pochical.v1.ChangeOrBuilder.calendarOrderOrNull: app.pochical.v1.CalendarOrder?
+  get() = if (hasCalendarOrder()) getCalendarOrder() else null
+
+public val app.pochical.v1.ChangeOrBuilder.calendarSharesOrNull: app.pochical.v1.CalendarShares?
+  get() = if (hasCalendarShares()) getCalendarShares() else null
+
+public val app.pochical.v1.ChangeOrBuilder.memberCalendarOrNull: app.pochical.v1.MemberCalendar?
+  get() = if (hasMemberCalendar()) getMemberCalendar() else null
 

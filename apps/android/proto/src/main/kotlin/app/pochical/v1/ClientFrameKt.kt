@@ -494,6 +494,48 @@ public object ClientFrameKt {
     public fun hasChatShiftsRequest(): kotlin.Boolean {
       return _builder.hasChatShiftsRequest()
     }
+
+    /**
+     * ```
+     * The owner's calendars, their order and which each group is shown,
+     * from the same outbox; User DO socket only, protocol 3 on
+     * (spec/sync-protocol.md, Calendars).
+     * ```
+     *
+     * `.pochical.v1.CalendarEdits calendar_edits = 14 [json_name = "calendarEdits"];`
+     */
+    public var calendarEdits: app.pochical.v1.CalendarEdits
+      @kotlin.jvm.JvmName("getCalendarEdits")
+        get() = _builder.calendarEdits
+      @kotlin.jvm.JvmName("setCalendarEdits")
+        set(value) {
+        _builder.calendarEdits = value
+      }
+    /**
+     * ```
+     * The owner's calendars, their order and which each group is shown,
+     * from the same outbox; User DO socket only, protocol 3 on
+     * (spec/sync-protocol.md, Calendars).
+     * ```
+     *
+     * `.pochical.v1.CalendarEdits calendar_edits = 14 [json_name = "calendarEdits"];`
+     */
+    public fun clearCalendarEdits() {
+      _builder.clearCalendarEdits()
+    }
+    /**
+     * ```
+     * The owner's calendars, their order and which each group is shown,
+     * from the same outbox; User DO socket only, protocol 3 on
+     * (spec/sync-protocol.md, Calendars).
+     * ```
+     *
+     * `.pochical.v1.CalendarEdits calendar_edits = 14 [json_name = "calendarEdits"];`
+     * @return Whether the calendarEdits field is set.
+     */
+    public fun hasCalendarEdits(): kotlin.Boolean {
+      return _builder.hasCalendarEdits()
+    }
     public val kindCase: app.pochical.v1.ClientFrame.KindCase
     @kotlin.jvm.JvmName("getKindCase")
       get() = _builder.kindCase
@@ -544,4 +586,7 @@ public val app.pochical.v1.ClientFrameOrBuilder.entryFinishedOrNull: app.pochica
 
 public val app.pochical.v1.ClientFrameOrBuilder.chatShiftsRequestOrNull: app.pochical.v1.ChatShiftsRequest?
   get() = if (hasChatShiftsRequest()) getChatShiftsRequest() else null
+
+public val app.pochical.v1.ClientFrameOrBuilder.calendarEditsOrNull: app.pochical.v1.CalendarEdits?
+  get() = if (hasCalendarEdits()) getCalendarEdits() else null
 

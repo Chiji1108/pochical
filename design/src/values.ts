@@ -69,6 +69,14 @@ export const fitsCoworkerName = (name: string): boolean =>
 export const fitsPersonName = (name: string): boolean =>
   withinLimit(name.trim(), textLimits.personName);
 
+/**
+ * A calendar's name: 1 to textLimits.calendarName characters, not only
+ * spaces, or empty for none, which the apps name for it
+ * (spec/sync-protocol.md, Calendars).
+ */
+export const fitsCalendarName = (name: string): boolean =>
+  name === "" || fitsText(name, textLimits.calendarName);
+
 /** A group's name: 1 to textLimits.groupName characters, not only spaces. */
 export const fitsGroupName = (name: string): boolean =>
   fitsText(name, textLimits.groupName);

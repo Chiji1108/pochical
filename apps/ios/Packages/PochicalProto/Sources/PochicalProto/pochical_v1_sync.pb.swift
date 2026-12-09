@@ -215,6 +215,17 @@ public nonisolated struct Pochical_V1_ClientFrame: Sendable {
     set {kind = .chatShiftsRequest(newValue)}
   }
 
+  /// The owner's calendars, their order and which each group is shown,
+  /// from the same outbox; User DO socket only, protocol 3 on
+  /// (spec/sync-protocol.md, Calendars).
+  public var calendarEdits: Pochical_V1_CalendarEdits {
+    get {
+      if case .calendarEdits(let v)? = kind {return v}
+      return Pochical_V1_CalendarEdits()
+    }
+    set {kind = .calendarEdits(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Kind: Equatable, Sendable {
@@ -248,6 +259,10 @@ public nonisolated struct Pochical_V1_ClientFrame: Sendable {
     /// Asks for a page of 全体チャット's lines of shifts changed alone;
     /// Group DO socket only.
     case chatShiftsRequest(Pochical_V1_ChatShiftsRequest)
+    /// The owner's calendars, their order and which each group is shown,
+    /// from the same outbox; User DO socket only, protocol 3 on
+    /// (spec/sync-protocol.md, Calendars).
+    case calendarEdits(Pochical_V1_CalendarEdits)
 
   }
 
@@ -628,6 +643,11 @@ public nonisolated struct Pochical_V1_DayValue: Sendable {
   /// Clears the value of `hlc`. Subsequent reads from it will return its default value.
   public mutating func clearHlc() {self._hlc = nil}
 
+  /// The calendar it is of; "" for the one there was before calendars,
+  /// all an app of protocol 2 sends or is sent (spec/sync-protocol.md,
+  /// Calendars).
+  public var calendarID: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -973,6 +993,43 @@ public nonisolated struct Pochical_V1_Change: @unchecked Sendable {
     set {_uniqueStorage()._kind = .entryFinished(newValue)}
   }
 
+  /// On the User DO socket: one of the user's calendars, their order and
+  /// which of them a group is shown (spec/sync-protocol.md, Calendars).
+  /// Sent to sockets of protocol 3 on alone, as is any value of a
+  /// calendar other than "".
+  public var calendar: Pochical_V1_CalendarValue {
+    get {
+      if case .calendar(let v)? = _storage._kind {return v}
+      return Pochical_V1_CalendarValue()
+    }
+    set {_uniqueStorage()._kind = .calendar(newValue)}
+  }
+
+  public var calendarOrder: Pochical_V1_CalendarOrder {
+    get {
+      if case .calendarOrder(let v)? = _storage._kind {return v}
+      return Pochical_V1_CalendarOrder()
+    }
+    set {_uniqueStorage()._kind = .calendarOrder(newValue)}
+  }
+
+  public var calendarShares: Pochical_V1_CalendarShares {
+    get {
+      if case .calendarShares(let v)? = _storage._kind {return v}
+      return Pochical_V1_CalendarShares()
+    }
+    set {_uniqueStorage()._kind = .calendarShares(newValue)}
+  }
+
+  /// On a Group DO socket: one of a member's calendars the group is shown.
+  public var memberCalendar: Pochical_V1_MemberCalendar {
+    get {
+      if case .memberCalendar(let v)? = _storage._kind {return v}
+      return Pochical_V1_MemberCalendar()
+    }
+    set {_uniqueStorage()._kind = .memberCalendar(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Kind: Equatable, Sendable {
@@ -1021,12 +1078,297 @@ public nonisolated struct Pochical_V1_Change: @unchecked Sendable {
     /// changed): in the User DO's log, and pushed to their groups after the
     /// days before it.
     case entryFinished(Pochical_V1_EntryFinished)
+    /// On the User DO socket: one of the user's calendars, their order and
+    /// which of them a group is shown (spec/sync-protocol.md, Calendars).
+    /// Sent to sockets of protocol 3 on alone, as is any value of a
+    /// calendar other than "".
+    case calendar(Pochical_V1_CalendarValue)
+    case calendarOrder(Pochical_V1_CalendarOrder)
+    case calendarShares(Pochical_V1_CalendarShares)
+    /// On a Group DO socket: one of a member's calendars the group is shown.
+    case memberCalendar(Pochical_V1_MemberCalendar)
 
   }
 
   public init() {}
 
   fileprivate var _storage = _StorageClass.defaultInstance
+}
+
+/// What a calendar is, as its owner set it (spec/sync-protocol.md,
+/// Calendars). Every calendar is one of these; the one there was before
+/// calendars has the id "".
+public nonisolated struct Pochical_V1_Calendar: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// textLimits.calendarName characters at most, not only spaces; empty
+  /// for none, the apps naming it as they name a calendar of its blanks.
+  public var name: String = String()
+
+  public var blanks: Pochical_V1_Calendar.Blanks = .unspecified
+
+  /// Its changes tell the groups it is shown (spec/chat.md, Shifts
+  /// changed). Unset: on, but for a calendar of blanks NONE, off.
+  public var notifyChanges: Bool {
+    get {_notifyChanges ?? false}
+    set {_notifyChanges = newValue}
+  }
+  /// Returns true if `notifyChanges` has been explicitly set.
+  public var hasNotifyChanges: Bool {self._notifyChanges != nil}
+  /// Clears the value of `notifyChanges`. Subsequent reads from it will return its default value.
+  public mutating func clearNotifyChanges() {self._notifyChanges = nil}
+
+  /// The set of plans it was made with (推し活, 趣味, ...), by the apps'
+  /// own key, an id (syncLimits.idLength); empty for none.
+  public var planSet: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  /// What a day with nothing entered means.
+  public nonisolated enum Blanks: SwiftProtobuf.Enum, Swift.CaseIterable {
+    public typealias RawValue = Int
+
+    /// Not entered yet: finishing entering asks whether such days are off,
+    /// as before calendars.
+    case unspecified // = 0
+
+    /// Off: such a day counts as a day off.
+    case off // = 1
+
+    /// Nothing: a calendar of plans, whose blank days are no shift and
+    /// count as no day off.
+    case none // = 2
+    case UNRECOGNIZED(Int)
+
+    public init() {
+      self = .unspecified
+    }
+
+    public init?(rawValue: Int) {
+      switch rawValue {
+      case 0: self = .unspecified
+      case 1: self = .off
+      case 2: self = .none
+      default: self = .UNRECOGNIZED(rawValue)
+      }
+    }
+
+    public var rawValue: Int {
+      switch self {
+      case .unspecified: return 0
+      case .off: return 1
+      case .none: return 2
+      case .UNRECOGNIZED(let i): return i
+      }
+    }
+
+    // The compiler won't synthesize support with the UNRECOGNIZED case.
+    public static let allCases: [Pochical_V1_Calendar.Blanks] = [
+      .unspecified,
+      .off,
+      .none,
+    ]
+
+  }
+
+  public init() {}
+
+  fileprivate var _notifyChanges: Bool? = nil
+}
+
+/// One of the user's calendars as a device set it, whole: one
+/// last-writer-wins value. Until one is kept for the "" calendar, it is as
+/// a Calendar with nothing set.
+public nonisolated struct Pochical_V1_CalendarValue: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// An id (syncLimits.idLength), or "" for the calendar there was before
+  /// calendars.
+  public var id: String = String()
+
+  /// Unset: deleted, or passed on (moved_to_group, moved_to_user).
+  public var calendar: Pochical_V1_Calendar {
+    get {_calendar ?? Pochical_V1_Calendar()}
+    set {_calendar = newValue}
+  }
+  /// Returns true if `calendar` has been explicitly set.
+  public var hasCalendar: Bool {self._calendar != nil}
+  /// Clears the value of `calendar`. Subsequent reads from it will return its default value.
+  public mutating func clearCalendar() {self._calendar = nil}
+
+  public var hlc: Pochical_V1_Hlc {
+    get {_hlc ?? Pochical_V1_Hlc()}
+    set {_hlc = newValue}
+  }
+  /// Returns true if `hlc` has been explicitly set.
+  public var hasHlc: Bool {self._hlc != nil}
+  /// Clears the value of `hlc`. Subsequent reads from it will return its default value.
+  public mutating func clearHlc() {self._hlc = nil}
+
+  /// Set by the server alone, as it passes the calendar on
+  /// (spec/sync-protocol.md, Calendars): the group it went to.
+  public var movedToGroup: String = String()
+
+  /// Set by the server alone: the person it went to.
+  public var movedToUser: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _calendar: Pochical_V1_Calendar? = nil
+  fileprivate var _hlc: Pochical_V1_Hlc? = nil
+}
+
+/// The order the user's calendars are shown in: one last-writer-wins value.
+public nonisolated struct Pochical_V1_CalendarOrder: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var ids: [String] = []
+
+  public var hlc: Pochical_V1_Hlc {
+    get {_hlc ?? Pochical_V1_Hlc()}
+    set {_hlc = newValue}
+  }
+  /// Returns true if `hlc` has been explicitly set.
+  public var hasHlc: Bool {self._hlc != nil}
+  /// Clears the value of `hlc`. Subsequent reads from it will return its default value.
+  public mutating func clearHlc() {self._hlc = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _hlc: Pochical_V1_Hlc? = nil
+}
+
+/// Which of the user's calendars a group is shown: one last-writer-wins
+/// value a group. A group with none is shown the "" calendar alone.
+public nonisolated struct Pochical_V1_CalendarShares: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var groupID: String = String()
+
+  /// Each once; may be none.
+  public var calendarIds: [String] = []
+
+  public var hlc: Pochical_V1_Hlc {
+    get {_hlc ?? Pochical_V1_Hlc()}
+    set {_hlc = newValue}
+  }
+  /// Returns true if `hlc` has been explicitly set.
+  public var hasHlc: Bool {self._hlc != nil}
+  /// Clears the value of `hlc`. Subsequent reads from it will return its default value.
+  public mutating func clearHlc() {self._hlc = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _hlc: Pochical_V1_Hlc? = nil
+}
+
+/// One of a member's calendars, as the group is shown it.
+public nonisolated struct Pochical_V1_MemberCalendar: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var userID: String = String()
+
+  public var calendar: Pochical_V1_CalendarValue {
+    get {_calendar ?? Pochical_V1_CalendarValue()}
+    set {_calendar = newValue}
+  }
+  /// Returns true if `calendar` has been explicitly set.
+  public var hasCalendar: Bool {self._calendar != nil}
+  /// Clears the value of `calendar`. Subsequent reads from it will return its default value.
+  public mutating func clearCalendar() {self._calendar = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _calendar: Pochical_V1_CalendarValue? = nil
+}
+
+/// Calendar ids, so a list of none is told from no list.
+public nonisolated struct Pochical_V1_CalendarIds: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var ids: [String] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Pochical_V1_CalendarEdits: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var edits: [Pochical_V1_CalendarEdit] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Pochical_V1_CalendarEdit: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// Unique per edit, as a DayEdit's.
+  public var opID: String = String()
+
+  public var kind: Pochical_V1_CalendarEdit.OneOf_Kind? = nil
+
+  public var calendar: Pochical_V1_CalendarValue {
+    get {
+      if case .calendar(let v)? = kind {return v}
+      return Pochical_V1_CalendarValue()
+    }
+    set {kind = .calendar(newValue)}
+  }
+
+  public var order: Pochical_V1_CalendarOrder {
+    get {
+      if case .order(let v)? = kind {return v}
+      return Pochical_V1_CalendarOrder()
+    }
+    set {kind = .order(newValue)}
+  }
+
+  public var shares: Pochical_V1_CalendarShares {
+    get {
+      if case .shares(let v)? = kind {return v}
+      return Pochical_V1_CalendarShares()
+    }
+    set {kind = .shares(newValue)}
+  }
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public nonisolated enum OneOf_Kind: Equatable, Sendable {
+    case calendar(Pochical_V1_CalendarValue)
+    case order(Pochical_V1_CalendarOrder)
+    case shares(Pochical_V1_CalendarShares)
+
+  }
+
+  public init() {}
 }
 
 /// The user's usual name (いつもの名前), kept with the account: each group
@@ -1272,11 +1614,23 @@ public nonisolated struct Pochical_V1_Member: Sendable {
   /// they left themselves, or are in the group.
   public var removedBy: String = String()
 
+  /// The ids of their calendars they show the group (CalendarShares), in
+  /// their order; unset, the "" calendar alone.
+  public var shownCalendars: Pochical_V1_CalendarIds {
+    get {_shownCalendars ?? Pochical_V1_CalendarIds()}
+    set {_shownCalendars = newValue}
+  }
+  /// Returns true if `shownCalendars` has been explicitly set.
+  public var hasShownCalendars: Bool {self._shownCalendars != nil}
+  /// Clears the value of `shownCalendars`. Subsequent reads from it will return its default value.
+  public mutating func clearShownCalendars() {self._shownCalendars = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _markLook: Pochical_V1_MarkLook? = nil
+  fileprivate var _shownCalendars: Pochical_V1_CalendarIds? = nil
 }
 
 /// One field of a member's day, as the group sees it: pattern and times,
@@ -1422,6 +1776,10 @@ public nonisolated struct Pochical_V1_PatternValue: Sendable {
   /// Clears the value of `hlc`. Subsequent reads from it will return its default value.
   public mutating func clearHlc() {self._hlc = nil}
 
+  /// The calendar it is of, as a DayValue's: each calendar has patterns of
+  /// its own.
+  public var calendarID: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1430,8 +1788,8 @@ public nonisolated struct Pochical_V1_PatternValue: Sendable {
   fileprivate var _hlc: Pochical_V1_Hlc? = nil
 }
 
-/// The order the owner's patterns are shown in, ポチポチ入力's buttons: one
-/// last-writer-wins value.
+/// The order a calendar's patterns are shown in, ポチポチ入力's buttons: one
+/// last-writer-wins value a calendar.
 public nonisolated struct Pochical_V1_PatternOrder: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -1447,6 +1805,9 @@ public nonisolated struct Pochical_V1_PatternOrder: Sendable {
   public var hasHlc: Bool {self._hlc != nil}
   /// Clears the value of `hlc`. Subsequent reads from it will return its default value.
   public mutating func clearHlc() {self._hlc = nil}
+
+  /// The calendar it is of, as a DayValue's.
+  public var calendarID: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -1556,8 +1917,9 @@ public nonisolated struct Pochical_V1_RepeatOrder: Sendable {
   fileprivate var _holidayShift: String? = nil
 }
 
-/// The owner's repeating orders as one last-writer-wins value: a timeline,
-/// starts in increasing order, each taking over from the one before.
+/// A calendar's repeating orders as one last-writer-wins value: a
+/// timeline, starts in increasing order, each taking over from the one
+/// before.
 public nonisolated struct Pochical_V1_RepeatOrders: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -1573,6 +1935,9 @@ public nonisolated struct Pochical_V1_RepeatOrders: Sendable {
   public var hasHlc: Bool {self._hlc != nil}
   /// Clears the value of `hlc`. Subsequent reads from it will return its default value.
   public mutating func clearHlc() {self._hlc = nil}
+
+  /// The calendar it is of, as a DayValue's.
+  public var calendarID: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -1613,8 +1978,9 @@ public nonisolated struct Pochical_V1_RepeatOrdersEdit: Sendable {
   public mutating func clearOrders() {self._orders = nil}
 
   /// The new or corrected order's start: when the server takes the orders,
-  /// the days from it give their own pattern and times back to the order,
-  /// those older than the edit's clock. Unset clears nothing.
+  /// the days from it of the orders' calendar give their own pattern and
+  /// times back to the order, those older than the edit's clock. Unset
+  /// clears nothing.
   public var clearFrom_p: String {
     get {_clearFrom_p ?? String()}
     set {_clearFrom_p = newValue}
@@ -3014,7 +3380,7 @@ nonisolated extension Pochical_V1_DayField: SwiftProtobuf._ProtoNameProviding {
 
 nonisolated extension Pochical_V1_ClientFrame: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ClientFrame"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}hello\0\u{1}ping\0\u{3}day_edits\0\u{3}pattern_edits\0\u{3}repeat_orders_edits\0\u{3}coworker_edits\0\u{3}chat_edits\0\u{3}chat_page_request\0\u{1}typing\0\u{3}preference_edits\0\u{3}chat_photos_request\0\u{3}entry_finished\0\u{3}chat_shifts_request\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}hello\0\u{1}ping\0\u{3}day_edits\0\u{3}pattern_edits\0\u{3}repeat_orders_edits\0\u{3}coworker_edits\0\u{3}chat_edits\0\u{3}chat_page_request\0\u{1}typing\0\u{3}preference_edits\0\u{3}chat_photos_request\0\u{3}entry_finished\0\u{3}chat_shifts_request\0\u{3}calendar_edits\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3191,6 +3557,19 @@ nonisolated extension Pochical_V1_ClientFrame: SwiftProtobuf.Message, SwiftProto
           self.kind = .chatShiftsRequest(v)
         }
       }()
+      case 14: try {
+        var v: Pochical_V1_CalendarEdits?
+        var hadOneofValue = false
+        if let current = self.kind {
+          hadOneofValue = true
+          if case .calendarEdits(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.kind = .calendarEdits(v)
+        }
+      }()
       default: break
       }
     }
@@ -3253,6 +3632,10 @@ nonisolated extension Pochical_V1_ClientFrame: SwiftProtobuf.Message, SwiftProto
     case .chatShiftsRequest?: try {
       guard case .chatShiftsRequest(let v)? = self.kind else { preconditionFailure() }
       try visitor.visitSingularMessageField(value: v, fieldNumber: 13)
+    }()
+    case .calendarEdits?: try {
+      guard case .calendarEdits(let v)? = self.kind else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 14)
     }()
     case nil: break
     }
@@ -3789,7 +4172,7 @@ nonisolated extension Pochical_V1_Hlc: SwiftProtobuf.Message, SwiftProtobuf._Mes
 
 nonisolated extension Pochical_V1_DayValue: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".DayValue"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}date\0\u{1}field\0\u{1}value\0\u{1}hlc\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}date\0\u{1}field\0\u{1}value\0\u{1}hlc\0\u{3}calendar_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3801,6 +4184,7 @@ nonisolated extension Pochical_V1_DayValue: SwiftProtobuf.Message, SwiftProtobuf
       case 2: try { try decoder.decodeSingularEnumField(value: &self.field) }()
       case 3: try { try decoder.decodeSingularStringField(value: &self._value) }()
       case 4: try { try decoder.decodeSingularMessageField(value: &self._hlc) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.calendarID) }()
       default: break
       }
     }
@@ -3823,6 +4207,9 @@ nonisolated extension Pochical_V1_DayValue: SwiftProtobuf.Message, SwiftProtobuf
     try { if let v = self._hlc {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
     } }()
+    if !self.calendarID.isEmpty {
+      try visitor.visitSingularStringField(value: self.calendarID, fieldNumber: 5)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -3831,6 +4218,7 @@ nonisolated extension Pochical_V1_DayValue: SwiftProtobuf.Message, SwiftProtobuf
     if lhs.field != rhs.field {return false}
     if lhs._value != rhs._value {return false}
     if lhs._hlc != rhs._hlc {return false}
+    if lhs.calendarID != rhs.calendarID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -4011,7 +4399,7 @@ nonisolated extension Pochical_V1_Changes: SwiftProtobuf.Message, SwiftProtobuf.
 
 nonisolated extension Pochical_V1_Change: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Change"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}cursor\0\u{1}day\0\u{1}pattern\0\u{3}pattern_order\0\u{3}member_day\0\u{3}member_pattern\0\u{3}repeat_orders\0\u{1}coworker\0\u{3}coworker_order\0\u{3}member_repeat_orders\0\u{1}membership\0\u{3}group_profile\0\u{1}member\0\u{3}chat_line\0\u{3}read_mark\0\u{3}unread_count\0\u{1}block\0\u{3}chat_mute\0\u{3}chat_notifications\0\u{1}profile\0\u{1}preference\0\u{3}entry_finished\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}cursor\0\u{1}day\0\u{1}pattern\0\u{3}pattern_order\0\u{3}member_day\0\u{3}member_pattern\0\u{3}repeat_orders\0\u{1}coworker\0\u{3}coworker_order\0\u{3}member_repeat_orders\0\u{1}membership\0\u{3}group_profile\0\u{1}member\0\u{3}chat_line\0\u{3}read_mark\0\u{3}unread_count\0\u{1}block\0\u{3}chat_mute\0\u{3}chat_notifications\0\u{1}profile\0\u{1}preference\0\u{3}entry_finished\0\u{1}calendar\0\u{3}calendar_order\0\u{3}calendar_shares\0\u{3}member_calendar\0")
 
   fileprivate class _StorageClass {
     var _cursor: UInt64 = 0
@@ -4320,6 +4708,58 @@ nonisolated extension Pochical_V1_Change: SwiftProtobuf.Message, SwiftProtobuf._
             _storage._kind = .entryFinished(v)
           }
         }()
+        case 23: try {
+          var v: Pochical_V1_CalendarValue?
+          var hadOneofValue = false
+          if let current = _storage._kind {
+            hadOneofValue = true
+            if case .calendar(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._kind = .calendar(v)
+          }
+        }()
+        case 24: try {
+          var v: Pochical_V1_CalendarOrder?
+          var hadOneofValue = false
+          if let current = _storage._kind {
+            hadOneofValue = true
+            if case .calendarOrder(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._kind = .calendarOrder(v)
+          }
+        }()
+        case 25: try {
+          var v: Pochical_V1_CalendarShares?
+          var hadOneofValue = false
+          if let current = _storage._kind {
+            hadOneofValue = true
+            if case .calendarShares(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._kind = .calendarShares(v)
+          }
+        }()
+        case 26: try {
+          var v: Pochical_V1_MemberCalendar?
+          var hadOneofValue = false
+          if let current = _storage._kind {
+            hadOneofValue = true
+            if case .memberCalendar(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._kind = .memberCalendar(v)
+          }
+        }()
         default: break
         }
       }
@@ -4420,6 +4860,22 @@ nonisolated extension Pochical_V1_Change: SwiftProtobuf.Message, SwiftProtobuf._
         guard case .entryFinished(let v)? = _storage._kind else { preconditionFailure() }
         try visitor.visitSingularMessageField(value: v, fieldNumber: 22)
       }()
+      case .calendar?: try {
+        guard case .calendar(let v)? = _storage._kind else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 23)
+      }()
+      case .calendarOrder?: try {
+        guard case .calendarOrder(let v)? = _storage._kind else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 24)
+      }()
+      case .calendarShares?: try {
+        guard case .calendarShares(let v)? = _storage._kind else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 25)
+      }()
+      case .memberCalendar?: try {
+        guard case .memberCalendar(let v)? = _storage._kind else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 26)
+      }()
       case nil: break
       }
     }
@@ -4437,6 +4893,384 @@ nonisolated extension Pochical_V1_Change: SwiftProtobuf.Message, SwiftProtobuf._
       }
       if !storagesAreEqual {return false}
     }
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Pochical_V1_Calendar: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".Calendar"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{1}blanks\0\u{3}notify_changes\0\u{3}plan_set\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.name) }()
+      case 2: try { try decoder.decodeSingularEnumField(value: &self.blanks) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self._notifyChanges) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.planSet) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.name.isEmpty {
+      try visitor.visitSingularStringField(value: self.name, fieldNumber: 1)
+    }
+    if self.blanks != .unspecified {
+      try visitor.visitSingularEnumField(value: self.blanks, fieldNumber: 2)
+    }
+    try { if let v = self._notifyChanges {
+      try visitor.visitSingularBoolField(value: v, fieldNumber: 3)
+    } }()
+    if !self.planSet.isEmpty {
+      try visitor.visitSingularStringField(value: self.planSet, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Pochical_V1_Calendar, rhs: Pochical_V1_Calendar) -> Bool {
+    if lhs.name != rhs.name {return false}
+    if lhs.blanks != rhs.blanks {return false}
+    if lhs._notifyChanges != rhs._notifyChanges {return false}
+    if lhs.planSet != rhs.planSet {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Pochical_V1_Calendar.Blanks: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0BLANKS_UNSPECIFIED\0\u{1}BLANKS_OFF\0\u{1}BLANKS_NONE\0")
+}
+
+nonisolated extension Pochical_V1_CalendarValue: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".CalendarValue"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}calendar\0\u{1}hlc\0\u{3}moved_to_group\0\u{3}moved_to_user\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._calendar) }()
+      case 3: try { try decoder.decodeSingularMessageField(value: &self._hlc) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.movedToGroup) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.movedToUser) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.id.isEmpty {
+      try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
+    }
+    try { if let v = self._calendar {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    try { if let v = self._hlc {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
+    } }()
+    if !self.movedToGroup.isEmpty {
+      try visitor.visitSingularStringField(value: self.movedToGroup, fieldNumber: 4)
+    }
+    if !self.movedToUser.isEmpty {
+      try visitor.visitSingularStringField(value: self.movedToUser, fieldNumber: 5)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Pochical_V1_CalendarValue, rhs: Pochical_V1_CalendarValue) -> Bool {
+    if lhs.id != rhs.id {return false}
+    if lhs._calendar != rhs._calendar {return false}
+    if lhs._hlc != rhs._hlc {return false}
+    if lhs.movedToGroup != rhs.movedToGroup {return false}
+    if lhs.movedToUser != rhs.movedToUser {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Pochical_V1_CalendarOrder: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".CalendarOrder"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}ids\0\u{1}hlc\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedStringField(value: &self.ids) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._hlc) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.ids.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.ids, fieldNumber: 1)
+    }
+    try { if let v = self._hlc {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Pochical_V1_CalendarOrder, rhs: Pochical_V1_CalendarOrder) -> Bool {
+    if lhs.ids != rhs.ids {return false}
+    if lhs._hlc != rhs._hlc {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Pochical_V1_CalendarShares: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".CalendarShares"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}group_id\0\u{3}calendar_ids\0\u{1}hlc\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.groupID) }()
+      case 2: try { try decoder.decodeRepeatedStringField(value: &self.calendarIds) }()
+      case 3: try { try decoder.decodeSingularMessageField(value: &self._hlc) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.groupID.isEmpty {
+      try visitor.visitSingularStringField(value: self.groupID, fieldNumber: 1)
+    }
+    if !self.calendarIds.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.calendarIds, fieldNumber: 2)
+    }
+    try { if let v = self._hlc {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Pochical_V1_CalendarShares, rhs: Pochical_V1_CalendarShares) -> Bool {
+    if lhs.groupID != rhs.groupID {return false}
+    if lhs.calendarIds != rhs.calendarIds {return false}
+    if lhs._hlc != rhs._hlc {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Pochical_V1_MemberCalendar: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".MemberCalendar"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}user_id\0\u{1}calendar\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.userID) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._calendar) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.userID.isEmpty {
+      try visitor.visitSingularStringField(value: self.userID, fieldNumber: 1)
+    }
+    try { if let v = self._calendar {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Pochical_V1_MemberCalendar, rhs: Pochical_V1_MemberCalendar) -> Bool {
+    if lhs.userID != rhs.userID {return false}
+    if lhs._calendar != rhs._calendar {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Pochical_V1_CalendarIds: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".CalendarIds"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}ids\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedStringField(value: &self.ids) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.ids.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.ids, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Pochical_V1_CalendarIds, rhs: Pochical_V1_CalendarIds) -> Bool {
+    if lhs.ids != rhs.ids {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Pochical_V1_CalendarEdits: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".CalendarEdits"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}edits\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.edits) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.edits.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.edits, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Pochical_V1_CalendarEdits, rhs: Pochical_V1_CalendarEdits) -> Bool {
+    if lhs.edits != rhs.edits {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Pochical_V1_CalendarEdit: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".CalendarEdit"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}op_id\0\u{1}calendar\0\u{1}order\0\u{1}shares\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.opID) }()
+      case 2: try {
+        var v: Pochical_V1_CalendarValue?
+        var hadOneofValue = false
+        if let current = self.kind {
+          hadOneofValue = true
+          if case .calendar(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.kind = .calendar(v)
+        }
+      }()
+      case 3: try {
+        var v: Pochical_V1_CalendarOrder?
+        var hadOneofValue = false
+        if let current = self.kind {
+          hadOneofValue = true
+          if case .order(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.kind = .order(v)
+        }
+      }()
+      case 4: try {
+        var v: Pochical_V1_CalendarShares?
+        var hadOneofValue = false
+        if let current = self.kind {
+          hadOneofValue = true
+          if case .shares(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.kind = .shares(v)
+        }
+      }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.opID.isEmpty {
+      try visitor.visitSingularStringField(value: self.opID, fieldNumber: 1)
+    }
+    switch self.kind {
+    case .calendar?: try {
+      guard case .calendar(let v)? = self.kind else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    }()
+    case .order?: try {
+      guard case .order(let v)? = self.kind else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
+    }()
+    case .shares?: try {
+      guard case .shares(let v)? = self.kind else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+    }()
+    case nil: break
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Pochical_V1_CalendarEdit, rhs: Pochical_V1_CalendarEdit) -> Bool {
+    if lhs.opID != rhs.opID {return false}
+    if lhs.kind != rhs.kind {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -4750,7 +5584,7 @@ nonisolated extension Pochical_V1_GroupProfile: SwiftProtobuf.Message, SwiftProt
 
 nonisolated extension Pochical_V1_Member: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Member"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}user_id\0\u{3}display_name\0\u{3}joined_at_ms\0\u{1}left\0\u{1}deleted\0\u{3}own_name\0\u{3}photo_id\0\u{3}own_photo\0\u{3}mark_look\0\u{3}removed_by\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}user_id\0\u{3}display_name\0\u{3}joined_at_ms\0\u{1}left\0\u{1}deleted\0\u{3}own_name\0\u{3}photo_id\0\u{3}own_photo\0\u{3}mark_look\0\u{3}removed_by\0\u{3}shown_calendars\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -4768,6 +5602,7 @@ nonisolated extension Pochical_V1_Member: SwiftProtobuf.Message, SwiftProtobuf._
       case 8: try { try decoder.decodeSingularBoolField(value: &self.ownPhoto) }()
       case 9: try { try decoder.decodeSingularMessageField(value: &self._markLook) }()
       case 10: try { try decoder.decodeSingularStringField(value: &self.removedBy) }()
+      case 11: try { try decoder.decodeSingularMessageField(value: &self._shownCalendars) }()
       default: break
       }
     }
@@ -4808,6 +5643,9 @@ nonisolated extension Pochical_V1_Member: SwiftProtobuf.Message, SwiftProtobuf._
     if !self.removedBy.isEmpty {
       try visitor.visitSingularStringField(value: self.removedBy, fieldNumber: 10)
     }
+    try { if let v = self._shownCalendars {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 11)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -4822,6 +5660,7 @@ nonisolated extension Pochical_V1_Member: SwiftProtobuf.Message, SwiftProtobuf._
     if lhs.ownPhoto != rhs.ownPhoto {return false}
     if lhs._markLook != rhs._markLook {return false}
     if lhs.removedBy != rhs.removedBy {return false}
+    if lhs._shownCalendars != rhs._shownCalendars {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -4986,7 +5825,7 @@ nonisolated extension Pochical_V1_Pattern: SwiftProtobuf.Message, SwiftProtobuf.
 
 nonisolated extension Pochical_V1_PatternValue: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".PatternValue"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}pattern\0\u{1}hlc\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}pattern\0\u{1}hlc\0\u{3}calendar_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -4997,6 +5836,7 @@ nonisolated extension Pochical_V1_PatternValue: SwiftProtobuf.Message, SwiftProt
       case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
       case 2: try { try decoder.decodeSingularMessageField(value: &self._pattern) }()
       case 3: try { try decoder.decodeSingularMessageField(value: &self._hlc) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.calendarID) }()
       default: break
       }
     }
@@ -5016,6 +5856,9 @@ nonisolated extension Pochical_V1_PatternValue: SwiftProtobuf.Message, SwiftProt
     try { if let v = self._hlc {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
     } }()
+    if !self.calendarID.isEmpty {
+      try visitor.visitSingularStringField(value: self.calendarID, fieldNumber: 4)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -5023,6 +5866,7 @@ nonisolated extension Pochical_V1_PatternValue: SwiftProtobuf.Message, SwiftProt
     if lhs.id != rhs.id {return false}
     if lhs._pattern != rhs._pattern {return false}
     if lhs._hlc != rhs._hlc {return false}
+    if lhs.calendarID != rhs.calendarID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -5030,7 +5874,7 @@ nonisolated extension Pochical_V1_PatternValue: SwiftProtobuf.Message, SwiftProt
 
 nonisolated extension Pochical_V1_PatternOrder: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".PatternOrder"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}ids\0\u{1}hlc\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}ids\0\u{1}hlc\0\u{3}calendar_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -5040,6 +5884,7 @@ nonisolated extension Pochical_V1_PatternOrder: SwiftProtobuf.Message, SwiftProt
       switch fieldNumber {
       case 1: try { try decoder.decodeRepeatedStringField(value: &self.ids) }()
       case 2: try { try decoder.decodeSingularMessageField(value: &self._hlc) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.calendarID) }()
       default: break
       }
     }
@@ -5056,12 +5901,16 @@ nonisolated extension Pochical_V1_PatternOrder: SwiftProtobuf.Message, SwiftProt
     try { if let v = self._hlc {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
     } }()
+    if !self.calendarID.isEmpty {
+      try visitor.visitSingularStringField(value: self.calendarID, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Pochical_V1_PatternOrder, rhs: Pochical_V1_PatternOrder) -> Bool {
     if lhs.ids != rhs.ids {return false}
     if lhs._hlc != rhs._hlc {return false}
+    if lhs.calendarID != rhs.calendarID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -5230,7 +6079,7 @@ nonisolated extension Pochical_V1_RepeatOrder: SwiftProtobuf.Message, SwiftProto
 
 nonisolated extension Pochical_V1_RepeatOrders: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".RepeatOrders"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}orders\0\u{1}hlc\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}orders\0\u{1}hlc\0\u{3}calendar_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -5240,6 +6089,7 @@ nonisolated extension Pochical_V1_RepeatOrders: SwiftProtobuf.Message, SwiftProt
       switch fieldNumber {
       case 1: try { try decoder.decodeRepeatedMessageField(value: &self.orders) }()
       case 2: try { try decoder.decodeSingularMessageField(value: &self._hlc) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.calendarID) }()
       default: break
       }
     }
@@ -5256,12 +6106,16 @@ nonisolated extension Pochical_V1_RepeatOrders: SwiftProtobuf.Message, SwiftProt
     try { if let v = self._hlc {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
     } }()
+    if !self.calendarID.isEmpty {
+      try visitor.visitSingularStringField(value: self.calendarID, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Pochical_V1_RepeatOrders, rhs: Pochical_V1_RepeatOrders) -> Bool {
     if lhs.orders != rhs.orders {return false}
     if lhs._hlc != rhs._hlc {return false}
+    if lhs.calendarID != rhs.calendarID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

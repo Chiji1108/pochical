@@ -30,9 +30,9 @@ import {
 } from "./user-do-values";
 
 // A Group DO's copy of its members' shared days, patterns and repeating
-// orders (spec/sync-protocol.md, Group projection), each within one of the
-// member's calendars (`calendarId`): each value last-writer-wins by its
-// HLC, so a push that arrives twice, or late, changes nothing.
+// orders (spec/sync-protocol.md, Group projection), each within the
+// member's calendar it names: each value last-writer-wins by its HLC, so a
+// push that arrives twice, or late, changes nothing.
 
 type DayRow = typeof memberDays.$inferSelect;
 type PatternRow = typeof memberPatterns.$inferSelect;
@@ -45,6 +45,7 @@ export const memberDayChange = (row: DayRow): Change =>
       case: "memberDay",
       value: {
         day: create(DayValueSchema, {
+          calendarId: row.calendarId,
           date: row.date,
           field: row.field,
           hlc: hlcOf(row),
@@ -62,6 +63,7 @@ export const memberPatternChange = (row: PatternRow): Change =>
       case: "memberPattern",
       value: {
         pattern: create(PatternValueSchema, {
+          calendarId: row.calendarId,
           hlc: hlcOf(row),
           id: row.patternId,
           pattern:
@@ -81,10 +83,10 @@ export const memberPatternChange = (row: PatternRow): Change =>
 export const takeMemberDay = (
   db: DrizzleSqliteDODatabase,
   userId: string,
-  calendarId: string,
   day: DayValue,
   nextCursor: () => number
 ): Change | undefined => {
+  const { calendarId } = day;
   if (!SHARED_DAY_FIELDS.includes(day.field)) {
     return undefined;
   }
@@ -132,10 +134,10 @@ export const takeMemberDay = (
 export const takeMemberPattern = (
   db: DrizzleSqliteDODatabase,
   userId: string,
-  calendarId: string,
   value: PatternValue,
   nextCursor: () => number
 ): Change | undefined => {
+  const { calendarId } = value;
   const stored = db
     .select()
     .from(memberPatterns)
@@ -189,10 +191,10 @@ export const memberRepeatOrdersChange = (row: OrdersRow): Change =>
 export const takeMemberRepeatOrders = (
   db: DrizzleSqliteDODatabase,
   userId: string,
-  calendarId: string,
   orders: RepeatOrders,
   nextCursor: () => number
 ): Change | undefined => {
+  const { calendarId } = orders;
   const stored = db
     .select()
     .from(memberRepeatOrders)

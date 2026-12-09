@@ -89,8 +89,9 @@ public object RepeatOrdersEditKt {
     /**
      * ```
      * The new or corrected order's start: when the server takes the orders,
-     * the days from it give their own pattern and times back to the order,
-     * those older than the edit's clock. Unset clears nothing.
+     * the days from it of the orders' calendar give their own pattern and
+     * times back to the order, those older than the edit's clock. Unset
+     * clears nothing.
      * ```
      *
      * `optional string clear_from = 3 [json_name = "clearFrom"];`
@@ -105,8 +106,9 @@ public object RepeatOrdersEditKt {
     /**
      * ```
      * The new or corrected order's start: when the server takes the orders,
-     * the days from it give their own pattern and times back to the order,
-     * those older than the edit's clock. Unset clears nothing.
+     * the days from it of the orders' calendar give their own pattern and
+     * times back to the order, those older than the edit's clock. Unset
+     * clears nothing.
      * ```
      *
      * `optional string clear_from = 3 [json_name = "clearFrom"];`
@@ -117,8 +119,9 @@ public object RepeatOrdersEditKt {
     /**
      * ```
      * The new or corrected order's start: when the server takes the orders,
-     * the days from it give their own pattern and times back to the order,
-     * those older than the edit's clock. Unset clears nothing.
+     * the days from it of the orders' calendar give their own pattern and
+     * times back to the order, those older than the edit's clock. Unset
+     * clears nothing.
      * ```
      *
      * `optional string clear_from = 3 [json_name = "clearFrom"];`

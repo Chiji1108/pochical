@@ -22,11 +22,15 @@ public enum Sync {
   /// member's shifts changed (`ChatContent.shifts`), シフトの変更はいつも通知
   /// (`ChatNotifications.shifts_when_muted`) and a finish of entering
   /// (`Change.entry_finished`), 10 recorded before the unread count said
-  /// its shifts (`UnreadCount.shifts`), never shipped (#1316).
+  /// its shifts (`UnreadCount.shifts`), never shipped (#1316). 12:
+  /// calendars on the wire (`Change.calendar` and its kin, the values'
+  /// `calendar_id`, `Member.shown_calendars`), which the server sends only
+  /// to apps of protocol 3 (#1314): this app, of protocol 2, is sent none,
+  /// so the app that reads them raises it again.
   /// `mise run sync:check` fails when `Change`'s messages in proto/ change
   /// while this stays, and its `--write` records each raise in
   /// `sync-wire.json`.
-  static let schema = 11
+  static let schema = 12
 
   /// A device that took its values under an older schema moves every
   /// cursor back to the start, its User DO's and every place's, so its
@@ -235,7 +239,7 @@ extension Pochical_V1_ClientFrame {
     case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
-      .chatLine, .readMark, nil:
+      .chatLine, .readMark, .calendar, .calendarOrder, .calendarShares, .memberCalendar, nil:
       return false
     }
     return true
@@ -249,6 +253,7 @@ extension Pochical_V1_ClientFrame {
     case .coworkerEdits(let edits): edits.edits.count
     case .preferenceEdits(let edits): edits.edits.count
     case .entryFinished: 1
+    case .calendarEdits(let edits): edits.edits.count
     case .hello, .ping, .chatEdits, .chatPageRequest, .chatPhotosRequest, .chatShiftsRequest,
       .typing, nil: 0
     }
@@ -269,7 +274,7 @@ extension Pochical_V1_Change {
     case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
-      .chatLine, .readMark, .entryFinished, nil:
+      .chatLine, .readMark, .entryFinished, .calendar, .calendarOrder, .calendarShares, .memberCalendar, nil:
       nil
     }
   }
@@ -287,7 +292,7 @@ extension Pochical_V1_Change {
     case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
-      .chatLine, .readMark, .entryFinished, nil:
+      .chatLine, .readMark, .entryFinished, .calendar, .calendarOrder, .calendarShares, .memberCalendar, nil:
       break
     }
   }

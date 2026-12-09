@@ -6,7 +6,7 @@ import type { DayOrder } from "@pochical/design/orders";
 import { and, eq, max } from "drizzle-orm";
 import type { DrizzleSqliteDODatabase } from "drizzle-orm/durable-sqlite";
 
-import { OWN_CALENDAR } from "./calendars";
+import { calendarOf, OWN_CALENDAR } from "./calendars";
 import type { KeptShiftDay } from "./chat-content";
 import { DayField, RepeatOrdersSchema } from "./gen/pochical/v1/sync_pb";
 import type { Change } from "./gen/pochical/v1/sync_pb";
@@ -164,6 +164,7 @@ const shownPattern = (
  * day's pattern as the day shows it, by their orders and patterns as they
  * were then, a pattern, or their orders. Notes the push's time on it, the
  * latest of theirs being when the alarm in place of a finish counts from.
+ * Only the own calendar's are kept, as only it says shifts changed.
  */
 export const keepBefore = (
   db: DrizzleSqliteDODatabase,
@@ -171,6 +172,9 @@ export const keepBefore = (
   kind: Change["kind"],
   now: Date
 ): void => {
+  if (calendarOf(kind) !== OWN_CALENDAR) {
+    return;
+  }
   if (kind.case === "day" && kind.value.field === DayField.PATTERN) {
     const { date } = kind.value;
     const pattern = shownPattern(db, userId, shapesBefore(db, userId), date);

@@ -253,5 +253,28 @@ public interface ClientFrameOrBuilder extends
    */
   app.pochical.v1.ChatShiftsRequest getChatShiftsRequest();
 
+  /**
+   * <pre>
+   * The owner's calendars, their order and which each group is shown,
+   * from the same outbox; User DO socket only, protocol 3 on
+   * (spec/sync-protocol.md, Calendars).
+   * </pre>
+   *
+   * <code>.pochical.v1.CalendarEdits calendar_edits = 14 [json_name = "calendarEdits"];</code>
+   * @return Whether the calendarEdits field is set.
+   */
+  boolean hasCalendarEdits();
+  /**
+   * <pre>
+   * The owner's calendars, their order and which each group is shown,
+   * from the same outbox; User DO socket only, protocol 3 on
+   * (spec/sync-protocol.md, Calendars).
+   * </pre>
+   *
+   * <code>.pochical.v1.CalendarEdits calendar_edits = 14 [json_name = "calendarEdits"];</code>
+   * @return The calendarEdits.
+   */
+  app.pochical.v1.CalendarEdits getCalendarEdits();
+
   public app.pochical.v1.ClientFrame.KindCase getKindCase();
 }

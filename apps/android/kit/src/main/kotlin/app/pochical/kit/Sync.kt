@@ -29,10 +29,12 @@ import app.pochical.v1.RepeatOrdersEdits
  * later kind until the app draws it (#1276). 7: the sticker drawn. 8: a member's shifts changed
  * (`ChatContent.shifts`), シフトの変更はいつも通知 (`ChatNotifications.shifts_when_muted`) and a
  * finish of entering (`Change.entry_finished`), recorded before the unread count said its shifts,
- * never shipped. 9: `UnreadCount.shifts` (#1316). `mise run sync:check` fails when
- * `Change`'s messages in proto/ change while this stays.
+ * never shipped. 9: `UnreadCount.shifts` (#1316). 10: calendars on the wire (`Change.calendar` and
+ * its kin, the values' `calendar_id`, `Member.shown_calendars`), which the server sends only to apps
+ * of protocol 3 (#1314): this app, of protocol 2, is sent none, so the app that reads them raises it
+ * again. `mise run sync:check` fails when `Change`'s messages in proto/ change while this stays.
  */
-const val SYNC_SCHEMA = 9
+const val SYNC_SCHEMA = 10
 
 // What the user's socket brings into the device's database (spec/sync-protocol.md, Sockets; Change
 // log and cursor), each in one transaction with the cursor it moves.
