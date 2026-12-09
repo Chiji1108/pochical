@@ -187,7 +187,7 @@ fun DeviceCalendarPage(month: YearMonth, navigation: PageNavigation) {
     writing = true
     scope.launch {
       try {
-        calendars.put(events, page, user, shown, into.id)
+        calendars.put(mapOf(shown to events), page, user, into.id)
         // Asked once, the first time a month goes in, unless it is on.
         val asks = !device.calendarReflects && !device.calendarReflectAsked
         settings.change { it.copy(deviceCalendar = into.id, calendarReflectAsked = true) }

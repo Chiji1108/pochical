@@ -58,7 +58,7 @@ class CalendarReflectionTest {
 
   @Test
   fun dataThatIsNoOnesOrHoldsNoPatternWritesNothing() = runBlocking {
-    calendars.put(listOf(day), month, "me", ORIGINAL_CALENDAR, 1)
+    calendars.put(mapOf(ORIGINAL_CALENDAR to listOf(day)), month, "me", 1)
     val written = provider.writes
 
     // Erased and not yet synced again: no one's, then the user's with nothing in it; then their
@@ -75,8 +75,8 @@ class CalendarReflectionTest {
 
   @Test
   fun theUserBeforeIsTakenOutOfTheDaysKept() = runBlocking {
-    calendars.put(listOf(day), month, "before", ORIGINAL_CALENDAR, 1)
-    calendars.put(listOf(day), month, "family", ORIGINAL_CALENDAR, 1)
+    calendars.put(mapOf(ORIGINAL_CALENDAR to listOf(day)), month, "before", 1)
+    calendars.put(mapOf(ORIGINAL_CALENDAR to listOf(day)), month, "family", 1)
     settings.update { it.copy(calendarReflectedBy = "before") }
 
     own.value = "me" to mapOf(ORIGINAL_CALENDAR to KitCalendar(patterns, emptyMap(), emptyList()))

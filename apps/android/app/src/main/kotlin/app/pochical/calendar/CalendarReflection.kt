@@ -112,7 +112,7 @@ class CalendarReflection(
 
   private suspend fun reflect(wanted: Wanted) {
     try {
-      for ((calendar, events) in wanted.events) calendars.put(events, wanted.span, wanted.user, calendar, wanted.target)
+      calendars.put(wanted.events, wanted.span, wanted.user, wanted.target)
       // The device was another user's when it last reflected: theirs go from the days kept, which
       // would else show each day twice.
       if (wanted.before != null && wanted.before != wanted.user) calendars.remove(wanted.span, wanted.before, of = null)

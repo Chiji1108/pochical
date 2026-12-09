@@ -153,16 +153,25 @@ class DeviceCalendars(private val context: Context) {
   }
 
   /**
-   * Puts [events], those of the days of [span] of the user's calendar [of], in the device's
-   * [calendar], writing only what differs ([reflection]): of the events Pochical put in for those
-   * days as [user]'s of [of], from any calendar, one in [calendar] that says the same stays and the
-   * others go, so days added again are never there twice, and another calendar's are left. All in
-   * one batch, which the provider writes whole or not at all; the marks are read and the batch
-   * written under [writing], so two writes never both take out the same events and both put theirs
-   * in. Without the calendar or its access ([NoCalendar]) nothing is written.
+   * Puts [events], those of the days of [span] of each of the user's calendars by its id, in the
+   * device's [calendar], writing only what differs ([reflection]): of the events Pochical put in
+   * for those days as [user]'s of each, from any calendar, one in [calendar] that says the same
+   * stays and the others go, so days added again are never there twice, and another calendar's
+   * are left. Every calendar's in one batch, which the provider writes whole or not at all; the
+   * marks are read and the batch written under [writing], so two writes never both take out the
+   * same events and both put theirs in. Without the calendar or its access ([NoCalendar]) nothing
+   * is written.
    */
-  suspend fun put(events: List<ShiftEvent>, span: Period, user: String, of: String, calendar: Long) = write {
+  suspend fun put(events: Map<String, List<ShiftEvent>>, span: Period, user: String, calendar: Long) = write {
     if (!allowed || calendars().none { it.id == calendar }) throw NoCalendar()
+    val operations = ArrayList<ContentProviderOperation>()
+    for ((of, wanted) in events) operations += putting(wanted, span, user, of, calendar)
+    if (operations.isNotEmpty()) resolver.applyBatch(CalendarContract.AUTHORITY, operations)
+    Unit
+  }
+
+  /** What putting in [events] of the user's calendar [of] writes, as [put] does. */
+  private fun putting(events: List<ShiftEvent>, span: Period, user: String, of: String, calendar: Long): List<ContentProviderOperation> {
     val zone = ZoneId.systemDefault()
     val changes = reflection(events, user, of, marked(span, user, of, calendar))
     val operations = ArrayList<ContentProviderOperation>()
@@ -192,8 +201,7 @@ class DeviceCalendars(private val context: Context) {
       }
       operations += insert.build()
     }
-    if (operations.isNotEmpty()) resolver.applyBatch(CalendarContract.AUTHORITY, operations)
-    Unit
+    return operations
   }
 
   /**

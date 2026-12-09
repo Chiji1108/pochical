@@ -2,6 +2,8 @@ package app.pochical.calendar
 
 import app.pochical.kit.ORIGINAL_CALENDAR
 import android.content.ContentProvider
+import android.content.ContentProviderOperation
+import android.content.ContentProviderResult
 import android.content.ContentUris
 import android.content.ContentValues
 import android.database.Cursor
@@ -41,7 +43,15 @@ class DeviceCalendarsTest {
     /** How many times the events were written to, a batch's each. */
     var writes = 0
 
+    /** How many batches were written, each whole or not at all. */
+    var batches = 0
+
     override fun onCreate() = true
+
+    override fun applyBatch(operations: ArrayList<ContentProviderOperation>): Array<ContentProviderResult> {
+      batches++
+      return super.applyBatch(operations)
+    }
 
     override fun query(uri: Uri, projection: Array<String>?, selection: String?, args: Array<String>?, sort: String?): Cursor {
       val columns = checkNotNull(projection)
@@ -90,7 +100,7 @@ class DeviceCalendarsTest {
 
   @Test
   fun eachEventCarriesTheMarkInItsDescription() = runBlocking {
-    calendars.put(events.take(1).map { it.copy(notes = "申し送りあり") }, page, "me", ORIGINAL_CALENDAR, 1)
+    calendars.put(mapOf(ORIGINAL_CALENDAR to events.take(1).map { it.copy(notes = "申し送りあり") }), page, "me", 1)
 
     assertEquals(listOf("申し送りあり\n${link(LocalDate.of(2026, 11, 2), "me")}"), descriptions())
   }
@@ -98,18 +108,18 @@ class DeviceCalendarsTest {
   @Test
   fun twoAddsAtOnceLeaveThePageInOnce() = runBlocking {
     // As two quick taps, or two pages: each takes out what the other put in, never both in at once.
-    coroutineScope { repeat(2) { launch(Dispatchers.Default) { calendars.put(events, page, "me", ORIGINAL_CALENDAR, 1) } } }
+    coroutineScope { repeat(2) { launch(Dispatchers.Default) { calendars.put(mapOf(ORIGINAL_CALENDAR to events), page, "me", 1) } } }
 
     assertEquals(events.map { link(it.day, "me") }.sorted(), descriptions().map { it.orEmpty() }.sorted())
   }
 
   @Test
   fun puttingTheSameInAgainWritesNothing() = runBlocking {
-    calendars.put(events, page, "me", ORIGINAL_CALENDAR, 1)
+    calendars.put(mapOf(ORIGINAL_CALENDAR to events), page, "me", 1)
     val ids = provider.rows.map { it[Events._ID] }
     val written = provider.writes
 
-    calendars.put(events, page, "me", ORIGINAL_CALENDAR, 1)
+    calendars.put(mapOf(ORIGINAL_CALENDAR to events), page, "me", 1)
 
     assertEquals(written, provider.writes)
     assertEquals(ids, provider.rows.map { it[Events._ID] })
@@ -117,11 +127,11 @@ class DeviceCalendarsTest {
 
   @Test
   fun aDayChangedIsReplacedAndTheOthersLeft() = runBlocking {
-    calendars.put(events, page, "me", ORIGINAL_CALENDAR, 1)
+    calendars.put(mapOf(ORIGINAL_CALENDAR to events), page, "me", 1)
     val before = provider.rows.associate { it[Events.DESCRIPTION] to it[Events._ID] }
 
     // The 5th's night became a day off, and the 7th's day off is no more.
-    calendars.put(listOf(events[0], ShiftEvent(LocalDate.of(2026, 11, 5), "休み", null, null)), page, "me", ORIGINAL_CALENDAR, 1)
+    calendars.put(mapOf(ORIGINAL_CALENDAR to listOf(events[0], ShiftEvent(LocalDate.of(2026, 11, 5), "休み", null, null))), page, "me", 1)
 
     val after = provider.rows.associate { it[Events.DESCRIPTION] to it[Events._ID] }
     assertEquals(setOf(link(LocalDate.of(2026, 11, 2), "me"), link(LocalDate.of(2026, 11, 5), "me")), after.keys)
@@ -130,8 +140,19 @@ class DeviceCalendarsTest {
   }
 
   @Test
+  fun everyCalendarsEventsGoInOneBatch() = runBlocking {
+    calendars.put(mapOf(ORIGINAL_CALENDAR to events.take(1), "oshi" to events.drop(1)), page, "me", 1)
+
+    assertEquals(1, provider.batches)
+    assertEquals(
+      listOf(link(LocalDate.of(2026, 11, 2), "me")) + events.drop(1).map { EventMark(it.day, "me", "oshi").link },
+      descriptions(),
+    )
+  }
+
+  @Test
   fun aCalendarThatIsGoneTakesNothing() = runBlocking {
-    val refused = runCatching { calendars.put(events, page, "me", ORIGINAL_CALENDAR, 3) }.exceptionOrNull()
+    val refused = runCatching { calendars.put(mapOf(ORIGINAL_CALENDAR to events), page, "me", 3) }.exceptionOrNull()
 
     assertEquals(DeviceCalendars.NoCalendar::class, refused?.let { it::class })
     assertEquals(0, provider.rows.size)
@@ -149,8 +170,8 @@ class DeviceCalendarsTest {
     // And the user's own of another of their calendars, which reflects by itself.
     putDescribed(EventMark(LocalDate.of(2026, 11, 3), "me", "oshi").link)
 
-    calendars.put(events, page, "me", ORIGINAL_CALENDAR, 1)
-    calendars.put(events.take(1), page, "me", ORIGINAL_CALENDAR, 2)
+    calendars.put(mapOf(ORIGINAL_CALENDAR to events), page, "me", 1)
+    calendars.put(mapOf(ORIGINAL_CALENDAR to events.take(1)), page, "me", 2)
     assertEquals(5, provider.rows.size)
 
     assertEquals(1, calendars.remove(page, "me", ORIGINAL_CALENDAR))
