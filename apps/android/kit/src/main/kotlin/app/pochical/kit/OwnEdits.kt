@@ -210,8 +210,9 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
    * 新しい仕事にする (spec/shift-patterns.md, Changing jobs): [incoming] take over the patterns from
    * [start], a pattern of the person's still on a day before it staying after them, archived; and
    * [sequence] repeats from [start] counted from [anchor], taking the days from there back from the
-   * person's own. An empty sequence ends repeating there. Patterns or orders past what the server
-   * takes, the new job's with those kept for the days before it, write nothing: false.
+   * person's own. An empty sequence ends repeating there; a roster's [period], when asked, becomes
+   * the calendar's シフトの期間. Patterns or orders past what the server takes, the new job's with
+   * those kept for the days before it, write nothing: false.
    */
   suspend fun changeJob(
     calendar: String,
@@ -220,13 +221,17 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
     start: LocalDate,
     anchor: LocalDate,
     holidayCountry: String,
-  ): Boolean = writeIn(calendar, false) { takeJob(calendar, incoming, sequence, start, anchor, holidayCountry, repeating = true) }
+    period: ShiftPeriod? = null,
+  ): Boolean = writeIn(calendar, false) {
+    takeJob(calendar, incoming, sequence, start, anchor, holidayCountry, repeating = true) && keptPeriod(calendar, period)
+  }
 
   /**
    * はじめの設定 (spec/shift-patterns.md, The first run), as iOS's `OwnValues.begin`: [incoming]
    * become the person's patterns, and [sequence], when there is one, repeats counted from [anchor],
    * from the month before [today]'s or from [anchor] when that is earlier, so the days just past
-   * show it too. A roster's work, with no sequence, sets no order.
+   * show it too. A roster's work, with no sequence, sets no order, and its [period], when asked,
+   * becomes the calendar's シフトの期間.
    */
   suspend fun begin(
     calendar: String,
@@ -235,12 +240,20 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
     anchor: LocalDate,
     today: LocalDate,
     holidayCountry: String,
-  ): Unit = writeIn(calendar) { begin(calendar, FirstJob(incoming, sequence, anchor, today, holidayCountry)) }
+    period: ShiftPeriod? = null,
+  ): Unit = writeIn(calendar) { begin(calendar, FirstJob(incoming, sequence, anchor, today, holidayCountry, period)) }
 
   /** [job] taken as はじめの設定 takes it, into [calendar]; false when the server would refuse it. */
   private suspend fun SyncDao.begin(calendar: String, job: FirstJob): Boolean {
     val start = minOf(job.anchor, job.today.withDayOfMonth(1).minusMonths(1))
-    return takeJob(calendar, job.incoming, job.sequence, start, job.anchor, job.holidayCountry, repeating = job.sequence.isNotEmpty())
+    return takeJob(calendar, job.incoming, job.sequence, start, job.anchor, job.holidayCountry, repeating = job.sequence.isNotEmpty()) &&
+      keptPeriod(calendar, job.period)
+  }
+
+  /** The calendar's シフトの期間 set to [period] when a job asked it, as the job's last step: true. */
+  private suspend fun SyncDao.keptPeriod(calendar: String, period: ShiftPeriod?): Boolean {
+    period?.let { editCalendar(calendar) { value -> value.setPeriodStartDay(it.start) } }
+    return true
   }
 
   /**
@@ -367,6 +380,7 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
         .setName(name)
         .setBlanks(if (planSet != null) Blanks.None.wire else Blanks.Unentered.wire)
         .setPlanSet(planSet?.id.orEmpty())
+        .apply { job?.period?.let { setPeriodStartDay(it.start) } }
         .build()
     putCalendar(id, made)
     if (planSet != null) {
@@ -400,6 +414,14 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
   suspend fun setAddsToDeviceCalendar(calendar: String, on: Boolean) = editCalendar(calendar) { it.setAddToDeviceCalendar(on) }
 
   /**
+   * Sets the calendar's シフトの期間 (spec/calendar.md, The shift period: カレンダーの設定's シフトの期間),
+   * the day its pages start on; nothing for a day no month has.
+   */
+  suspend fun setPeriod(calendar: String, period: ShiftPeriod) {
+    if (period.start in ShiftPeriod.STARTS) editCalendar(calendar) { it.setPeriodStartDay(period.start) }
+  }
+
+  /**
    * Deletes the calendar [id] for good (spec/sync-protocol.md, Calendars): its value goes with no
    * calendar, and the server clears what it held on every device. The account's last is never
    * deleted: false, and nothing is written.
@@ -424,8 +446,11 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
    * Edits the calendar [id]'s value by [change], sent whole with the rest as kept; nothing for one
    * not kept, deleted on this device or another, nor when it says that already.
    */
-  private suspend fun editCalendar(id: String, change: (Calendar.Builder) -> Calendar.Builder) = database.write {
-    val kept = keptCalendars().find { it.id == id }?.value ?: return@write
+  private suspend fun editCalendar(id: String, change: (Calendar.Builder) -> Calendar.Builder) = database.write { editCalendar(id, change) }
+
+  /** [editCalendar] in the transaction it runs in. */
+  private suspend fun SyncDao.editCalendar(id: String, change: (Calendar.Builder) -> Calendar.Builder) {
+    val kept = keptCalendars().find { it.id == id }?.value ?: return
     val edited = change(kept.toBuilder()).build()
     if (edited != kept) putCalendar(id, edited)
   }

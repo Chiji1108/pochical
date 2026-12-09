@@ -53,7 +53,27 @@ data class KeptCalendar(val id: String, val value: Calendar) {
   /** Its shifts are kept in the device's calendar while 自動で反映 is on (Reflecting automatically). */
   val addsToDeviceCalendar: Boolean
     get() = switchOn(blanks, if (value.hasAddToDeviceCalendar()) value.addToDeviceCalendar else null)
+
+  /** The シフトの期間 it pages by, [account] the account's of before ([calendarPeriod]). */
+  fun period(account: ShiftPeriod): ShiftPeriod = calendarPeriod(blanks, value.ownPeriod, account)
 }
+
+/** The calendar's own シフトの期間, the day its pages start on, null unset. */
+val Calendar.ownPeriod: Int?
+  get() = if (hasPeriodStartDay()) periodStartDay else null
+
+/**
+ * The シフトの期間 a calendar of [blanks] pages by (spec/calendar.md, The shift period;
+ * spec/vectors/calendars.json, period): its [own] (`period_start_day`, null unset), else [account],
+ * the account's period.v2, which every calendar had before each had its own; a calendar of plans
+ * by the month whatever it keeps. An own day no month has, as a newer app might keep, reads as unset.
+ */
+fun calendarPeriod(blanks: Blanks, own: Int?, account: ShiftPeriod): ShiftPeriod =
+  when {
+    blanks == Blanks.None -> ShiftPeriod()
+    own != null && own in ShiftPeriod.STARTS -> ShiftPeriod(own)
+    else -> account
+  }
 
 /**
  * Whether a calendar's switch, リマインド or 端末カレンダーに追加, is on, [set] as kept, null unset: as
