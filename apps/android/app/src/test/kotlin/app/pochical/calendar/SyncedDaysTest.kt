@@ -1,9 +1,11 @@
 package app.pochical.calendar
 
+import app.pochical.kit.ORIGINAL_CALENDAR
 import androidx.room3.useReaderConnection
 import app.pochical.kit.RepeatOrder
 import app.pochical.kit.ShiftTime
-import app.pochical.kit.ownCalendar
+import app.pochical.kit.calendars
+import kotlinx.coroutines.flow.flowOf
 import app.pochical.v1.pattern
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
@@ -28,9 +30,9 @@ class SyncedDaysTest {
   /** 日勤 and 夜勤, and 日勤 every day from October. */
   @Before
   fun putPatterns() = runBlocking {
-    test.edits.savePattern("day", markedPattern("日勤") { start = "09:00"; end = "18:00" })
-    test.edits.savePattern("night", markedPattern("夜勤") { nextDay = "after" })
-    test.edits.setRepeatOrders(listOf(RepeatOrder(listOf("day"), LocalDate.parse("2026-10-01"), holidayCountry = "JP")))
+    test.edits.savePattern(ORIGINAL_CALENDAR, "day", markedPattern("日勤") { start = "09:00"; end = "18:00" })
+    test.edits.savePattern(ORIGINAL_CALENDAR, "night", markedPattern("夜勤") { nextDay = "after" })
+    test.edits.setRepeatOrders(ORIGINAL_CALENDAR, listOf(RepeatOrder(listOf("day"), LocalDate.parse("2026-10-01"), holidayCountry = "JP")))
     test.awaitCalendar { it.patterns.size == 2 && it.shown(day, day).isNotEmpty() }
     Unit
   }
@@ -72,7 +74,7 @@ class SyncedDaysTest {
   @Test
   fun onceReadTheCalendarHoldsWhatTheDeviceKeeps() = runBlocking {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    val opened = SyncedDays(test.database, test.edits, test.database.ownCalendar(), scope)
+    val opened = SyncedDays(test.database, test.edits, test.database.calendars(), flowOf(null), {}, scope)
     opened.awaitRead()
     assertEquals(listOf("day", "night"), opened.calendar.value.patterns.map { it.id })
     scope.cancel()

@@ -2,6 +2,8 @@ package app.pochical.calendar
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import app.pochical.kit.Blanks
+import app.pochical.kit.KeptCalendar
+import app.pochical.kit.PlanSet
 import app.pochical.kit.PageSummary
 import app.pochical.kit.PatternRefusal
 import app.pochical.kit.Reminder
@@ -52,6 +54,9 @@ data class Coworker(val id: String, val name: String)
  * shift or not.
  */
 interface OwnCalendar {
+  /** Which of the person's calendars it is (spec/sync-protocol.md, Calendars). */
+  val id: String
+
   /** The patterns in the person's order. */
   val patterns: List<Pattern>
 
@@ -92,9 +97,40 @@ interface OwnCalendar {
   fun firings(reminder: Reminder, from: LocalDate, through: LocalDate): List<ReminderFiring>
 }
 
-/** Where the calendar comes from and where its edits go ([SyncedDays]). */
+/**
+ * Where the calendar comes from and where its edits go ([SyncedDays]): [calendar] is the one of the
+ * person's calendars カレンダー shows, picked in the calendar menu, and every edit of days, patterns
+ * and orders goes to the calendar it shows when it is made (spec/calendar.md, Calendars).
+ */
 interface OwnDays {
   val calendar: StateFlow<OwnCalendar>
+
+  /** The person's calendars in their order (spec/vectors/calendars.json, shown). */
+  val calendars: StateFlow<List<KeptCalendar>>
+
+  /** Shows the calendar [id], kept on the device as a view is. */
+  fun show(id: String)
+
+  /**
+   * カレンダーを追加: makes a calendar named [name], of plans of [planSet] or, with none, of shifts,
+   * last in the order, and shows it at once. False when none is made, past `syncLimits.calendars`.
+   */
+  suspend fun addCalendar(name: String, planSet: PlanSet?): Boolean
+
+  /** Gives the calendar [id] a new name. */
+  fun renameCalendar(id: String, name: String)
+
+  /** Turns the calendar [id]'s リマインド on or off. */
+  fun setReminds(id: String, on: Boolean)
+
+  /** Turns the calendar [id]'s 端末カレンダーに追加 on or off. */
+  fun setAddsToDeviceCalendar(id: String, on: Boolean)
+
+  /** Puts the calendars in this order. */
+  fun orderCalendars(ids: List<String>)
+
+  /** Deletes the calendar [id] for good, with what it holds; never the last. */
+  fun deleteCalendar(id: String)
 
   /** Returns once [calendar] holds what the device keeps, not the nothing it starts from. */
   suspend fun awaitRead()
@@ -117,7 +153,7 @@ interface OwnDays {
   /** Puts `shift` on each of `days`, the blank days 完了 asks about. */
   fun fill(days: List<LocalDate>, shift: String)
 
-  /** Sets what the calendar's blank days mean (設定 › カレンダー's 入れていない日), writing nothing on the days. */
+  /** Sets what the calendar's blank days mean (カレンダーの設定's 入れていない日), writing nothing on the days. */
   fun setBlanks(blanks: Blanks)
 
   /**

@@ -1,5 +1,6 @@
 package app.pochical.calendar
 
+import app.pochical.kit.ORIGINAL_CALENDAR
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -277,7 +278,7 @@ class CalendarScreenTest {
     // Seven more than the sample's four: a second page of keys.
     runBlocking {
       for (number in 1..7) {
-        test.edits.savePattern("extra$number", pattern {
+        test.edits.savePattern(ORIGINAL_CALENDAR, "extra$number", pattern {
           name = "追加$number"
           emoji = "⭐️"
           symbol = "追"

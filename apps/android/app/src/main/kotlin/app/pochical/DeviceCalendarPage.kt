@@ -133,14 +133,16 @@ fun DeviceCalendarPage(month: YearMonth, navigation: PageNavigation) {
   val lastCalendar by rememberUpdatedState(device.deviceCalendar)
   val reflects = device.calendarReflects
   // Again as 自動で反映 is turned off with none picked, for the first pick to show.
-  LaunchedEffect(allowed, page, me, reflects) {
+  // The events of the calendar shown alone (spec/calendar.md, Calendars: What reads which).
+  val shown = calendar.id
+  LaunchedEffect(allowed, page, me, reflects, shown) {
     if (!allowed) return@LaunchedEffect
     calendars
       .changes()
       .map {
         withContext(Dispatchers.IO) {
           try {
-            calendars.calendars() to (me?.let { calendars.marked(page, it).size } ?: 0)
+            calendars.calendars() to (me?.let { calendars.marked(page, it, shown).size } ?: 0)
           } catch (e: Exception) {
             // A provider that would not be read (a vendor's, or access taken away meanwhile): none to offer.
             Log.w("PochicalCalendarAdd", "The device's calendars were not read: $e")
@@ -185,7 +187,7 @@ fun DeviceCalendarPage(month: YearMonth, navigation: PageNavigation) {
     writing = true
     scope.launch {
       try {
-        calendars.put(events, page, user, into.id)
+        calendars.put(events, page, user, shown, into.id)
         // Asked once, the first time a month goes in, unless it is on.
         val asks = !device.calendarReflects && !device.calendarReflectAsked
         settings.change { it.copy(deviceCalendar = into.id, calendarReflectAsked = true) }
@@ -208,7 +210,7 @@ fun DeviceCalendarPage(month: YearMonth, navigation: PageNavigation) {
     writing = true
     scope.launch {
       try {
-        val removed = calendars.remove(page, user)
+        val removed = calendars.remove(page, user, shown)
         doneTitle = resources.getString(R.string.calendar_add_removed_title)
         doneText = resources.getString(R.string.calendar_add_removed, name, removed)
       } catch (e: CancellationException) {

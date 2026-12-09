@@ -216,14 +216,17 @@ abstract class PochicalWidget(
     val country = holidayCountry()
     // What is there now, so the first drawing is whole; then again as it changes, while the
     // session runs.
-    val calendar = sources.calendar.first()
+    val state = getAppWidgetState(context, stateDefinition, id)
+    val calendar = sources.calendar(state[WidgetCalendar.KEY]).first()
     val settings = sources.settings.first()
-    val firstChoice = choiceIn(getAppWidgetState(context, stateDefinition, id))
+    val firstChoice = choiceIn(state)
     val firstRead = Companion(firstChoice, firstChoice?.let { sources.values.companion(it, LocalDate.now()).first() })
     provideContent {
-      val shownCalendar by sources.calendar.collectAsState(calendar)
+      // The calendar picked for it (spec/widgets.md, カレンダー), read again as it is picked anew.
+      val picked = currentState<Preferences>()[WidgetCalendar.KEY]
+      val shownCalendar by remember(picked) { sources.calendar(picked) }.collectAsState(calendar)
       // The next turn, asked for again as the calendar changes while the session runs.
-      LaunchedEffect(shownCalendar) { WidgetDayReceiver.schedule(context, shownCalendar) }
+      LaunchedEffect(shownCalendar) { WidgetDayReceiver.schedule(context, sources.everyCalendar.first()) }
       val shownSettings by sources.settings.collectAsState(settings)
       val at by remember(shownCalendar) { moments { turn(shownCalendar, it) } }.collectAsState(ZonedDateTime.now())
       val today = at.toLocalDate()

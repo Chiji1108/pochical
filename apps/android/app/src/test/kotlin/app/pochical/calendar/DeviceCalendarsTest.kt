@@ -1,5 +1,6 @@
 package app.pochical.calendar
 
+import app.pochical.kit.ORIGINAL_CALENDAR
 import android.content.ContentProvider
 import android.content.ContentUris
 import android.content.ContentValues
@@ -80,7 +81,7 @@ class DeviceCalendarsTest {
 
   private fun descriptions() = provider.rows.map { it[Events.DESCRIPTION] as String? }
 
-  private fun link(day: LocalDate, user: String) = EventMark(day, user).link
+  private fun link(day: LocalDate, user: String) = EventMark(day, user, ORIGINAL_CALENDAR).link
 
   /** An event as another calendar app or a sync left it: its description alone, the app's own columns gone. */
   private fun putDescribed(description: String) {
@@ -89,7 +90,7 @@ class DeviceCalendarsTest {
 
   @Test
   fun eachEventCarriesTheMarkInItsDescription() = runBlocking {
-    calendars.put(events.take(1).map { it.copy(notes = "申し送りあり") }, page, "me", 1)
+    calendars.put(events.take(1).map { it.copy(notes = "申し送りあり") }, page, "me", ORIGINAL_CALENDAR, 1)
 
     assertEquals(listOf("申し送りあり\n${link(LocalDate.of(2026, 11, 2), "me")}"), descriptions())
   }
@@ -97,18 +98,18 @@ class DeviceCalendarsTest {
   @Test
   fun twoAddsAtOnceLeaveThePageInOnce() = runBlocking {
     // As two quick taps, or two pages: each takes out what the other put in, never both in at once.
-    coroutineScope { repeat(2) { launch(Dispatchers.Default) { calendars.put(events, page, "me", 1) } } }
+    coroutineScope { repeat(2) { launch(Dispatchers.Default) { calendars.put(events, page, "me", ORIGINAL_CALENDAR, 1) } } }
 
     assertEquals(events.map { link(it.day, "me") }.sorted(), descriptions().map { it.orEmpty() }.sorted())
   }
 
   @Test
   fun puttingTheSameInAgainWritesNothing() = runBlocking {
-    calendars.put(events, page, "me", 1)
+    calendars.put(events, page, "me", ORIGINAL_CALENDAR, 1)
     val ids = provider.rows.map { it[Events._ID] }
     val written = provider.writes
 
-    calendars.put(events, page, "me", 1)
+    calendars.put(events, page, "me", ORIGINAL_CALENDAR, 1)
 
     assertEquals(written, provider.writes)
     assertEquals(ids, provider.rows.map { it[Events._ID] })
@@ -116,11 +117,11 @@ class DeviceCalendarsTest {
 
   @Test
   fun aDayChangedIsReplacedAndTheOthersLeft() = runBlocking {
-    calendars.put(events, page, "me", 1)
+    calendars.put(events, page, "me", ORIGINAL_CALENDAR, 1)
     val before = provider.rows.associate { it[Events.DESCRIPTION] to it[Events._ID] }
 
     // The 5th's night became a day off, and the 7th's day off is no more.
-    calendars.put(listOf(events[0], ShiftEvent(LocalDate.of(2026, 11, 5), "休み", null, null)), page, "me", 1)
+    calendars.put(listOf(events[0], ShiftEvent(LocalDate.of(2026, 11, 5), "休み", null, null)), page, "me", ORIGINAL_CALENDAR, 1)
 
     val after = provider.rows.associate { it[Events.DESCRIPTION] to it[Events._ID] }
     assertEquals(setOf(link(LocalDate.of(2026, 11, 2), "me"), link(LocalDate.of(2026, 11, 5), "me")), after.keys)
@@ -130,7 +131,7 @@ class DeviceCalendarsTest {
 
   @Test
   fun aCalendarThatIsGoneTakesNothing() = runBlocking {
-    val refused = runCatching { calendars.put(events, page, "me", 3) }.exceptionOrNull()
+    val refused = runCatching { calendars.put(events, page, "me", ORIGINAL_CALENDAR, 3) }.exceptionOrNull()
 
     assertEquals(DeviceCalendars.NoCalendar::class, refused?.let { it::class })
     assertEquals(0, provider.rows.size)
@@ -145,14 +146,16 @@ class DeviceCalendarsTest {
     putDescribed(link(LocalDate.of(2026, 11, 2), "family"))
     putDescribed(link(LocalDate.of(2026, 12, 1), "me"))
     putDescribed("${link(LocalDate.of(2026, 11, 2), "me")} を見る")
+    // And the user's own of another of their calendars, which reflects by itself.
+    putDescribed(EventMark(LocalDate.of(2026, 11, 3), "me", "oshi").link)
 
-    calendars.put(events, page, "me", 1)
-    calendars.put(events.take(1), page, "me", 2)
-    assertEquals(4, provider.rows.size)
+    calendars.put(events, page, "me", ORIGINAL_CALENDAR, 1)
+    calendars.put(events.take(1), page, "me", ORIGINAL_CALENDAR, 2)
+    assertEquals(5, provider.rows.size)
 
-    assertEquals(1, calendars.remove(page, "me"))
+    assertEquals(1, calendars.remove(page, "me", ORIGINAL_CALENDAR))
     assertEquals(
-      listOf(link(LocalDate.of(2026, 11, 2), "family"), link(LocalDate.of(2026, 12, 1), "me"), "${link(LocalDate.of(2026, 11, 2), "me")} を見る"),
+      listOf(link(LocalDate.of(2026, 11, 2), "family"), link(LocalDate.of(2026, 12, 1), "me"), "${link(LocalDate.of(2026, 11, 2), "me")} を見る", EventMark(LocalDate.of(2026, 11, 3), "me", "oshi").link),
       descriptions(),
     )
   }

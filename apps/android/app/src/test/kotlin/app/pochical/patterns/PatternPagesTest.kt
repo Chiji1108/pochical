@@ -1,5 +1,6 @@
 package app.pochical.patterns
 
+import app.pochical.kit.ORIGINAL_CALENDAR
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
@@ -59,20 +60,20 @@ class PatternPagesTest {
 
   /** 日勤 in an order from January, 遅番 in none, and 遅番 on two days of October. */
   private fun dayInAnOrderAndLateOnTwoDays() = runBlocking {
-    test.edits.savePattern("day", pattern {
+    test.edits.savePattern(ORIGINAL_CALENDAR, "day", pattern {
       name = "日勤"
       emoji = "☀️"
       symbol = "日"
       icon = "sun"
     })
-    test.edits.savePattern("late", pattern {
+    test.edits.savePattern(ORIGINAL_CALENDAR, "late", pattern {
       name = "遅番"
       emoji = "🌇"
       symbol = "遅"
       icon = "cloudMoon"
     })
-    test.edits.setRepeatOrders(listOf(RepeatOrder(listOf("day"), LocalDate.parse("2026-01-01"), holidayCountry = "JP")))
-    test.edits.setDays(mapOf(LocalDate.parse("2026-10-02") to ShownDay("late"), LocalDate.parse("2026-10-03") to ShownDay("late")))
+    test.edits.setRepeatOrders(ORIGINAL_CALENDAR, listOf(RepeatOrder(listOf("day"), LocalDate.parse("2026-01-01"), holidayCountry = "JP")))
+    test.edits.setDays(ORIGINAL_CALENDAR, mapOf(LocalDate.parse("2026-10-02") to ShownDay("late"), LocalDate.parse("2026-10-03") to ShownDay("late")))
     test.awaitCalendar(compose) { it.patterns.size == 2 && it.orders.isNotEmpty() }
   }
 

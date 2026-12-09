@@ -1,5 +1,6 @@
 package app.pochical.repeat
 
+import app.pochical.kit.ORIGINAL_CALENDAR
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
@@ -56,9 +57,9 @@ class RepeatPagesTest {
 
   /** 日勤 and 休み, in an order of 日勤 from January. */
   private fun dayAndOffInAnOrder() = runBlocking {
-    test.edits.savePattern("day", markedPattern("日勤"))
-    test.edits.savePattern("off", markedPattern("休み") { countsAsOff = true })
-    test.edits.putOrder(RepeatOrder(listOf("day"), LocalDate.parse("2026-01-01"), holidayCountry = "JP"))
+    test.edits.savePattern(ORIGINAL_CALENDAR, "day", markedPattern("日勤"))
+    test.edits.savePattern(ORIGINAL_CALENDAR, "off", markedPattern("休み") { countsAsOff = true })
+    test.edits.putOrder(ORIGINAL_CALENDAR, RepeatOrder(listOf("day"), LocalDate.parse("2026-01-01"), holidayCountry = "JP"))
     test.awaitCalendar(compose) { it.patterns.size == 2 && it.orders.isNotEmpty() }
   }
 
@@ -89,8 +90,8 @@ class RepeatPagesTest {
   /** The order's holidays on as 休み, which then stops counting as off, leaving none that does. */
   private fun holidaysOnAPatternNoLongerOff() = runBlocking {
     dayAndOffInAnOrder()
-    test.edits.setHolidaysOff(true, start = LocalDate.parse("2026-01-01"))
-    test.edits.savePattern("off", markedPattern("休み"))
+    test.edits.setHolidaysOff(ORIGINAL_CALENDAR, true, start = LocalDate.parse("2026-01-01"))
+    test.edits.savePattern(ORIGINAL_CALENDAR, "off", markedPattern("休み"))
     test.awaitCalendar(compose) { calendar -> calendar.patterns.none { it.countsAsOff } && calendar.orders.single().holidaysOff }
   }
 
@@ -120,10 +121,10 @@ class RepeatPagesTest {
     // Off, the period keeps 休み, which then stops counting as off; 有休 still does.
     dayAndOffInAnOrder()
     runBlocking {
-      test.edits.setHolidaysOff(true, start = LocalDate.parse("2026-01-01"))
-      test.edits.setHolidaysOff(false, start = LocalDate.parse("2026-01-01"))
-      test.edits.savePattern("paid", markedPattern("有休") { countsAsOff = true })
-      test.edits.savePattern("off", markedPattern("休み"))
+      test.edits.setHolidaysOff(ORIGINAL_CALENDAR, true, start = LocalDate.parse("2026-01-01"))
+      test.edits.setHolidaysOff(ORIGINAL_CALENDAR, false, start = LocalDate.parse("2026-01-01"))
+      test.edits.savePattern(ORIGINAL_CALENDAR, "paid", markedPattern("有休") { countsAsOff = true })
+      test.edits.savePattern(ORIGINAL_CALENDAR, "off", markedPattern("休み"))
     }
     test.awaitCalendar(compose) { calendar -> calendar.patterns.single { it.id == "off" }.countsAsOff.not() && calendar.patterns.size == 3 }
     val fix = RepeatMode.Fix("2026-01-01")
