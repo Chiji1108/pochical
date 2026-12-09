@@ -307,7 +307,7 @@ export function CalendarsPage({
             {sorting ? "完了" : "並べ替え"}
           </HeaderAction>
         }
-        title="カレンダーの設定"
+        title="カレンダー"
       />
       {sorting ? (
         <SortableList
