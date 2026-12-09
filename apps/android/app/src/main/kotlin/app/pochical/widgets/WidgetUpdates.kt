@@ -155,6 +155,7 @@ private val WIDGET_TABLES =
     "patternOrder",
     "repeatOrders",
     "calendars",
+    "calendarOrder",
     "groups",
     "groupMembers",
     "memberDays",
