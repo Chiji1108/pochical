@@ -141,7 +141,7 @@ export function sampleOwners(
     id: person === me ? MINE : `own-${person}`,
     kind: "shift",
     ...ownerSays("shift"),
-    name: person === me ? "自分のシフト" : ownerPeople[person].name,
+    name: person === me ? "シフト" : ownerPeople[person].name,
     own: true,
     owner: person,
     round,

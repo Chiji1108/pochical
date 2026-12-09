@@ -108,7 +108,7 @@ const styles = {
   }),
 };
 
-export const OWN_NAME = "自分のシフト";
+export const OWN_NAME = "シフト";
 
 function nameOf(calendars: AddedCalendar[], id: string) {
   return calendars.find((calendar) => calendar.id === id)?.name ?? OWN_NAME;
@@ -672,7 +672,7 @@ export function AddCalendarSheet({
           ))}
         </div>
         <p className={styles.note}>
-          予定の種類は、あとから足したり名前を変えたりできます。グループやウィジェット、端末カレンダーに出るのは「自分のシフト」だけです。
+          予定の種類は、あとから足したり名前を変えたりできます。グループやウィジェット、端末カレンダーに出るのは「シフト」だけです。
         </p>
       </div>
     </Sheet>
