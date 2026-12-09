@@ -33,6 +33,7 @@ struct JobChangePage: View {
   @Environment(\.themeColors) private var colors
   @Environment(\.dismiss) private var dismiss
   @Environment(\.write) private var write
+  @Environment(Settings.self) private var settings
   let calendar: BoundCalendar
   @State private var start = Day.today.firstOfMonth.addingMonths(1)
   /// The day a period starting mid-month starts on, as picked.
@@ -316,6 +317,9 @@ struct JobChangePage: View {
       anchor = start
       go(.order(template, patterns))
     } else {
+      // From the calendar's own period while it starts mid-month.
+      let period = calendar.period(account: settings.device.period)
+      periodStart = period.byPeriod ? period.start : PeriodQuestion.firstPick
       go(.period(patterns))
     }
   }

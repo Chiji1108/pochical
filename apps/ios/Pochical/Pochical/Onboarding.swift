@@ -173,6 +173,9 @@ enum JobCalendar: Hashable {
 /// changed after in its カレンダーの設定.
 struct JobQuestions: View {
   @Environment(\.write) private var write
+  @Environment(Settings.self) private var settings
+  /// The person's calendars, the first of which はじめの設定 sets up.
+  @Fetch(CalendarsRequest()) private var listed: [KeptCalendar] = []
   @Binding var path: [OnboardingStep]
   let step: OnboardingStep
   let calendar: JobCalendar
@@ -206,9 +209,21 @@ struct JobQuestions: View {
         path.append(.periodDay(patterns))
       }
     case .periodDay(let patterns):
-      PeriodDayStep(action: "はじめる") { day in
+      PeriodDayStep(action: "はじめる", initial: firstPick) { day in
         start(patterns, sequence: [], anchor: .today, period: day)
       }
+    }
+  }
+
+  /// The day a period starting mid-month is first picked as: the first
+  /// calendar's own while it starts mid-month, else
+  /// `PeriodQuestion.firstPick`, as a calendar just added starts.
+  private var firstPick: Int {
+    switch calendar {
+    case .first:
+      listed.first.map { $0.period(account: settings.device.period) }
+        .flatMap { $0.byPeriod ? $0.start : nil } ?? PeriodQuestion.firstPick
+    case .new: PeriodQuestion.firstPick
     }
   }
 
@@ -487,7 +502,13 @@ private struct PeriodStep: View {
 private struct PeriodDayStep: View {
   let action: String
   let onStart: (Int) -> Void
-  @State private var start = PeriodQuestion.firstPick
+  @State private var start: Int
+
+  init(action: String, initial: Int, onStart: @escaping (Int) -> Void) {
+    self.action = action
+    self.onStart = onStart
+    _start = State(initialValue: initial)
+  }
 
   var body: some View {
     StepPage(title: PeriodQuestion.dayTitle, description: PeriodQuestion.dayDescription) {
