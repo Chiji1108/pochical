@@ -435,16 +435,26 @@ class WidgetWords(val english: Boolean) {
 
   /** The whole day read aloud: its date, the shift and its hours (休み for a blank day off, nothing for one of plans), and a memo. */
   fun spoken(day: WidgetDay): String {
-    val shift =
-      day.pattern?.name
-        ?: when {
-          day.notEntered -> if (english) "No shift" else "予定なし"
-          day.off -> if (english) "Day off" else "休み"
-          else -> null
-        }
     val memo = if (day.noted) (if (english) "memo" else "メモあり") else null
-    return listOfNotNull(date(day.date), shift, day.time, memo).joinToString(if (english) ", " else "、")
+    return listOfNotNull(date(day.date), shift(day, if (english) "No shift" else "予定なし"), day.time, memo).joinToString(if (english) ", " else "、")
   }
+
+  /** Someone's day beside the person's read aloud: their name and its shift, as [shift] says it, 未入力 where they have not entered it. */
+  fun spokenTheirs(name: String, day: WidgetDay?): String {
+    val shift = if (day == null) notEntered else shift(day, notEntered)
+    return listOfNotNull(if (english) name else "${name}さん", shift).joinToString(if (english) ", " else "、")
+  }
+
+  private val notEntered = if (english) "not entered" else "未入力"
+
+  /** A day's shift in words: its pattern's name, 休み for a blank day off, nothing for one of plans, [unentered] where nothing is entered. */
+  private fun shift(day: WidgetDay, unentered: String): String? =
+    day.pattern?.name
+      ?: when {
+        day.notEntered -> unentered
+        day.off -> if (english) "Day off" else "休み"
+        else -> null
+      }
 
   val tomorrow = if (english) "Tomorrow" else "明日"
   val nothingYet = if (english) "Nothing yet" else "まだ入っていません"

@@ -21,3 +21,7 @@ val CalendarRow.value: Calendar
 /** What the calendar's blank days mean. */
 val CalendarRow.blanks: Blanks
   get() = Blanks.of(value.blanks)
+
+/** What the blank days of the member's calendar mean. */
+val MemberCalendarRow.blanks: Blanks
+  get() = Blanks.of(Calendar.parseFrom(calendar).blanks)

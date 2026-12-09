@@ -186,6 +186,7 @@ export const changesIn = (frame: ServerFrame) =>
 // A group's changes of its members' shifts, without who is in it or its
 // chat.
 const shiftKinds = new Set([
+  "memberCalendar",
   "memberDay",
   "memberPattern",
   "memberRepeatOrders",

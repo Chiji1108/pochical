@@ -72,21 +72,48 @@ func stretch(shown: some Collection<Day>, endless: Bool) -> Stretch? {
   return Stretch(first: first, last: endless ? nil : shown.max())
 }
 
-extension OwnCalendar {
-  /// What the person has entered (spec/vectors/blanks.json, stretch): the
-  /// days that show a shift, worked out from the earliest day kept or
-  /// order's start until the orders have each shown their sequence past
-  /// the last of them, a sequence that shows a shift past every own day
-  /// repeating on without end.
-  func enteredStretch() -> Stretch? {
-    let known = Set(patternsByID.keys)
-    let starts = Set(own.keys).union(orders.map(\.start))
-    guard let from = starts.min(), let latest = starts.max() else { return nil }
-    let last = orders.max { $0.start < $1.start }
-    // A week past a sequence covers the holidays a sequence's shift gives way to.
-    let through = latest.adding(days: (last?.sequence.count ?? 0) + 7)
-    let endless = last?.sequence.contains(where: known.contains) == true
-    return stretch(shown: shown(from: from, through: through).keys, endless: endless)
+extension BlankDays {
+  /// A calendar's blank days, `blanks` meaning, with the stretch of its
+  /// `own` days and repeating `orders`, `known` its patterns' ids: the
+  /// person's own calendar and a member's as a group holds it alike
+  /// (spec/shift-patterns.md, What a blank day means). Only 休み reads the
+  /// stretch.
+  init(
+    _ blanks: Blank, own: [Day: OwnDay], orders: [RepeatOrder], known: Set<PatternID>
+  ) {
+    self.init(
+      blanks: blanks,
+      stretch: blanks == .off ? enteredStretch(own: own, orders: orders, known: known) : nil)
+  }
+}
+
+/// What has been entered (spec/vectors/blanks.json, stretch): the days
+/// that show a shift, worked out from the earliest day kept or order's
+/// start until the orders have each shown their sequence past the last of
+/// them, a sequence that shows a shift past every own day repeating on
+/// without end.
+func enteredStretch(own: [Day: OwnDay], orders: [RepeatOrder], known: Set<PatternID>)
+  -> Stretch?
+{
+  let starts = Set(own.keys).union(orders.map(\.start))
+  guard let from = starts.min(), let latest = starts.max() else { return nil }
+  let last = orders.max { $0.start < $1.start }
+  // A week past a sequence covers the holidays a sequence's shift gives way to.
+  let through = latest.adding(days: (last?.sequence.count ?? 0) + 7)
+  let endless = last?.sequence.contains(where: known.contains) == true
+  let planned = plannedShifts(orders: orders, known: known, from: from, through: through)
+  return stretch(shown: shownDays(own: own, planned: planned, known: known).keys, endless: endless)
+}
+
+extension Blank {
+  /// A blank day in a member's or a day's words: 未入力, 休み, or nothing
+  /// for a calendar of plans' day (spec/calendar.md, Days left blank).
+  public var words: String? {
+    switch self {
+    case .unentered: "未入力"
+    case .off: "休み"
+    case .nothing: nil
+    }
   }
 }
 

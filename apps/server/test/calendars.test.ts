@@ -17,8 +17,13 @@ import {
   clock,
   device,
   edit,
+  pair,
+  PAIR_ROSTER,
+  push,
   sendFrame,
   settled,
+  shiftsIn,
+  syncSocket,
   untilAcked,
 } from "./sync-helpers";
 
@@ -342,6 +347,63 @@ describe("calendars on the wire", () => {
 
 const change = (kind: MessageInitShape<typeof ChangeSchema>["kind"]) =>
   create(ChangeSchema, { kind });
+
+describe("a member's calendar in their groups", () => {
+  it('shows the group what the "" calendar\'s blank days mean, to protocol 3 alone', async () => {
+    const { groupId, guest, maker, makerId } = await pair();
+    const group = await syncSocket(
+      `/v1/groups/${groupId}/socket`,
+      guest,
+      PAIR_ROSTER
+    );
+    const old = await syncSocket(
+      `/v1/groups/${groupId}/socket`,
+      guest,
+      PAIR_ROSTER,
+      2
+    );
+    const phone = await device(maker);
+
+    sendFrame(phone.socket, {
+      case: "calendarEdits",
+      value: {
+        edits: [
+          calendarEdit(
+            "c-1",
+            "",
+            { blanks: Calendar_Blanks.OFF, name: "シフト" },
+            1000
+          ),
+        ],
+      },
+    });
+    await untilAcked(phone.frames);
+    await push(makerId);
+
+    const reached = shiftsIn(await group.frames.next());
+    expect(reached).toMatchObject([
+      {
+        cursor: PAIR_ROSTER + 1n,
+        kind: {
+          case: "memberCalendar",
+          value: {
+            calendar: { calendar: { blanks: Calendar_Blanks.OFF }, id: "" },
+            userId: makerId,
+          },
+        },
+      },
+    ]);
+    // Its name is its owner's: a field goes to groups only once named.
+    const [{ kind }] = reached;
+    expect(
+      kind.case === "memberCalendar" ? kind.value.calendar?.calendar?.name : "?"
+    ).toBe("");
+    // An app of protocol 2 reads every blank day as not entered, as ever.
+    await expect(settled(old.socket, old.frames)).resolves.toMatchObject({
+      kind: { case: "pong" },
+    });
+  });
+});
 
 describe("which changes each protocol reads", () => {
   it("gives protocol 2 the \"\" calendar's values and none of the calendars' own kinds", () => {

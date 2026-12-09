@@ -1,10 +1,13 @@
 package app.pochical.kit
 
+import app.pochical.v1.Calendar
 import app.pochical.v1.Change
 import app.pochical.v1.DayField
+import app.pochical.v1.calendarValue
 import app.pochical.v1.change
 import app.pochical.v1.dayValue
 import app.pochical.v1.member
+import app.pochical.v1.memberCalendar
 import app.pochical.v1.memberDay
 import app.pochical.v1.memberPattern
 import app.pochical.v1.memberRepeatOrders
@@ -116,5 +119,43 @@ class GroupMembersTest {
     val day = LocalDate.parse("2026-10-03")
 
     assertEquals(listOf("sakura", "yuki"), database.values().groupMembers(GROUP, day, day).first().map { it.userId })
+  }
+
+  /**
+   * A member's blank days mean what their "" calendar's do, inside what they have entered, every day
+   * of theirs read (spec/shift-patterns.md, What a blank day means: Groups); another calendar's
+   * has no say.
+   */
+  @Test
+  fun aMembersBlankDaysAreAsTheirCalendarSays() = runTest {
+    fun blanksOf(calendarId: String, blanks: Calendar.Blanks) = change {
+      memberCalendar = memberCalendar {
+        userId = "sakura"
+        calendar = calendarValue { id = calendarId; calendar = Calendar.newBuilder().setBlanks(blanks).build() }
+      }
+    }
+    inGroup(
+      joined("sakura", 1),
+      patternOf("sakura", "day"),
+      dayOf("sakura", "2025-04-01", DayField.DAY_FIELD_PATTERN, "day"),
+      dayOf("sakura", "2026-10-04", DayField.DAY_FIELD_PATTERN, "day"),
+      blanksOf(BASE_CALENDAR, Calendar.Blanks.BLANKS_OFF),
+      blanksOf("plans", Calendar.Blanks.BLANKS_NONE),
+    )
+    // A day's window: the stretch still reads every day of theirs, since their blank days are 休み.
+    val day = LocalDate.parse("2026-10-03")
+    val calendar = database.values().groupMembers(GROUP, day, day).first().single().calendar
+
+    assertEquals(Blanks.Off, calendar.blanks)
+    assertEquals(Blanks.Off, calendar.blank(LocalDate.parse("2026-10-03")))
+    assertEquals(Blanks.Unentered, calendar.blank(LocalDate.parse("2026-10-05")))
+    assertEquals(Blanks.Unentered, calendar.blank(LocalDate.parse("2025-03-31")))
+  }
+
+  @Test
+  fun aMemberWithoutTheirCalendarsValueHasBlankDaysNotEntered() = runTest {
+    inGroup(joined("sakura", 1), patternOf("sakura", "day"), dayOf("sakura", "2026-10-01", DayField.DAY_FIELD_PATTERN, "day"), dayOf("sakura", "2026-10-04", DayField.DAY_FIELD_PATTERN, "day"))
+
+    assertEquals(Blanks.Unentered, database.values().groupMembers(GROUP, LocalDate.parse("2026-10-01"), LocalDate.parse("2026-10-31")).first().single().calendar.blank(LocalDate.parse("2026-10-02")))
   }
 }

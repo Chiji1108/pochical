@@ -36,7 +36,10 @@ private data class BlanksVectors(val stretch: List<Stretched>, val summary: List
     val expected: Counted,
   ) : VectorCase
 
-  @Serializable data class Offs(val today: Boolean, val next: String?)
+  @Serializable data class Offs(val today: Boolean, val next: String?, val none: String? = null)
+
+  /** Someone 次の休み is set to, their patterns the person's. */
+  @Serializable data class With(val name: String, val blanks: String, val shown: Map<String, String>)
 
   @Serializable
   data class NextOff(
@@ -45,6 +48,8 @@ private data class BlanksVectors(val stretch: List<Stretched>, val summary: List
     val today: String,
     val patterns: List<Pattern>,
     val shown: Map<String, String>,
+    val with: List<With> = emptyList(),
+    val group: Boolean = false,
     val expected: Offs,
   ) : VectorCase
 
@@ -53,7 +58,8 @@ private data class BlanksVectors(val stretch: List<Stretched>, val summary: List
     VectorCase
 }
 
-private fun blanksOf(name: String): Blanks =
+/** Blanks as the vectors name them. */
+internal fun blanksOf(name: String): Blanks =
   when (name) {
     "unentered" -> Blanks.Unentered
     "off" -> Blanks.Off
@@ -104,12 +110,18 @@ class BlanksTest {
   fun nextOff() =
     vectors.nextOff.checkEach({ it.expected }) { case ->
       val today = LocalDate.parse(case.today)
-      val own = case.shown.byDate().mapValues { OwnDay(shift = it.value) }
-      val calendar = OwnCalendar(case.patterns.rows(), own, emptyList(), blanks = blanksOf(case.blanks))
-      val shown = calendar.shown(today, today.plusDays(Widgets.offLookaheadDays.toLong()))
+      val through = today.plusDays(Widgets.offLookaheadDays.toLong())
+      fun calendar(shown: Map<String, String>, blanks: String) =
+        OwnCalendar(case.patterns.rows(), shown.byDate().mapValues { OwnDay(shift = it.value) }, emptyList(), blanks = blanksOf(blanks))
+      val calendar = calendar(case.shown, case.blanks)
+      val shown = calendar.shown(today, through)
       fun day(inDays: Int) = calendar.widgetDay(today.plusDays(inDays.toLong()), shown, Week(), holiday = false)
-      val offs = widgetOffs(day(0), people = emptyList(), dayAt = ::day)
-      BlanksVectors.Offs(offs.today, offs.next?.day?.date?.toString())
+      // Set to someone, as the app's widgets read a member: their calendar as a person beside the person's.
+      val people = case.with.map { calendar(it.shown, it.blanks).widgetPerson(it.name, today, through) }
+      val offs = widgetOffs(day(0), people, case.group, ::day)
+      // Why nothing counts, where a case says.
+      val none = if (case.expected.none == null) null else (offs.none as? NoOff.Uncounted)?.let { "uncounted" }
+      BlanksVectors.Offs(offs.today, offs.next?.day?.date?.toString(), none)
     }
 
   @Test

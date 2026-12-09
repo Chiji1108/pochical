@@ -395,23 +395,32 @@ extension GroupMember {
 }
 
 /// A member's shifts as the group sees them: their days over their
-/// repeating orders, as their own devices work them out.
+/// repeating orders, as their own devices work them out, and what their
+/// blank days mean.
 public struct MemberCalendar: Hashable, Sendable {
   public let patternsByID: [PatternID: Pattern]
   let days: [Day: OwnDay]
   let orders: [RepeatOrder]
+  /// What their blank days are, the stretch worked out from the days it
+  /// was made with, as the person's own calendar's is.
+  public let blanks: BlankDays
 
-  init(patternsByID: [PatternID: Pattern], days: [Day: OwnDay], orders: [RepeatOrder]) {
+  init(
+    patternsByID: [PatternID: Pattern], days: [Day: OwnDay], orders: [RepeatOrder],
+    blanks: Blank = .unentered
+  ) {
     self.patternsByID = patternsByID
     self.days = days
     self.orders = orders
+    self.blanks = BlankDays(blanks, own: days, orders: orders, known: Set(patternsByID.keys))
   }
 
-  /// Only these days, each a pattern of `patterns`, as a sample's are.
-  public init(patterns: [Pattern], days: [Day: PatternID]) {
+  /// Only these days, each a pattern of `patterns`, as a sample's are,
+  /// their blank days meaning `blanks`.
+  public init(patterns: [Pattern], days: [Day: PatternID], blanks: Blank = .unentered) {
     self.init(
       patternsByID: Dictionary(patterns.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }),
-      days: days.mapValues { OwnDay(shift: $0) }, orders: [])
+      days: days.mapValues { OwnDay(shift: $0) }, orders: [], blanks: blanks)
   }
 
   /// Each day from `from` through `through` that shows a shift.
@@ -422,6 +431,23 @@ public struct MemberCalendar: Hashable, Sendable {
       planned: plannedShifts(orders: orders, known: known, from: from, through: through),
       known: known)
   }
+
+  /// Each day from `from` through `through` that is a day off or a work
+  /// day: by its pattern, else by what its blank means, a blank day not
+  /// entered left out; in a calendar of plans no day is off.
+  public func offDays(from: Day, through: Day) -> [Day: Bool] {
+    let shown = shown(from: from, through: through)
+    var offs: [Day: Bool] = [:]
+    var day = from
+    while day <= through {
+      let pattern = shown[day].flatMap { patternsByID[$0.shift] }
+      if pattern != nil || blanks.blank(on: day) != .unentered {
+        offs[day] = blanks.isOff(pattern, on: day)
+      }
+      day = day.adding(days: 1)
+    }
+    return offs
+  }
 }
 
 extension GroupSync {
@@ -431,17 +457,24 @@ extension GroupSync {
   }
 
   /// Everyone in the group in the order they joined, each with what the
-  /// group holds of their shifts, their `""` calendar's, which groups read
-  /// alone until they are shown their members' calendars (#1353), their
-  /// own days read from `from` through `through`.
+  /// group holds of their shifts, their `""` calendar's, and what its blank
+  /// days mean, their own days read from `from` through `through`; all of
+  /// them where the blank days are off, whose stretch they make.
   public static func members(of groupID: String, from: Day, through: Day, in db: Database) throws
     -> [GroupMember]
   {
     let members = try GroupMemberRow.where { $0.groupID.eq(groupID) && !$0.left }
       .order(by: \.joinedAtMs).fetchAll(db)
+    var blanks: [String: Blank] = [:]
+    for row in try MemberCalendarRow.where({ $0.groupID.eq(groupID) && $0.calendarID.eq("") })
+      .fetchAll(db)
+    {
+      blanks[row.userID] = try Pochical_V1_Calendar(serializedBytes: row.calendar).blank
+    }
+    let whole = blanks.filter { $0.value == .off }.map(\.key)
     let days = try MemberDayRow.where {
-      $0.groupID.eq(groupID) && $0.calendarID.eq("") && $0.date >= from.key
-        && $0.date <= through.key
+      $0.groupID.eq(groupID) && $0.calendarID.eq("")
+        && ($0.date >= from.key && $0.date <= through.key || $0.userID.in(whole))
     }
     .fetchAll(db)
     let patterns = try MemberPatternRow.where { $0.groupID.eq(groupID) && $0.calendarID.eq("") }
@@ -465,7 +498,9 @@ extension GroupSync {
         // Before theirs is known, the app's own default, which is theirs
         // until they change it.
         markLook: MarkLook(style: member.markStyle, fill: member.markFill) ?? Look().markLook,
-        calendar: MemberCalendar(patternsByID: byID, days: own, orders: timeline))
+        calendar: MemberCalendar(
+          patternsByID: byID, days: own, orders: timeline,
+          blanks: blanks[member.userID] ?? .unentered))
     }
   }
 }

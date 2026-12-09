@@ -48,6 +48,14 @@ struct BlanksVectors: Decodable, Sendable {
     struct Expected: Decodable, Sendable {
       let today: Bool
       let next: Day?
+      let none: String?
+    }
+
+    /// Someone the widget is set to.
+    struct With: Decodable, Sendable {
+      let name: String
+      let blanks: String
+      let shown: [String: String]
     }
 
     let name: String
@@ -55,6 +63,8 @@ struct BlanksVectors: Decodable, Sendable {
     let today: Day
     let patterns: [BlankPattern]
     let shown: [String: String]
+    let with: [With]?
+    let group: Bool?
     let expected: Expected
   }
 
@@ -125,10 +135,33 @@ func blanksSummary(_ vector: BlanksVectors.Summary) {
 
 @Test(arguments: try vectors("blanks", as: BlanksVectors.self).nextOff)
 func nextOff(_ vector: BlanksVectors.NextOff) {
-  let entry = calendar(own: vector.shown, patterns: vector.patterns, blanks: vector.blanks)
-    .widgetEntry(at: vector.today.date(at: 12 * 60, in: .current), week: DeviceSettings.Week())
+  let own = calendar(own: vector.shown, patterns: vector.patterns, blanks: vector.blanks)
+  // Each one set to as a group holds them, the person's patterns theirs.
+  let people = (vector.with ?? []).map { them in
+    GroupMember(
+      userID: them.name, name: them.name,
+      calendar: MemberCalendar(
+        patterns: own.patterns,
+        days: Dictionary(
+          uniqueKeysWithValues: them.shown.compactMap { date, id in Day(date).map { ($0, id) } }),
+        blanks: blank(them.blanks)))
+  }
+  let shown =
+    vector.group == true
+    ? WidgetWith(kind: .group, name: "group", groupID: "g")
+    : WidgetWith(kind: .person, name: people.first?.name ?? "", groupID: "g")
+  let companion = people.isEmpty
+    ? nil
+    : WidgetCompanion(
+      with: shown, people: people, me: WidgetWith(kind: .person, name: "", groupID: "g"))
+  let entry = own.widgetEntry(
+    at: vector.today.date(at: 12 * 60, in: .current), week: DeviceSettings.Week(),
+    companion: companion)
   #expect(entry.offs.today == vector.expected.today)
   #expect(entry.offs.next?.day.date == vector.expected.next)
+  if vector.expected.none == "uncounted" {
+    #expect(entry.offs.none == .uncounted)
+  }
 }
 
 @Test(arguments: try vectors("blanks", as: BlanksVectors.self).gaps)

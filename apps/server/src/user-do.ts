@@ -122,6 +122,7 @@ import {
   patternChange,
   preferenceChange,
   repeatOrdersChange,
+  sharedCalendarChange,
   blockChange,
   chatMuteChange,
   chatSettingsChange,
@@ -1382,8 +1383,8 @@ export class UserDO extends DurableObject<Env> {
    * Every kind of value the user owns, in one list so catch-up and the
    * pushes to groups cover the same ones: its rows changed after a cursor
    * as changes (only what groups see, when asked), and whether groups see
-   * it at all. Groups see the days, patterns and orders of the ""
-   * calendar alone, until they are shown others (spec/sync-protocol.md,
+   * it at all. Groups see the "" calendar alone, its value, days, patterns
+   * and orders, until they are shown others (spec/sync-protocol.md,
    * Calendars).
    */
   private logs(): SyncedLog[] {
@@ -1455,15 +1456,21 @@ export class UserDO extends DurableObject<Env> {
         shared: true,
       },
       {
-        after: (cursor) =>
+        after: (cursor, sharedOnly) =>
           db
             .select()
             .from(calendars)
-            .where(gt(calendars.cursor, cursor))
+            .where(
+              and(
+                gt(calendars.cursor, cursor),
+                // Groups are shown the "" calendar alone, and of it what
+                // its blank days mean, so members read them as the user does.
+                sharedOnly ? eq(calendars.id, OWN_CALENDAR) : undefined
+              )
+            )
             .all()
-            .map(calendarChange),
-        // Groups are not shown calendars themselves yet.
-        shared: false,
+            .map(sharedOnly ? sharedCalendarChange : calendarChange),
+        shared: true,
       },
       {
         after: (cursor) =>
@@ -1603,9 +1610,9 @@ export class UserDO extends DurableObject<Env> {
   }
 
   /**
-   * What a group sees of the user, changed after `cursor`: days' pattern
-   * and times, never the memo or the people, their patterns and their
-   * repeating orders.
+   * What a group sees of the user, changed after `cursor`: their ""
+   * calendar's value, days' pattern and times, never the memo or the
+   * people, their patterns and their repeating orders.
    */
   private sharedAfter(cursor: number): Change[] {
     return byCursor(

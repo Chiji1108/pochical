@@ -55,15 +55,24 @@ interface Values {
   // A group reads each member's "" calendar alone, as it is shown that alone so far
   // (spec/sync-protocol.md, Calendars).
 
-  /** The group's members' own days from [from] through [through], as the group sees them. */
-  @Query("SELECT * FROM memberDays WHERE groupId = :groupId AND $BASE AND date >= :from AND date <= :through")
-  fun memberDays(groupId: String, from: String, through: String): Flow<List<MemberDayRow>>
+  /**
+   * The group's members' own days from [from] through [through], as the group sees them, and every day
+   * of those [whole] names.
+   */
+  @Query(
+    "SELECT * FROM memberDays WHERE groupId = :groupId AND $BASE AND (date >= :from AND date <= :through OR userId IN (:whole))"
+  )
+  fun memberDays(groupId: String, from: String, through: String, whole: List<String> = emptyList()): Flow<List<MemberDayRow>>
 
   @Query("SELECT * FROM memberPatterns WHERE groupId = :groupId AND $BASE")
   fun memberPatterns(groupId: String): Flow<List<MemberPatternRow>>
 
   @Query("SELECT * FROM memberOrders WHERE groupId = :groupId AND $BASE ORDER BY userId, position")
   fun memberOrders(groupId: String): Flow<List<MemberOrderRow>>
+
+  /** The calendar each member shows the group, what its blank days mean among it. */
+  @Query("SELECT * FROM memberCalendars WHERE groupId = :groupId AND $BASE")
+  fun memberCalendars(groupId: String): Flow<List<MemberCalendarRow>>
 
   /** Whom the user has blocked (spec/chat.md, Reporting and blocking). */
   @Query("SELECT * FROM blocks") fun blocks(): Flow<List<BlockRow>>

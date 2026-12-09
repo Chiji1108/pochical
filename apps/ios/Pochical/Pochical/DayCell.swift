@@ -217,11 +217,7 @@ extension DayCell {
   /// A blank day said as what it is: 未入力, 休み, or nothing for a
   /// calendar of plans' day with nothing on it.
   fileprivate var blankWords: String? {
-    switch blankMeaning {
-    case .unentered: "未入力"
-    case .off: "休み"
-    case .nothing: nil
-    }
+    blankMeaning.words
   }
 }
 

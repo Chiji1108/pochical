@@ -42,6 +42,7 @@ import app.pochical.calendar.spokenText
 import app.pochical.calendar.weekdayColor
 import app.pochical.calendar.weekdayLetter
 import app.pochical.design.PochicalTextStyles
+import app.pochical.kit.Blanks
 import app.pochical.kit.GroupMember
 import app.pochical.kit.PhotoShelf
 import app.pochical.kit.weekday
@@ -140,6 +141,8 @@ fun GroupDayRow(
   day: LocalDate,
   members: List<GroupMember>,
   shifts: List<MemberShift?>,
+  /** What each member's day is without a shift, as their calendar means it; none on a day with one. */
+  blanks: List<Blanks?>,
   together: Boolean,
   picked: Boolean,
   today: LocalDate,
@@ -171,7 +174,8 @@ fun GroupDayRow(
             day.spokenText(todayWord.takeIf { isToday }, day.holidayName(country)),
             togetherWord.takeIf { together },
             members.mapIndexed { index, member ->
-              spokenShift(member.name, shifts[index]?.pattern?.name, shifts[index]?.change, words) + if (changedAt(index)) "、$changedWord" else ""
+              spokenShift(member.name, shifts[index]?.pattern?.name, shifts[index]?.change, words, blanks[index] ?: Blanks.Unentered) +
+                if (changedAt(index)) "、$changedWord" else ""
             },
           )
         selected = picked
@@ -181,12 +185,14 @@ fun GroupDayRow(
     Box(Modifier.width(TODAY_BAR).fillMaxHeight().then(if (isToday) Modifier.background(colors.accentDefault) else Modifier))
     DateLabel(day, isToday, country)
     if (sideways != null) {
-      if (members.isNotEmpty()) Cell(members[0], shifts[0], density, together, changedAt(0), Modifier.width(density.columnWidth!!))
+      if (members.isNotEmpty()) Cell(members[0], shifts[0], blanks[0], words, density, together, changedAt(0), Modifier.width(density.columnWidth!!))
       Row(Modifier.weight(1f).sideways(sideways, LocalThemeColors.current.separator)) {
-        members.drop(1).forEachIndexed { index, member -> Cell(member, shifts[index + 1], density, together, changedAt(index + 1), Modifier.width(density.columnWidth!!)) }
+        members.drop(1).forEachIndexed { index, member ->
+          Cell(member, shifts[index + 1], blanks[index + 1], words, density, together, changedAt(index + 1), Modifier.width(density.columnWidth!!))
+        }
       }
     } else {
-      members.forEachIndexed { index, member -> Cell(member, shifts[index], density, together, changedAt(index), Modifier.column(this, density)) }
+      members.forEachIndexed { index, member -> Cell(member, shifts[index], blanks[index], words, density, together, changedAt(index), Modifier.column(this, density)) }
     }
   }
   HorizontalDivider(color = colors.separator)
@@ -205,7 +211,16 @@ private fun DateLabel(day: LocalDate, isToday: Boolean, country: String) {
 }
 
 @Composable
-private fun Cell(member: GroupMember, shift: MemberShift?, density: DayRowsDensity, together: Boolean, changed: Boolean, modifier: Modifier) {
+private fun Cell(
+  member: GroupMember,
+  shift: MemberShift?,
+  blank: Blanks?,
+  words: ShiftWords,
+  density: DayRowsDensity,
+  together: Boolean,
+  changed: Boolean,
+  modifier: Modifier,
+) {
   val colors = LocalThemeColors.current
   val tiled = shift?.pattern?.countsAsOff == true && !together
   Row(
@@ -221,7 +236,9 @@ private fun Cell(member: GroupMember, shift: MemberShift?, density: DayRowsDensi
       // A day changed, after the shift, as 1人ずつ dots its date.
       if (changed) Box(Modifier.size(6.dp).background(colors.accentDefault, CircleShape))
     } else {
-      Text(if (density == DayRowsDensity.Names) stringResource(R.string.day_unentered) else "・", fontSize = 10.sp, color = colors.textDisabled)
+      // 未入力, or its dot without names; 休み for a blank day off; nothing for one of plans.
+      val said = if (blank == Blanks.Unentered && density != DayRowsDensity.Names) "・" else words.blank(blank ?: Blanks.Unentered)
+      if (said != null) Text(said, fontSize = 10.sp, color = colors.textDisabled, maxLines = 1)
     }
   }
 }

@@ -298,8 +298,7 @@ private struct PairColumn: View {
       cell(shown.theirs)
         .marks(drawnAs: theirLook)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(
-          "\(name)\(english ? ", " : "さん、")\(shown.theirs?.pattern?.name ?? (english ? "not entered" : "未入力"))")
+        .accessibilityLabel(theirWords)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     // A day both are off: one band down the column.
@@ -310,6 +309,11 @@ private struct PairColumn: View {
           .padding(.horizontal, 3)
       }
     }
+  }
+
+  /// Their day read aloud, as Android's WidgetWords.spokenTheirs says it.
+  private var theirWords: String {
+    WidgetWords(english: english).theirs(name: name, day: shown.theirs)
   }
 
   /// A day's mark and its one line in the middle of its cell, on the
