@@ -112,7 +112,7 @@ private struct DaySnippet: View {
         if let day {
           Text(words.date(day.date))
             .font(.headline)
-          Text(words.joined([day.pattern?.name ?? "予定なし", day.time]))
+          Text(words.joined([words.shift(day), day.time]))
             .font(.subheadline)
         } else {
           Text(otherwise)

@@ -685,7 +685,7 @@ final class StoreScreenshotTests: XCTestCase {
 
     /// As the app starts.
     static let started = Style(
-      shape: "塗り", theme: "ポチカル", colors: "色分け", off: "強調", coloredDays: true)
+      shape: "塗り", theme: "ポチカル", colors: "色分け", off: "印だけ", coloredDays: true)
     /// 墨 with nothing colored and nothing filled: black and white.
     static let sumi = Style(
       shape: "線", theme: "墨", colors: "ワントーン", off: "印だけ", coloredDays: false)

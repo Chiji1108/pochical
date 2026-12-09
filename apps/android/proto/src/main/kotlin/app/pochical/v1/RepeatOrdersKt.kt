@@ -12,8 +12,9 @@ public inline fun repeatOrders(block: app.pochical.v1.RepeatOrdersKt.Dsl.() -> k
   app.pochical.v1.RepeatOrdersKt.Dsl._create(app.pochical.v1.RepeatOrders.newBuilder()).apply { block() }._build()
 /**
  * ```
- * The owner's repeating orders as one last-writer-wins value: a timeline,
- * starts in increasing order, each taking over from the one before.
+ * A calendar's repeating orders as one last-writer-wins value: a
+ * timeline, starts in increasing order, each taking over from the one
+ * before.
  * ```
  *
  * Protobuf type `pochical.v1.RepeatOrders`
@@ -131,6 +132,31 @@ public object RepeatOrdersKt {
 
     public val RepeatOrdersKt.Dsl.hlcOrNull: app.pochical.v1.Hlc?
       get() = _builder.hlcOrNull
+
+    /**
+     * ```
+     * The calendar it is of, as a DayValue's.
+     * ```
+     *
+     * `string calendar_id = 3 [json_name = "calendarId"];`
+     */
+    public var calendarId: kotlin.String
+      @kotlin.jvm.JvmName("getCalendarId")
+        get() = _builder.calendarId
+      @kotlin.jvm.JvmName("setCalendarId")
+        set(value) {
+        _builder.calendarId = value
+      }
+    /**
+     * ```
+     * The calendar it is of, as a DayValue's.
+     * ```
+     *
+     * `string calendar_id = 3 [json_name = "calendarId"];`
+     */
+    public fun clearCalendarId() {
+      _builder.clearCalendarId()
+    }
   }
 }
 public inline fun app.pochical.v1.RepeatOrders.copy(block: `app.pochical.v1`.RepeatOrdersKt.Dsl.() -> kotlin.Unit): app.pochical.v1.RepeatOrders =

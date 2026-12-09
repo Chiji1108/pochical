@@ -120,12 +120,13 @@ struct FirstRun: View {
 }
 
 /// Today's mark on the lock screen's round face, with 早出 or 残業 under it
-/// on such a day, and なし with nothing entered.
+/// on such a day, and なし with nothing entered (a blank day off left
+/// empty, as everywhere).
 private struct TodayCircular: View {
   let day: WidgetDay
 
   var body: some View {
-    let word = day.pattern == nil ? "なし" : movedWord
+    let word = day.blank == .unentered ? "なし" : movedWord
     ZStack {
       AccessoryWidgetBackground()
       VStack(spacing: 2) {
@@ -170,7 +171,7 @@ private struct TodayInline: View {
         markImage(pattern)
       }
       .modifier(SpokenDay(day: day))
-    } else {
+    } else if day.blank == .unentered {
       Text("予定なし")
     }
   }

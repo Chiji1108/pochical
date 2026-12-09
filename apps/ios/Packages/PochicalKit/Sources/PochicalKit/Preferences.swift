@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import PochicalDesign
 import PochicalProto
 import SQLiteData
 import SwiftProtobuf
@@ -45,42 +46,95 @@ extension OwnValues {
   }
 }
 
-/// One part of DeviceSettings kept with the account: its key, and the
-/// message its value is, read and written in one place so a key never
-/// goes as one message and is read as another.
+/// One part of DeviceSettings kept with the account: its key, the message
+/// its value is, and the key and message apps before 1.7.0 wrote it under,
+/// read and written in one place so a key never goes as one message and is
+/// read as another.
 struct PreferencePart: Sendable {
   let key: String
   let message: any SwiftProtobuf.Message.Type
+  let keyV1: String
+  let messageV1: any SwiftProtobuf.Message.Type
   let encode: @Sendable (DeviceSettings) throws -> Data
-  let adopt: @Sendable (inout DeviceSettings, Data) throws -> Void
+  private let adopt: @Sendable (inout DeviceSettings, Data) throws -> Void
+  private let adoptV1: @Sendable (inout DeviceSettings, Data) throws -> Void
 
-  init<M: SwiftProtobuf.Message>(
+  init<M: SwiftProtobuf.Message, V1: SwiftProtobuf.Message>(
     _ key: String,
     _ get: @escaping @Sendable (DeviceSettings) -> M,
-    _ set: @escaping @Sendable (inout DeviceSettings, M) throws -> Void
+    _ set: @escaping @Sendable (inout DeviceSettings, M) throws -> Void,
+    v1 keyV1: String,
+    _ setV1: @escaping @Sendable (inout DeviceSettings, V1) throws -> Void
   ) {
     self.key = key
     message = M.self
+    self.keyV1 = keyV1
+    messageV1 = V1.self
     // Maps in the same order each time, so a part unchanged encodes the same.
     var options = BinaryEncodingOptions()
     options.useDeterministicOrdering = true
     encode = { [options] in try get($0).serializedData(options: options) }
     adopt = { try set(&$0, M(serializedBytes: $1)) }
+    adoptV1 = { try setV1(&$0, V1(serializedBytes: $1)) }
+  }
+
+  /// Takes this part from the account's `preferences`: its value, else
+  /// while it has none the value an app before 1.7.0 wrote. False when the
+  /// account holds neither; throws, leaving `settings` as it was, when
+  /// this app cannot read the value.
+  func take(from preferences: [String: Data], into settings: inout DeviceSettings) throws -> Bool {
+    if let value = preferences[key] {
+      try adopt(&settings, value)
+    } else if let value = preferences[keyV1] {
+      try adoptV1(&settings, value)
+    } else {
+      return false
+    }
+    return true
   }
 }
 
 extension DeviceSettings {
+  /// The look, whose shape goes to the user's groups too (Profile).
+  static let lookPart = PreferencePart(
+    "look.v2", \.look.message, { $0.look = try Look($1) },
+    v1: "look") { (settings, look: Pochical_V1_LookPreference) in settings.look = try Look(v1: look) }
+
   /// The parts kept with the account, by key.
   static let preferenceParts = [
-    PreferencePart("theme", { settings in .with { $0.id = settings.themeID } }) {
-      (settings, theme: Pochical_V1_ThemePreference) in settings.themeID = theme.id
+    PreferencePart(
+      "theme.v2", { settings in .with { if let id = settings.chosenThemeID { $0.id = id } } },
+      { (settings, theme: Pochical_V1_ThemePreferenceV2) in
+        settings.chosenThemeID = theme.hasID ? theme.id : nil
+      },
+      v1: "theme"
+    ) { (settings, theme: Pochical_V1_ThemePreference) in
+      settings.chosenThemeID = theme.id
+      settings.unchooseV1Theme()
     },
-    PreferencePart("look", \.look.message) { $0.look = try Look($1) },
-    PreferencePart("week", \.week.message) { $0.week = try Week($1) },
-    PreferencePart("period", \.period.message) { $0.period = try ShiftPeriod($1) },
-    PreferencePart("heading", \.heading.message) { $0.heading = Heading($1) },
-    PreferencePart("picture", \.picture.options.message) { $0.picture.options = try MarkOptions($1) },
-    PreferencePart("calendarAdd", \.calendarAdd.message) { $0.calendarAdd = CalendarAdd($1) },
+    lookPart,
+    PreferencePart("week.v2", \.week.message, { $0.week = try Week($1) }, v1: "week") {
+      (settings, week: Pochical_V1_WeekPreference) in settings.week = try Week(v1: week)
+    },
+    PreferencePart("period.v2", \.period.message, { $0.period = try ShiftPeriod($1) }, v1: "period") {
+      (settings, period: Pochical_V1_PeriodPreference) in settings.period = try ShiftPeriod(v1: period)
+    },
+    PreferencePart("heading.v2", \.heading.message, { $0.heading = Heading($1) }, v1: "heading") {
+      (settings, heading: Pochical_V1_HeadingPreference) in settings.heading = Heading(v1: heading)
+    },
+    PreferencePart(
+      "picture.v2", \.picture.options.message, { $0.picture.options = try MarkOptions($1, .picture) },
+      v1: "picture"
+    ) { (settings, picture: Pochical_V1_MarkOptions) in
+      settings.picture.options = try MarkOptions(v1: picture, .picture)
+      settings.picture.unchooseV1Defaults()
+    },
+    PreferencePart(
+      "calendarAdd.v2", \.calendarAdd.message, { $0.calendarAdd = CalendarAdd($1) },
+      v1: "calendarAdd"
+    ) { (settings, calendarAdd: Pochical_V1_CalendarAddPreference) in
+      settings.calendarAdd = CalendarAdd(v1: calendarAdd)
+    },
   ]
 
   /// The parts kept with the account, each its key's message encoded.
@@ -95,9 +149,7 @@ extension DeviceSettings {
   /// app cannot read, leaves the device's own.
   mutating func adopt(_ preferences: [String: Data]) {
     for part in Self.preferenceParts {
-      if let value = preferences[part.key] {
-        try? part.adopt(&self, value)
-      }
+      _ = try? part.take(from: preferences, into: &self)
     }
   }
 }
@@ -115,41 +167,79 @@ extension RawRepresentable<String> {
   }
 }
 
-extension MarkOptions {
-  init(_ message: Pochical_V1_MarkOptions) throws {
-    self.init(
-      names: message.names, off: try OffLook(preference: message.off),
-      offs: try message.offs.mapValues { try OffLook(preference: $0) })
+extension MarkStyle {
+  init(_ message: Pochical_V1_MarkStyle) throws {
+    switch message {
+    case .icon: self = .icon
+    case .emoji: self = .emoji
+    case .badge: self = .badge
+    case .unspecified, .UNRECOGNIZED: throw UnknownPreferenceValue(value: "\(message)")
+    }
   }
 
-  var message: Pochical_V1_MarkOptions {
+  var message: Pochical_V1_MarkStyle {
+    switch self {
+    case .icon: .icon
+    case .emoji: .emoji
+    case .badge: .badge
+    }
+  }
+}
+
+extension OffLook {
+  init(_ message: Pochical_V1_OffLook) throws {
+    switch message {
+    case .highlight: self = .highlight
+    case .mark: self = .mark
+    case .blank: self = .blank
+    case .unspecified, .UNRECOGNIZED: throw UnknownPreferenceValue(value: "\(message)")
+    }
+  }
+
+  var message: Pochical_V1_OffLook {
+    switch self {
+    case .highlight: .highlight
+    case .mark: .mark
+    case .blank: .blank
+    }
+  }
+}
+
+extension MarkOptions {
+  init(_ message: Pochical_V1_MarkOptionsV2, _ defaults: Defaults) throws {
+    self.init(defaults)
+    chosenNames = message.hasNames ? message.names : nil
+    offs = try message.offs.mapValues(OffLook.init)
+  }
+
+  var message: Pochical_V1_MarkOptionsV2 {
     .with {
-      $0.names = names
-      $0.off = off.rawValue
-      $0.offs = offs.mapValues(\.rawValue)
+      if let chosenNames { $0.names = chosenNames }
+      $0.offs = offs.mapValues(\.message)
     }
   }
 }
 
 extension Look {
-  init(_ message: Pochical_V1_LookPreference) throws {
+  init(_ message: Pochical_V1_LookPreferenceV2) throws {
     self.init()
-    style = try MarkStyle(preference: message.style)
-    fill = message.fill
-    colored = message.colored
-    icon = try MarkOptions(message.icon)
-    emoji = try MarkOptions(message.emoji)
-    badge = try MarkOptions(message.badge)
+    chosenStyle = message.hasStyle ? try MarkStyle(message.style) : nil
+    chosenFill = message.hasFill ? message.fill : nil
+    chosenColored = message.hasColored ? message.colored : nil
+    icon = try MarkOptions(message.icon, .shape)
+    emoji = try MarkOptions(message.emoji, .shape)
+    badge = try MarkOptions(message.badge, .shape)
   }
 
-  var message: Pochical_V1_LookPreference {
+  var message: Pochical_V1_LookPreferenceV2 {
     .with {
-      $0.style = style.rawValue
-      $0.fill = fill
-      $0.colored = colored
-      $0.icon = icon.message
-      $0.emoji = emoji.message
-      $0.badge = badge.message
+      if let chosenStyle { $0.style = chosenStyle.message }
+      if let chosenFill { $0.fill = chosenFill }
+      if let chosenColored { $0.colored = chosenColored }
+      // A shape with nothing chosen is left out, as its fields are.
+      if icon.message != .init() { $0.icon = icon.message }
+      if emoji.message != .init() { $0.emoji = emoji.message }
+      if badge.message != .init() { $0.badge = badge.message }
     }
   }
 }
@@ -160,21 +250,23 @@ struct WeekStartOutOfRange: Error {
 }
 
 extension DeviceSettings.Week {
-  init(_ message: Pochical_V1_WeekPreference) throws {
-    guard (0...6).contains(message.start) else { throw WeekStartOutOfRange(start: message.start) }
+  init(_ message: Pochical_V1_WeekPreferenceV2) throws {
     self.init()
-    start = Int(message.start)
-    sunday = message.sunday
-    saturday = message.saturday
-    holiday = message.holiday
+    if message.hasStart {
+      guard (0...6).contains(message.start) else { throw WeekStartOutOfRange(start: message.start) }
+      chosenStart = Int(message.start)
+    }
+    chosenSunday = message.hasSunday ? message.sunday : nil
+    chosenSaturday = message.hasSaturday ? message.saturday : nil
+    chosenHoliday = message.hasHoliday ? message.holiday : nil
   }
 
-  var message: Pochical_V1_WeekPreference {
+  var message: Pochical_V1_WeekPreferenceV2 {
     .with {
-      $0.start = Int32(start)
-      $0.sunday = sunday
-      $0.saturday = saturday
-      $0.holiday = holiday
+      if let chosenStart { $0.start = Int32(chosenStart) }
+      if let chosenSunday { $0.sunday = chosenSunday }
+      if let chosenSaturday { $0.saturday = chosenSaturday }
+      if let chosenHoliday { $0.holiday = chosenHoliday }
     }
   }
 }
@@ -186,51 +278,188 @@ struct PeriodStartOutOfRange: Error {
 }
 
 extension ShiftPeriod {
-  /// 0, the message's zero, is the month itself (1日〜末日).
-  init(_ message: Pochical_V1_PeriodPreference) throws {
-    let start = message.startDay == 0 ? 1 : Int(message.startDay)
-    guard start != 1 || message.startDay == 0, Self.starts.contains(start) else {
-      throw PeriodStartOutOfRange(startDay: message.startDay)
+  init(_ message: Pochical_V1_PeriodPreferenceV2) throws {
+    self.init()
+    if message.hasStartDay {
+      guard Self.starts.contains(Int(message.startDay)) else {
+        throw PeriodStartOutOfRange(startDay: message.startDay)
+      }
+      chosenStart = Int(message.startDay)
     }
-    self.init(start: start)
   }
 
-  var message: Pochical_V1_PeriodPreference {
-    .with { $0.startDay = start == 1 ? 0 : Int32(start) }
+  var message: Pochical_V1_PeriodPreferenceV2 {
+    .with { if let chosenStart { $0.startDay = Int32(chosenStart) } }
   }
 }
 
 extension DeviceSettings.Heading {
-  init(_ message: Pochical_V1_HeadingPreference) {
+  init(_ message: Pochical_V1_HeadingPreferenceV2) {
     self.init()
-    english = message.english
-    surprise = message.surprise
+    chosenEnglish = message.hasEnglish ? message.english : nil
+    chosenSurprise = message.hasSurprise ? message.surprise : nil
     sky = message.hasSky ? message.sky : nil
   }
 
-  var message: Pochical_V1_HeadingPreference {
+  var message: Pochical_V1_HeadingPreferenceV2 {
     .with {
-      $0.english = english
-      $0.surprise = surprise
+      if let chosenEnglish { $0.english = chosenEnglish }
+      if let chosenSurprise { $0.surprise = chosenSurprise }
       if let sky { $0.sky = sky }
     }
   }
 }
 
 extension CalendarAdd {
-  init(_ message: Pochical_V1_CalendarAddPreference) {
+  init(_ message: Pochical_V1_CalendarAddPreferenceV2) {
     self.init()
     chosen = message.chosen
-    notes = message.notes
-    people = message.people
+    chosenNotes = message.hasNotes ? message.notes : nil
+    chosenPeople = message.hasPeople ? message.people : nil
   }
 
-  var message: Pochical_V1_CalendarAddPreference {
+  var message: Pochical_V1_CalendarAddPreferenceV2 {
     .with {
       $0.chosen = chosen
-      $0.notes = notes
-      $0.people = people
+      if let chosenNotes { $0.notes = chosenNotes }
+      if let chosenPeople { $0.people = chosenPeople }
     }
+  }
+}
+
+// What apps before 1.7.0 wrote, under the keys without .v2 and in the
+// settings they kept (spec/vectors/preferences.json, fromV1): every field,
+// a zero left out, so a field the same as those apps' default was never
+// chosen. Their defaults are written here as they were, apart from the
+// app's own, which may change; a shape's or a picture's `off`, a copy of
+// the default no one could choose, is never read.
+
+/// Forgets `choice` when it is `v1Default`.
+private func unchoose<T: Equatable>(_ choice: inout T?, ifV1Default v1Default: T) {
+  if choice == v1Default { choice = nil }
+}
+
+extension DeviceSettings {
+  /// Forgets each choice the same as the default of apps before 1.7.0.
+  mutating func unchooseV1Defaults() {
+    unchooseV1Theme()
+    week.unchooseV1Defaults()
+    period.unchooseV1Defaults()
+    heading.unchooseV1Defaults()
+    look.unchooseV1Defaults()
+    picture.unchooseV1Defaults()
+    calendarAdd.unchooseV1Defaults()
+  }
+
+  fileprivate mutating func unchooseV1Theme() {
+    unchoose(&chosenThemeID, ifV1Default: Theme.pochical.rawValue)
+  }
+}
+
+extension MarkOptions {
+  /// Every field chosen; whoever holds it forgets its defaults.
+  init(v1 message: Pochical_V1_MarkOptions, _ defaults: Defaults) throws {
+    self.init(defaults)
+    chosenNames = message.names
+    offs = try message.offs.mapValues { try OffLook(preference: $0) }
+  }
+
+  fileprivate mutating func unchooseV1Defaults(names v1Names: Bool) {
+    unchoose(&chosenNames, ifV1Default: v1Names)
+  }
+}
+
+extension PictureLook {
+  fileprivate mutating func unchooseV1Defaults() {
+    options.unchooseV1Defaults(names: true)
+  }
+}
+
+extension Look {
+  init(v1 message: Pochical_V1_LookPreference) throws {
+    self.init()
+    chosenStyle = try MarkStyle(preference: message.style)
+    chosenFill = message.fill
+    chosenColored = message.colored
+    icon = try MarkOptions(v1: message.icon, .shape)
+    emoji = try MarkOptions(v1: message.emoji, .shape)
+    badge = try MarkOptions(v1: message.badge, .shape)
+    unchooseV1Defaults()
+  }
+
+  fileprivate mutating func unchooseV1Defaults() {
+    unchoose(&chosenStyle, ifV1Default: .icon)
+    unchoose(&chosenFill, ifV1Default: true)
+    unchoose(&chosenColored, ifV1Default: true)
+    icon.unchooseV1Defaults(names: false)
+    emoji.unchooseV1Defaults(names: false)
+    badge.unchooseV1Defaults(names: false)
+  }
+}
+
+extension DeviceSettings.Week {
+  init(v1 message: Pochical_V1_WeekPreference) throws {
+    guard (0...6).contains(message.start) else { throw WeekStartOutOfRange(start: message.start) }
+    self.init()
+    chosenStart = Int(message.start)
+    chosenSunday = message.sunday
+    chosenSaturday = message.saturday
+    chosenHoliday = message.holiday
+    unchooseV1Defaults()
+  }
+
+  fileprivate mutating func unchooseV1Defaults() {
+    unchoose(&chosenStart, ifV1Default: 0)
+    unchoose(&chosenSunday, ifV1Default: true)
+    unchoose(&chosenSaturday, ifV1Default: true)
+    unchoose(&chosenHoliday, ifV1Default: true)
+  }
+}
+
+extension ShiftPeriod {
+  /// 0, the message's zero, is the month itself (1日〜末日).
+  init(v1 message: Pochical_V1_PeriodPreference) throws {
+    let start = message.startDay == 0 ? 1 : Int(message.startDay)
+    guard start != 1 || message.startDay == 0, Self.starts.contains(start) else {
+      throw PeriodStartOutOfRange(startDay: message.startDay)
+    }
+    self.init(start: start)
+    unchooseV1Defaults()
+  }
+
+  fileprivate mutating func unchooseV1Defaults() {
+    unchoose(&chosenStart, ifV1Default: 1)
+  }
+}
+
+extension DeviceSettings.Heading {
+  init(v1 message: Pochical_V1_HeadingPreference) {
+    self.init()
+    chosenEnglish = message.english
+    chosenSurprise = message.surprise
+    sky = message.hasSky ? message.sky : nil
+    unchooseV1Defaults()
+  }
+
+  fileprivate mutating func unchooseV1Defaults() {
+    unchoose(&chosenEnglish, ifV1Default: false)
+    unchoose(&chosenSurprise, ifV1Default: false)
+  }
+}
+
+extension CalendarAdd {
+  /// Its picks held only what differed from the first pick: each chosen.
+  init(v1 message: Pochical_V1_CalendarAddPreference) {
+    self.init()
+    chosen = message.chosen
+    chosenNotes = message.notes
+    chosenPeople = message.people
+    unchooseV1Defaults()
+  }
+
+  fileprivate mutating func unchooseV1Defaults() {
+    unchoose(&chosenNotes, ifV1Default: false)
+    unchoose(&chosenPeople, ifV1Default: false)
   }
 }
 

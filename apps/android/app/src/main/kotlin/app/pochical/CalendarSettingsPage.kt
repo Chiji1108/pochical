@@ -26,14 +26,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.pochical.calendar.LocalOwnDays
 import app.pochical.calendar.StylePreview
 import app.pochical.calendar.rememberPreviewScheme
 import app.pochical.calendar.rememberToday
 import app.pochical.calendar.shortMonth
 import app.pochical.calendar.weekdayLetter
 import app.pochical.calendar.weekdayName
-import app.pochical.kit.ShiftPeriod
-import app.pochical.kit.Week
+import app.pochical.kit.Blanks
+import app.pochical.kit.ChosenPeriod
+import app.pochical.kit.ChosenWeek
 import app.pochical.kit.byPeriod
 import app.pochical.kit.weekday
 import app.pochical.patterns.SwitchRow
@@ -63,9 +66,11 @@ fun CalendarSettingsRow(open: (RootPage) -> Unit) {
 /**
  * 設定 > カレンダー (/design's カレンダー page, iOS's CalendarSettings): this week under the month's
  * heading, as the settings below draw it; 月と曜日, what a tap on the month's name does, the day the
- * week starts on, the days that take a color of their own, and シフトの期間, what each page holds.
- * Only this person's screens change, and each change is kept as it is picked. Material 3 Expressive's connected
- * buttons pick among a few words; the period, one of many, is picked in a dialog's list.
+ * week starts on, the days that take a color of their own, シフトの期間, what each page holds, and
+ * 入れていない日, what its blank days count as. Only this person's screens change, and each change is
+ * kept as it is picked, 入れていない日 as the calendar's own value, the rest as the person's
+ * settings. Material 3 Expressive's connected buttons pick among a few words; the period, one of
+ * many, is picked in a dialog's list.
  */
 @Composable
 fun CalendarSettingsPage(onBack: () -> Unit) {
@@ -75,7 +80,9 @@ fun CalendarSettingsPage(onBack: () -> Unit) {
   val scheme = rememberPreviewScheme()
   val colors = LocalThemeColors.current
   var pickingPeriod by rememberSaveable { mutableStateOf(false) }
-  fun changeWeek(change: (Week) -> Week) = settings.change { it.copy(week = change(it.week)) }
+  val days = LocalOwnDays.current
+  val calendar by days.calendar.collectAsStateWithLifecycle()
+  fun changeWeek(change: (ChosenWeek) -> ChosenWeek) = settings.change { it.copy(chosenWeek = change(it.chosenWeek)) }
   SettingsPage(stringResource(R.string.calendar_settings), onBack) { padding ->
     LazyColumn(contentPadding = padding) {
       item {
@@ -91,7 +98,7 @@ fun CalendarSettingsPage(onBack: () -> Unit) {
           device.heading.english,
           { english -> "${month.shortMonth(english)}・${weekdayName(weekday, english)}" },
           { english -> stringResource(if (english) R.string.calendar_names_english else R.string.calendar_names_japanese) },
-        ) { english -> settings.change { it.copy(heading = it.heading.copy(english = english)) } }
+        ) { english -> settings.change { it.copy(chosenHeading = it.chosenHeading.copy(english = english)) } }
       }
       // おたのしみ lights a sky over the calendar's month, a tap on its name drifting it to another;
       // never before the first tap, not even in the preview above.
@@ -101,7 +108,7 @@ fun CalendarSettingsPage(onBack: () -> Unit) {
           listOf(false, true),
           device.heading.surprise,
           { surprise -> stringResource(if (surprise) R.string.calendar_name_tap_surprise else R.string.calendar_pick_month) },
-        ) { surprise -> settings.change { it.copy(heading = it.heading.copy(surprise = surprise)) } }
+        ) { surprise -> settings.change { it.copy(chosenHeading = it.chosenHeading.copy(surprise = surprise)) } }
       }
       item {
         SectionHeader(stringResource(R.string.calendar_week_start))
@@ -128,6 +135,20 @@ fun CalendarSettingsPage(onBack: () -> Unit) {
           }
         }
       }
+      // After シフトの期間, as both say what a page counts (spec/calendar.md, Days left blank); a
+      // calendar of plans has nothing to choose.
+      if (calendar.blanks != Blanks.None) {
+        item {
+          SectionHeader(stringResource(R.string.calendar_blanks))
+          ChoiceButtons(
+            listOf(Blanks.Unentered, Blanks.Off),
+            calendar.blanks,
+            { stringResource(if (it == Blanks.Off) R.string.calendar_blanks_off else R.string.calendar_blanks_unentered) },
+            onPick = days::setBlanks,
+          )
+          Footnote(stringResource(R.string.calendar_blanks_note))
+        }
+      }
     }
   }
   if (pickingPeriod) {
@@ -138,7 +159,7 @@ fun CalendarSettingsPage(onBack: () -> Unit) {
         PeriodChoices(
           device.period.start,
           onPick = { start ->
-            settings.change { it.copy(period = ShiftPeriod(start)) }
+            settings.change { it.copy(chosenPeriod = ChosenPeriod(start)) }
             pickingPeriod = false
           },
           modifier = Modifier.verticalScroll(rememberScrollState()),

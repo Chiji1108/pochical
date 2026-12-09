@@ -43,6 +43,10 @@ public struct GroupMemberRow: Hashable, Sendable {
   public var markStyle = ""
   /// Their icons drawn filled.
   public var markFill = true
+  /// The ids of their calendars the group is shown, as a JSON array
+  /// (`calendarIDsJSON`), in their order (`Member.shown_calendars`); nil when unset, which shows
+  /// their `""` calendar alone.
+  public var shownCalendars: String? = nil
 
   /// How the app names them: one whose account is deleted has no name.
   public var shownName: String {
@@ -68,6 +72,8 @@ struct MemberDayRow: Hashable, Sendable {
   var pattern: String?
   var start: String?
   var end: String?
+  /// The member's calendar it is of.
+  var calendarID = ""
 }
 
 /// One of a member's patterns, so the group can draw their marks.
@@ -85,6 +91,7 @@ struct MemberPatternRow: Hashable, Sendable {
   var end: String?
   var countsAsOff: Bool
   var nextDay: String?
+  var calendarID = ""
 }
 
 /// One of a member's repeating orders, in their timeline's order.
@@ -99,6 +106,7 @@ struct MemberOrderRow: Hashable, Sendable {
   var holidaysOff: Bool
   var holidayShift: String?
   var holidayCountry: String
+  var calendarID = ""
 }
 
 /// How far the device has taken a group's log.
@@ -233,6 +241,7 @@ public enum GroupSync {
     try MemberDayRow.where { $0.groupID.eq(groupID) }.delete().execute(db)
     try MemberPatternRow.where { $0.groupID.eq(groupID) }.delete().execute(db)
     try MemberOrderRow.where { $0.groupID.eq(groupID) }.delete().execute(db)
+    try MemberCalendarRow.where { $0.groupID.eq(groupID) }.delete().execute(db)
     try GroupCursorRow.find(groupID).delete().execute(db)
     try Chats.reset(groupID, in: db)
   }
@@ -270,20 +279,25 @@ public enum GroupSync {
           .delete().execute(db)
         try MemberOrderRow.where { $0.groupID.eq(groupID) && $0.userID.eq(member.userID) }
           .delete().execute(db)
+        try MemberCalendarRow.where { $0.groupID.eq(groupID) && $0.userID.eq(member.userID) }
+          .delete().execute(db)
       }
       let row = GroupMemberRow(
         groupID: groupID, userID: member.userID, displayName: member.displayName,
         joinedAtMs: member.joinedAtMs, left: member.left, deleted: member.deleted,
         ownName: member.ownName, photoID: member.photoID, ownPhoto: member.ownPhoto,
         markStyle: member.hasMarkLook ? member.markLook.style : "",
-        markFill: member.hasMarkLook ? member.markLook.fill : true)
+        markFill: member.hasMarkLook ? member.markLook.fill : true,
+        shownCalendars: member.hasShownCalendars
+          ? try calendarIDsJSON(member.shownCalendars.ids) : nil)
       try GroupMemberRow.insert { row }.execute(db)
     case .memberDay(let member):
       try takeDay(member.day, of: member.userID, in: groupID, db: db)
     case .memberPattern(let member):
       let value = member.pattern
       try MemberPatternRow.where {
-        $0.groupID.eq(groupID) && $0.userID.eq(member.userID) && $0.id.eq(value.id)
+        $0.groupID.eq(groupID) && $0.userID.eq(member.userID)
+          && $0.calendarID.eq(value.calendarID) && $0.id.eq(value.id)
       }
       .delete().execute(db)
       if value.hasPattern {
@@ -292,25 +306,41 @@ public enum GroupSync {
           groupID: groupID, userID: member.userID, id: pattern.id, name: pattern.name,
           emoji: pattern.emoji, symbol: pattern.symbol, icon: pattern.icon, color: pattern.color,
           start: pattern.start, end: pattern.end, countsAsOff: pattern.countsAsOff,
-          nextDay: pattern.nextDay)
+          nextDay: pattern.nextDay, calendarID: value.calendarID)
         try MemberPatternRow.insert { row }.execute(db)
       }
     case .memberRepeatOrders(let member):
-      try MemberOrderRow.where { $0.groupID.eq(groupID) && $0.userID.eq(member.userID) }
-        .delete().execute(db)
+      let calendarID = member.orders.calendarID
+      try MemberOrderRow.where {
+        $0.groupID.eq(groupID) && $0.userID.eq(member.userID) && $0.calendarID.eq(calendarID)
+      }
+      .delete().execute(db)
       for (position, order) in member.orders.orders.enumerated() {
         let own = RepeatOrderRow(position: position, order)
         let row = MemberOrderRow(
           groupID: groupID, userID: member.userID, position: position, start: own.start,
           anchor: own.anchor, sequence: own.sequence, holidaysOff: own.holidaysOff,
-          holidayShift: own.holidayShift, holidayCountry: own.holidayCountry)
+          holidayShift: own.holidayShift, holidayCountry: own.holidayCountry,
+          calendarID: calendarID)
         try MemberOrderRow.insert { row }.execute(db)
+      }
+    case .memberCalendar(let member):
+      let value = member.calendar
+      try MemberCalendarRow.where {
+        $0.groupID.eq(groupID) && $0.userID.eq(member.userID) && $0.calendarID.eq(value.id)
+      }
+      .delete().execute(db)
+      if value.hasCalendar {
+        let row = MemberCalendarRow(
+          groupID: groupID, userID: member.userID, calendarID: value.id,
+          calendar: try value.calendar.serializedData())
+        try MemberCalendarRow.insert { row }.execute(db)
       }
     case .chatLine, .readMark:
       try Chats.take(change, of: groupID, in: db)
     case .day, .pattern, .patternOrder, .repeatOrders, .coworker, .coworkerOrder, .membership,
       .unreadCount, .block, .chatMute, .chatNotifications, .profile, .preference, .entryFinished,
-      nil:
+      .calendar, .calendarOrder, .calendarShares, nil:
       return
     }
   }
@@ -320,9 +350,11 @@ public enum GroupSync {
     _ value: Pochical_V1_DayValue, of userID: String, in groupID: String, db: Database
   ) throws {
     let match = MemberDayRow.where {
-      $0.groupID.eq(groupID) && $0.userID.eq(userID) && $0.date.eq(value.date)
+      $0.groupID.eq(groupID) && $0.userID.eq(userID) && $0.calendarID.eq(value.calendarID)
+        && $0.date.eq(value.date)
     }
-    let empty = MemberDayRow(groupID: groupID, userID: userID, date: value.date)
+    let empty = MemberDayRow(
+      groupID: groupID, userID: userID, date: value.date, calendarID: value.calendarID)
     var row = try match.fetchOne(db) ?? empty
     let field = value.hasValue ? value.value : nil
     switch value.field {
@@ -363,23 +395,32 @@ extension GroupMember {
 }
 
 /// A member's shifts as the group sees them: their days over their
-/// repeating orders, as their own devices work them out.
+/// repeating orders, as their own devices work them out, and what their
+/// blank days mean.
 public struct MemberCalendar: Hashable, Sendable {
   public let patternsByID: [PatternID: Pattern]
   let days: [Day: OwnDay]
   let orders: [RepeatOrder]
+  /// What their blank days are, the stretch worked out from the days it
+  /// was made with, as the person's own calendar's is.
+  public let blanks: BlankDays
 
-  init(patternsByID: [PatternID: Pattern], days: [Day: OwnDay], orders: [RepeatOrder]) {
+  init(
+    patternsByID: [PatternID: Pattern], days: [Day: OwnDay], orders: [RepeatOrder],
+    blanks: Blank = .unentered
+  ) {
     self.patternsByID = patternsByID
     self.days = days
     self.orders = orders
+    self.blanks = BlankDays(blanks, own: days, orders: orders, known: Set(patternsByID.keys))
   }
 
-  /// Only these days, each a pattern of `patterns`, as a sample's are.
-  public init(patterns: [Pattern], days: [Day: PatternID]) {
+  /// Only these days, each a pattern of `patterns`, as a sample's are,
+  /// their blank days meaning `blanks`.
+  public init(patterns: [Pattern], days: [Day: PatternID], blanks: Blank = .unentered) {
     self.init(
       patternsByID: Dictionary(patterns.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }),
-      days: days.mapValues { OwnDay(shift: $0) }, orders: [])
+      days: days.mapValues { OwnDay(shift: $0) }, orders: [], blanks: blanks)
   }
 
   /// Each day from `from` through `through` that shows a shift.
@@ -390,6 +431,23 @@ public struct MemberCalendar: Hashable, Sendable {
       planned: plannedShifts(orders: orders, known: known, from: from, through: through),
       known: known)
   }
+
+  /// Each day from `from` through `through` that is a day off or a work
+  /// day: by its pattern, else by what its blank means, a blank day not
+  /// entered left out; in a calendar of plans no day is off.
+  public func offDays(from: Day, through: Day) -> [Day: Bool] {
+    let shown = shown(from: from, through: through)
+    var offs: [Day: Bool] = [:]
+    var day = from
+    while day <= through {
+      let pattern = shown[day].flatMap { patternsByID[$0.shift] }
+      if pattern != nil || blanks.blank(on: day) != .unentered {
+        offs[day] = blanks.isOff(pattern, on: day)
+      }
+      day = day.adding(days: 1)
+    }
+    return offs
+  }
 }
 
 extension GroupSync {
@@ -399,20 +457,30 @@ extension GroupSync {
   }
 
   /// Everyone in the group in the order they joined, each with what the
-  /// group holds of their shifts, their own days read from `from` through
-  /// `through`.
+  /// group holds of their shifts, their `""` calendar's, and what its blank
+  /// days mean, their own days read from `from` through `through`; all of
+  /// them where the blank days are off, whose stretch they make.
   public static func members(of groupID: String, from: Day, through: Day, in db: Database) throws
     -> [GroupMember]
   {
     let members = try GroupMemberRow.where { $0.groupID.eq(groupID) && !$0.left }
       .order(by: \.joinedAtMs).fetchAll(db)
+    var blanks: [String: Blank] = [:]
+    for row in try MemberCalendarRow.where({ $0.groupID.eq(groupID) && $0.calendarID.eq("") })
+      .fetchAll(db)
+    {
+      blanks[row.userID] = try Pochical_V1_Calendar(serializedBytes: row.calendar).blank
+    }
+    let whole = blanks.filter { $0.value == .off }.map(\.key)
     let days = try MemberDayRow.where {
-      $0.groupID.eq(groupID) && $0.date >= from.key && $0.date <= through.key
+      $0.groupID.eq(groupID) && $0.calendarID.eq("")
+        && ($0.date >= from.key && $0.date <= through.key || $0.userID.in(whole))
     }
     .fetchAll(db)
-    let patterns = try MemberPatternRow.where { $0.groupID.eq(groupID) }.fetchAll(db)
-    let orders = try MemberOrderRow.where { $0.groupID.eq(groupID) }.order(by: \.position)
+    let patterns = try MemberPatternRow.where { $0.groupID.eq(groupID) && $0.calendarID.eq("") }
       .fetchAll(db)
+    let orders = try MemberOrderRow.where { $0.groupID.eq(groupID) && $0.calendarID.eq("") }
+      .order(by: \.position).fetchAll(db)
     return members.map { member in
       var own: [Day: OwnDay] = [:]
       for row in days where row.userID == member.userID {
@@ -430,7 +498,9 @@ extension GroupSync {
         // Before theirs is known, the app's own default, which is theirs
         // until they change it.
         markLook: MarkLook(style: member.markStyle, fill: member.markFill) ?? Look().markLook,
-        calendar: MemberCalendar(patternsByID: byID, days: own, orders: timeline))
+        calendar: MemberCalendar(
+          patternsByID: byID, days: own, orders: timeline,
+          blanks: blanks[member.userID] ?? .unentered))
     }
   }
 }

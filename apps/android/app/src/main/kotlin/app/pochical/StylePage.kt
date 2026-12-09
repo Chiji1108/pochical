@@ -54,26 +54,24 @@ import app.pochical.calendar.styleSamples
 import app.pochical.design.PochicalTextStyles
 import app.pochical.design.Radius
 import app.pochical.design.Theme
+import app.pochical.kit.ChosenLook
 import app.pochical.kit.Look
 import app.pochical.kit.MarkStyle
 import app.pochical.kit.OffLook
 import java.time.LocalDate
 
 /** The four shapes members see: icons filled (塗り) or outlined (線), emoji, and letters on their tile. */
-private enum class Shape(val title: Int) {
-  Filled(R.string.style_filled),
-  Outlined(R.string.style_outlined),
-  Emoji(R.string.style_emoji),
-  Badge(R.string.style_badge);
+private enum class Shape(val title: Int, val style: MarkStyle, val fill: Boolean? = null) {
+  Filled(R.string.style_filled, MarkStyle.Icon, fill = true),
+  Outlined(R.string.style_outlined, MarkStyle.Icon, fill = false),
+  Emoji(R.string.style_emoji, MarkStyle.Emoji),
+  Badge(R.string.style_badge, MarkStyle.Badge);
 
   /** The look in this shape; only icons carry their fill, so the others leave it as it was. */
-  fun look(from: Look): Look =
-    when (this) {
-      Filled -> from.copy(style = MarkStyle.Icon, fill = true)
-      Outlined -> from.copy(style = MarkStyle.Icon, fill = false)
-      Emoji -> from.copy(style = MarkStyle.Emoji)
-      Badge -> from.copy(style = MarkStyle.Badge)
-    }
+  fun look(from: Look): Look = from.copy(style = style, fill = fill ?: from.fill)
+
+  /** This shape chosen, as [look] has it. */
+  fun chosen(from: ChosenLook): ChosenLook = from.copy(style = style, fill = fill ?: from.fill)
 
   companion object {
     fun of(look: Look): Shape =
@@ -121,13 +119,13 @@ fun StylePage(onBack: () -> Unit) {
             Shape.entries,
             Shape.of(look),
             { stringResource(it.title) },
-            { shape -> settings.change { it.copy(look = shape.look(it.look)) } },
+            { shape -> settings.change { it.copy(chosenLook = shape.chosen(it.chosenLook)) } },
             sample = if (work == null) null else { shape -> PatternMark(work, 20, shape.look(look)) },
           )
         }
       }
       item {
-        Section(stringResource(R.string.style_theme)) { ThemeChoices(samples, scheme.dark, settings.device.theme) { theme -> settings.change { it.copy(themeId = theme.id) } } }
+        Section(stringResource(R.string.style_theme)) { ThemeChoices(samples, scheme.dark, settings.device.theme) { theme -> settings.change { it.copy(chosenThemeId = theme.id) } } }
       }
       // Emoji keep their own colors, so シフトの色 would change nothing.
       if (look.style != MarkStyle.Emoji) {
@@ -137,7 +135,7 @@ fun StylePage(onBack: () -> Unit) {
               listOf(true, false),
               look.colored,
               { stringResource(if (it) R.string.style_colored else R.string.style_one_tone) },
-              { colored -> settings.change { it.copy(look = it.look.copy(colored = colored)) } },
+              { colored -> settings.change { it.copy(chosenLook = it.chosenLook.copy(colored = colored)) } },
               tall = true,
               sample =
                 if (samples.isEmpty()) null
@@ -156,7 +154,7 @@ fun StylePage(onBack: () -> Unit) {
             listOf(false, true),
             look.options.names,
             { stringResource(if (it) R.string.style_names_on else R.string.style_names_off) },
-            { names -> settings.change { it.copy(look = it.look.withOptions { options -> options.copy(names = names) }) } },
+            { names -> settings.change { it.copy(chosenLook = it.chosenLook.withOptions { options -> options.copy(names = names) }) } },
             tall = true,
             sample = if (work == null) null else { names -> Sample(work, look.withOptions { it.copy(names = names) }) },
           )
@@ -175,7 +173,7 @@ fun StylePage(onBack: () -> Unit) {
                     OffLook.entries,
                     look.options.offLook(off.id),
                     { stringResource(it.title) },
-                    { offLook -> settings.change { it.copy(look = it.look.withOffLook(offLook, off.id, offs.map(Pattern::id))) } },
+                    { offLook -> settings.change { it.copy(chosenLook = it.chosenLook.withOffLook(offLook, off.id, offs.map(Pattern::id))) } },
                     tall = true,
                   ) { offLook ->
                     Sample(off, look.withOptions { it.copy(offs = it.offs + (off.id to offLook)) })

@@ -15,6 +15,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -48,7 +49,9 @@ import kotlinx.coroutines.launch
  * not entered. With more than one pattern that counts as off, chips pick which, [picked] shared
  * with the calendar behind, which draws the days faint as it would fill them. Unless the pattern
  * picked showed blank as the sheet opened, カレンダーでは空白で見せる turns its 休みの見せ方 to 空白
- * as the days are filled, for a person who keeps days off blank for the look.
+ * as the days are filled, for a person who keeps days off blank for the look. Under the button,
+ * 入れていない日はいつも休み（次から聞かない） ([onAlwaysOff]) makes the calendar's blank days 休み,
+ * filling nothing, for a person who leaves every day off blank (spec/calendar.md, Days left blank).
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -60,6 +63,7 @@ fun GapSheet(
   picked: Pattern,
   onPick: (Pattern) -> Unit,
   onFill: (Pattern) -> Unit,
+  onAlwaysOff: () -> Unit,
   onDismiss: () -> Unit,
 ) {
   val colors = LocalThemeColors.current
@@ -72,21 +76,37 @@ fun GapSheet(
   val offersBlank = picked.id !in blankAtOpen
   val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
   val scope = rememberCoroutineScope()
-  // 〇〇にする at the sheet's foot, however many days are listed above it, as iOS's.
+  fun close() {
+    scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss() }
+  }
+  // 〇〇にする at the sheet's foot, however many days are listed above it, as iOS's, and under it
+  // the way to stop being asked.
   val fill: @Composable () -> Unit = {
-    Button(
-      shapes = ButtonDefaults.shapes(),
-      onClick = {
-        // The look first, so the days never show highlighted on their way to blank.
-        if (blank && offersBlank) {
-          settings.change { it.copy(look = it.look.withOffLook(OffLook.Blank, picked.id, offPatterns.map(Pattern::id))) }
-        }
-        onFill(picked)
-        scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss() }
-      },
-      modifier = Modifier.fillMaxWidth().heightIn(min = Metrics.control),
-    ) {
-      Text(stringResource(R.string.gaps_fill, picked.name), style = MaterialTheme.typography.titleMedium)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      Button(
+        shapes = ButtonDefaults.shapes(),
+        onClick = {
+          // The look first, so the days never show highlighted on their way to blank.
+          if (blank && offersBlank) {
+            settings.change { it.copy(chosenLook = it.chosenLook.withOffLook(OffLook.Blank, picked.id, offPatterns.map(Pattern::id))) }
+          }
+          onFill(picked)
+          close()
+        },
+        modifier = Modifier.fillMaxWidth().heightIn(min = Metrics.control),
+      ) {
+        Text(stringResource(R.string.gaps_fill, picked.name), style = MaterialTheme.typography.titleMedium)
+      }
+      TextButton(
+        onClick = {
+          onAlwaysOff()
+          close()
+        },
+        shapes = ButtonDefaults.shapes(),
+        modifier = Modifier.fillMaxWidth().heightIn(min = Metrics.control),
+      ) {
+        Text(stringResource(R.string.gaps_always_off))
+      }
     }
   }
   ListSheet(onDismiss, sheetState = sheet, footer = fill) {

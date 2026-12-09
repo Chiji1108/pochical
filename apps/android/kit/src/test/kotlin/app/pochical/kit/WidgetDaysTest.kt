@@ -121,6 +121,7 @@ class WidgetDaysTest {
       is NoOff.Waiting -> WidgetVectors.NoneWhy("waiting", none.names)
       NoOff.Apart -> WidgetVectors.NoneWhy("apart")
       NoOff.Alone -> WidgetVectors.NoneWhy("alone")
+      NoOff.Uncounted -> WidgetVectors.NoneWhy("uncounted")
       NoOff.NotEntered -> WidgetVectors.NoneWhy("notEntered")
     }
 

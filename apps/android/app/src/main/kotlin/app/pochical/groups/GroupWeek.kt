@@ -52,6 +52,7 @@ import app.pochical.calendar.weekdayColor
 import app.pochical.calendar.weekdayLetter
 import app.pochical.design.PochicalTextStyles
 import app.pochical.design.Radius
+import app.pochical.kit.Blanks
 import app.pochical.kit.GroupMember
 import app.pochical.kit.PhotoShelf
 import app.pochical.kit.weekday
@@ -153,7 +154,9 @@ fun GroupWeek(
               spokenGroupDay(
                 day.spokenText(todayWord.takeIf { day == today }, day.holidayName(country)),
                 togetherWord.takeIf { isTogether },
-                members.mapIndexed { index, member -> spokenShift(member.name, shifts[index][day]?.pattern?.name, shifts[index][day]?.change, words) },
+                members.mapIndexed { index, member ->
+                  spokenShift(member.name, shifts[index][day]?.pattern?.name, shifts[index][day]?.change, words, groupDays.blank(index, day) ?: Blanks.Unentered)
+                },
               )
             if (onPick != null) selected = day == picked
           },
@@ -176,10 +179,11 @@ fun GroupWeek(
             Modifier.fillMaxWidth().height(rowHeight).dayMarks(band = colors.accentContainer.takeIf { tiled }, frame = null, inset = 3.dp, vertical = 2.dp),
             contentAlignment = Alignment.Center,
           ) {
-            if (shift != null) {
-              MemberMark(member, shift, 18.dp)
-            } else {
-              Box(Modifier.size(6.dp).background(colors.fillSecondary, CircleShape))
+            // A blank day: a dot where not entered, 休み quietly for a blank day off, nothing for one of plans.
+            when {
+              shift != null -> MemberMark(member, shift, 18.dp)
+              groupDays.blank(index, day) == Blanks.Off -> Text(words.blankOff, fontSize = 9.sp, color = colors.textDisabled, maxLines = 1)
+              groupDays.blank(index, day) == Blanks.Unentered -> Box(Modifier.size(6.dp).background(colors.fillSecondary, CircleShape))
             }
           }
         }

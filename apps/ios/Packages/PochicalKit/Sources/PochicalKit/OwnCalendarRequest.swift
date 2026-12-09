@@ -1,23 +1,26 @@
 import SQLiteData
 
 extension OwnCalendar {
-  /// The person's own calendar as the database holds it, with only the own
-  /// days in `days` when it names some.
+  /// The person's own calendar as the database holds it, the base
+  /// calendar's, with only the own days in `days` when it names some. Its
+  /// blank days read as not entered then, as which are off is the whole
+  /// calendar's to say.
   public init(_ db: Database, days: ClosedRange<Day>? = nil) throws {
     let rows =
       try days.map { days in
-        try DayRow.where { $0.date >= days.lowerBound.key && $0.date <= days.upperBound.key }
+        try DayRow.base.where { $0.date >= days.lowerBound.key && $0.date <= days.upperBound.key }
           .fetchAll(db)
-      } ?? DayRow.fetchAll(db)
+      } ?? DayRow.base.fetchAll(db)
     self.init(
-      days: rows, patterns: try PatternRow.fetchAll(db),
-      patternOrder: try PatternOrderRow.fetchAll(db), orders: try RepeatOrderRow.fetchAll(db),
-      coworkers: try OwnValues.coworkers(in: db))
+      days: rows, patterns: try PatternRow.base.fetchAll(db),
+      patternOrder: try PatternOrderRow.base.fetchAll(db),
+      orders: try RepeatOrderRow.base.fetchAll(db), coworkers: try OwnValues.coworkers(in: db),
+      blanks: days == nil ? try OwnValues.blanks(in: db) : .unentered)
   }
 }
 
-/// The person's own calendar, read again as its days, patterns, orders or
-/// coworkers change: each one read whole in one transaction, so it never
+/// The person's own calendar, read again as its days, patterns, orders,
+/// blank days or coworkers change: each one read whole in one transaction, so it never
 /// shows new days beside the patterns or the coworkers before them.
 public struct OwnCalendarRequest: FetchKeyRequest, Hashable {
   public init() {}

@@ -32,6 +32,9 @@ struct DayCell: View {
   /// A blank day drawn faint as the gap sheet would fill it, read as the
   /// blank it still is.
   var preview = false
+  /// What the day is with no shift, which only a screen reader says
+  /// (spec/calendar.md, Days left blank): drawn empty all the same.
+  var blankMeaning = Blank.unentered
   /// Dated with its month, 11/1: the 1st where a シフトの期間's page turns
   /// the month (spec/calendar.md, The shift period).
   var withMonth = false
@@ -189,7 +192,9 @@ struct DayCell: View {
   /// What a screen reader hears (spec/calendar.md, Screen readers).
   private var accessibilityText: String {
     var parts = [day.spokenText(isToday: isToday, holiday: isHoliday ? day.holidayName : nil)]
-    parts.append(preview ? "未入力" : pattern?.name ?? "未入力")
+    if let shift = preview ? blankWords : pattern?.name ?? blankWords {
+      parts.append(shift)
+    }
     if !preview, let pattern, let entry,
       let change = timeChange(start: entry.start, end: entry.end, standard: pattern.time)
     {
@@ -205,6 +210,14 @@ struct DayCell: View {
       parts.append("変わった日")
     }
     return parts.joined(separator: "、")
+  }
+}
+
+extension DayCell {
+  /// A blank day said as what it is: 未入力, 休み, or nothing for a
+  /// calendar of plans' day with nothing on it.
+  fileprivate var blankWords: String? {
+    blankMeaning.words
   }
 }
 

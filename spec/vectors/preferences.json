@@ -1,6 +1,15 @@
 {
-  "about": "The preferences a device keeps with the account (spec/sync-protocol.md, Preferences): a key each, its value the part of the device's settings it names, as the message messages names for the key (proto/pochical/v1/preferences.proto), written here in its JSON form. defaults is what each key holds on a device where nothing was set yet, every key the account keeps. Each of roundTrips is one value of its key a device takes from the account and then holds for that key again, the other keys left as they were. Each of unreadable is a value a device cannot take (a name it has none of, or a number out of its range), or a key it has none of, which leaves a device holding the values of roundTrips as it was. Each of markLookToSend is the account's look (only its style and fill matter; null while the account keeps none) and the shape the account last said the user's marks are drawn in (Profile's mark_look; null before any device sent one), and what a device sends with SetMarkLook then, null for nothing (spec/sync-protocol.md, Profile).",
+  "about": "The preferences a device keeps with the account (spec/sync-protocol.md, Preferences): a key each, its value the part of the device's settings it names, as the message messages names for the key (messagesV1 for a key without .v2) (proto/pochical/v1/preferences.proto), written here in its JSON form, enums by number where the name is one the app does not know. A value holds only what the person chose, a field left out reading as the app's own default. defaults is what each key holds on a device where nothing was chosen yet, every key the account keeps: nothing. Each of roundTrips is one value of its key a device takes from the account and then holds for that key again, the other keys left as they were. Each of unreadable is a value a device cannot take (a name it has none of, or a number out of its range), or a key it has none of, or a key without .v2 once the account holds the key with .v2, which leaves a device holding the values of roundTrips as it was. Each of fromV1 is a value an app before 1.7.0 wrote under the key without .v2, every field written and a zero left out, and what a device holds for the key with .v2 after reading it while the account has none under that key: the fields the person chose, a field the same as the app's default then read as not chosen, and a shape's off, a copy of the default no one could choose, left out. Each of unreadableV1 is such a value a device cannot read, which leaves a device that holds nothing as it was. Each of markLookToSend is the account's look (only its style and fill matter; null while the account keeps none) and the shape the account last said the user's marks are drawn in (Profile's mark_look; null before any device sent one), and what a device sends with SetMarkLook then, null for nothing (spec/sync-protocol.md, Profile).",
   "messages": {
+    "calendarAdd.v2": "pochical.v1.CalendarAddPreferenceV2",
+    "heading.v2": "pochical.v1.HeadingPreferenceV2",
+    "look.v2": "pochical.v1.LookPreferenceV2",
+    "period.v2": "pochical.v1.PeriodPreferenceV2",
+    "picture.v2": "pochical.v1.MarkOptionsV2",
+    "theme.v2": "pochical.v1.ThemePreferenceV2",
+    "week.v2": "pochical.v1.WeekPreferenceV2"
+  },
+  "messagesV1": {
     "calendarAdd": "pochical.v1.CalendarAddPreference",
     "heading": "pochical.v1.HeadingPreference",
     "look": "pochical.v1.LookPreference",
@@ -10,92 +19,49 @@
     "week": "pochical.v1.WeekPreference"
   },
   "defaults": {
-    "calendarAdd": {
-      "chosen": {},
-      "notes": false,
-      "people": false
-    },
-    "heading": {
-      "english": false,
-      "surprise": false
-    },
-    "look": {
-      "badge": {
-        "names": false,
-        "off": "mark",
-        "offs": {}
-      },
-      "colored": true,
-      "emoji": {
-        "names": false,
-        "off": "mark",
-        "offs": {}
-      },
-      "fill": true,
-      "icon": {
-        "names": false,
-        "off": "highlight",
-        "offs": {}
-      },
-      "style": "icon"
-    },
-    "period": {
-      "startDay": 0
-    },
-    "picture": {
-      "names": true,
-      "off": "highlight",
-      "offs": {}
-    },
-    "theme": {
-      "id": "pochical"
-    },
-    "week": {
-      "holiday": true,
-      "saturday": true,
-      "start": 0,
-      "sunday": true
-    }
+    "calendarAdd.v2": {},
+    "heading.v2": {},
+    "look.v2": {},
+    "period.v2": {},
+    "picture.v2": {},
+    "theme.v2": {},
+    "week.v2": {}
   },
   "roundTrips": [
     {
       "name": "a テーマ",
-      "key": "theme",
+      "key": "theme.v2",
       "value": {
         "id": "zen"
       }
     },
     {
       "name": "the marks' shape and each shape's options",
-      "key": "look",
+      "key": "look.v2",
       "value": {
         "badge": {
           "names": true,
-          "off": "blank",
           "offs": {
-            "p1": "highlight"
+            "p1": "OFF_LOOK_HIGHLIGHT"
           }
         },
         "colored": false,
         "emoji": {
-          "names": false,
-          "off": "highlight",
-          "offs": {}
+          "names": false
         },
         "fill": false,
         "icon": {
           "names": true,
-          "off": "mark",
           "offs": {
-            "p2": "blank"
+            "p2": "OFF_LOOK_BLANK"
           }
         },
-        "style": "emoji"
+        "style": "MARK_STYLE_EMOJI"
       }
     },
     {
       "name": "a week starting on Monday with no colored days",
-      "key": "week",
+      "key": "week.v2",
       "value": {
         "holiday": false,
         "saturday": false,
@@ -105,7 +71,7 @@
     },
     {
       "name": "an English heading with おたのしみ's sky up",
-      "key": "heading",
+      "key": "heading.v2",
       "value": {
         "english": true,
         "sky": "aurora",
@@ -114,18 +80,17 @@
     },
     {
       "name": "a picture's 休みの見せ方 and シフト名",
-      "key": "picture",
+      "key": "picture.v2",
       "value": {
         "names": false,
-        "off": "blank",
         "offs": {
-          "p1": "mark"
+          "p1": "OFF_LOOK_MARK"
         }
       }
     },
     {
       "name": "端末カレンダーに追加 with patterns picked, the memo and people",
-      "key": "calendarAdd",
+      "key": "calendarAdd.v2",
       "value": {
         "chosen": {
           "p1": false,
@@ -137,35 +102,265 @@
     },
     {
       "name": "シフトの期間 from the 15th",
-      "key": "period",
+      "key": "period.v2",
       "value": {
         "startDay": 15
+      }
+    },
+    {
+      "name": "a week with only its start chosen, Sunday's color chosen as it starts",
+      "key": "week.v2",
+      "value": {
+        "start": 1,
+        "sunday": true
+      }
+    },
+    {
+      "name": "a day off chosen 強調 in icons, the rest not chosen",
+      "key": "look.v2",
+      "value": {
+        "icon": {
+          "offs": {
+            "p1": "OFF_LOOK_HIGHLIGHT"
+          }
+        }
+      }
+    },
+    {
+      "name": "シフトの期間 chosen as the month itself",
+      "key": "period.v2",
+      "value": {
+        "startDay": 1
       }
     }
   ],
   "unreadable": [
     {
       "name": "a shape the app does not know",
+      "key": "look.v2",
+      "value": {
+        "style": 5
+      }
+    },
+    {
+      "name": "a day off's look the app does not know",
+      "key": "picture.v2",
+      "value": {
+        "offs": {
+          "p1": 7
+        }
+      }
+    },
+    {
+      "name": "a week starting on a day there is none of",
+      "key": "week.v2",
+      "value": {
+        "start": 7
+      }
+    },
+    {
+      "name": "a period starting on a day no month is sure to have",
+      "key": "period.v2",
+      "value": {
+        "startDay": 29
+      }
+    },
+    {
+      "name": "a period starting on the 0th, a day no month has",
+      "key": "period.v2",
+      "value": {
+        "startDay": 0
+      }
+    },
+    {
+      "name": "a key the app has none of",
+      "key": "gone",
+      "value": {
+        "start": 3
+      }
+    },
+    {
+      "name": "a key of an app before 1.7.0 while the account has one with .v2",
+      "key": "week",
+      "value": {
+        "start": 3,
+        "sunday": true,
+        "saturday": true,
+        "holiday": true
+      }
+    }
+  ],
+  "fromV1": [
+    {
+      "name": "a look as an app before 1.7.0 started it: nothing chosen",
       "key": "look",
       "value": {
-        "badge": {
-          "names": false,
-          "off": "mark",
-          "offs": {}
-        },
+        "style": "icon",
+        "fill": true,
         "colored": true,
-        "emoji": {
-          "names": false,
-          "off": "mark",
-          "offs": {}
+        "icon": {
+          "off": "highlight"
         },
+        "emoji": {
+          "off": "mark"
+        },
+        "badge": {
+          "off": "mark"
+        }
+      },
+      "expected": {}
+    },
+    {
+      "name": "a look with its shape, the colors, a name and a day off chosen",
+      "key": "look",
+      "value": {
+        "style": "emoji",
         "fill": true,
         "icon": {
-          "names": false,
+          "names": true,
           "off": "highlight",
-          "offs": {}
+          "offs": {
+            "p1": "blank"
+          }
         },
-        "style": "sparkle"
+        "emoji": {
+          "off": "mark"
+        },
+        "badge": {
+          "off": "mark"
+        }
+      },
+      "expected": {
+        "style": "MARK_STYLE_EMOJI",
+        "colored": false,
+        "icon": {
+          "names": true,
+          "offs": {
+            "p1": "OFF_LOOK_BLANK"
+          }
+        }
+      }
+    },
+    {
+      "name": "a week with Saturday's color turned off, its zero left out",
+      "key": "week",
+      "value": {
+        "sunday": true,
+        "holiday": true
+      },
+      "expected": {
+        "saturday": false
+      }
+    },
+    {
+      "name": "a week starting on Monday",
+      "key": "week",
+      "value": {
+        "start": 1,
+        "sunday": true,
+        "saturday": true,
+        "holiday": true
+      },
+      "expected": {
+        "start": 1
+      }
+    },
+    {
+      "name": "the テーマ as it starts",
+      "key": "theme",
+      "value": {
+        "id": "pochical"
+      },
+      "expected": {}
+    },
+    {
+      "name": "another テーマ",
+      "key": "theme",
+      "value": {
+        "id": "zen"
+      },
+      "expected": {
+        "id": "zen"
+      }
+    },
+    {
+      "name": "シフトの期間 as the month, its zero left out",
+      "key": "period",
+      "value": {},
+      "expected": {}
+    },
+    {
+      "name": "シフトの期間 from the 15th",
+      "key": "period",
+      "value": {
+        "startDay": 15
+      },
+      "expected": {
+        "startDay": 15
+      }
+    },
+    {
+      "name": "a heading with おたのしみ's sky up",
+      "key": "heading",
+      "value": {
+        "surprise": true,
+        "sky": "aurora"
+      },
+      "expected": {
+        "surprise": true,
+        "sky": "aurora"
+      }
+    },
+    {
+      "name": "a picture as it starts, names on and days off tinted",
+      "key": "picture",
+      "value": {
+        "names": true,
+        "off": "highlight"
+      },
+      "expected": {}
+    },
+    {
+      "name": "a picture without names, one day off left blank",
+      "key": "picture",
+      "value": {
+        "off": "highlight",
+        "offs": {
+          "p1": "blank"
+        }
+      },
+      "expected": {
+        "names": false,
+        "offs": {
+          "p1": "OFF_LOOK_BLANK"
+        }
+      }
+    },
+    {
+      "name": "端末カレンダーに追加 with a pattern left out and the memo in",
+      "key": "calendarAdd",
+      "value": {
+        "chosen": {
+          "p1": false
+        },
+        "notes": true
+      },
+      "expected": {
+        "chosen": {
+          "p1": false
+        },
+        "notes": true
+      }
+    }
+  ],
+  "unreadableV1": [
+    {
+      "name": "a shape the app does not know",
+      "key": "look",
+      "value": {
+        "style": "sparkle",
+        "fill": true,
+        "colored": true
       }
     },
     {
@@ -183,10 +378,10 @@
       "name": "a week starting on a day there is none of",
       "key": "week",
       "value": {
-        "holiday": true,
-        "saturday": true,
         "start": 7,
-        "sunday": true
+        "sunday": true,
+        "saturday": true,
+        "holiday": true
       }
     },
     {
@@ -201,13 +396,6 @@
       "key": "period",
       "value": {
         "startDay": 1
-      }
-    },
-    {
-      "name": "a key the app has none of",
-      "key": "gone",
-      "value": {
-        "start": 3
       }
     }
   ],

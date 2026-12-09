@@ -649,7 +649,7 @@ class SyncClient internal constructor(
 
   companion object {
     /** The socket protocol this build speaks (apps/server/src/protocol.ts). */
-    const val PROTOCOL_VERSION = 2
+    const val PROTOCOL_VERSION = 3
 
     private const val TAG = "PochicalSync"
 

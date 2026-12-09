@@ -11,7 +11,8 @@ import WidgetKit
 /// How much smaller a mark draws with its name under it.
 let nameRoom: CGFloat = 6
 
-/// A day's mark, or a quiet dash where nothing is entered; with names on,
+/// A day's mark, or a quiet dash where nothing is entered and nothing on a
+/// blank day off or a plans calendar's empty day; with names on,
 /// the name small under it, the two one group. `reserve` keeps the name's
 /// line on a day without one, so the marks of a row stay level.
 struct WidgetMark: View {
@@ -30,7 +31,7 @@ struct WidgetMark: View {
         ShiftMark(pattern: pattern, size: size, change: day.timeChange)
           .opacity(faint ? 0.35 : 1)
       } else {
-        Text("–")
+        Text(day.blank == .unentered ? "–" : " ")
           .font(.system(size: size * 0.5))
           .foregroundStyle(colors.textQuaternary)
           .frame(width: size, height: size)
@@ -54,7 +55,7 @@ extension WidgetDay {
   /// The words a day says under its mark: what changed, 予定なし where
   /// nothing is entered, else nothing.
   var news: String? {
-    pattern == nil ? "予定なし" : change
+    blank == .unentered ? "予定なし" : change
   }
 }
 

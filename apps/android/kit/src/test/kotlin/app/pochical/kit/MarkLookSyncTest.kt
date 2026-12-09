@@ -2,7 +2,8 @@ package app.pochical.kit
 
 import app.pochical.v1.MarkLook
 import app.pochical.v1.change
-import app.pochical.v1.LookPreference
+import app.pochical.v1.LookPreferenceV2
+import app.pochical.v1.MarkStyle as MarkStyleMessage
 import app.pochical.v1.markLook
 import app.pochical.v1.profile
 import java.io.IOException
@@ -40,9 +41,10 @@ class MarkLookSyncTest {
         runBlocking {
           database.write {
             case.look?.let { look ->
-              // The app's default look but for its shape and fill.
-              val message = LookPreference.parseFrom(DeviceSettings().preferences.getValue("look")).toBuilder().setStyle(look.style).setFill(look.fill)
-              upsert(PreferenceRow("look", message.build().toByteArray()))
+              // The shape and fill chosen; a shape the app does not know by a number it has none of.
+              val style = MarkStyle.entries.find { it.id == look.style }?.let { MarkStyleMessage.valueOf("MARK_STYLE_${it.name.uppercase()}").number } ?: 99
+              val message = LookPreferenceV2.newBuilder().setStyleValue(style).setFill(look.fill)
+              upsert(PreferenceRow("look.v2", message.build().toByteArray()))
             }
             case.said?.let { said -> take(listOf(change { profile = profile { markLook = said.message() } })) }
           }

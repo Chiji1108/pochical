@@ -57,16 +57,31 @@ public struct Period: Hashable, Sendable {
 public struct ShiftPeriod: Codable, Equatable, Sendable {
   public static let starts = Array(1...Days.periodLastStart)
 
-  public var start = 1
+  /// The start the person chose, nil until they do (DeviceSettings).
+  var chosenStart: Int?
 
-  public init(start: Int = 1) {
-    self.start = start
+  private enum CodingKeys: String, CodingKey {
+    case chosenStart = "start"
+  }
+
+  /// Nothing chosen: the month.
+  public init() {}
+
+  /// The period starting on `start`, chosen.
+  public init(start: Int) {
+    chosenStart = start
   }
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
-    let start = try container.decodeIfPresent(Int.self, forKey: .start) ?? 1
-    self.start = Self.starts.contains(start) ? start : 1
+    chosenStart = try container.decodeIfPresent(Int.self, forKey: .chosenStart)
+      .flatMap { Self.starts.contains($0) ? $0 : nil }
+  }
+
+  /// The day each page starts on; the month itself until chosen.
+  public var start: Int {
+    get { chosenStart ?? 1 }
+    set { chosenStart = newValue }
   }
 
   /// Whether the pages are periods rather than months.

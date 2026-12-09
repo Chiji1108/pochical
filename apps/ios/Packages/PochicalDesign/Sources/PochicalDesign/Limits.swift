@@ -2,6 +2,7 @@
 
 /// How long free text may be, in characters as a reader sees them, by what it is (spec/text-limits.md).
 public enum TextLimits {
+  public static let calendarName = 20
   public static let chatMessage = 1000
   public static let dayNote = 100
   public static let groupMark = 2

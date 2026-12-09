@@ -1,8 +1,10 @@
 package app.pochical.kit
 
+import app.pochical.v1.Calendar
 import app.pochical.v1.Change
 import app.pochical.v1.DayField
 import app.pochical.v1.Pattern
+import app.pochical.v1.calendarValue
 import app.pochical.v1.change
 import app.pochical.v1.coworkerOrder
 import app.pochical.v1.coworkerValue
@@ -316,6 +318,24 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
 
   /** Lists the coworkers in this order. */
   suspend fun orderCoworkers(ids: List<String>) = database.write { orderCoworkers(ids) }
+
+  /**
+   * Sets what the base calendar's blank days mean (spec/calendar.md, Days left blank: 設定 ›
+   * カレンダー's 入れていない日, and 完了's 入れていない日はいつも休み): the calendar's value sent whole,
+   * the rest of it as kept. Nothing is written to the days; nothing at all when it says that already.
+   */
+  suspend fun setBlanks(blanks: Blanks) = database.write {
+    val kept = calendar(BASE_CALENDAR)?.value ?: Calendar.getDefaultInstance()
+    if (Blanks.of(kept.blanks) == blanks) return@write
+    val clock = nextClock(now())
+    edit(change {
+      calendar = calendarValue {
+        id = BASE_CALENDAR
+        calendar = kept.toBuilder().setBlanks(blanks.wire).build()
+        hlc = clock
+      }
+    })
+  }
 
   /**
    * Sets preferences kept with the account, each its key's message encoded

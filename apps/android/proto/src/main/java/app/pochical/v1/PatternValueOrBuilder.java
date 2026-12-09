@@ -51,4 +51,26 @@ public interface PatternValueOrBuilder extends
    * @return The hlc.
    */
   app.pochical.v1.Hlc getHlc();
+
+  /**
+   * <pre>
+   * The calendar it is of, as a DayValue's: each calendar has patterns of
+   * its own.
+   * </pre>
+   *
+   * <code>string calendar_id = 4 [json_name = "calendarId"];</code>
+   * @return The calendarId.
+   */
+  java.lang.String getCalendarId();
+  /**
+   * <pre>
+   * The calendar it is of, as a DayValue's: each calendar has patterns of
+   * its own.
+   * </pre>
+   *
+   * <code>string calendar_id = 4 [json_name = "calendarId"];</code>
+   * @return The bytes for calendarId.
+   */
+  com.google.protobuf.ByteString
+      getCalendarIdBytes();
 }

@@ -1,5 +1,6 @@
 import Connect
 import Foundation
+import PochicalDesign
 import PochicalProto
 import SQLiteData
 
@@ -24,13 +25,12 @@ public struct Holdings: Equatable, Sendable {
     shiftDays == 0 && !repeating && coworkers == 0 && groups == 0
   }
 
-  /// What the device holds of the user now.
+  /// What the device holds of the user now, across every calendar they hold, as the server counts it.
   public static func onDevice(in db: Database) throws -> Holdings {
     Holdings(
-      shiftDays: try Int.fetchOne(
-        db, sql: #"SELECT count(*) FROM "days" WHERE "pattern" IS NOT NULL AND "pattern" != ''"#)
-        ?? 0,
-      repeating: try Int.fetchOne(db, sql: #"SELECT count(*) FROM "repeatOrders""#) ?? 0 > 0,
+      shiftDays: try DayRow.where { $0.pattern.isNot(nil) && $0.pattern.neq(Days.noShift) }
+        .fetchCount(db),
+      repeating: try RepeatOrderRow.fetchCount(db) > 0,
       coworkers: try Int.fetchOne(db, sql: #"SELECT count(*) FROM "coworkers""#) ?? 0,
       groups: try Int.fetchOne(db, sql: #"SELECT count(*) FROM "groups""#) ?? 0)
   }

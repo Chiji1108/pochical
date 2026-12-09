@@ -37,6 +37,7 @@ public  final class ClientFrame extends
     CHAT_PHOTOS_REQUEST(11),
     ENTRY_FINISHED(12),
     CHAT_SHIFTS_REQUEST(13),
+    CALENDAR_EDITS(14),
     KIND_NOT_SET(0);
     private final int value;
     private KindCase(int value) {
@@ -65,6 +66,7 @@ public  final class ClientFrame extends
         case 11: return CHAT_PHOTOS_REQUEST;
         case 12: return ENTRY_FINISHED;
         case 13: return CHAT_SHIFTS_REQUEST;
+        case 14: return CALENDAR_EDITS;
         case 0: return KIND_NOT_SET;
         default: return null;
       }
@@ -981,6 +983,86 @@ public  final class ClientFrame extends
    */
   private void clearChatShiftsRequest() {
     if (kindCase_ == 13) {
+      kindCase_ = 0;
+      kind_ = null;
+    }
+  }
+
+  public static final int CALENDAR_EDITS_FIELD_NUMBER = 14;
+  /**
+   * <pre>
+   * The owner's calendars, their order and which each group is shown,
+   * from the same outbox; User DO socket only, protocol 3 on
+   * (spec/sync-protocol.md, Calendars).
+   * </pre>
+   *
+   * <code>.pochical.v1.CalendarEdits calendar_edits = 14 [json_name = "calendarEdits"];</code>
+   */
+  @java.lang.Override
+  public boolean hasCalendarEdits() {
+    return kindCase_ == 14;
+  }
+  /**
+   * <pre>
+   * The owner's calendars, their order and which each group is shown,
+   * from the same outbox; User DO socket only, protocol 3 on
+   * (spec/sync-protocol.md, Calendars).
+   * </pre>
+   *
+   * <code>.pochical.v1.CalendarEdits calendar_edits = 14 [json_name = "calendarEdits"];</code>
+   */
+  @java.lang.Override
+  public app.pochical.v1.CalendarEdits getCalendarEdits() {
+    if (kindCase_ == 14) {
+       return (app.pochical.v1.CalendarEdits) kind_;
+    }
+    return app.pochical.v1.CalendarEdits.getDefaultInstance();
+  }
+  /**
+   * <pre>
+   * The owner's calendars, their order and which each group is shown,
+   * from the same outbox; User DO socket only, protocol 3 on
+   * (spec/sync-protocol.md, Calendars).
+   * </pre>
+   *
+   * <code>.pochical.v1.CalendarEdits calendar_edits = 14 [json_name = "calendarEdits"];</code>
+   */
+  private void setCalendarEdits(app.pochical.v1.CalendarEdits value) {
+    java.util.Objects.requireNonNull(value);
+    kind_ = value;
+    kindCase_ = 14;
+  }
+  /**
+   * <pre>
+   * The owner's calendars, their order and which each group is shown,
+   * from the same outbox; User DO socket only, protocol 3 on
+   * (spec/sync-protocol.md, Calendars).
+   * </pre>
+   *
+   * <code>.pochical.v1.CalendarEdits calendar_edits = 14 [json_name = "calendarEdits"];</code>
+   */
+  private void mergeCalendarEdits(app.pochical.v1.CalendarEdits value) {
+    java.util.Objects.requireNonNull(value);
+    if (kindCase_ == 14 &&
+        kind_ != app.pochical.v1.CalendarEdits.getDefaultInstance()) {
+      kind_ = app.pochical.v1.CalendarEdits.newBuilder((app.pochical.v1.CalendarEdits) kind_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      kind_ = value;
+    }
+    kindCase_ = 14;
+  }
+  /**
+   * <pre>
+   * The owner's calendars, their order and which each group is shown,
+   * from the same outbox; User DO socket only, protocol 3 on
+   * (spec/sync-protocol.md, Calendars).
+   * </pre>
+   *
+   * <code>.pochical.v1.CalendarEdits calendar_edits = 14 [json_name = "calendarEdits"];</code>
+   */
+  private void clearCalendarEdits() {
+    if (kindCase_ == 14) {
       kindCase_ = 0;
       kind_ = null;
     }
@@ -2023,6 +2105,90 @@ public  final class ClientFrame extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The owner's calendars, their order and which each group is shown,
+     * from the same outbox; User DO socket only, protocol 3 on
+     * (spec/sync-protocol.md, Calendars).
+     * </pre>
+     *
+     * <code>.pochical.v1.CalendarEdits calendar_edits = 14 [json_name = "calendarEdits"];</code>
+     */
+    @java.lang.Override
+    public boolean hasCalendarEdits() {
+      return instance.hasCalendarEdits();
+    }
+    /**
+     * <pre>
+     * The owner's calendars, their order and which each group is shown,
+     * from the same outbox; User DO socket only, protocol 3 on
+     * (spec/sync-protocol.md, Calendars).
+     * </pre>
+     *
+     * <code>.pochical.v1.CalendarEdits calendar_edits = 14 [json_name = "calendarEdits"];</code>
+     */
+    @java.lang.Override
+    public app.pochical.v1.CalendarEdits getCalendarEdits() {
+      return instance.getCalendarEdits();
+    }
+    /**
+     * <pre>
+     * The owner's calendars, their order and which each group is shown,
+     * from the same outbox; User DO socket only, protocol 3 on
+     * (spec/sync-protocol.md, Calendars).
+     * </pre>
+     *
+     * <code>.pochical.v1.CalendarEdits calendar_edits = 14 [json_name = "calendarEdits"];</code>
+     */
+    public Builder setCalendarEdits(app.pochical.v1.CalendarEdits value) {
+      copyOnWrite();
+      instance.setCalendarEdits(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The owner's calendars, their order and which each group is shown,
+     * from the same outbox; User DO socket only, protocol 3 on
+     * (spec/sync-protocol.md, Calendars).
+     * </pre>
+     *
+     * <code>.pochical.v1.CalendarEdits calendar_edits = 14 [json_name = "calendarEdits"];</code>
+     */
+    public Builder setCalendarEdits(
+        app.pochical.v1.CalendarEdits.Builder builderForValue) {
+      copyOnWrite();
+      instance.setCalendarEdits(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The owner's calendars, their order and which each group is shown,
+     * from the same outbox; User DO socket only, protocol 3 on
+     * (spec/sync-protocol.md, Calendars).
+     * </pre>
+     *
+     * <code>.pochical.v1.CalendarEdits calendar_edits = 14 [json_name = "calendarEdits"];</code>
+     */
+    public Builder mergeCalendarEdits(app.pochical.v1.CalendarEdits value) {
+      copyOnWrite();
+      instance.mergeCalendarEdits(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The owner's calendars, their order and which each group is shown,
+     * from the same outbox; User DO socket only, protocol 3 on
+     * (spec/sync-protocol.md, Calendars).
+     * </pre>
+     *
+     * <code>.pochical.v1.CalendarEdits calendar_edits = 14 [json_name = "calendarEdits"];</code>
+     */
+    public Builder clearCalendarEdits() {
+      copyOnWrite();
+      instance.clearCalendarEdits();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:pochical.v1.ClientFrame)
   }
   @java.lang.Override
@@ -2054,11 +2220,12 @@ public  final class ClientFrame extends
             app.pochical.v1.ChatPhotosRequest.class,
             app.pochical.v1.EntryFinishedEdit.class,
             app.pochical.v1.ChatShiftsRequest.class,
+            app.pochical.v1.CalendarEdits.class,
           };
           java.lang.String info =
-              "\u0000\r\u0001\u0000\u0001\r\r\u0000\u0000\u0000\u0001<\u0000\u0002<\u0000\u0003" +
-              "<\u0000\u0004<\u0000\u0005<\u0000\u0006<\u0000\u0007<\u0000\b<\u0000\t<\u0000\n<" +
-              "\u0000\u000b<\u0000\f<\u0000\r<\u0000";
+              "\u0000\u000e\u0001\u0000\u0001\u000e\u000e\u0000\u0000\u0000\u0001<\u0000\u0002<" +
+              "\u0000\u0003<\u0000\u0004<\u0000\u0005<\u0000\u0006<\u0000\u0007<\u0000\b<\u0000" +
+              "\t<\u0000\n<\u0000\u000b<\u0000\f<\u0000\r<\u0000\u000e<\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

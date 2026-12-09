@@ -5,6 +5,7 @@ import Testing
 struct TogetherVectors: Decodable, Sendable {
   struct Case: VectorCase {
     struct Member: Decodable, Sendable {
+      let blanks: String?
       let days: [String: String]
     }
 
@@ -23,17 +24,38 @@ struct TogetherVectors: Decodable, Sendable {
   let together: [Case]
 }
 
+/// The vectors' two patterns, one off and one not.
+private let togetherPatterns = [
+  Pattern(id: "off", name: "休み", emoji: "", symbol: "休", icon: "", color: 0, countsAsOff: true),
+  Pattern(id: "work", name: "日勤", emoji: "", symbol: "日", icon: "", color: 0, countsAsOff: false),
+]
+
 @Test(arguments: try vectors("together", as: TogetherVectors.self).together)
 func daysEveryoneIsOff(_ vector: TogetherVectors.Case) throws {
-  let members = vector.members.map { member in
-    Dictionary(
-      uniqueKeysWithValues: member.days.compactMap { date, kind in
-        Day(date).map { ($0, kind == "off") }
-      })
+  // Each member as a group holds them, their stretch from their days.
+  let members = vector.members.enumerated().map { index, member in
+    let blanks: Blank =
+      switch member.blanks {
+      case "off": .off
+      case "none": .nothing
+      default: .unentered
+      }
+    return GroupMember(
+      userID: "\(index)", name: "\(index)",
+      calendar: MemberCalendar(
+        patterns: togetherPatterns,
+        days: Dictionary(
+          uniqueKeysWithValues: member.days.compactMap { date, kind in
+            Day(date).map { ($0, kind) }
+          }),
+        blanks: blanks))
   }
   let from = try #require(Day(vector.from))
   let through = try #require(Day(vector.to))
-  let result = Together.days(members, from: from, through: through)
+  // The vectors count a group of one too, which a group's screens do not.
+  let result = Together.days(
+    Together.counted(members).map { $0.calendar.offDays(from: from, through: through) },
+    from: from, through: through)
   #expect(result.days.map(\.key) == vector.expected.days)
   #expect(result.unsure == vector.expected.unsure)
 }

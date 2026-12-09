@@ -97,7 +97,7 @@ class StoreScreenshots {
    */
   private enum class Style(val shape: String, val theme: String, val colors: String, val off: String, val coloredDays: Boolean) {
     /** As the app starts. */
-    Started("塗り", "ポチカル", "色分け", "強調", coloredDays = true),
+    Started("塗り", "ポチカル", "色分け", "印だけ", coloredDays = true),
 
     /** 墨 with nothing colored and nothing filled: black and white. */
     Sumi("線", "墨", "ワントーン", "印だけ", coloredDays = false),

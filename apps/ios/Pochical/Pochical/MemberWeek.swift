@@ -112,7 +112,7 @@ struct GroupWeek: View, @MainActor Equatable {
               timeChange(start: $0.start, end: $0.end, standard: pattern?.time)
             }
             cell(
-              pattern, change: change,
+              pattern, blank: member.calendar.blanks.blank(on: day), change: change,
               tiled: pattern?.countsAsOff == true && !together.contains(day))
               .marks(drawnAs: member.markLook)
           }
@@ -159,6 +159,7 @@ struct GroupWeek: View, @MainActor Equatable {
         let pattern = entry.flatMap { member.calendar.patternsByID[$0.shift] }
         return SpokenShift(
           member: member.name, pattern: pattern?.name,
+          blank: member.calendar.blanks.blank(on: day),
           change: entry.flatMap {
             timeChange(start: $0.start, end: $0.end, standard: pattern?.time)
           })
@@ -178,12 +179,22 @@ struct GroupWeek: View, @MainActor Equatable {
   private var dateHeight: CGFloat { compact ? 24 : 26 }
   private var rowHeight: CGFloat { compact ? 26 : 30 }
 
-  private func cell(_ pattern: Pattern?, change: TimeChange?, tiled: Bool) -> some View {
+  /// A member's shift on the day, else a dot where it is not entered, 休み
+  /// in quiet words for a blank day off, nothing for a calendar of plans'
+  /// (spec/calendar.md, Days left blank).
+  private func cell(_ pattern: Pattern?, blank: Blank, change: TimeChange?, tiled: Bool)
+    -> some View
+  {
     Group {
       if let pattern {
         ShiftMark(pattern: pattern, size: 18, change: change)
-      } else {
+      } else if blank == .unentered {
         Circle().fill(colors.fillSecondary).frame(width: 6, height: 6)
+      } else if let words = blank.words {
+        Text(words)
+          .font(.system(size: 9))
+          .foregroundStyle(colors.textDisabled)
+          .lineLimit(1)
       }
     }
     .frame(maxWidth: .infinity, minHeight: rowHeight, maxHeight: rowHeight)

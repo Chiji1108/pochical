@@ -2,15 +2,15 @@
 // @generated from file pochical/v1/preferences.proto (package pochical.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file pochical/v1/preferences.proto.
  */
 export const file_pochical_v1_preferences: GenFile = /*@__PURE__*/
-  fileDesc("Ch1wb2NoaWNhbC92MS9wcmVmZXJlbmNlcy5wcm90bxILcG9jaGljYWwudjEiHQoPVGhlbWVQcmVmZXJlbmNlEgoKAmlkGAEgASgJIrgBCg5Mb29rUHJlZmVyZW5jZRINCgVzdHlsZRgBIAEoCRIMCgRmaWxsGAIgASgIEg8KB2NvbG9yZWQYAyABKAgSJgoEaWNvbhgEIAEoCzIYLnBvY2hpY2FsLnYxLk1hcmtPcHRpb25zEicKBWVtb2ppGAUgASgLMhgucG9jaGljYWwudjEuTWFya09wdGlvbnMSJwoFYmFkZ2UYBiABKAsyGC5wb2NoaWNhbC52MS5NYXJrT3B0aW9ucyKIAQoLTWFya09wdGlvbnMSDQoFbmFtZXMYASABKAgSCwoDb2ZmGAIgASgJEjAKBG9mZnMYAyADKAsyIi5wb2NoaWNhbC52MS5NYXJrT3B0aW9ucy5PZmZzRW50cnkaKwoJT2Zmc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiUgoOV2Vla1ByZWZlcmVuY2USDQoFc3RhcnQYASABKAUSDgoGc3VuZGF5GAIgASgIEhAKCHNhdHVyZGF5GAMgASgIEg8KB2hvbGlkYXkYBCABKAgiJQoQUGVyaW9kUHJlZmVyZW5jZRIRCglzdGFydF9kYXkYASABKAUiUAoRSGVhZGluZ1ByZWZlcmVuY2USDwoHZW5nbGlzaBgBIAEoCBIQCghzdXJwcmlzZRgCIAEoCBIQCgNza3kYAyABKAlIAIgBAUIGCgRfc2t5IqUBChVDYWxlbmRhckFkZFByZWZlcmVuY2USPgoGY2hvc2VuGAEgAygLMi4ucG9jaGljYWwudjEuQ2FsZW5kYXJBZGRQcmVmZXJlbmNlLkNob3NlbkVudHJ5Eg0KBW5vdGVzGAIgASgIEg4KBnBlb3BsZRgDIAEoCBotCgtDaG9zZW5FbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAg6AjgBQnAKD2FwcC5wb2NoaWNhbC52MUIQUHJlZmVyZW5jZXNQcm90b1ABogIDUFhYqgILUG9jaGljYWwuVjHKAgtQb2NoaWNhbFxWMeICF1BvY2hpY2FsXFYxXEdQQk1ldGFkYXRh6gIMUG9jaGljYWw6OlYxYgZwcm90bzM");
+  fileDesc("Ch1wb2NoaWNhbC92MS9wcmVmZXJlbmNlcy5wcm90bxILcG9jaGljYWwudjEiHQoPVGhlbWVQcmVmZXJlbmNlEgoKAmlkGAEgASgJIrgBCg5Mb29rUHJlZmVyZW5jZRINCgVzdHlsZRgBIAEoCRIMCgRmaWxsGAIgASgIEg8KB2NvbG9yZWQYAyABKAgSJgoEaWNvbhgEIAEoCzIYLnBvY2hpY2FsLnYxLk1hcmtPcHRpb25zEicKBWVtb2ppGAUgASgLMhgucG9jaGljYWwudjEuTWFya09wdGlvbnMSJwoFYmFkZ2UYBiABKAsyGC5wb2NoaWNhbC52MS5NYXJrT3B0aW9ucyKIAQoLTWFya09wdGlvbnMSDQoFbmFtZXMYASABKAgSCwoDb2ZmGAIgASgJEjAKBG9mZnMYAyADKAsyIi5wb2NoaWNhbC52MS5NYXJrT3B0aW9ucy5PZmZzRW50cnkaKwoJT2Zmc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiUgoOV2Vla1ByZWZlcmVuY2USDQoFc3RhcnQYASABKAUSDgoGc3VuZGF5GAIgASgIEhAKCHNhdHVyZGF5GAMgASgIEg8KB2hvbGlkYXkYBCABKAgiJQoQUGVyaW9kUHJlZmVyZW5jZRIRCglzdGFydF9kYXkYASABKAUiUAoRSGVhZGluZ1ByZWZlcmVuY2USDwoHZW5nbGlzaBgBIAEoCBIQCghzdXJwcmlzZRgCIAEoCBIQCgNza3kYAyABKAlIAIgBAUIGCgRfc2t5IqUBChVDYWxlbmRhckFkZFByZWZlcmVuY2USPgoGY2hvc2VuGAEgAygLMi4ucG9jaGljYWwudjEuQ2FsZW5kYXJBZGRQcmVmZXJlbmNlLkNob3NlbkVudHJ5Eg0KBW5vdGVzGAIgASgIEg4KBnBlb3BsZRgDIAEoCBotCgtDaG9zZW5FbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAg6AjgBIisKEVRoZW1lUHJlZmVyZW5jZVYyEg8KAmlkGAEgASgJSACIAQFCBQoDX2lkIoYCChBMb29rUHJlZmVyZW5jZVYyEioKBXN0eWxlGAEgASgOMhYucG9jaGljYWwudjEuTWFya1N0eWxlSACIAQESEQoEZmlsbBgCIAEoCEgBiAEBEhQKB2NvbG9yZWQYAyABKAhIAogBARIoCgRpY29uGAQgASgLMhoucG9jaGljYWwudjEuTWFya09wdGlvbnNWMhIpCgVlbW9qaRgFIAEoCzIaLnBvY2hpY2FsLnYxLk1hcmtPcHRpb25zVjISKQoFYmFkZ2UYBiABKAsyGi5wb2NoaWNhbC52MS5NYXJrT3B0aW9uc1YyQggKBl9zdHlsZUIHCgVfZmlsbEIKCghfY29sb3JlZCKkAQoNTWFya09wdGlvbnNWMhISCgVuYW1lcxgBIAEoCEgAiAEBEjIKBG9mZnMYAiADKAsyJC5wb2NoaWNhbC52MS5NYXJrT3B0aW9uc1YyLk9mZnNFbnRyeRpBCglPZmZzRW50cnkSCwoDa2V5GAEgASgJEiMKBXZhbHVlGAIgASgOMhQucG9jaGljYWwudjEuT2ZmTG9vazoCOAFCCAoGX25hbWVzIpYBChBXZWVrUHJlZmVyZW5jZVYyEhIKBXN0YXJ0GAEgASgFSACIAQESEwoGc3VuZGF5GAIgASgISAGIAQESFQoIc2F0dXJkYXkYAyABKAhIAogBARIUCgdob2xpZGF5GAQgASgISAOIAQFCCAoGX3N0YXJ0QgkKB19zdW5kYXlCCwoJX3NhdHVyZGF5QgoKCF9ob2xpZGF5IjoKElBlcmlvZFByZWZlcmVuY2VWMhIWCglzdGFydF9kYXkYASABKAVIAIgBAUIMCgpfc3RhcnRfZGF5InUKE0hlYWRpbmdQcmVmZXJlbmNlVjISFAoHZW5nbGlzaBgBIAEoCEgAiAEBEhUKCHN1cnByaXNlGAIgASgISAGIAQESEAoDc2t5GAMgASgJSAKIAQFCCgoIX2VuZ2xpc2hCCwoJX3N1cnByaXNlQgYKBF9za3kiyAEKF0NhbGVuZGFyQWRkUHJlZmVyZW5jZVYyEkAKBmNob3NlbhgBIAMoCzIwLnBvY2hpY2FsLnYxLkNhbGVuZGFyQWRkUHJlZmVyZW5jZVYyLkNob3NlbkVudHJ5EhIKBW5vdGVzGAIgASgISACIAQESEwoGcGVvcGxlGAMgASgISAGIAQEaLQoLQ2hvc2VuRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgIOgI4AUIICgZfbm90ZXNCCQoHX3Blb3BsZSpoCglNYXJrU3R5bGUSGgoWTUFSS19TVFlMRV9VTlNQRUNJRklFRBAAEhMKD01BUktfU1RZTEVfSUNPThABEhQKEE1BUktfU1RZTEVfRU1PSkkQAhIUChBNQVJLX1NUWUxFX0JBREdFEAMqYgoHT2ZmTG9vaxIYChRPRkZfTE9PS19VTlNQRUNJRklFRBAAEhYKEk9GRl9MT09LX0hJR0hMSUdIVBABEhEKDU9GRl9MT09LX01BUksQAhISCg5PRkZfTE9PS19CTEFOSxADQnAKD2FwcC5wb2NoaWNhbC52MUIQUHJlZmVyZW5jZXNQcm90b1ABogIDUFhYqgILUG9jaGljYWwuVjHKAgtQb2NoaWNhbFxWMeICF1BvY2hpY2FsXFYxXEdQQk1ldGFkYXRh6gIMUG9jaGljYWw6OlYxYgZwcm90bzM");
 
 /**
  * "theme": the テーマ.
@@ -254,4 +254,317 @@ export type CalendarAddPreference = Message<"pochical.v1.CalendarAddPreference">
  */
 export const CalendarAddPreferenceSchema: GenMessage<CalendarAddPreference> = /*@__PURE__*/
   messageDesc(file_pochical_v1_preferences, 6);
+
+/**
+ * "theme.v2": the テーマ.
+ *
+ * @generated from message pochical.v1.ThemePreferenceV2
+ */
+export type ThemePreferenceV2 = Message<"pochical.v1.ThemePreferenceV2"> & {
+  /**
+   * The テーマ's id (design/src/themes.ts); one an app does not know is the
+   * app's own.
+   *
+   * @generated from field: optional string id = 1;
+   */
+  id?: string | undefined;
+};
+
+/**
+ * Describes the message pochical.v1.ThemePreferenceV2.
+ * Use `create(ThemePreferenceV2Schema)` to create a new message.
+ */
+export const ThemePreferenceV2Schema: GenMessage<ThemePreferenceV2> = /*@__PURE__*/
+  messageDesc(file_pochical_v1_preferences, 7);
+
+/**
+ * "look.v2": the スタイル, the marks' shape and the options kept for each
+ * shape.
+ *
+ * @generated from message pochical.v1.LookPreferenceV2
+ */
+export type LookPreferenceV2 = Message<"pochical.v1.LookPreferenceV2"> & {
+  /**
+   * @generated from field: optional pochical.v1.MarkStyle style = 1;
+   */
+  style?: MarkStyle | undefined;
+
+  /**
+   * Icons drawn filled (塗り) rather than as lines.
+   *
+   * @generated from field: optional bool fill = 2;
+   */
+  fill?: boolean | undefined;
+
+  /**
+   * シフトの色: each shift in its own color rather than all in the テーマ's.
+   *
+   * @generated from field: optional bool colored = 3;
+   */
+  colored?: boolean | undefined;
+
+  /**
+   * @generated from field: pochical.v1.MarkOptionsV2 icon = 4;
+   */
+  icon?: MarkOptionsV2 | undefined;
+
+  /**
+   * @generated from field: pochical.v1.MarkOptionsV2 emoji = 5;
+   */
+  emoji?: MarkOptionsV2 | undefined;
+
+  /**
+   * @generated from field: pochical.v1.MarkOptionsV2 badge = 6;
+   */
+  badge?: MarkOptionsV2 | undefined;
+};
+
+/**
+ * Describes the message pochical.v1.LookPreferenceV2.
+ * Use `create(LookPreferenceV2Schema)` to create a new message.
+ */
+export const LookPreferenceV2Schema: GenMessage<LookPreferenceV2> = /*@__PURE__*/
+  messageDesc(file_pochical_v1_preferences, 8);
+
+/**
+ * How days are drawn in one shape, and "picture.v2"'s value: how a month
+ * saved as a picture draws them.
+ *
+ * @generated from message pochical.v1.MarkOptionsV2
+ */
+export type MarkOptionsV2 = Message<"pochical.v1.MarkOptionsV2"> & {
+  /**
+   * The shift's name under its mark (シフト名).
+   *
+   * @generated from field: optional bool names = 1;
+   */
+  names?: boolean | undefined;
+
+  /**
+   * 休みの見せ方 by pattern id, each one the person chose; a pattern not
+   * in it shows as the shape, or the picture, starts.
+   *
+   * @generated from field: map<string, pochical.v1.OffLook> offs = 2;
+   */
+  offs: { [key: string]: OffLook };
+};
+
+/**
+ * Describes the message pochical.v1.MarkOptionsV2.
+ * Use `create(MarkOptionsV2Schema)` to create a new message.
+ */
+export const MarkOptionsV2Schema: GenMessage<MarkOptionsV2> = /*@__PURE__*/
+  messageDesc(file_pochical_v1_preferences, 9);
+
+/**
+ * "week.v2": the calendar's week.
+ *
+ * @generated from message pochical.v1.WeekPreferenceV2
+ */
+export type WeekPreferenceV2 = Message<"pochical.v1.WeekPreferenceV2"> & {
+  /**
+   * The day it starts on, 0 for Sunday to 6 for Saturday.
+   *
+   * @generated from field: optional int32 start = 1;
+   */
+  start?: number | undefined;
+
+  /**
+   * Sundays and Saturdays color the weekdays' heading; holidays color their
+   * date.
+   *
+   * @generated from field: optional bool sunday = 2;
+   */
+  sunday?: boolean | undefined;
+
+  /**
+   * @generated from field: optional bool saturday = 3;
+   */
+  saturday?: boolean | undefined;
+
+  /**
+   * @generated from field: optional bool holiday = 4;
+   */
+  holiday?: boolean | undefined;
+};
+
+/**
+ * Describes the message pochical.v1.WeekPreferenceV2.
+ * Use `create(WeekPreferenceV2Schema)` to create a new message.
+ */
+export const WeekPreferenceV2Schema: GenMessage<WeekPreferenceV2> = /*@__PURE__*/
+  messageDesc(file_pochical_v1_preferences, 10);
+
+/**
+ * "period.v2": シフトの期間, what each page of the calendar holds.
+ *
+ * @generated from message pochical.v1.PeriodPreferenceV2
+ */
+export type PeriodPreferenceV2 = Message<"pochical.v1.PeriodPreferenceV2"> & {
+  /**
+   * The day of the month a period starts on: 1 for the month itself
+   * (1日〜末日), or 2 to 28.
+   *
+   * @generated from field: optional int32 start_day = 1;
+   */
+  startDay?: number | undefined;
+};
+
+/**
+ * Describes the message pochical.v1.PeriodPreferenceV2.
+ * Use `create(PeriodPreferenceV2Schema)` to create a new message.
+ */
+export const PeriodPreferenceV2Schema: GenMessage<PeriodPreferenceV2> = /*@__PURE__*/
+  messageDesc(file_pochical_v1_preferences, 11);
+
+/**
+ * "heading.v2": the calendar's month heading.
+ *
+ * @generated from message pochical.v1.HeadingPreferenceV2
+ */
+export type HeadingPreferenceV2 = Message<"pochical.v1.HeadingPreferenceV2"> & {
+  /**
+   * 月と曜日 in English: months as Sep, weekdays as Thu.
+   *
+   * @generated from field: optional bool english = 1;
+   */
+  english?: boolean | undefined;
+
+  /**
+   * A tap on the month's name lights おたのしみ's sky rather than picking a
+   * month.
+   *
+   * @generated from field: optional bool surprise = 2;
+   */
+  surprise?: boolean | undefined;
+
+  /**
+   * Which sky is up (design/src/skies.ts); unset until the name is first
+   * tapped.
+   *
+   * @generated from field: optional string sky = 3;
+   */
+  sky?: string | undefined;
+};
+
+/**
+ * Describes the message pochical.v1.HeadingPreferenceV2.
+ * Use `create(HeadingPreferenceV2Schema)` to create a new message.
+ */
+export const HeadingPreferenceV2Schema: GenMessage<HeadingPreferenceV2> = /*@__PURE__*/
+  messageDesc(file_pochical_v1_preferences, 12);
+
+/**
+ * "calendarAdd.v2": what 端末カレンダーに追加 puts in besides the shifts.
+ *
+ * @generated from message pochical.v1.CalendarAddPreferenceV2
+ */
+export type CalendarAddPreferenceV2 = Message<"pochical.v1.CalendarAddPreferenceV2"> & {
+  /**
+   * The patterns the person picked, by pattern id: put in, or left out; a
+   * pattern not in it as it starts (spec/calendar.md).
+   *
+   * @generated from field: map<string, bool> chosen = 1;
+   */
+  chosen: { [key: string]: boolean };
+
+  /**
+   * メモも入れる.
+   *
+   * @generated from field: optional bool notes = 2;
+   */
+  notes?: boolean | undefined;
+
+  /**
+   * 一緒に働く人も入れる.
+   *
+   * @generated from field: optional bool people = 3;
+   */
+  people?: boolean | undefined;
+};
+
+/**
+ * Describes the message pochical.v1.CalendarAddPreferenceV2.
+ * Use `create(CalendarAddPreferenceV2Schema)` to create a new message.
+ */
+export const CalendarAddPreferenceV2Schema: GenMessage<CalendarAddPreferenceV2> = /*@__PURE__*/
+  messageDesc(file_pochical_v1_preferences, 13);
+
+/**
+ * The shape a pattern's mark is drawn in.
+ *
+ * @generated from enum pochical.v1.MarkStyle
+ */
+export enum MarkStyle {
+  /**
+   * @generated from enum value: MARK_STYLE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Its icon.
+   *
+   * @generated from enum value: MARK_STYLE_ICON = 1;
+   */
+  ICON = 1,
+
+  /**
+   * Its emoji.
+   *
+   * @generated from enum value: MARK_STYLE_EMOJI = 2;
+   */
+  EMOJI = 2,
+
+  /**
+   * Its letter on a tile.
+   *
+   * @generated from enum value: MARK_STYLE_BADGE = 3;
+   */
+  BADGE = 3,
+}
+
+/**
+ * Describes the enum pochical.v1.MarkStyle.
+ */
+export const MarkStyleSchema: GenEnum<MarkStyle> = /*@__PURE__*/
+  enumDesc(file_pochical_v1_preferences, 0);
+
+/**
+ * How the days of a pattern that counts as off show (休みの見せ方).
+ *
+ * @generated from enum pochical.v1.OffLook
+ */
+export enum OffLook {
+  /**
+   * @generated from enum value: OFF_LOOK_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * On a tint of its color (強調).
+   *
+   * @generated from enum value: OFF_LOOK_HIGHLIGHT = 1;
+   */
+  HIGHLIGHT = 1,
+
+  /**
+   * Its mark alone (印だけ).
+   *
+   * @generated from enum value: OFF_LOOK_MARK = 2;
+   */
+  MARK = 2,
+
+  /**
+   * Left blank (空白).
+   *
+   * @generated from enum value: OFF_LOOK_BLANK = 3;
+   */
+  BLANK = 3,
+}
+
+/**
+ * Describes the enum pochical.v1.OffLook.
+ */
+export const OffLookSchema: GenEnum<OffLook> = /*@__PURE__*/
+  enumDesc(file_pochical_v1_preferences, 1);
 

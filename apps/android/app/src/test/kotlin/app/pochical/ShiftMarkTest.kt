@@ -13,8 +13,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import app.pochical.design.ReadyPatterns
 import app.pochical.design.Theme
+import app.pochical.kit.ChosenLook
 import app.pochical.kit.DeviceSettings
-import app.pochical.kit.Look
 import app.pochical.kit.MarkStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -33,7 +33,7 @@ class ShiftMarkTest {
 
   private val night = ReadyPatterns.all.first { it.id == "night" }
 
-  private fun show(look: Look, settings: DeviceSettings = DeviceSettings(look = look)) {
+  private fun show(look: ChosenLook, settings: DeviceSettings = DeviceSettings(chosenLook = look)) {
     compose.setContent {
       CompositionLocalProvider(LocalDeviceSettings provides DeviceSettingsState(settings) {}) {
         PochicalTheme(settings) {
@@ -72,27 +72,27 @@ class ShiftMarkTest {
 
   @Test
   fun anIconIsDrawnInItsPatternsColor() {
-    show(Look(style = MarkStyle.Icon))
+    show(ChosenLook(style = MarkStyle.Icon))
     val expected = Theme.Pochical.colors(dark = false).mark(night.color).color
     assertTrue(expected in drawnColors())
   }
 
   @Test
   fun oneToneDrawsTheThemesOwnColor() {
-    show(Look(style = MarkStyle.Icon, colored = false))
+    show(ChosenLook(style = MarkStyle.Icon, colored = false))
     val own = Theme.Pochical.colors(dark = false).marks.first().color
     assertTrue(own in drawnColors())
   }
 
   @Test
   fun aBadgeShowsTheLetter() {
-    show(Look(style = MarkStyle.Badge))
+    show(ChosenLook(style = MarkStyle.Badge))
     compose.onNodeWithText(night.symbol).assertExists()
   }
 
   @Test
   fun anEmojiMarkShowsTheEmoji() {
-    show(Look(style = MarkStyle.Emoji))
+    show(ChosenLook(style = MarkStyle.Emoji))
     compose.onNodeWithText(night.emoji).assertExists()
   }
 }

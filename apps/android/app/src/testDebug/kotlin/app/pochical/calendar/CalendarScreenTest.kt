@@ -7,11 +7,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
@@ -29,6 +32,7 @@ import app.pochical.DeviceSettingsState
 import app.pochical.LocalDeviceSettings
 import app.pochical.PochicalTheme
 import app.pochical.RootPage
+import app.pochical.kit.Blanks
 import app.pochical.kit.DeviceSettings
 import app.pochical.notifications.LocalNotificationAsking
 import app.pochical.notifications.NotificationAsking
@@ -339,5 +343,36 @@ class CalendarScreenTest {
     val calendar = test.awaitCalendar(compose) { calendar -> blanks.all { calendar.shown(it, it).isNotEmpty() } }
     assertEquals(listOf("off", "off"), blanks.map { calendar.shown(it, it).getValue(it).shift })
     compose.onNodeWithText("この2日はお休みですか？").assertDoesNotExist()
+  }
+
+  @Test
+  fun alwaysOffLeavesTheBlankDaysBlankAndAsksNoMore() {
+    show()
+    startEntering()
+    val blanks = listOf(today.withDayOfMonth(12), today.withDayOfMonth(14))
+    for (day in blanks) {
+      tap(day)
+      compose.onNodeWithText("消す").performClick()
+    }
+    compose.onNodeWithText("完了").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithText("入れていない日はいつも休み（次から聞かない）").performClick()
+    compose.waitForIdle()
+    val calendar = test.awaitCalendar(compose) { it.blanks == Blanks.Off }
+    // Nothing filled: the days are blank, and off as they lie before the last day entered.
+    assertEquals(listOf(Blanks.Off, Blanks.Off), blanks.map { if (calendar.shown(it, it).isEmpty()) calendar.blank(it) else null })
+    compose.onAllNodes(hasText("お休みですか", substring = true)).assertCountEquals(0)
+    // A screen reader says what the eye cannot tell from a day not entered.
+    compose.onAllNodes(hasContentDescription("${blanks.first().monthDayText}(", substring = true)).onFirst()
+      .assert(hasContentDescription("、休み", substring = true))
+
+    // Asked no more.
+    startEntering()
+    tap(blanks.first())
+    compose.onNodeWithText("翌日へ").performClick()
+    compose.onNodeWithText("完了").performClick()
+    compose.waitForIdle()
+    compose.onAllNodes(hasText("お休みですか", substring = true)).assertCountEquals(0)
+    assertEquals(false, tabBarHidden)
   }
 }

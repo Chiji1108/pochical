@@ -56,6 +56,7 @@ import app.pochical.design.ReadyPatterns
 import app.pochical.kit.AccountState
 import app.pochical.kit.DeviceSettings
 import app.pochical.kit.FirstRun
+import app.pochical.kit.ChosenPeriod
 import app.pochical.kit.ShiftPeriod
 import app.pochical.kit.firstPick
 import app.pochical.patterns.ReadyPatternChips
@@ -134,10 +135,10 @@ fun Onboarding() {
   fun begin(ids: List<String>, sequence: List<String>, anchor: LocalDate, period: ShiftPeriod? = null) {
     if (beginning) return
     beginning = true
-    val before = settings.device.period
+    val before = settings.device.chosenPeriod
     scope.launch {
       try {
-        beginFirstRun(days, settings.change, ids, sequence, anchor, period?.let { before to it })
+        beginFirstRun(days, settings.change, ids, sequence, anchor, period?.let { before to ChosenPeriod(it.start) })
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
@@ -467,10 +468,10 @@ internal suspend fun beginFirstRun(
   sequence: List<String>,
   anchor: LocalDate,
   /** A roster's シフトの期間, the one it takes the place of first. */
-  period: Pair<ShiftPeriod, ShiftPeriod>? = null,
+  period: Pair<ChosenPeriod, ChosenPeriod>? = null,
 ) {
   if (sequence.isNotEmpty()) changeSettings { it.copy(reminderOfferWaiting = true) }
-  period?.let { (_, picked) -> changeSettings { it.copy(period = picked) } }
+  period?.let { (_, picked) -> changeSettings { it.copy(chosenPeriod = picked) } }
   try {
     days.begin(ids, sequence, anchor)
   } catch (e: CancellationException) {
@@ -479,7 +480,7 @@ internal suspend fun beginFirstRun(
   } catch (e: Exception) {
     // Not kept, so no order to offer the reminders for, and the period as it was.
     if (sequence.isNotEmpty()) changeSettings { it.copy(reminderOfferWaiting = false) }
-    period?.let { (before, _) -> changeSettings { it.copy(period = before) } }
+    period?.let { (before, _) -> changeSettings { it.copy(chosenPeriod = before) } }
     throw e
   }
 }

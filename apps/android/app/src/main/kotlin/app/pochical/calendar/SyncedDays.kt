@@ -3,6 +3,7 @@ package app.pochical.calendar
 import android.util.Log
 import app.pochical.ReviewPrompt
 import app.pochical.kit.AppDatabase
+import app.pochical.kit.Blanks
 import app.pochical.kit.OwnCalendar as KitCalendar
 import app.pochical.kit.OwnEdits
 import app.pochical.kit.PageSummary
@@ -111,6 +112,10 @@ class SyncedDays(
     edited.update { it + 1 }
   }
 
+  override fun setBlanks(blanks: Blanks) {
+    writes.trySend { edits.setBlanks(blanks) }
+  }
+
   override fun finishEntering() {
     writes.trySend { finish() }
   }
@@ -197,6 +202,11 @@ class SyncedDays(
       own.shown(from, through).mapValues { (_, day) -> DayEntry(day.shift, day.start, day.end, day.people.orEmpty()) }
 
     override fun summary(first: LocalDate, last: LocalDate): PageSummary = own.summary(first, last)
+
+    override val blanks: Blanks
+      get() = own.blanks
+
+    override fun blank(day: LocalDate): Blanks = own.blank(day)
 
     override fun nextDayOff(today: LocalDate): LocalDate = own.nextDayOff(today)
 

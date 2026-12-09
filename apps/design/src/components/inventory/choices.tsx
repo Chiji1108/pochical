@@ -60,7 +60,7 @@ const styles = {
 };
 
 export function Switches() {
-  const [off, setOff] = useState<OffLookId>("highlight");
+  const [off, setOff] = useState<OffLookId>("mark");
   const [names, setNames] = useState(false);
   const [day, setDay] = useState(0);
   return (

@@ -3,6 +3,7 @@ import { chatPlaces } from "@pochical/design/chat";
 import { syncLimits } from "@pochical/design/limits";
 import { characterCount, fitsText, isEmoji } from "@pochical/design/text";
 import {
+  fitsCalendarName,
   fitsCoworkerName,
   fitsGroupName,
   fitsPatternOrder,
@@ -261,6 +262,13 @@ describe("spec/vectors/fits.json", () => {
   it.each(fits.groupName)("groupName: $name", ({ text: written, expected }) => {
     expect(fitsGroupName(written)).toBe(expected);
   });
+
+  it.each(fits.calendarName)(
+    "calendarName: $name",
+    ({ text: written, expected }) => {
+      expect(fitsCalendarName(written)).toBe(expected);
+    }
+  );
 
   it.each(fits.groupMark)("groupMark: $name", ({ mark, expected }) => {
     expect(takesMark(create(GroupMarkSchema, mark))).toBe(expected);

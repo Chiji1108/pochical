@@ -38,6 +38,10 @@ message ClientFrame {
     // Asks for a page of 全体チャット's lines of shifts changed alone;
     // Group DO socket only.
     ChatShiftsRequest chat_shifts_request = 13;
+    // The owner's calendars, their order and which each group is shown,
+    // from the same outbox; User DO socket only, protocol 3 on
+    // (spec/sync-protocol.md, Calendars).
+    CalendarEdits calendar_edits = 14;
   }
 }
 
@@ -183,6 +187,10 @@ message DayValue {
   // (spec/sync-protocol.md, Repeating orders).
   optional string value = 3;
   Hlc hlc = 4;
+  // The calendar it is of; "" for the one there was before calendars,
+  // all an app of protocol 2 sends or is sent (spec/sync-protocol.md,
+  // Calendars).
+  string calendar_id = 5;
 }
 
 // Edits from the owner's outbox, in the order they were made.
@@ -277,6 +285,100 @@ message Change {
     // changed): in the User DO's log, and pushed to their groups after the
     // days before it.
     EntryFinished entry_finished = 22;
+    // On the User DO socket: one of the user's calendars, their order and
+    // which of them a group is shown (spec/sync-protocol.md, Calendars).
+    // Sent to sockets of protocol 3 on alone, as is any value of a
+    // calendar other than "".
+    CalendarValue calendar = 23;
+    CalendarOrder calendar_order = 24;
+    CalendarShares calendar_shares = 25;
+    // On a Group DO socket: one of a member's calendars the group is shown.
+    MemberCalendar member_calendar = 26;
+  }
+}
+
+// What a calendar is, as its owner set it (spec/sync-protocol.md,
+// Calendars). Every calendar is one of these; the one there was before
+// calendars has the id "".
+message Calendar {
+  // What a day with nothing entered means.
+  enum Blanks {
+    // Not entered yet: finishing entering asks whether such days are off,
+    // as before calendars.
+    BLANKS_UNSPECIFIED = 0;
+    // Off: such a day counts as a day off.
+    BLANKS_OFF = 1;
+    // Nothing: a calendar of plans, whose blank days are no shift and
+    // count as no day off.
+    BLANKS_NONE = 2;
+  }
+
+  // textLimits.calendarName characters at most, not only spaces; empty
+  // for none, the apps naming it as they name a calendar of its blanks.
+  string name = 1;
+  Blanks blanks = 2;
+  // Its changes tell the groups it is shown (spec/chat.md, Shifts
+  // changed). Unset: on, but for a calendar of blanks NONE, off.
+  optional bool notify_changes = 3;
+  // The set of plans it was made with (推し活, 趣味, ...), by the apps'
+  // own key, an id (syncLimits.idLength); empty for none.
+  string plan_set = 4;
+}
+
+// One of the user's calendars as a device set it, whole: one
+// last-writer-wins value. Until one is kept for the "" calendar, it is as
+// a Calendar with nothing set.
+message CalendarValue {
+  // An id (syncLimits.idLength), or "" for the calendar there was before
+  // calendars.
+  string id = 1;
+  // Unset: deleted, or passed on (moved_to_group, moved_to_user).
+  optional Calendar calendar = 2;
+  Hlc hlc = 3;
+  // Set by the server alone, as it passes the calendar on
+  // (spec/sync-protocol.md, Calendars): the group it went to.
+  string moved_to_group = 4;
+  // Set by the server alone: the person it went to.
+  string moved_to_user = 5;
+}
+
+// The order the user's calendars are shown in: one last-writer-wins value.
+message CalendarOrder {
+  repeated string ids = 1;
+  Hlc hlc = 2;
+}
+
+// Which of the user's calendars a group is shown: one last-writer-wins
+// value a group. A group with none is shown the "" calendar alone.
+message CalendarShares {
+  string group_id = 1;
+  // Each once; may be none.
+  repeated string calendar_ids = 2;
+  Hlc hlc = 3;
+}
+
+// One of a member's calendars, as the group is shown it.
+message MemberCalendar {
+  string user_id = 1;
+  CalendarValue calendar = 2;
+}
+
+// Calendar ids, so a list of none is told from no list.
+message CalendarIds {
+  repeated string ids = 1;
+}
+
+message CalendarEdits {
+  repeated CalendarEdit edits = 1;
+}
+
+message CalendarEdit {
+  // Unique per edit, as a DayEdit's.
+  string op_id = 1;
+  oneof kind {
+    CalendarValue calendar = 2;
+    CalendarOrder order = 3;
+    CalendarShares shares = 4;
   }
 }
 
@@ -398,6 +500,9 @@ message Member {
   // Left because this member took them out (RemoveMember); empty when
   // they left themselves, or are in the group.
   string removed_by = 10;
+  // The ids of their calendars they show the group (CalendarShares), in
+  // their order; unset, the "" calendar alone.
+  CalendarIds shown_calendars = 11;
 }
 
 // One field of a member's day, as the group sees it: pattern and times,
@@ -444,13 +549,18 @@ message PatternValue {
   // Unset: the pattern was deleted.
   optional Pattern pattern = 2;
   Hlc hlc = 3;
+  // The calendar it is of, as a DayValue's: each calendar has patterns of
+  // its own.
+  string calendar_id = 4;
 }
 
-// The order the owner's patterns are shown in, ポチポチ入力's buttons: one
-// last-writer-wins value.
+// The order a calendar's patterns are shown in, ポチポチ入力's buttons: one
+// last-writer-wins value a calendar.
 message PatternOrder {
   repeated string ids = 1;
   Hlc hlc = 2;
+  // The calendar it is of, as a DayValue's.
+  string calendar_id = 3;
 }
 
 message PatternEdits {
@@ -488,11 +598,14 @@ message RepeatOrder {
   string holiday_country = 6;
 }
 
-// The owner's repeating orders as one last-writer-wins value: a timeline,
-// starts in increasing order, each taking over from the one before.
+// A calendar's repeating orders as one last-writer-wins value: a
+// timeline, starts in increasing order, each taking over from the one
+// before.
 message RepeatOrders {
   repeated RepeatOrder orders = 1;
   Hlc hlc = 2;
+  // The calendar it is of, as a DayValue's.
+  string calendar_id = 3;
 }
 
 message RepeatOrdersEdits {
@@ -506,8 +619,9 @@ message RepeatOrdersEdit {
   string op_id = 1;
   RepeatOrders orders = 2;
   // The new or corrected order's start: when the server takes the orders,
-  // the days from it give their own pattern and times back to the order,
-  // those older than the edit's clock. Unset clears nothing.
+  // the days from it of the orders' calendar give their own pattern and
+  // times back to the order, those older than the edit's clock. Unset
+  // clears nothing.
   optional string clear_from = 3;
 }
 

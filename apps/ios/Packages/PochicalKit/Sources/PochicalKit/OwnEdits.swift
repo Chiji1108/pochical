@@ -56,7 +56,7 @@ extension OwnValues {
   public static func setNote(_ day: Day, to note: String, now: Int64, in db: Database) throws
     -> Bool
   {
-    let stored = try DayRow.find(day.key).fetchOne(db)?.note
+    let stored = try DayRow.base.where { $0.date.eq(day.key) }.fetchOne(db)?.note
     let kept = note.isEmpty ? nil : note
     guard kept != stored else { return false }
     guard fitsDayField(.note, kept) else { throw Unfit() }

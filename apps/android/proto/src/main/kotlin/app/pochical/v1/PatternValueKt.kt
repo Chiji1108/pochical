@@ -116,6 +116,33 @@ public object PatternValueKt {
 
     public val PatternValueKt.Dsl.hlcOrNull: app.pochical.v1.Hlc?
       get() = _builder.hlcOrNull
+
+    /**
+     * ```
+     * The calendar it is of, as a DayValue's: each calendar has patterns of
+     * its own.
+     * ```
+     *
+     * `string calendar_id = 4 [json_name = "calendarId"];`
+     */
+    public var calendarId: kotlin.String
+      @kotlin.jvm.JvmName("getCalendarId")
+        get() = _builder.calendarId
+      @kotlin.jvm.JvmName("setCalendarId")
+        set(value) {
+        _builder.calendarId = value
+      }
+    /**
+     * ```
+     * The calendar it is of, as a DayValue's: each calendar has patterns of
+     * its own.
+     * ```
+     *
+     * `string calendar_id = 4 [json_name = "calendarId"];`
+     */
+    public fun clearCalendarId() {
+      _builder.clearCalendarId()
+    }
   }
 }
 public inline fun app.pochical.v1.PatternValue.copy(block: `app.pochical.v1`.PatternValueKt.Dsl.() -> kotlin.Unit): app.pochical.v1.PatternValue =

@@ -1,6 +1,8 @@
 import { create, fromJsonString, toJsonString } from "@bufbuild/protobuf";
 
 import {
+  CalendarSchema,
+  CalendarValueSchema,
   ChangeSchema,
   CoworkerOrderSchema,
   CoworkerValueSchema,
@@ -12,6 +14,7 @@ import {
   RepeatOrdersSchema,
 } from "./gen/pochical/v1/sync_pb";
 import type {
+  Calendar,
   Change,
   Hlc,
   Pattern,
@@ -23,6 +26,7 @@ import { compareClocks } from "./hlc";
 import type { Clock } from "./hlc";
 import type {
   blocks,
+  calendars,
   chatMutes,
   chatSettings,
   coworkerOrder,
@@ -41,6 +45,7 @@ import type {
 // The User DO's stored values as the Changes devices receive, and the
 // clocks they were written with.
 
+export type CalendarRow = typeof calendars.$inferSelect;
 export type DayRow = typeof dayFields.$inferSelect;
 export type PatternRow = typeof patterns.$inferSelect;
 export type OrderRow = typeof patternOrder.$inferSelect;
@@ -102,6 +107,7 @@ export const dayChange = (row: DayRow): Change =>
     kind: {
       case: "day",
       value: create(DayValueSchema, {
+        calendarId: row.calendarId,
         date: row.date,
         field: row.field,
         hlc: hlcOf(row),
@@ -116,6 +122,7 @@ export const patternChange = (row: PatternRow): Change =>
     kind: {
       case: "pattern",
       value: create(PatternValueSchema, {
+        calendarId: row.calendarId,
         hlc: hlcOf(row),
         id: row.id,
         pattern:
@@ -132,6 +139,7 @@ export const orderChange = (row: OrderRow): Change =>
     kind: {
       case: "patternOrder",
       value: create(PatternOrderSchema, {
+        calendarId: row.calendarId,
         hlc: hlcOf(row),
         ids: parseIds(row.ids),
       }),
@@ -145,11 +153,12 @@ export const encodeOrders = (orders: readonly RepeatOrder[]): string =>
     create(RepeatOrdersSchema, { orders: [...orders] })
   );
 
-/** A stored timeline under the clock it was written with. */
+/** A stored timeline of its calendar, under the clock it was written with. */
 export const ordersOfRow = (
-  row: ClockColumns & { data: string }
+  row: ClockColumns & { calendarId: string; data: string }
 ): RepeatOrders =>
   create(RepeatOrdersSchema, {
+    calendarId: row.calendarId,
     hlc: hlcOf(row),
     orders: fromJsonString(RepeatOrdersSchema, row.data).orders,
   });
@@ -158,6 +167,49 @@ export const repeatOrdersChange = (row: RepeatOrdersRow): Change =>
   create(ChangeSchema, {
     cursor: BigInt(row.cursor),
     kind: { case: "repeatOrders", value: ordersOfRow(row) },
+  });
+
+export const encodeCalendar = (calendar: Calendar): string =>
+  toJsonString(CalendarSchema, calendar);
+
+export const calendarChange = (row: CalendarRow): Change =>
+  create(ChangeSchema, {
+    cursor: BigInt(row.cursor),
+    kind: {
+      case: "calendar",
+      value: create(CalendarValueSchema, {
+        calendar:
+          row.data === null
+            ? undefined
+            : fromJsonString(CalendarSchema, row.data),
+        hlc: hlcOf(row),
+        id: row.id,
+        movedToGroup: row.movedToGroup ?? "",
+      }),
+    },
+  });
+
+/**
+ * A calendar as its owner's groups are shown it: what its blank days mean
+ * alone, named here as a day's shared fields are, so anything added to a
+ * calendar stays its owner's until it is named too; none once deleted.
+ */
+export const sharedCalendarChange = (row: CalendarRow): Change =>
+  create(ChangeSchema, {
+    cursor: BigInt(row.cursor),
+    kind: {
+      case: "calendar",
+      value: create(CalendarValueSchema, {
+        calendar:
+          row.data === null
+            ? undefined
+            : create(CalendarSchema, {
+                blanks: fromJsonString(CalendarSchema, row.data).blanks,
+              }),
+        hlc: hlcOf(row),
+        id: row.id,
+      }),
+    },
   });
 
 export const coworkerChange = (row: CoworkerRow): Change =>
