@@ -34,7 +34,7 @@ import {
   SwitchRow,
   useRowClass,
 } from "./design-list";
-import { MenuPicker, menuStyle, PullDownMenu } from "./design-menu";
+import { menuStyle } from "./design-menu";
 import { MiniMonth } from "./design-mini-month";
 import type { DayMark } from "./design-mini-month";
 import { MonthName } from "./design-month-name";
@@ -249,14 +249,9 @@ export function CalendarsPage({
   onBack,
   onAdd,
   onSettings,
-  shortcut,
-  onShortcut,
 }: {
   calendars: AddedCalendar[];
   order: readonly string[];
-  // The calendar Siri and the shortcuts read, once picked.
-  shortcut: string | undefined;
-  onShortcut: (id: string) => void;
   // Where it goes back to.
   back: string;
   onOrder: (order: string[]) => void;
@@ -272,37 +267,19 @@ export function CalendarsPage({
   const groupCalendars = owners ? editableBy(owners.owners) : [];
   const android = useDevice((state) => state.platform === "android");
   const named = [
-    { id: OWN_CALENDAR, name: OWN_NAME, shifts: true },
-    ...calendars.map(({ id, name, kind }) => ({
-      id,
-      name,
-      shifts: kind !== "plans",
-    })),
-    ...groupCalendars.map(({ id, name, kind }) => ({
-      id,
-      name,
-      shifts: kind !== "plans",
-    })),
+    { id: OWN_CALENDAR, name: OWN_NAME },
+    ...calendars,
+    ...groupCalendars,
   ];
   const ids = inOrder(
     named.map((calendar) => calendar.id),
     order
   );
-  const items = ids.map((id) => {
-    const calendar = named.find((one) => one.id === id);
-    return {
-      hidden: hidden.includes(id),
-      id,
-      name: calendar?.name ?? OWN_NAME,
-      shifts: calendar?.shifts ?? true,
-    };
-  });
-  // Siri's and the shortcuts' calendar, until one is picked: the first
-  // calendar of shifts in the person's order, else the first.
-  const shortcutId =
-    items.find((item) => item.id === shortcut)?.id ??
-    (items.find((item) => item.shifts) ?? items[0])?.id ??
-    OWN_CALENDAR;
+  const items = ids.map((id) => ({
+    hidden: hidden.includes(id),
+    id,
+    name: named.find((calendar) => calendar.id === id)?.name ?? OWN_NAME,
+  }));
   const open = (id: string) => {
     if (calendars.some((calendar) => calendar.id === id)) {
       onSettings(id);
@@ -378,34 +355,18 @@ export function CalendarsPage({
           )}
         </List>
       )}
+      {/* What Siri and the shortcuts read follows the order, rather
+          than a choice of its own. */}
+      {items.length > 1 && (
+        <Note>
+          {android
+            ? "いちばん上のシフトのカレンダーを、ショートカットが使います"
+            : "いちばん上のシフトのカレンダーを、Siri やショートカットが使います"}
+        </Note>
+      )}
       {!sorting && (
         <List>
           <AddRow label="カレンダーを追加" onClick={onAdd} />
-        </List>
-      )}
-      {!sorting && items.length > 1 && (
-        <List>
-          <ListRow
-            control={
-              <PullDownMenu
-                label={items.find((item) => item.id === shortcutId)?.name}
-              >
-                <MenuPicker
-                  onValueChange={onShortcut}
-                  options={items.map((item) => ({
-                    label: item.name,
-                    value: item.id,
-                  }))}
-                  value={shortcutId}
-                />
-              </PullDownMenu>
-            }
-            label={
-              android
-                ? "ショートカットで使うカレンダー"
-                : "Siri・ショートカットで使うカレンダー"
-            }
-          />
         </List>
       )}
       <Note>

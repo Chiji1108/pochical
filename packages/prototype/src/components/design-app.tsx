@@ -186,8 +186,6 @@ export function DesignApp({
   // The calendars in the person's order (並べ替え), and カレンダーの設定
   // open over the tab it was opened from.
   const [order, setOrder] = useState<string[]>([]);
-  // The calendar Siri and the shortcuts read, once the person picks one.
-  const [shortcut, setShortcut] = useState<string>();
   const [managing, setManaging] = useState(false);
   const calendarsPage = (back: string, onBack: () => void) => (
     <CalendarsPage
@@ -199,9 +197,7 @@ export function DesignApp({
       onBack={onBack}
       onOrder={setOrder}
       onSettings={setSettingsOf}
-      onShortcut={setShortcut}
       order={order}
-      shortcut={shortcut}
     />
   );
   const calendarMenu = features.has("group") ? (
