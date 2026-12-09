@@ -1,13 +1,15 @@
-import { css, cva } from "@pochical/styled-system/css";
-import { Plus } from "lucide-react";
+import { Menu } from "@ark-ui/react";
+import { css, cx } from "@pochical/styled-system/css";
+import { Check, Plus } from "lucide-react";
 import { useEffect, useReducer, useState } from "react";
 import type { ReactNode } from "react";
 
-import { blankWordOf, OWN_CALENDAR } from "../lib/design-calendars";
+import { blankWordOf, OWN_CALENDAR, planSets } from "../lib/design-calendars";
 import type {
   AddedCalendar,
   Blanks,
   CalendarKind,
+  PlanSet,
 } from "../lib/design-calendars";
 import { dateKey, formatYearMonth, monthAfter } from "../lib/design-days";
 import type { Schedule } from "../lib/design-days";
@@ -16,64 +18,37 @@ import type { Group, Member, Profile } from "../lib/design-group-data";
 import type { Pattern } from "../lib/design-patterns";
 import { PhotoAvatar } from "./design-group-parts";
 import { DayRow, DayRowsTable, densityOf } from "./design-group-shifts-days";
+import { menuStyle } from "./design-menu";
 import { inlineMonthTitle } from "./design-month-name";
 import { Sheet, SheetHeading } from "./design-sheet";
-import { OptionCard, Screen, ScreenScroll, optionList } from "./design-ui";
+import {
+  iconButtonStyle,
+  OptionCard,
+  Screen,
+  ScreenScroll,
+  optionList,
+} from "./design-ui";
 
 // Trying several calendars (#1314): which one the calendar tab shows, the
 // person's own calendars side by side, and adding one.
 
 const styles = {
-  add: css({
-    alignItems: "center",
-    bg: "transparent",
-    border: "1px dashed token(colors.separator)",
+  // The faces of the calendars shown, overlapping as a group's members
+  // do, on the bar's round of glass.
+  face: css({
+    "& + &": { marginLeft: "-10px" },
     borderRadius: "full",
-    color: "text.secondary",
-    display: "grid",
-    flexShrink: 0,
-    height: "36px",
-    placeItems: "center",
-    width: "36px",
-  }),
-  // Picked, framed in the accent; not, a quiet gray, as TimeTree's chips
-  // set the calendars in sight apart from the rest.
-  chip: cva({
-    base: {
-      alignItems: "center",
-      bg: "background.secondary",
-      border: "1.5px solid transparent",
-      borderRadius: "full",
-      color: "text.secondary",
-      display: "flex",
-      flexShrink: 0,
-      fontSize: "14px",
-      gap: "8px",
-      height: "36px",
-      padding: "0 12px 0 4px",
-    },
-    variants: {
-      picked: {
-        true: {
-          bg: "accent.container",
-          borderColor: "accent.default",
-          color: "text.primary",
-          fontWeight: 600,
-        },
-      },
-    },
-  }),
-  chips: css({
-    "&::-webkit-scrollbar": { display: "none" },
-    border: 0,
+    boxShadow: "0 0 0 2px token(colors.background.primary)",
     display: "flex",
-    flexShrink: 0,
-    gap: "8px",
-    margin: 0,
-    minWidth: 0,
-    overflowX: "auto",
-    padding: "0 8px 12px",
   }),
+  faces: css({ alignItems: "center", display: "flex" }),
+  menuLabel: css({
+    color: "text.secondary",
+    fontSize: "13px",
+    padding: "4px 12px",
+  }),
+  menuText: css({ flex: 1 }),
+  trigger: css({ paddingInline: "6px", width: "auto", minWidth: "touch" }),
   field: css({
     bg: "background.secondary",
     border: 0,
@@ -83,7 +58,13 @@ const styles = {
     width: "100%",
   }),
   form: css({ display: "flex", flexDirection: "column", gap: "16px" }),
-  heading: css({ margin: 0, padding: "8px 8px 12px" }),
+  bar: css({
+    alignItems: "center",
+    display: "flex",
+    gap: "12px",
+    padding: "4px 8px 12px",
+  }),
+  heading: css({ margin: 0 }),
   swipe: css({
     display: "flex",
     flex: 1,
@@ -91,6 +72,12 @@ const styles = {
     minHeight: 0,
   }),
   note: css({ color: "text.secondary", fontSize: "13px" }),
+  group: css({
+    color: "text.secondary",
+    fontSize: "13px",
+    fontWeight: 600,
+    margin: "0 0 -8px",
+  }),
 };
 
 export const OWN_NAME = "自分のシフト";
@@ -99,66 +86,135 @@ function nameOf(calendars: AddedCalendar[], id: string) {
   return calendars.find((calendar) => calendar.id === id)?.name ?? OWN_NAME;
 }
 
-// The calendars as chips under the month's heading, each on or off: one
-// on shows its month, more than one lays them out side by side.
-export function CalendarChips({
+// Which calendars the calendar tab shows, as its navigation bar's leading
+// item (#1314): a round of glass holding the calendar shown, its face or
+// first letter, the faces of those side by side overlapping. Its menu
+// turns each calendar on and off (one on shows its month, more lay them
+// out side by side, the last one staying on), picks one to set beside
+// the month's days (添えて見る), and adds one.
+export function CalendarMenu({
   calendars,
   picked,
+  companion,
   profile,
   onToggle,
+  onCompanion,
   onAdd,
 }: {
   calendars: AddedCalendar[];
   picked: readonly string[];
+  // The calendar whose marks sit in the corner of the month's days.
+  companion?: string;
   profile: Profile;
   onToggle: (id: string) => void;
+  onCompanion: (id: string | undefined) => void;
   onAdd: () => void;
 }) {
   const ids = [OWN_CALENDAR, ...calendars.map((calendar) => calendar.id)];
+  const face = (id: string, size: number) =>
+    id === OWN_CALENDAR ? (
+      <PhotoAvatar me name={profile.name} photo={profile.photo} size={size} />
+    ) : (
+      <PhotoAvatar name={nameOf(calendars, id)} size={size} />
+    );
+  const shown = ids.filter((id) => picked.includes(id));
+  const one = shown.length === 1 ? shown[0] : undefined;
+  const others = ids.filter((id) => id !== one);
   return (
-    <fieldset aria-label="表示するカレンダー" className={styles.chips}>
-      {ids.map((id) => {
-        const on = picked.includes(id);
-        const name = nameOf(calendars, id);
-        return (
-          <button
-            aria-pressed={on}
-            className={styles.chip({ picked: on })}
-            key={id}
-            onClick={() => {
-              onToggle(id);
-            }}
-            type="button"
-          >
-            {id === OWN_CALENDAR ? (
-              <PhotoAvatar
-                me
-                name={profile.name}
-                photo={profile.photo}
-                size={28}
-              />
-            ) : (
-              <PhotoAvatar name={name} size={28} />
-            )}
-            {name}
-          </button>
-        );
-      })}
-      <button
-        aria-label="カレンダーを追加"
-        className={styles.add}
-        onClick={onAdd}
-        type="button"
+    <Menu.Root
+      closeOnSelect={false}
+      positioning={{ gutter: 6, placement: "bottom-start" }}
+    >
+      <Menu.Trigger
+        aria-label={`表示するカレンダー: ${shown.map((id) => nameOf(calendars, id)).join("、")}`}
+        className={cx(iconButtonStyle(), styles.trigger)}
       >
-        <Plus size={18} />
-      </button>
-    </fieldset>
+        <span className={styles.faces}>
+          {shown.slice(0, 3).map((id) => (
+            <span className={styles.face} key={id}>
+              {face(id, shown.length > 1 ? 24 : 30)}
+            </span>
+          ))}
+        </span>
+      </Menu.Trigger>
+      <Menu.Positioner>
+        <Menu.Content className={menuStyle.content}>
+          <Menu.ItemGroup>
+            <Menu.ItemGroupLabel className={styles.menuLabel}>
+              表示するカレンダー
+            </Menu.ItemGroupLabel>
+            {ids.map((id) => (
+              <Menu.CheckboxItem
+                checked={picked.includes(id)}
+                className={menuStyle.item}
+                key={id}
+                onCheckedChange={() => {
+                  onToggle(id);
+                }}
+                value={id}
+              >
+                {face(id, 24)}
+                <Menu.ItemText className={styles.menuText}>
+                  {nameOf(calendars, id)}
+                </Menu.ItemText>
+                <Menu.ItemIndicator>
+                  <Check aria-hidden="true" size={18} />
+                </Menu.ItemIndicator>
+              </Menu.CheckboxItem>
+            ))}
+          </Menu.ItemGroup>
+          {one !== undefined && (
+            <>
+              <Menu.Separator className={menuStyle.separator} />
+              <Menu.RadioItemGroup
+                onValueChange={(details) => {
+                  onCompanion(
+                    details.value === NO_COMPANION ? undefined : details.value
+                  );
+                }}
+                value={companion ?? NO_COMPANION}
+              >
+                <Menu.ItemGroupLabel className={styles.menuLabel}>
+                  添えて見る
+                </Menu.ItemGroupLabel>
+                {[NO_COMPANION, ...others].map((id) => (
+                  <Menu.RadioItem
+                    className={menuStyle.item}
+                    key={id}
+                    value={id}
+                  >
+                    <Menu.ItemText className={styles.menuText}>
+                      {id === NO_COMPANION ? "なし" : nameOf(calendars, id)}
+                    </Menu.ItemText>
+                    <Menu.ItemIndicator>
+                      <Check aria-hidden="true" size={18} />
+                    </Menu.ItemIndicator>
+                  </Menu.RadioItem>
+                ))}
+              </Menu.RadioItemGroup>
+            </>
+          )}
+          <Menu.Separator className={menuStyle.separator} />
+          <Menu.Item
+            className={menuStyle.item}
+            closeOnSelect
+            onSelect={onAdd}
+            value="add"
+          >
+            <Plus aria-hidden="true" size={20} />
+            <Menu.ItemText>カレンダーを追加</Menu.ItemText>
+          </Menu.Item>
+        </Menu.Content>
+      </Menu.Positioner>
+    </Menu.Root>
   );
 }
 
+const NO_COMPANION = "none";
+
 // Follows every added calendar's store, so the table shows what was just
 // entered in any of them.
-function useFollow(calendars: AddedCalendar[]) {
+export function useFollow(calendars: AddedCalendar[]) {
   const [, bump] = useReducer((count: number) => count + 1, 0);
   useEffect(() => {
     const stops = calendars.map((calendar) => calendar.store.subscribe(bump));
@@ -192,7 +248,7 @@ export function SideBySide({
   schedule,
   patterns,
   profile,
-  chips,
+  switcher,
 }: {
   blanksOf: (id: string) => Blanks;
   // A swipe across the days turns the month, as on the month's page.
@@ -203,7 +259,8 @@ export function SideBySide({
   schedule: Schedule;
   patterns: Pattern[];
   profile: Profile;
-  chips: ReactNode;
+  // The bar's calendar menu, as on the month.
+  switcher: ReactNode;
 }) {
   useFollow(calendars);
   const mine = {
@@ -232,10 +289,12 @@ export function SideBySide({
   );
   return (
     <Screen>
-      <h3 className={styles.heading}>
-        <span className={inlineMonthTitle}>{formatYearMonth(month)}</span>
-      </h3>
-      {chips}
+      <div className={styles.bar}>
+        {switcher}
+        <h3 className={styles.heading}>
+          <span className={inlineMonthTitle}>{formatYearMonth(month)}</span>
+        </h3>
+      </div>
       <div
         className={styles.swipe}
         onPointerDown={(event) => {
@@ -271,8 +330,9 @@ export function SideBySide({
   );
 }
 
-// カレンダーを追加: a name, then whether it is plans of one's own or
-// someone's shifts, which decides the patterns it starts with.
+// カレンダーを追加: a name, then what it holds: plans of one's own from a
+// ready-made set (推し活, 趣味・習いごと, くらし), whose patterns it starts
+// with, or someone's shifts, which start with the shifts' own.
 export function AddCalendarSheet({
   open,
   onOpenChange,
@@ -280,11 +340,11 @@ export function AddCalendarSheet({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onAdd: (name: string, kind: CalendarKind) => void;
+  onAdd: (name: string, kind: CalendarKind, set?: PlanSet) => void;
 }) {
   const [name, setName] = useState("");
-  const add = (kind: CalendarKind, fallback: string) => {
-    onAdd(name.trim() || fallback, kind);
+  const add = (kind: CalendarKind, fallback: string, set?: PlanSet) => {
+    onAdd(name.trim() || fallback, kind, set);
     setName("");
   };
   return (
@@ -305,15 +365,22 @@ export function AddCalendarSheet({
           placeholder="名前（推し活、けんた など）"
           value={name}
         />
+        <h4 className={styles.group}>自分の予定</h4>
         <div className={optionList}>
-          <OptionCard
-            icon="🎤"
-            note="ライブ・イベント・誕生日など"
-            onClick={() => {
-              add("plans", "推し活");
-            }}
-            title="自分の予定"
-          />
+          {planSets.map((set) => (
+            <OptionCard
+              icon={set.emoji}
+              key={set.id}
+              note={set.note}
+              onClick={() => {
+                add("plans", set.title, set);
+              }}
+              title={set.title}
+            />
+          ))}
+        </div>
+        <h4 className={styles.group}>ほかの人</h4>
+        <div className={optionList}>
           <OptionCard
             icon="👥"
             note="家族や同僚のシフトを入れておく"
@@ -324,7 +391,7 @@ export function AddCalendarSheet({
           />
         </div>
         <p className={styles.note}>
-          グループやウィジェット、端末カレンダーに出るのは「自分のシフト」だけです。
+          予定の種類は、あとから足したり名前を変えたりできます。グループやウィジェット、端末カレンダーに出るのは「自分のシフト」だけです。
         </p>
       </div>
     </Sheet>

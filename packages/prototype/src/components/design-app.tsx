@@ -7,7 +7,8 @@ import {
   OWN_CALENDAR,
   sampleCalendars,
 } from "../lib/design-calendars";
-import type { AddedCalendar, Blanks } from "../lib/design-calendars";
+import type { AddedCalendar, Blanks, Companion } from "../lib/design-calendars";
+import { dateKey } from "../lib/design-days";
 import { AppFeaturesContext, everyFeature } from "../lib/design-features";
 import type { AppFeatures } from "../lib/design-features";
 import {
@@ -29,8 +30,10 @@ import { DesignCalendar } from "./design-calendar";
 import type { Entering } from "./design-calendar";
 import {
   AddCalendarSheet,
-  CalendarChips,
+  CalendarMenu,
+  OWN_NAME,
   SideBySide,
+  useFollow,
 } from "./design-calendars";
 import { DesignGroup } from "./design-group";
 import type { GroupStart } from "./design-group";
@@ -54,7 +57,7 @@ function AddedCalendarScreen(
   return (
     <PatternsContext value={{ ...presetPatterns, ...bookOf(patterns) }}>
       <OwnPatternsContext value={patternsInUse(patterns)}>
-        <DesignCalendar {...props} schedule={schedule} />
+        <DesignCalendar {...props} ownShifts={false} schedule={schedule} />
       </OwnPatternsContext>
     </PatternsContext>
   );
@@ -141,6 +144,9 @@ export function DesignApp({
   // them out side by side. Never none: the last one stays on.
   const [picked, setPicked] = useState<string[]>([OWN_CALENDAR]);
   const [adding, setAdding] = useState(false);
+  // The calendar set beside the one shown (添えて見る), if any.
+  const [companionId, setCompanionId] = useState<string>();
+  useFollow(calendars);
   const sideBySide = picked.length > 1;
   const added = calendars.find((calendar) => calendar.id === picked[0]);
   // What each calendar's blank days mean, set apart from what its kind
@@ -157,12 +163,40 @@ export function DesignApp({
       toast("空いた日を休みとして数えます");
     },
   });
+  const companionOf = (id: string | undefined): Companion | undefined => {
+    if (id === undefined || id === picked[0]) {
+      return;
+    }
+    if (id === OWN_CALENDAR) {
+      return {
+        name: OWN_NAME,
+        on: (date) => {
+          const shift = schedule[dateKey(date)]?.shift;
+          return shift === undefined ? undefined : book[shift];
+        },
+      };
+    }
+    const calendar = calendars.find((one) => one.id === id);
+    if (!calendar) {
+      return;
+    }
+    return {
+      name: calendar.name,
+      on: (date) => {
+        const { patterns, schedule: days } = calendar.store.getState();
+        const shift = days[dateKey(date)]?.shift;
+        return patterns.find((pattern) => pattern.id === shift);
+      },
+    };
+  };
   const switcher = features.has("group") ? (
-    <CalendarChips
+    <CalendarMenu
       calendars={calendars}
+      companion={companionId}
       onAdd={() => {
         setAdding(true);
       }}
+      onCompanion={setCompanionId}
       onToggle={(id) => {
         setPicked((now) => {
           if (!now.includes(id)) {
@@ -170,6 +204,8 @@ export function DesignApp({
           }
           return now.length === 1 ? now : now.filter((one) => one !== id);
         });
+        // A calendar shown is not set beside itself.
+        setCompanionId((now) => (now === id ? undefined : now));
       }}
       picked={picked}
       profile={profile}
@@ -185,6 +221,7 @@ export function DesignApp({
     onTab: setTab,
     shown: tab === "calendar",
     switcher,
+    companion: sideBySide ? undefined : companionOf(companionId),
   };
   return (
     <AppFeaturesContext value={features}>
@@ -259,7 +296,7 @@ export function DesignApp({
                     blanksOf={blanksOf}
                     calendars={calendars}
                     onMonth={setMonth}
-                    chips={switcher}
+                    switcher={switcher}
                     month={month}
                     patterns={ownPatterns}
                     picked={picked}
@@ -268,11 +305,13 @@ export function DesignApp({
                   />
                 )}
                 <AddCalendarSheet
-                  onAdd={(name, kind) => {
+                  onAdd={(name, kind, set) => {
                     const calendar: AddedCalendar = newCalendar(
                       `added-${calendars.length}`,
                       name,
-                      kind
+                      kind,
+                      {},
+                      set
                     );
                     setCalendars([...calendars, calendar]);
                     setPicked([calendar.id]);

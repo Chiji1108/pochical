@@ -19,6 +19,7 @@ import { told } from "./design-told";
 import { holidayName, useWeek } from "./design-week";
 import {
   CellNamesContext,
+  MarkGlyph,
   OffFaintContext,
   ShiftMark,
   ShiftMarkStyleContext,
@@ -119,6 +120,14 @@ export const dayParts = {
     height: "24px",
     lineHeight: 1,
     placeItems: "center",
+  }),
+  // Another calendar's mark, in the day's top corner beside the date.
+  companion: css({
+    display: "flex",
+    insetInlineEnd: "2px",
+    pointerEvents: "none",
+    position: "absolute",
+    top: "3px",
   }),
   // Without a name under it, the mark takes the room below the date.
   markAlone: css({ flex: 1, height: "auto" }),
@@ -232,8 +241,12 @@ export function DayCell({
   faint: fainted = false,
   preview = false,
   withMonth = false,
+  companion,
   className,
 }: {
+  // Another calendar's pattern on the day, set beside it (添えて見る,
+  // #1314): small in its top corner, apart from the day's own mark.
+  companion?: Pattern;
   date: Date;
   entry: DayEntry | undefined;
   // The day's memo, its own whether it has a shift or not
@@ -264,6 +277,7 @@ export function DayCell({
   const blank = outside && plain;
   const shift = blank ? undefined : entry?.shift;
   const book = usePatterns();
+  const markStyle = useContext(ShiftMarkStyleContext);
   const pattern = shift === undefined ? undefined : book[shift];
   const offLook = useOffLooks()(shift);
   const { tint } = useDisplayColor(pattern?.color ?? presetPatterns.off.color);
@@ -321,6 +335,11 @@ export function DayCell({
           shift={shift}
         />
       )}
+      {companion && !plain && (
+        <span className={dayParts.companion}>
+          <MarkGlyph look={companion} size={12} style={markStyle} />
+        </span>
+      )}
     </>
   );
   if (blank) {
@@ -334,9 +353,12 @@ export function DayCell({
       </div>
     );
   }
-  const details = preview
-    ? dayDetails(date, undefined, undefined, note)
-    : dayDetails(date, pattern, entry, note);
+  const details = [
+    ...(preview
+      ? dayDetails(date, undefined, undefined, note)
+      : dayDetails(date, pattern, entry, note)),
+    ...(companion ? [companion.name] : []),
+  ];
   return (
     <button
       aria-haspopup={editing ? undefined : "dialog"}
