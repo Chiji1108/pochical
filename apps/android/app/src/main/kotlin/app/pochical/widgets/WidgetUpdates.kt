@@ -66,8 +66,11 @@ class WidgetSources(
    * The calendar a widget reads, its [picked] one while it is kept, else the first of the order
    * (spec/widgets.md, カレンダー; spec/vectors/calendars.json, widget).
    */
-  fun calendar(picked: String?): Flow<OwnCalendar> =
-    calendars.map { kept -> calendarPicked(picked, kept.map { it.id }) }.distinctUntilChanged().flatMapLatest(database::ownCalendar)
+  fun calendar(picked: String?): Flow<PickedCalendar> =
+    calendars
+      .map { kept -> calendarPicked(picked, kept.map { it.id }) }
+      .distinctUntilChanged()
+      .flatMapLatest { id -> database.ownCalendar(id).map { PickedCalendar(id, it) } }
 
   /** Every calendar of the person's, which the widgets' turns are worked out from. */
   val everyCalendar: Flow<Collection<OwnCalendar>> = database.ownedCalendars { true }.map { (_, calendars) -> calendars.values }
@@ -82,6 +85,9 @@ class WidgetSources(
   /** The settings the widgets are drawn in. */
   val settings: Flow<DeviceSettings> = settings.settings.shareIn(scope, whileDrawn, replay = 1)
 }
+
+/** The calendar a widget reads: its [id], which its links name, and its [days]. */
+data class PickedCalendar(val id: String, val days: OwnCalendar)
 
 /** The moment it is, and again at each [turn] after it, for a widget drawn across its turns. */
 fun moments(turn: (ZonedDateTime) -> ZonedDateTime): Flow<ZonedDateTime> = flow {

@@ -65,7 +65,7 @@ private fun TwoWeeksView(drawn: Drawn) {
   val entry = drawn.entry
   val roomy = LocalSize.current.height >= WEEKS_ROOMY
   val markSize = (if (roomy) 28.dp else 22.dp) - (if (drawn.named) 4.dp else 0.dp)
-  Column(GlanceModifier.fillMaxSize().opening(dayLink(entry.date))) {
+  Column(GlanceModifier.fillMaxSize().opening(dayLink(entry.date, entry.calendar))) {
     WeekdayHeads(drawn.settings.week, drawn, GlanceModifier.padding(bottom = 4.dp))
     for (row in 0 until 2) {
       if (row == 1) Spacer(GlanceModifier.height(if (roomy) 8.dp else 4.dp))
@@ -88,7 +88,7 @@ private fun MonthView(drawn: Drawn) {
   val colors = drawn.colors
   val roomy = LocalSize.current.height >= MONTH_ROOMY
   val markSize = (if (roomy) 24.dp else 20.dp) - (if (drawn.named) 4.dp else 0.dp)
-  Column(GlanceModifier.fillMaxSize().opening(dayLink(entry.date))) {
+  Column(GlanceModifier.fillMaxSize().opening(dayLink(entry.date, entry.calendar))) {
     Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
       // The month as the calendar titles it: 9月, or sep.
       val month = YearMonth.from(entry.date)
@@ -137,7 +137,7 @@ private fun RowScope.GridDay(
   val tiled = off.tile && inMonth
   var cell = GlanceModifier.defaultWeight().fillMaxHeight()
   if (tiled) cell = cell.background(WidgetShape.dayTile, colorFilter = ColorFilter.tint(drawn.tileColor(day)))
-  cell = cell.opening(dayLink(day.date)).spoken(day, drawn.words).padding(R.dimen.widget_day_gap)
+  cell = cell.opening(dayLink(day.date, drawn.entry.calendar)).spoken(day, drawn.words).padding(R.dimen.widget_day_gap)
   if (day.date == drawn.entry.date) {
     // Today's frame: the accent's, round the day, as the calendar frames it.
     Box(cell) {

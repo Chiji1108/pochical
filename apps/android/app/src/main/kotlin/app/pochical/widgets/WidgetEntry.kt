@@ -5,6 +5,7 @@ import app.pochical.design.Widgets
 import app.pochical.kit.GroupMarkValue
 import app.pochical.kit.GroupMember
 import app.pochical.kit.NextOff
+import app.pochical.kit.ORIGINAL_CALENDAR
 import app.pochical.kit.OwnCalendar
 import app.pochical.kit.ShownDay
 import app.pochical.kit.Week
@@ -91,6 +92,8 @@ data class WidgetEntry(
   val pair: WidgetPair? = null,
   /** The group of someone picked whom the person or they have left: the widget asks for them to be picked again. */
   val pickAgain: String? = null,
+  /** Which of the person's calendars it is of, which its days' links name (spec/widgets.md, Opening the app). */
+  val calendar: String = ORIGINAL_CALENDAR,
 )
 
 /**

@@ -10,6 +10,7 @@ import app.pochical.design.PlanSet
 import app.pochical.design.ReadyPatterns
 import app.pochical.kit.FirstJob
 import app.pochical.kit.calendarPicked
+import app.pochical.kit.fixedCalendar
 import app.pochical.kit.ownedCalendars
 import app.pochical.kit.OwnCalendar as KitCalendar
 import app.pochical.kit.OwnEdits
@@ -155,6 +156,19 @@ class SyncedDays(
   }
 
   override fun show(id: String) = pick(id)
+
+  /** The calendars once read, never none: the last of them is never deleted. */
+  private suspend fun keptCalendars(): List<KeptCalendar> = calendars.first { it.isNotEmpty() }
+
+  override suspend fun showKept(id: String) {
+    if (keptCalendars().any { it.id == id }) pick(id)
+  }
+
+  override suspend fun showFixed(): OwnCalendar {
+    val id = fixedCalendar(keptCalendars())
+    pick(id)
+    return calendar.first { it !== unread && it.id == id }
+  }
 
   override suspend fun addCalendar(name: String, planSet: PlanSet): Boolean = made(inTurn { edits.makeCalendar(name, planSet) })
 

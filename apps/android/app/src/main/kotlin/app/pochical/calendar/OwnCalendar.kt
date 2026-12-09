@@ -3,6 +3,7 @@ package app.pochical.calendar
 import androidx.compose.runtime.staticCompositionLocalOf
 import app.pochical.kit.Blanks
 import app.pochical.kit.KeptCalendar
+import app.pochical.kit.fixedCalendar
 import app.pochical.design.PlanSet
 import app.pochical.design.ReadyPatterns
 import app.pochical.kit.PageSummary
@@ -111,6 +112,15 @@ interface OwnDays {
 
   /** Shows the calendar [id], kept on the device as a view is. */
   fun show(id: String)
+
+  /** Shows the calendar [id] once the calendars are read, if it is one of them, as a link naming it opens it. */
+  suspend fun showKept(id: String)
+
+  /**
+   * Shows the calendar what answers without a calendar picked reads, the launcher's 今日のシフト and
+   * 次の休み ([fixedCalendar]), and gives it once read.
+   */
+  suspend fun showFixed(): OwnCalendar
 
   /**
    * カレンダーを追加: makes a calendar of plans named [name], of [planSet], last in the order, and

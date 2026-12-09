@@ -281,13 +281,16 @@ class CalendarsTest {
 }
 
 @Serializable
-private data class CalendarVectors(val shown: List<Shown>, val widget: List<Widget>, val switches: List<Switches>) {
+private data class CalendarVectors(val shown: List<Shown>, val widget: List<Widget>, val fixed: List<Fixed>, val switches: List<Switches>) {
   @Serializable
   data class Shown(override val name: String, val kept: List<String>, val order: List<String>, val expected: List<String>) : VectorCase
 
   @Serializable
   data class Widget(override val name: String, val kept: List<String>, val order: List<String>, val picked: String?, val expected: String) :
     VectorCase
+
+  @Serializable
+  data class Fixed(override val name: String, val kept: Map<String, String>, val order: List<String>, val expected: String) : VectorCase
 
   @Serializable data class On(val remind: Boolean, val deviceCalendar: Boolean)
 
@@ -305,15 +308,25 @@ class CalendarVectorsTest {
   @Test fun widget() = cases.widget.checkEach({ it.expected }) { calendarPicked(it.picked, shownCalendars(it.kept, it.order)) }
 
   @Test
+  fun fixed() =
+    cases.fixed.checkEach({ it.expected }) { case ->
+      val shown = shownCalendars(case.kept.keys, case.order).map { KeptCalendar(it, Calendar.newBuilder().setBlanks(blanksOf(case.kept.getValue(it)).wire).build()) }
+      fixedCalendar(shown)
+    }
+
+  @Test
   fun switches() =
     cases.switches.checkEach({ it.expected }) { case ->
-      val blanks =
-        when (case.blanks) {
-          "off" -> Blanks.Off
-          "none" -> Blanks.None
-          else -> Blanks.Unentered
-        }
+      val blanks = blanksOf(case.blanks)
       CalendarVectors.On(switchOn(blanks, case.remind), switchOn(blanks, case.deviceCalendar))
+    }
+
+  /** Blanks as blanks.json names them. */
+  private fun blanksOf(name: String) =
+    when (name) {
+      "off" -> Blanks.Off
+      "none" -> Blanks.None
+      else -> Blanks.Unentered
     }
 }
 

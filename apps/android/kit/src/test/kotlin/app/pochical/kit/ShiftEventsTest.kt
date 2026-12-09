@@ -13,6 +13,7 @@ private data class DeviceCalendarVectors(
   val marks: List<Marking>,
   val marksRead: List<Reading>,
   val daysOpened: List<Opening>,
+  val calendarsOpened: List<Opening>,
   val reflected: List<Reflected>,
   val reflections: List<Reflecting>,
 ) {
@@ -175,4 +176,6 @@ class ShiftEventsTest {
 
   @Test
   fun daysOpened() = cases.daysOpened.checkEach({ it.expected }) { (appLink(it.url) as? AppLink.Day)?.day?.toString() }
+
+  @Test fun calendarsOpened() = cases.calendarsOpened.checkEach({ it.expected }) { (appLink(it.url) as? AppLink.Day)?.calendar }
 }

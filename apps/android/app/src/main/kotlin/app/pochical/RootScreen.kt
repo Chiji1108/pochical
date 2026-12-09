@@ -76,16 +76,23 @@ fun RootScreen(navigator: RootNavigator) {
   val values = LocalValues.current
   val ownDays = LocalOwnDays.current
   val groups by remember(values) { values.groups() }.collectAsStateWithLifecycle(null)
-  // What a link opens: an invitation over whatever shows; a day in the calendar, or the next day
-  // off as the days are now; a group, at a day in its table, or once the person has left it,
+  // What a link opens: an invitation over whatever shows; a day in the calendar, in the one the
+  // link names while it is kept; today or the next day off as the days are now, in the calendar
+  // the launcher's shortcuts read (spec/shortcuts.md); a group, at a day in its table, or once the person has left it,
   // グループ on the first of their groups; a chat's notification, the chat over its group in
   // グループ once the device holds the group, or Pochical's people's over 設定.
   LaunchedEffect(links.pending, groups) {
     when (val link = links.pending) {
       is AppLink.Invite -> navigator.openOnce(RootPage.Join(link.code))
-      is AppLink.Day -> navigator.showDay(link.day)
-      AppLink.Today -> navigator.showDay(LocalDate.now())
-      AppLink.NextOff -> navigator.showDay(ownDays.calendar.value.nextDayOff(LocalDate.now()))
+      is AppLink.Day -> {
+        link.calendar?.let { ownDays.showKept(it) }
+        navigator.showDay(link.day)
+      }
+      AppLink.Today -> {
+        ownDays.showFixed()
+        navigator.showDay(LocalDate.now())
+      }
+      AppLink.NextOff -> navigator.showDay(ownDays.showFixed().nextDayOff(LocalDate.now()))
       is AppLink.Group -> {
         val known = groups ?: return@LaunchedEffect
         if (link.day != null && known.any { it.id == link.groupId }) {

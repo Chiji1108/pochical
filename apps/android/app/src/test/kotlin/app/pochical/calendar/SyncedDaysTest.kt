@@ -17,6 +17,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -100,6 +101,29 @@ class SyncedDaysTest {
     val shown = test.awaitCalendar { it.id == made && it.patterns.size == 3 }
     assertEquals("day", shown.shown(LocalDate.parse("2026-10-01"), LocalDate.parse("2026-10-01")).values.single().shift)
     assertEquals(true, days.holdsPatterns.value)
+  }
+
+  /**
+   * spec/shortcuts.md and spec/widgets.md, Opening the app: the launcher's shortcuts show the first
+   * calendar of shifts, and a link the calendar it names while it is kept.
+   */
+  @Test
+  fun shortcutsShowTheFirstCalendarOfShiftsAndALinkItsKeptCalendar() = runBlocking {
+    assertEquals(true, days.addCalendar("推し活", ReadyPatterns.planSets.first()))
+    val plans = checkNotNull(test.picked.value)
+    days.orderCalendars(listOf(plans, ORIGINAL_CALENDAR))
+    test.awaitCalendar { it.id == plans }
+    withTimeout(5_000) { days.calendars.first { it.firstOrNull()?.id == plans } }
+
+    val fixed = days.showFixed()
+    assertEquals(ORIGINAL_CALENDAR, fixed.id)
+    assertEquals(listOf("day", "night"), fixed.patterns.map { it.id })
+    assertEquals(ORIGINAL_CALENDAR, test.picked.value)
+
+    days.showKept("gone")
+    assertEquals(ORIGINAL_CALENDAR, test.picked.value)
+    days.showKept(plans)
+    assertEquals(plans, test.picked.value)
   }
 
   @Test

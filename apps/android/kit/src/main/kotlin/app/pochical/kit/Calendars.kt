@@ -76,6 +76,13 @@ fun shownCalendars(kept: Collection<String>, order: List<String>): List<String> 
  */
 fun calendarPicked(picked: String?, shown: List<String>): String = picked?.takeIf { it in shown } ?: shown.firstOrNull() ?: ORIGINAL_CALENDAR
 
+/**
+ * The calendar what answers without a calendar picked reads, the launcher's 今日のシフト and 次の休み
+ * (spec/shortcuts.md; spec/vectors/calendars.json, fixed): the first of [shown], the calendars in
+ * the order the apps list them, that is a calendar of shifts, else the first of them.
+ */
+fun fixedCalendar(shown: List<KeptCalendar>): String = (shown.firstOrNull { !it.plans } ?: shown.firstOrNull())?.id ?: ORIGINAL_CALENDAR
+
 /** The person's calendars in the order the apps list them, read in the transaction it runs in. */
 internal suspend fun SyncDao.keptCalendars(): List<KeptCalendar> {
   val values = calendars().associate { it.id to it.value }.toMutableMap()
