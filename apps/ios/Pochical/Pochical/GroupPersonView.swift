@@ -149,9 +149,7 @@ struct GroupPersonView: View {
     let mine = me.map { $0.offDays(from: weeks[0][0], through: weeks[weeks.count - 1][6]) } ?? [:]
     // Their marks in their own shape, with names and days off shown.
     var theirLook = look.drawing(person.markLook)
-    theirLook.options.names = true
-    theirLook.options.off = .highlight
-    theirLook.options.offs = [:]
+    theirLook.options = MarkOptions(.init(names: true, off: .highlight))
     return VStack(spacing: 4) {
       ForEach(weeks, id: \.self) { week in
         HStack(spacing: 4) {

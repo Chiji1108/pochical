@@ -4,9 +4,9 @@ import app.pochical.v1.Change
 import app.pochical.v1.change
 import app.pochical.v1.hlc
 import app.pochical.v1.preferenceValue
-import app.pochical.v1.WeekPreference
-import app.pochical.v1.themePreference
-import app.pochical.v1.weekPreference
+import app.pochical.v1.WeekPreferenceV2
+import app.pochical.v1.themePreferenceV2
+import app.pochical.v1.weekPreferenceV2
 import com.google.protobuf.ByteString
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -31,7 +31,7 @@ class SyncedSettingsTest {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
   private val database = testDatabase()
   private val settings by lazy {
-    SyncedSettings(deviceSettingsStore({ File(folder.root, "settings.json") }, scope), database, OwnEdits(database), scope)
+    SyncedSettings(deviceSettingsStore({ File(folder.root, it) }, scope), database, OwnEdits(database), scope)
   }
 
   @After
@@ -57,33 +57,33 @@ class SyncedSettingsTest {
 
   @Test
   fun aPreferenceChangedGoesAsAnEditAndTheDevicesOwnStaysHome() = runBlocking {
-    settings.change { it.copy(themeId = "zen", appearance = Appearance.Dark) }
-    settings.change { it.copy(picture = it.picture.copy(dark = true)) }
+    settings.change { it.copy(chosenThemeId = "zen", appearance = Appearance.Dark) }
+    settings.change { it.copy(chosenPicture = it.chosenPicture.copy(dark = true)) }
     // The second change is kept after the first one's edits are written.
     withTimeout(5_000) { settings.settings.first { it.picture.dark == true } }
 
-    assertEquals(listOf("theme"), waiting())
-    assertEquals("zen", settings.settings.first().themeId)
+    assertEquals(listOf("theme.v2"), waiting())
+    assertEquals("zen", settings.settings.first().chosenThemeId)
   }
 
   @Test
   fun aChangeIsMadeOnWhatTheAccountHoldsThen() = runBlocking {
     settings.settings.first()
-    database.write { takeOwn(fromIpad("week", weekPreference { start = 1; sunday = false; saturday = true; holiday = true }.toByteString())) }
-    settings.change { it.copy(week = it.week.copy(saturday = false)) }
+    database.write { takeOwn(fromIpad("week.v2", weekPreferenceV2 { start = 1; sunday = false }.toByteString())) }
+    settings.change { it.copy(chosenWeek = it.chosenWeek.copy(saturday = false)) }
 
     val kept = withTimeout(5_000) { settings.settings.first { !it.week.saturday } }
     assertEquals(Week(start = 1, sunday = false, saturday = false), kept.week)
     val sent = database.write { outbox() }.single().let { Change.parseFrom(it.change).preference }
-    assertEquals(weekPreference { start = 1; sunday = false; saturday = false; holiday = true }, WeekPreference.parseFrom(sent.message))
+    assertEquals(weekPreferenceV2 { start = 1; sunday = false; saturday = false }, WeekPreferenceV2.parseFrom(sent.message))
   }
 
   @Test
   fun aPreferenceFromAnotherDeviceIsTaken() = runBlocking {
     settings.settings.first()
-    database.write { takeOwn(fromIpad("theme", themePreference { id = "sakura" }.toByteString())) }
+    database.write { takeOwn(fromIpad("theme.v2", themePreferenceV2 { id = "sakura" }.toByteString())) }
 
-    val taken = withTimeout(5_000) { settings.settings.first { it.themeId == "sakura" } }
+    val taken = withTimeout(5_000) { settings.settings.first { it.chosenThemeId == "sakura" } }
     assertEquals(Appearance.System, taken.appearance)
     assertEquals(emptyList<String>(), waiting())
   }

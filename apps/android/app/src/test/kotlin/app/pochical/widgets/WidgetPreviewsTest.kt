@@ -2,6 +2,7 @@ package app.pochical.widgets
 
 import androidx.test.core.app.ApplicationProvider
 import android.content.Context
+import app.pochical.design.Theme
 import app.pochical.kit.DeviceSettings
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -26,7 +27,7 @@ class WidgetPreviewsTest {
     followForWidgetPreviews(context, settings) { tries++; true }
     assertEquals(2, tries)
     // Other settings draw it anew.
-    followForWidgetPreviews(context, flowOf(DeviceSettings(themeId = "other"))) { tries++; true }
+    followForWidgetPreviews(context, flowOf(DeviceSettings(chosenThemeId = Theme.Sakura.id))) { tries++; true }
     assertEquals(3, tries)
   }
 }

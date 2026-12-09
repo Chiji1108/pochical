@@ -1,6 +1,7 @@
 package app.pochical
 
 import app.pochical.calendar.TestDays
+import app.pochical.kit.ChosenPeriod
 import app.pochical.kit.DeviceSettings
 import app.pochical.kit.ShiftPeriod
 import java.time.LocalDate
@@ -43,7 +44,7 @@ class OnboardingTest {
       var settings = DeviceSettings()
       val page =
         launch(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
-          beginFirstRun(test.days, { change -> settings = change(settings) }, listOf("day", "off"), emptyList(), LocalDate.now(), ShiftPeriod() to ShiftPeriod(15))
+          beginFirstRun(test.days, { change -> settings = change(settings) }, listOf("day", "off"), emptyList(), LocalDate.now(), ChosenPeriod() to ChosenPeriod(15))
         }
       withTimeout(5_000) { test.days.calendar.first { it.patterns.isNotEmpty() } }
       page.cancelAndJoin()

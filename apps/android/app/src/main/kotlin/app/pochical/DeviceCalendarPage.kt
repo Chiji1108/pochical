@@ -286,7 +286,7 @@ fun DeviceCalendarPage(month: YearMonth, navigation: PageNavigation) {
                       stringResource(R.string.calendar_add_notes),
                       R.drawable.ic_edit,
                       putting.notes,
-                      { on -> settings.change { it.copy(calendarAdd = it.calendarAdd.copy(notes = on)) } },
+                      { on -> settings.change { it.copy(chosenCalendarAdd = it.chosenCalendarAdd.copy(notes = on)) } },
                       supporting = stringResource(R.string.calendar_add_notes_note),
                     )
                   }
@@ -297,7 +297,7 @@ fun DeviceCalendarPage(month: YearMonth, navigation: PageNavigation) {
                       stringResource(R.string.calendar_add_people),
                       R.drawable.ic_handshake,
                       putting.people,
-                      { on -> settings.change { it.copy(calendarAdd = it.calendarAdd.copy(people = on)) } },
+                      { on -> settings.change { it.copy(chosenCalendarAdd = it.chosenCalendarAdd.copy(people = on)) } },
                       supporting = stringResource(R.string.calendar_add_people_note),
                     )
                   }
@@ -495,7 +495,7 @@ fun DeviceCalendarPatternsPage(month: YearMonth, onBack: () -> Unit) {
                 pattern.name,
                 checked = on,
                 onCheckedChange = { checked ->
-                  settings.change { it.copy(calendarAdd = it.calendarAdd.picking(pattern.id, checked, calendar.patterns.map { p -> p.row })) }
+                  settings.change { it.copy(chosenCalendarAdd = it.chosenCalendarAdd.picking(pattern.id, checked, calendar.patterns.map { p -> p.row })) }
                 },
                 supporting = pattern.time?.let { hoursText(it.start, it.end) } ?: stringResource(R.string.pattern_no_time),
                 leading = { ShiftMark(pattern.icon, pattern.emoji, pattern.symbol, pattern.color, size = 24.dp) },

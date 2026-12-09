@@ -18,7 +18,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,7 +30,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import app.pochical.DeviceSettingsState
 import app.pochical.LocalDeviceSettings
 import app.pochical.LocalThemeColors
 import app.pochical.R
@@ -136,46 +134,44 @@ fun GroupPersonView(
     // Their marks in their own shape, the rest of the look the viewer's; shift names and days off
     // always shown, whatever the viewer's look, so no list of their patterns is needed.
     val theirs =
-      remember(settings, person) {
-        val look = settings.device.look.drawing(person).withOptions { it.copy(names = true, off = OffLook.Highlight, offs = emptyMap()) }
-        DeviceSettingsState(settings.device.copy(look = look), settings.change)
+      remember(settings.device.look, person) {
+        settings.device.look.drawing(person).withOptions { it.copy(names = true, off = OffLook.Highlight, offs = emptyMap()) }
       }
     HorizontalPager(pages, Modifier.fillMaxWidth().height(monthGridHeight(DAY_FULL_HEIGHT)), verticalAlignment = Alignment.Top) { page ->
       val shown = thisMonth.plusMonths((page - PERSON_SPAN).toLong())
       val weeks = remember(shown, settings.device.week.start) { monthWeeks(shown, settings.device.week.start) }
       val pageDays = daysOf(shown)
       fun shiftOf(index: Int, day: LocalDate) = pageDays.shifts.getOrNull(index)?.get(day)
-      CompositionLocalProvider(LocalDeviceSettings provides theirs) {
-        MonthGrid(weeks, DAY_FULL_HEIGHT, Modifier.padding(horizontal = 16.dp)) { _, day ->
-          val outside = YearMonth.from(day) != shown
-          val shift = if (outside) null else shiftOf(personIndex, day)
-          val bothOff =
-            !outside && person.userId != meId && meIndex >= 0 && shift?.pattern?.countsAsOff == true && shiftOf(meIndex, day)?.pattern?.countsAsOff == true
-          Box(
-            Modifier.weight(1f).semantics(mergeDescendants = true) { if (bothOff) stateDescription = bothOffWord },
-          ) {
-            DayCell(
-              DayLook(
-                day = day,
-                entry = shift?.let { DayEntry(it.pattern.id, it.start, it.end, emptyList()) },
-                pattern = shift?.pattern,
-                note = null,
-                holiday = day.holidayName(country),
-                outside = outside,
-                isToday = day == today,
-                isSelected = day == picked,
-                changed = !outside && day in changed,
+      MonthGrid(weeks, DAY_FULL_HEIGHT, Modifier.padding(horizontal = 16.dp)) { _, day ->
+        val outside = YearMonth.from(day) != shown
+        val shift = if (outside) null else shiftOf(personIndex, day)
+        val bothOff =
+          !outside && person.userId != meId && meIndex >= 0 && shift?.pattern?.countsAsOff == true && shiftOf(meIndex, day)?.pattern?.countsAsOff == true
+        Box(
+          Modifier.weight(1f).semantics(mergeDescendants = true) { if (bothOff) stateDescription = bothOffWord },
+        ) {
+          DayCell(
+            DayLook(
+              day = day,
+              entry = shift?.let { DayEntry(it.pattern.id, it.start, it.end, emptyList()) },
+              pattern = shift?.pattern,
+              note = null,
+              holiday = day.holidayName(country),
+              outside = outside,
+              isToday = day == today,
+              isSelected = day == picked,
+              changed = !outside && day in changed,
+            ),
+            height = DAY_FULL_HEIGHT,
+            colorsHoliday = settings.device.week.holiday,
+            onClick = { onPick(day) },
+            modifier =
+              Modifier.fillMaxWidth().then(
+                if (bothOff && day != picked) Modifier.border(1.5.dp, colors.accentBorder, RoundedCornerShape(Radius.md)) else Modifier
               ),
-              height = DAY_FULL_HEIGHT,
-              colorsHoliday = settings.device.week.holiday,
-              onClick = { onPick(day) },
-              modifier =
-                Modifier.fillMaxWidth().then(
-                  if (bothOff && day != picked) Modifier.border(1.5.dp, colors.accentBorder, RoundedCornerShape(Radius.md)) else Modifier
-                ),
-              enabled = !outside,
-            )
-          }
+            enabled = !outside,
+            style = theirs,
+          )
         }
       }
     }

@@ -164,7 +164,7 @@ struct Onboarding: View {
             OrderStep(template: template, patternIDs: patterns)
           case .period(let patterns):
             PeriodStep {
-              start(roster: patterns, period: ShiftPeriod())
+              start(roster: patterns, period: ShiftPeriod(start: 1))
             } onMidMonth: {
               path.append(.periodDay(patterns))
             }

@@ -13,8 +13,8 @@ package pochical.v1;
 // The keys without .v2, and the messages without V2, are those of apps
 // before 1.7.0, which wrote every field, a zero left out as proto3 does, so
 // a default was kept as though chosen. An app reads one only while the
-// account has no .v2 value for its key, a field the same as that app's
-// default then read as not chosen (spec/vectors/preferences.json, fromV1),
+// account has no .v2 value for its key, a field the same as the default
+// apps before 1.7.0 had read as not chosen (spec/vectors/preferences.json, fromV1),
 // and writes none.
 
 // "theme": the テーマ.
