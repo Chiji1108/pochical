@@ -17,8 +17,8 @@ sealed interface AppLink {
    * A day of the calendar: pochical://day/{yyyy-mm-dd}, as a widget opens it (spec/widgets.md,
    * Opening the app), or the site's https://pochical.app/day/{yyyy-mm-dd}, which the app holds as an
    * App Link, as a device calendar's event carries it (spec/calendar.md); in the [calendar] its
-   * fragment names (`calendar=<id>`), none for the one shown (spec/vectors/device-calendar.json,
-   * calendarsOpened).
+   * fragment names (`calendar=<id>`, "" for an empty one), none for the one shown
+   * (spec/vectors/device-calendar.json, calendarsOpened).
    */
   data class Day(val day: LocalDate, val calendar: String? = null) : AppLink
 
@@ -43,9 +43,9 @@ sealed interface AppLink {
 
 /**
  * The link that opens the app on a day of the person's [calendar] (spec/widgets.md, Opening the
- * app), which names it after the day but for the "" calendar, as [EventMark] does.
+ * app), which names it after the day, the "" calendar as an empty one.
  */
-fun dayLink(day: LocalDate, calendar: String): String = "pochical://day/$day" + if (calendar == ORIGINAL_CALENDAR) "" else "#calendar=$calendar"
+fun dayLink(day: LocalDate, calendar: String): String = "pochical://day/$day#calendar=$calendar"
 
 /** The site, whose invitations' and days' links the app holds as App Links. */
 internal const val SITE_HOST = "pochical.app"
@@ -84,9 +84,8 @@ fun appLink(url: String): AppLink? {
   }
 }
 
-/** The calendar [uri]'s fragment names among its parameters (`calendar=<id>`), none for none or an empty one. */
-private fun calendarIn(uri: URI): String? =
-  uri.rawFragment?.split('&')?.firstNotNullOfOrNull { it.removePrefix("calendar=").takeIf { id -> id != it } }?.takeIf { it.isNotEmpty() }
+/** The calendar [uri]'s fragment names among its parameters (`calendar=<id>`, "" for an empty one), none for none. */
+private fun calendarIn(uri: URI): String? = uri.rawFragment?.split('&')?.firstNotNullOfOrNull { it.removePrefix("calendar=").takeIf { id -> id != it } }
 
 private fun dayOf(text: String): LocalDate? =
   try {
