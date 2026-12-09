@@ -248,9 +248,11 @@ fun ReminderEditorPage(id: String?, navigation: PageNavigation) {
         stringResource(R.string.save),
         enabled = anyPicked,
         onClick = {
+          // Each calendar's row picks for its own; one gone meanwhile, deleted on another device, keeps nothing.
+          val saved = draft.copy(skips = draft.skips.filterKeys { calendar -> kept.any { it.id == calendar } })
           settings.change { device ->
-            val kept = device.reminders
-            device.copy(reminders = if (kept.any { it.id == draft.id }) kept.map { if (it.id == draft.id) draft else it } else kept + draft)
+            val reminders = device.reminders
+            device.copy(reminders = if (reminders.any { it.id == saved.id }) reminders.map { if (it.id == saved.id) saved else it } else reminders + saved)
           }
           // The moment a notification is first wanted.
           asking.askOnce()

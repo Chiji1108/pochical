@@ -26,6 +26,8 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -50,6 +52,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import androidx.navigation3.ui.NavDisplay
 import app.pochical.calendar.LocalOwnDays
+import app.pochical.calendar.boundCalendar
 import app.pochical.calendar.OwnDays
 import app.pochical.design.JobTemplate
 import app.pochical.design.Metrics
@@ -118,12 +121,20 @@ private sealed interface FirstRunStep : NavKey {
 
 /**
  * はじめの設定, in place of the tabs while it is not done and the device holds no pattern: patterns
- * arriving, from the questions or from an account signed in to, end it (AccountRoot).
+ * arriving, from the questions or from an account signed in to, end it (AccountRoot). Its answer goes
+ * in the calendar shown as it opened, bound to it ([boundCalendar]); that one gone, deleted on
+ * another device, the questions start again on the one shown in its place.
  */
 @Composable
 fun Onboarding() {
   val days = LocalOwnDays.current
-  JobQuestions(FirstRunStep.Welcome, asksPeriod = true, begin = days::begin, onLeave = {}, onBegun = {})
+  val shown by days.calendar.collectAsStateWithLifecycle()
+  var id by rememberSaveable { mutableStateOf(shown.id) }
+  val bound = boundCalendar(id)
+  LaunchedEffect(bound == null, shown.id) { if (bound == null && days.calendars.value.isNotEmpty()) id = shown.id }
+  key(id) {
+    JobQuestions(FirstRunStep.Welcome, asksPeriod = true, begin = { ids, sequence, anchor -> days.begin(id, ids, sequence, anchor) }, onLeave = {}, onBegun = {})
+  }
 }
 
 /**

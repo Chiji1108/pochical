@@ -29,7 +29,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pochical.LocalThemeColors
 import app.pochical.R
 import app.pochical.SectionRow
@@ -51,9 +50,9 @@ import java.time.LocalDate
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ShiftChoicePage(day: LocalDate, onBack: () -> Unit) {
+fun ShiftChoicePage(calendarId: String, day: LocalDate, onBack: () -> Unit) {
   val days = LocalOwnDays.current
-  val calendar by days.calendar.collectAsStateWithLifecycle()
+  val calendar = boundCalendar(calendarId) ?: return
   val entry = calendar.shown(day, day)[day]
   val patterns = calendar.patterns.filterNot { it.archived }
   var query by rememberSaveable { mutableStateOf("") }
@@ -93,7 +92,7 @@ fun ShiftChoicePage(day: LocalDate, onBack: () -> Unit) {
           SegmentedListItem(
             selected = picked,
             onClick = {
-              if (!picked) days.set(day, DayEntry(pattern.id, people = entry?.people.orEmpty()))
+              if (!picked) days.set(calendarId, day, DayEntry(pattern.id, people = entry?.people.orEmpty()))
               onBack()
             },
             shapes = segmentShapes(),

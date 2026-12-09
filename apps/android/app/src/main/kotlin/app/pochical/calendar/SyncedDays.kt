@@ -76,10 +76,6 @@ class SyncedDays(
       .flatMapLatest { id -> database.ownCalendar(id).map { Synced(id, it) } }
       .stateIn(scope, SharingStarted.Lazily, unread)
 
-  /** The calendar the edits made now go to: the one shown. */
-  private val shown: String
-    get() = calendar.value.id
-
   override val holdsPatterns: StateFlow<Boolean?> = database.values().hasPatterns().stateIn(scope, SharingStarted.Eagerly, null)
 
   override val reminded: StateFlow<List<OwnCalendar>> =
@@ -122,10 +118,9 @@ class SyncedDays(
    */
   private var unfinished = false
 
-  override fun set(day: LocalDate, entry: DayEntry?) {
+  override fun set(calendar: String, day: LocalDate, entry: DayEntry?) {
     // No memo in the entry keeps the day's.
     val set = entry?.let { ShownDay(it.shift, it.start, it.end, people = it.people) }
-    val calendar = shown
     writes.trySend {
       edits.setDays(calendar, mapOf(day to set))
       unfinished = true
@@ -133,8 +128,7 @@ class SyncedDays(
     edited.update { it + 1 }
   }
 
-  override fun enter(day: LocalDate, shift: String?) {
-    val calendar = shown
+  override fun enter(calendar: String, day: LocalDate, shift: String?) {
     writes.trySend {
       edits.enter(calendar, shift, day)
       unfinished = true
@@ -142,8 +136,7 @@ class SyncedDays(
     edited.update { it + 1 }
   }
 
-  override fun fill(days: List<LocalDate>, shift: String) {
-    val calendar = shown
+  override fun fill(calendar: String, days: List<LocalDate>, shift: String) {
     writes.trySend {
       edits.fill(calendar, days, shift)
       unfinished = true
@@ -156,6 +149,8 @@ class SyncedDays(
   }
 
   override fun show(id: String) = pick(id)
+
+  override fun calendar(id: String): Flow<OwnCalendar> = database.ownCalendar(id).map { Synced(id, it) }
 
   /** The calendars once read, never none: the last of them is never deleted. */
   private suspend fun keptCalendars(): List<KeptCalendar> = calendars.first { it.isNotEmpty() }
@@ -212,42 +207,34 @@ class SyncedDays(
     unfinished = false
   }
 
-  override suspend fun shownOnceWritten(from: LocalDate, through: LocalDate): Set<LocalDate> {
-    val calendar = shown
-    return inTurn { database.ownCalendar(calendar).first().shown(from, through).keys }
-  }
+  override suspend fun shownOnceWritten(calendar: String, from: LocalDate, through: LocalDate): Set<LocalDate> =
+    inTurn { database.ownCalendar(calendar).first().shown(from, through).keys }
 
-  override suspend fun savePattern(pattern: Pattern): PatternRefusal? = inShown { edits.savePattern(it, pattern.id, pattern.wire) }
+  override suspend fun savePattern(calendar: String, pattern: Pattern): PatternRefusal? = inTurn { edits.savePattern(calendar, pattern.id, pattern.wire) }
 
-  override suspend fun deletePattern(id: String): PatternRefusal? = inShown { edits.deletePattern(it, id) }
+  override suspend fun deletePattern(calendar: String, id: String): PatternRefusal? = inTurn { edits.deletePattern(calendar, id) }
 
-  override fun orderPatterns(ids: List<String>) {
-    val calendar = shown
+  override fun orderPatterns(calendar: String, ids: List<String>) {
     writes.trySend { edits.orderPatterns(calendar, ids) }
   }
 
-  override suspend fun daysShowing(id: String): Int = inShown { database.daysShowing(it, id) }
+  override suspend fun daysShowing(calendar: String, id: String): Int = inTurn { database.daysShowing(calendar, id) }
 
-  override suspend fun putOrder(order: RepeatOrder) = inShown { edits.putOrder(it, order) }
+  override suspend fun putOrder(calendar: String, order: RepeatOrder) = inTurn { edits.putOrder(calendar, order) }
 
-  override suspend fun moveOrder(from: LocalDate, to: LocalDate): Boolean = inShown { edits.moveOrder(it, from, to) }
+  override suspend fun moveOrder(calendar: String, from: LocalDate, to: LocalDate): Boolean = inTurn { edits.moveOrder(calendar, from, to) }
 
-  override suspend fun removeOrder(start: LocalDate) = inShown { edits.removeOrder(it, start) }
+  override suspend fun removeOrder(calendar: String, start: LocalDate) = inTurn { edits.removeOrder(calendar, start) }
 
-  override suspend fun setHolidaysOff(on: Boolean, picked: String?, start: LocalDate) = inShown { edits.setHolidaysOff(it, on, picked, start) }
+  override suspend fun setHolidaysOff(calendar: String, on: Boolean, picked: String?, start: LocalDate) =
+    inTurn { edits.setHolidaysOff(calendar, on, picked, start) }
 
-  override suspend fun begin(ids: List<String>, sequence: List<String>, anchor: LocalDate) = inShown {
-    edits.begin(it, readyCopies(ids), sequence, anchor, LocalDate.now(), holidayCountry())
+  override suspend fun begin(calendar: String, ids: List<String>, sequence: List<String>, anchor: LocalDate) = inTurn {
+    edits.begin(calendar, readyCopies(ids), sequence, anchor, LocalDate.now(), holidayCountry())
   }
 
-  override suspend fun changeJob(ids: List<String>, sequence: List<String>, start: LocalDate, anchor: LocalDate): Boolean = inShown {
-    edits.changeJob(it, readyCopies(ids), sequence, start, anchor, holidayCountry())
-  }
-
-  /** What [work] on the calendar shown as it is asked gives, in the writes' turn. */
-  private suspend fun <T> inShown(work: suspend (String) -> T): T {
-    val calendar = shown
-    return inTurn { work(calendar) }
+  override suspend fun changeJob(calendar: String, ids: List<String>, sequence: List<String>, start: LocalDate, anchor: LocalDate): Boolean = inTurn {
+    edits.changeJob(calendar, readyCopies(ids), sequence, start, anchor, holidayCountry())
   }
 
   /** What [work] gives once every write before it is done, in the writes' turn. */
@@ -265,8 +252,7 @@ class SyncedDays(
     return done.await()
   }
 
-  override fun setNote(day: LocalDate, note: String) {
-    val calendar = shown
+  override fun setNote(calendar: String, day: LocalDate, note: String) {
     writes.trySend { edits.setDay(calendar, day.toString(), DayField.DAY_FIELD_NOTE, note.ifEmpty { null }) }
     edited.update { it + 1 }
   }

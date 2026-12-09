@@ -5,7 +5,6 @@ import app.pochical.design.Widgets
 import app.pochical.kit.GroupMarkValue
 import app.pochical.kit.GroupMember
 import app.pochical.kit.NextOff
-import app.pochical.kit.ORIGINAL_CALENDAR
 import app.pochical.kit.OwnCalendar
 import app.pochical.kit.ShownDay
 import app.pochical.kit.Week
@@ -92,15 +91,20 @@ data class WidgetEntry(
   val pair: WidgetPair? = null,
   /** The group of someone picked whom the person or they have left: the widget asks for them to be picked again. */
   val pickAgain: String? = null,
-  /** Which of the person's calendars it is of, which its days' links name (spec/widgets.md, Opening the app). */
-  val calendar: String = ORIGINAL_CALENDAR,
+  /**
+   * Which of the person's calendars it is of, which its days' links name (spec/widgets.md, Opening
+   * the app); none for a sample of no calendar, whose links name none.
+   */
+  val calendar: String?,
 )
 
 /**
- * The person's widget entry at [at], for its day, with [companion] whom the widget is set to and
- * [holiday] whether a day is a national holiday of the device's holiday country.
+ * The person's widget entry of their [calendar] at [at], for its day, with [companion] whom the
+ * widget is set to and [holiday] whether a day is a national holiday of the device's holiday
+ * country.
  */
 fun OwnCalendar.widgetEntry(
+  calendar: String?,
   at: ZonedDateTime,
   week: Week,
   holiday: (LocalDate) -> Boolean,
@@ -118,7 +122,7 @@ fun OwnCalendar.widgetEntry(
   // Whose days count with the person's, from today as far as 次の休み looks.
   val people = companion?.people.orEmpty().map { it.calendar.widgetPerson(it.name, today, reached) }
   val group = companion?.with?.kind == WidgetWith.Kind.Group
-  val entry = entryOf(at, week, people, group, widgetNow(at), ::day).copy(nothingEntered = !hasEnteredDays, with = companion?.with)
+  val entry = entryOf(calendar, at, week, people, group, widgetNow(at), ::day).copy(nothingEntered = !hasEnteredDays, with = companion?.with)
   return entry.copy(pair = companion?.let { pair(it, entry.upcoming, week, holiday) })
 }
 
@@ -130,12 +134,13 @@ val WidgetEntry.soonestOff: NextOff?
 val WidgetEntry.offOpens: LocalDate
   get() = offs.opens(today)
 
-/** The entry at [at] of the days [day] gives, the week from [week]'s start, with [people] those 次の休み counts with. */
-private fun entryOf(at: ZonedDateTime, week: Week, people: List<WidgetPerson>, group: Boolean, now: WidgetNow, day: (LocalDate) -> WidgetDay): WidgetEntry {
+/** The entry of [calendar] at [at] of the days [day] gives, the week from [week]'s start, with [people] those 次の休み counts with. */
+private fun entryOf(calendar: String?, at: ZonedDateTime, week: Week, people: List<WidgetPerson>, group: Boolean, now: WidgetNow, day: (LocalDate) -> WidgetDay): WidgetEntry {
   val today = at.toLocalDate()
   val weekStart = today.weekStartingOn(week.start)
   val todayDay = day(today)
   return WidgetEntry(
+    calendar = calendar,
     date = today,
     nothingEntered = false,
     today = todayDay,
@@ -177,7 +182,7 @@ fun sampleWidgetEntry(at: ZonedDateTime, week: Week): WidgetEntry {
     val id = ids[Math.floorMod(date.toEpochDay() - today.toEpochDay(), ids.size)]
     return WidgetDay.of(date, ShownDay(id), patterns[id], noted = false, week = week, holiday = false)
   }
-  return entryOf(at, week, emptyList(), group = false, widgetNow(at) { day(today.plusDays(it.toLong())) }, ::day)
+  return entryOf(null, at, week, emptyList(), group = false, widgetNow(at) { day(today.plusDays(it.toLong())) }, ::day)
 }
 
 /** いまのシフト at [at], the entry's and what its turns are counted from. The week and the holidays only color the days, so any do. */

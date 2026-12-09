@@ -285,6 +285,23 @@ fun CalendarScreen(
   var entered by rememberSaveable { mutableStateOf(false) }
   // From 完了 until its question about the blank days has closed too, as long as the work that asks it.
   var finishing by remember { mutableStateOf(false) }
+  // ポチポチ入力 and 完了's question are of the calendar shown as they started: another shown, picked
+  // or that one deleted here or on another device, ends them, so their keys never enter on a
+  // calendar they did not start on; a memo being written is kept in its own as its field goes
+  // (spec/calendar.md, Calendars).
+  var enteringOn by rememberSaveable { mutableStateOf(calendar.id) }
+  LaunchedEffect(calendar.id) {
+    if (calendar.id == enteringOn) return@LaunchedEffect
+    enteringOn = calendar.id
+    enteringKey = null
+    said = null
+    gapKeys = ""
+    gapPick = null
+    finishing = false
+    lastEnteredKey = null
+    entered = false
+    memoWriting.draft = null
+  }
   // The day the pane shows on a wide window: the day being entered while entering, else the day open,
   // the last day entered while 完了 asks about the blank days, and today's while none is; and what is
   // under its bar on the way to another.
@@ -421,8 +438,11 @@ fun CalendarScreen(
     if (calendar.patterns.daysOff().isEmpty()) return closedEntering()
     val page = period.pageHolding(day)
     val blanks = calendar.blanks
+    val on = enteringOn
     scope.launch {
-      val shown = days.shownOnceWritten(page.first, page.last)
+      val shown = days.shownOnceWritten(on, page.first, page.last)
+      // Ended meanwhile by another calendar shown.
+      if (on != enteringOn) return@launch
       gapsPageFirst = page.first.toString()
       gapKeys = gapDays(blanks, page.first, page.last, shown::contains).joinToString(",")
       if (gapKeys.isEmpty()) closedEntering()
@@ -543,7 +563,7 @@ fun CalendarScreen(
       onDone = ::finish,
       // The page the heading names, though the pages are still on their way to it.
       onPicture = { open(RootPage.MonthPicture(range.monthAt(pager.currentPage).toString())) },
-      onDeviceCalendar = { open(RootPage.DeviceCalendar(range.monthAt(pager.currentPage).toString())) },
+      onDeviceCalendar = { open(RootPage.DeviceCalendar(calendar.id, range.monthAt(pager.currentPage).toString())) },
       onOpen = { open(it) },
     )
 
@@ -628,7 +648,7 @@ fun CalendarScreen(
       onEnter = { shift ->
         // A key of the tray fading out after 完了 enters nothing.
         if (enteringKey != day.toString()) return@EntryTray
-        days.enter(day, shift)
+        days.enter(enteringOn, day, shift)
         lastEnteredKey = day.toString()
         if (shift != null) entered = true
         val next = selectedAfterEntering(shift, day, last, calendar::nextDay)
@@ -726,7 +746,7 @@ fun CalendarScreen(
         // Always there beside the month: no ×.
         onClose = onClose,
         // Entering, the shift is the tray's to change and to clear.
-        onPickShift = if (entering == null) ({ open(RootPage.ShiftChoice(paneDay.toString())) }) else null,
+        onPickShift = if (entering == null) ({ open(RootPage.ShiftChoice(calendar.id, paneDay.toString())) }) else null,
         reduceMotion = reduceMotion,
         modifier = Modifier.weight(1f),
       )
@@ -857,7 +877,7 @@ fun CalendarScreen(
               onStep = { step(it) },
               canStep = { step -> opened.plusDays(step.toLong()) in reachable },
               onClose = { scope.launch { unfold() } },
-              onPickShift = { open(RootPage.ShiftChoice(opened.toString())) },
+              onPickShift = { open(RootPage.ShiftChoice(calendar.id, opened.toString())) },
               reduceMotion = reduceMotion,
               modifier = Modifier.weight(1f).padding(top = 8.dp).graphicsLayer { alpha = folding },
             )
@@ -880,8 +900,8 @@ fun CalendarScreen(
       offPatterns = offPatterns,
       picked = gapFill,
       onPick = { gapPick = it.id },
-      onFill = { days.fill(gaps, it.id) },
-      onAlwaysOff = { days.setBlanks(calendar.id, Blanks.Off) },
+      onFill = { days.fill(enteringOn, gaps, it.id) },
+      onAlwaysOff = { days.setBlanks(enteringOn, Blanks.Off) },
       onDismiss = {
         gapKeys = ""
         gapPick = null

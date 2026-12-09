@@ -52,6 +52,7 @@ import app.pochical.SettingsPage
 import app.pochical.SettingsRow
 import app.pochical.SettingsSection
 import app.pochical.calendar.LocalOwnDays
+import app.pochical.calendar.boundCalendar
 import app.pochical.calendar.Pattern
 import app.pochical.calendar.holidayCountry
 import app.pochical.calendar.monthDayText
@@ -77,7 +78,7 @@ fun RepeatRow(open: (RootPage) -> Unit) {
   SettingsRow(
     stringResource(R.string.repeat),
     R.drawable.ic_repeat,
-    onClick = { open(RootPage.Repeat) },
+    onClick = { open(RootPage.Repeat(calendar.id)) },
     value = current?.let { stringResource(R.string.repeat_every, it.sequence.size) } ?: stringResource(R.string.none),
   )
 }
@@ -87,8 +88,8 @@ fun RepeatRow(open: (RootPage) -> Unit) {
  * to come, the one in use today and those over. Each opens to be set again, moved or taken out.
  */
 @Composable
-fun RepeatPage(navigation: PageNavigation) {
-  val calendar by LocalOwnDays.current.calendar.collectAsStateWithLifecycle()
+fun RepeatPage(calendarId: String, navigation: PageNavigation) {
+  val calendar = boundCalendar(calendarId) ?: return
   val orders = calendar.orders
   val byId = calendar.patterns.associateBy { it.id }
   val today = LocalDate.now()
@@ -101,7 +102,7 @@ fun RepeatPage(navigation: PageNavigation) {
         item {
           SettingsSection(footnote = stringResource(R.string.repeat_set_note)) {
             row {
-              SettingsRow(stringResource(R.string.repeat_set), R.drawable.ic_repeat, onClick = { navigation.open(RootPage.RepeatEditor(RepeatMode.First)) }, value = stringResource(R.string.none))
+              SettingsRow(stringResource(R.string.repeat_set), R.drawable.ic_repeat, onClick = { navigation.open(RootPage.RepeatEditor(calendarId, RepeatMode.First)) }, value = stringResource(R.string.none))
             }
           }
         }
@@ -117,11 +118,11 @@ fun RepeatPage(navigation: PageNavigation) {
             SettingsRow(
               stringResource(R.string.repeat_add),
               R.drawable.ic_add,
-              onClick = { navigation.open(RootPage.RepeatEditor(RepeatMode.Switch)) },
+              onClick = { navigation.open(RootPage.RepeatEditor(calendarId, RepeatMode.Switch)) },
               enabled = !full,
             )
           }
-          row { SettingsRow(stringResource(R.string.repeat_stop), R.drawable.ic_close, onClick = { navigation.open(RootPage.StopRepeat) }, enabled = !full) }
+          row { SettingsRow(stringResource(R.string.repeat_stop), R.drawable.ic_close, onClick = { navigation.open(RootPage.StopRepeat(calendarId)) }, enabled = !full) }
         }
       }
       val groups =
@@ -136,7 +137,7 @@ fun RepeatPage(navigation: PageNavigation) {
         for (index in indices) {
           item(key = orders[index].start.toString()) {
             OrderCard(orders[index], periodText(orders, index), byId) {
-              navigation.open(RootPage.RepeatPeriod(orders[index].start.toString()))
+              navigation.open(RootPage.RepeatPeriod(calendarId, orders[index].start.toString()))
             }
           }
         }
@@ -185,9 +186,9 @@ private fun OrderCard(order: RepeatOrder, period: String, patterns: Map<String, 
  * moving it never runs over either.
  */
 @Composable
-fun RepeatPeriodPage(startKey: String, navigation: PageNavigation) {
+fun RepeatPeriodPage(calendarId: String, startKey: String, navigation: PageNavigation) {
   val days = LocalOwnDays.current
-  val calendar by days.calendar.collectAsStateWithLifecycle()
+  val calendar = boundCalendar(calendarId) ?: return
   val orders = calendar.orders
   var start by rememberSaveable { mutableStateOf(startKey) }
   // While a move is written, the period shows under the start it had until the calendar shows the new one.
@@ -221,7 +222,7 @@ fun RepeatPeriodPage(startKey: String, navigation: PageNavigation) {
       item {
         SettingsSection(footnote = stringResource(if (repeats) R.string.repeat_start_note else R.string.repeat_start_note_by_hand)) {
           if (repeats) {
-            row { SettingsRow(stringResource(R.string.repeat_fix_on_calendar), R.drawable.ic_edit, onClick = { navigation.open(RootPage.RepeatEditor(RepeatMode.Fix(start))) }) }
+            row { SettingsRow(stringResource(R.string.repeat_fix_on_calendar), R.drawable.ic_edit, onClick = { navigation.open(RootPage.RepeatEditor(calendarId, RepeatMode.Fix(start))) }) }
           }
           row { SettingsRow(stringResource(R.string.repeat_start), R.drawable.ic_event, onClick = { picking = true }, value = order.start.slashText, end = RowEnd.None) }
         }
@@ -232,8 +233,8 @@ fun RepeatPeriodPage(startKey: String, navigation: PageNavigation) {
             inUse,
             on = order.holidaysOff,
             setting = holidaySetting(inUse.filter { it.countsAsOff }.map { it.id }, order.holidaysOff, order.holidayShift),
-            onChange = { on -> scope.launch { days.setHolidaysOff(on, null, order.start) } },
-            onPick = { picked -> scope.launch { days.setHolidaysOff(true, picked, order.start) } },
+            onChange = { on -> scope.launch { days.setHolidaysOff(calendarId, on, null, order.start) } },
+            onPick = { picked -> scope.launch { days.setHolidaysOff(calendarId, true, picked, order.start) } },
           )
         }
       }
@@ -252,7 +253,7 @@ fun RepeatPeriodPage(startKey: String, navigation: PageNavigation) {
         moving = from.toString()
         start = day.toString()
         scope.launch {
-          if (!days.moveOrder(from, day)) {
+          if (!days.moveOrder(calendarId, from, day)) {
             start = from.toString()
             overlaps = true
           }
@@ -278,7 +279,7 @@ fun RepeatPeriodPage(startKey: String, navigation: PageNavigation) {
           onClick = {
             removing = false
             scope.launch {
-              days.removeOrder(order.start)
+              days.removeOrder(calendarId, order.start)
               navigation.back()
             }
           },
@@ -300,9 +301,9 @@ fun RepeatPeriodPage(startKey: String, navigation: PageNavigation) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RepeatEditor(mode: RepeatMode, navigation: PageNavigation) {
+fun RepeatEditor(calendarId: String, mode: RepeatMode, navigation: PageNavigation) {
   val days = LocalOwnDays.current
-  val calendar by days.calendar.collectAsStateWithLifecycle()
+  val calendar = boundCalendar(calendarId) ?: return
   val orders = calendar.orders
   val fixing = (mode as? RepeatMode.Fix)?.let { fix -> orders.find { it.start.toString() == fix.start } }
   val inUse = calendar.patterns.filterNot { it.archived }
@@ -404,7 +405,7 @@ fun RepeatEditor(mode: RepeatMode, navigation: PageNavigation) {
             // Off, it keeps the pattern holidays took, as turning it off on the period's page does.
             val order = RepeatOrder(typing.sequence, start, typing.anchor, holidays, offShift, country)
             scope.launch {
-              days.putOrder(order)
+              days.putOrder(calendarId, order)
               navigation.back()
             }
           },
@@ -427,9 +428,9 @@ fun RepeatEditor(mode: RepeatMode, navigation: PageNavigation) {
 
 /** 繰り返しをやめる: a period without repeating from a day, days entered by hand until the next period. */
 @Composable
-fun StopRepeatPage(navigation: PageNavigation) {
+fun StopRepeatPage(calendarId: String, navigation: PageNavigation) {
   val days = LocalOwnDays.current
-  val calendar by days.calendar.collectAsStateWithLifecycle()
+  val calendar = boundCalendar(calendarId) ?: return
   var day by rememberSaveable { mutableStateOf(nextMonthStart().toString()) }
   val stop = LocalDate.parse(day)
   var picking by rememberSaveable { mutableStateOf(false) }
@@ -449,7 +450,7 @@ fun StopRepeatPage(navigation: PageNavigation) {
         shapes = ButtonDefaults.shapes(),
         onClick = {
           scope.launch {
-            days.putOrder(RepeatOrder(emptyList(), stop, holidayCountry = holidayCountry()))
+            days.putOrder(calendarId, RepeatOrder(emptyList(), stop, holidayCountry = holidayCountry()))
             navigation.back()
           }
         },

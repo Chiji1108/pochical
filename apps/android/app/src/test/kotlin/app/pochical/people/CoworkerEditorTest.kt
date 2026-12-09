@@ -66,7 +66,7 @@ class CoworkerEditorTest {
 
   /** The names kept once every edit the page made is written. */
   private fun coworkersOnceWritten(): List<String> = runBlocking {
-    test.days.daysShowing("none")
+    test.days.daysShowing(ORIGINAL_CALENDAR, "none")
     test.database.ownCalendar(ORIGINAL_CALENDAR).first().coworkers.map { it.name }
   }
 

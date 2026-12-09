@@ -15,7 +15,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pochical.ConfirmAction
 import app.pochical.Footnote
 import app.pochical.PageNavigation
@@ -25,6 +24,7 @@ import app.pochical.SectionRow
 import app.pochical.SettingsPage
 import app.pochical.SettingsRow
 import app.pochical.calendar.LocalOwnDays
+import app.pochical.calendar.boundCalendar
 import app.pochical.calendar.pattern
 import app.pochical.design.ReadyPatterns
 import app.pochical.design.SyncLimits
@@ -39,9 +39,9 @@ import kotlinx.coroutines.launch
  * list's end, in the chips' order; and 自分で作る, after which the list shows again.
  */
 @Composable
-fun AddPatternPage(navigation: PageNavigation) {
+fun AddPatternPage(calendarId: String, navigation: PageNavigation) {
   val days = LocalOwnDays.current
-  val calendar by days.calendar.collectAsStateWithLifecycle()
+  val calendar = boundCalendar(calendarId) ?: return
   val ids = calendar.patterns.mapTo(HashSet()) { it.id }
   val names = calendar.patterns.mapTo(HashSet()) { it.name }
   // One already there, by its id or its name, is left out.
@@ -65,7 +65,7 @@ fun AddPatternPage(navigation: PageNavigation) {
             // A next day comes along only when that pattern is there or added with it.
             val added = readyCopies(chosen, ids + chosen).map { it.pattern }
             scope.launch {
-              for (pattern in added) days.savePattern(pattern)
+              for (pattern in added) days.savePattern(calendarId, pattern)
               navigation.back()
             }
           },
@@ -84,7 +84,7 @@ fun AddPatternPage(navigation: PageNavigation) {
       item {
         // Once kept, it goes back to the list past this page.
         SectionRow(0, 1, Modifier.padding(top = 8.dp)) {
-          SettingsRow(stringResource(R.string.patterns_custom), R.drawable.ic_edit, onClick = { navigation.open(RootPage.PatternEditor(newId(), isNew = true)) })
+          SettingsRow(stringResource(R.string.patterns_custom), R.drawable.ic_edit, onClick = { navigation.open(RootPage.PatternEditor(calendarId, newId(), isNew = true)) })
         }
       }
     }

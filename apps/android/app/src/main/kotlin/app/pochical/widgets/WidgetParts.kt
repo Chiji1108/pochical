@@ -256,7 +256,7 @@ abstract class PochicalWidget(
 
   /** The entry at the moment it is drawn, whatever brought it, with [companion] whom the widget is set to. */
   internal fun entryNow(calendar: PickedCalendar, settings: DeviceSettings, country: String, companion: WidgetCompanion?): WidgetEntry =
-    calendar.days.widgetEntry(ZonedDateTime.now(), settings.week, { it.holidayName(country) != null }, companion).copy(calendar = calendar.id)
+    calendar.days.widgetEntry(calendar.id, ZonedDateTime.now(), settings.week, { it.holidayName(country) != null }, companion)
 
   /** The picker's generated preview (Android 15 on): the sample week, in the person's settings. */
   override val previewSizeMode = SizeMode.Responsive(previews)

@@ -83,7 +83,7 @@ internal fun CalendarButton(open: (RootPage) -> Unit) {
           LineMenuItem(names[index], icon = null, selected = calendar.id == shown.id) { days.show(calendar.id) }
         } +
           listOfNotNull(
-            LineMenuItem(stringResource(R.string.calendar_options), R.drawable.ic_settings, startsGroup = true) { open(RootPage.CalendarOptions) },
+            LineMenuItem(stringResource(R.string.calendar_options), R.drawable.ic_settings, startsGroup = true) { open(RootPage.CalendarOptions(shown.id)) },
             LineMenuItem(stringResource(R.string.calendar_new), R.drawable.ic_add) { open(RootPage.NewCalendar) }
               .takeIf { calendars.size < SyncLimits.calendars },
           ),

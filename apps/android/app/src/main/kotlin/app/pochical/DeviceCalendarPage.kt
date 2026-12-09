@@ -54,11 +54,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pochical.calendar.Adding
 import app.pochical.calendar.DeviceCalendar
 import app.pochical.calendar.DeviceCalendars
-import app.pochical.calendar.LocalOwnDays
+import app.pochical.calendar.boundCalendar
 import app.pochical.calendar.OwnCalendar
 import app.pochical.calendar.Pattern
 import app.pochical.calendar.monthText
@@ -96,13 +95,13 @@ private fun pageName(page: Period, byPeriod: Boolean): String = if (byPeriod) pa
  * allow it.
  */
 @Composable
-fun DeviceCalendarPage(month: YearMonth, navigation: PageNavigation) {
+fun DeviceCalendarPage(calendarId: String, month: YearMonth, navigation: PageNavigation) {
   val context = LocalContext.current
   val resources = LocalResources.current
   val activity = LocalActivity.current
   val settings = LocalDeviceSettings.current
   val device = settings.device
-  val calendar by LocalOwnDays.current.calendar.collectAsStateWithLifecycle()
+  val calendar = boundCalendar(calendarId) ?: return
   val me = rememberMeId()
   val calendars = remember(context) { DeviceCalendars(context.applicationContext) }
   val scope = rememberCoroutineScope()
@@ -133,8 +132,8 @@ fun DeviceCalendarPage(month: YearMonth, navigation: PageNavigation) {
   val lastCalendar by rememberUpdatedState(device.deviceCalendar)
   val reflects = device.calendarReflects
   // Again as 自動で反映 is turned off with none picked, for the first pick to show.
-  // The events of the calendar shown alone (spec/calendar.md, Calendars: What reads which).
-  val shown = calendar.id
+  // The events of the page's calendar alone (spec/calendar.md, Calendars: What reads which).
+  val shown = calendarId
   LaunchedEffect(allowed, page, me, reflects, shown) {
     if (!allowed) return@LaunchedEffect
     calendars
@@ -278,7 +277,7 @@ fun DeviceCalendarPage(month: YearMonth, navigation: PageNavigation) {
                   SettingsRow(
                     stringResource(R.string.calendar_add_patterns),
                     R.drawable.ic_work,
-                    onClick = { navigation.open(RootPage.DeviceCalendarPatterns(month.toString())) },
+                    onClick = { navigation.open(RootPage.DeviceCalendarPatterns(calendarId, month.toString())) },
                     supporting = leftOut(adding.listed, picked),
                   )
                 }
@@ -479,12 +478,12 @@ private fun CalendarPicker(calendars: List<DeviceCalendar>, picked: Long?, onPic
  * account (spec/calendar.md), as a day's シフト is picked, but several at once with Material's checkboxes.
  */
 @Composable
-fun DeviceCalendarPatternsPage(month: YearMonth, onBack: () -> Unit) {
+fun DeviceCalendarPatternsPage(calendarId: String, month: YearMonth, onBack: () -> Unit) {
   val settings = LocalDeviceSettings.current
-  val calendar by LocalOwnDays.current.calendar.collectAsStateWithLifecycle()
+  val calendar = boundCalendar(calendarId) ?: return
   val page = settings.device.period.page(month)
   val rows = calendar.patterns.map { it.row }
-  // The picks of the calendar shown, as each calendar's patterns are its own.
+  // The picks of the page's calendar, as each calendar's patterns are its own.
   val shown = settings.device.calendarAdd.shown(calendar.id, rows)
   val listed = remember(calendar, page) { Adding(calendar, page, CalendarAdd()).listed }
   SettingsPage(stringResource(R.string.calendar_add_patterns), onBack) { padding ->

@@ -14,7 +14,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -118,23 +117,18 @@ fun NewCalendarPage(navigation: PageNavigation) {
 }
 
 /**
- * カレンダーの設定, for the calendar shown (spec/calendar.md, Calendars): its 名前, kept as the field
- * is left; 入れていない日 for a calendar of shifts (Days left blank); its リマインド and
- * 端末カレンダーに追加; 並べ替え, the calendars' order by their handles, while there are two or more;
- * and カレンダーを消す, asked once first, never for the last calendar. Each is the calendar's value,
- * sent whole, or the account's order.
+ * カレンダーの設定 for the calendar [id], the one shown as it opened (spec/calendar.md, Calendars):
+ * its 名前, kept as the field is left; 入れていない日 for a calendar of shifts (Days left blank); its
+ * リマインド and 端末カレンダーに追加; 並べ替え, the calendars' order by their handles, while there are
+ * two or more; and カレンダーを消す, asked once first, never for the last calendar. Each is the
+ * calendar's value, sent whole, or the account's order. Another shown meanwhile does not change what
+ * it edits, and once this one is gone the page goes with it (RootNavigator.calendarsKept).
  */
 @Composable
-fun CalendarOptionsPage(navigation: PageNavigation) {
+fun CalendarOptionsPage(id: String, navigation: PageNavigation) {
   val days = LocalOwnDays.current
   val calendars by days.calendars.collectAsStateWithLifecycle()
-  val shownCalendar by days.calendar.collectAsStateWithLifecycle()
-  // The calendar the page opened on, while it is kept: another shown meanwhile, or this one deleted
-  // on another device, does not change what the page edits under the person's hands.
-  val id = rememberSaveable { shownCalendar.id }
-  val calendar = calendars.find { it.id == id }
-  LaunchedEffect(calendar == null, calendars.isEmpty()) { if (calendar == null && calendars.isNotEmpty()) navigation.back() }
-  if (calendar == null) return
+  val calendar = calendars.find { it.id == id } ?: return
   val title = calendarName(calendar)
   val name =
     rememberKeptField(calendar.name, fits = ::fitsCalendarName) {

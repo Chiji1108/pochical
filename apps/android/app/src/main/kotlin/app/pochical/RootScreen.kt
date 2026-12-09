@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.onSubscription
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
@@ -118,6 +119,11 @@ fun RootScreen(navigator: RootNavigator) {
   // so none between the two is missed.
   val account = LocalAccount.current
   LaunchedEffect(account, navigator) { account.left.onSubscription { navigator.restored(account.groupsHeld()) }.collect(navigator::left) }
+  // A calendar gone, deleted here or on another device, takes its pages with it, the ones kept from
+  // before this screen was made too, once the calendars are read.
+  LaunchedEffect(ownDays, navigator) {
+    ownDays.calendars.filter { it.isNotEmpty() }.collect { kept -> navigator.calendarsKept(kept.map { it.id }) }
+  }
   val motion = rememberPageMotion()
   val push = remember(motion) { motion.push<RootRoute>() }
   val pop = remember(motion) { motion.pop<RootRoute>() }
@@ -159,10 +165,10 @@ private fun Page(route: RootRoute, navigator: RootNavigator) {
     RootPage.CalendarSettings -> CalendarSettingsPage(onBack = rememberPageNavigation(navigator)::back)
     RootPage.NewCalendar -> NewCalendarPage(rememberPageNavigation(navigator))
     is RootPage.NewCalendarJob -> NewCalendarJob(route.name, onClose = rememberPageNavigation(navigator)::back)
-    RootPage.CalendarOptions -> CalendarOptionsPage(rememberPageNavigation(navigator))
+    is RootPage.CalendarOptions -> CalendarOptionsPage(route.calendarId, rememberPageNavigation(navigator))
     is RootPage.MonthPicture -> MonthPicturePage(java.time.YearMonth.parse(route.month), onBack = rememberPageNavigation(navigator)::back)
-    is RootPage.DeviceCalendar -> DeviceCalendarPage(java.time.YearMonth.parse(route.month), rememberPageNavigation(navigator))
-    is RootPage.DeviceCalendarPatterns -> DeviceCalendarPatternsPage(java.time.YearMonth.parse(route.month), onBack = rememberPageNavigation(navigator)::back)
+    is RootPage.DeviceCalendar -> DeviceCalendarPage(route.calendarId, java.time.YearMonth.parse(route.month), rememberPageNavigation(navigator))
+    is RootPage.DeviceCalendarPatterns -> DeviceCalendarPatternsPage(route.calendarId, java.time.YearMonth.parse(route.month), onBack = rememberPageNavigation(navigator)::back)
     RootPage.NewGroup -> NewGroupPage(onBack = rememberPageNavigation(navigator)::back, onMade = { navigator.showGroup(it, RootPage.GroupInvite(it)) })
     RootPage.Scan -> {
       val navigation = rememberPageNavigation(navigator)
@@ -210,15 +216,15 @@ private fun Page(route: RootRoute, navigator: RootNavigator) {
     is RootPage.GroupEdit -> GroupEditPage(route.groupId, onBack = rememberPageNavigation(navigator)::back)
     is RootPage.GroupEnd -> GroupEndPage(route.groupId, onBack = rememberPageNavigation(navigator)::back)
     is RootPage.GroupProfile -> GroupProfilePage(route.groupId, onBack = rememberPageNavigation(navigator)::back)
-    is RootPage.ShiftChoice -> ShiftChoicePage(LocalDate.parse(route.date), onBack = rememberPageNavigation(navigator)::back)
-    RootPage.Patterns -> PatternsPage(rememberPageNavigation(navigator))
-    RootPage.AddPattern -> AddPatternPage(rememberPageNavigation(navigator))
-    is RootPage.PatternEditor -> PatternEditor(route.id, route.isNew, rememberPageNavigation(navigator))
-    RootPage.Repeat -> RepeatPage(rememberPageNavigation(navigator))
-    is RootPage.RepeatPeriod -> RepeatPeriodPage(route.start, rememberPageNavigation(navigator))
-    is RootPage.RepeatEditor -> RepeatEditor(route.mode, rememberPageNavigation(navigator))
-    RootPage.StopRepeat -> StopRepeatPage(rememberPageNavigation(navigator))
-    RootPage.JobChange -> JobChangePage(rememberPageNavigation(navigator))
+    is RootPage.ShiftChoice -> ShiftChoicePage(route.calendarId, LocalDate.parse(route.date), onBack = rememberPageNavigation(navigator)::back)
+    is RootPage.Patterns -> PatternsPage(route.calendarId, rememberPageNavigation(navigator))
+    is RootPage.AddPattern -> AddPatternPage(route.calendarId, rememberPageNavigation(navigator))
+    is RootPage.PatternEditor -> PatternEditor(route.calendarId, route.id, route.isNew, rememberPageNavigation(navigator))
+    is RootPage.Repeat -> RepeatPage(route.calendarId, rememberPageNavigation(navigator))
+    is RootPage.RepeatPeriod -> RepeatPeriodPage(route.calendarId, route.start, rememberPageNavigation(navigator))
+    is RootPage.RepeatEditor -> RepeatEditor(route.calendarId, route.mode, rememberPageNavigation(navigator))
+    is RootPage.StopRepeat -> StopRepeatPage(route.calendarId, rememberPageNavigation(navigator))
+    is RootPage.JobChange -> JobChangePage(route.calendarId, rememberPageNavigation(navigator))
     RootPage.Coworkers -> CoworkersPage(rememberPageNavigation(navigator))
     RootPage.Profile -> ProfilePage(rememberPageNavigation(navigator))
     is RootPage.CoworkerEditor -> CoworkerEditorPage(route.id, rememberPageNavigation(navigator))

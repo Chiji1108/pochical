@@ -66,13 +66,13 @@ class SyncedDaysTest {
         connection.usePrepared("SELECT COUNT(*) FROM outbox WHERE `key` LIKE 'entryFinished/%'") { it.step(); it.getLong(0) }
       }
     // Its orders, set up before, finished entering as they were saved.
-    days.shownOnceWritten(day, day)
+    days.shownOnceWritten(ORIGINAL_CALENDAR, day, day)
     val before = finishes()
     days.finishEntering()
-    days.enter(day, "night")
+    days.enter(ORIGINAL_CALENDAR, day, "night")
     days.finishEntering()
     days.finishEntering()
-    days.shownOnceWritten(day, day)
+    days.shownOnceWritten(ORIGINAL_CALENDAR, day, day)
     assertEquals(before + 1, finishes())
   }
 
@@ -83,7 +83,7 @@ class SyncedDaysTest {
     val made = checkNotNull(test.picked.value)
     val shown = test.awaitCalendar { it.id == made }
     assertEquals(ReadyPatterns.planSets.first().patterns.map { it.id }, shown.patterns.map { it.id })
-    days.enter(day, "live")
+    days.enter(made, day, "live")
     test.awaitCalendar { it.id == made && it.shown(day, day)[day]?.shift == "live" }
     // The calendar shown before keeps its own day.
     assertEquals("day", test.database.ownCalendar(ORIGINAL_CALENDAR).first().shown(day, day)[day]?.shift)
@@ -138,7 +138,7 @@ class SyncedDaysTest {
   @Test
   fun aDayNotingSomeoneJustAddedShowsTheirName() {
     val coworker = days.addCoworker("佐藤")
-    days.set(day, DayEntry("day", people = listOf(coworker.id)))
+    days.set(ORIGINAL_CALENDAR, day, DayEntry("day", people = listOf(coworker.id)))
     // Read with the days in one transaction: the day naming them never shows before they do.
     val calendar = test.awaitCalendar { it.shown(day, day)[day]?.people?.isNotEmpty() == true }
     assertEquals(listOf(coworker), calendar.coworkers)
@@ -146,28 +146,28 @@ class SyncedDaysTest {
 
   @Test
   fun anEntryAndAMemoShowOnTheirDayAlone() {
-    days.set(day, DayEntry("night", end = "10:00"))
-    days.setNote(day, "早めに出る")
+    days.set(ORIGINAL_CALENDAR, day, DayEntry("night", end = "10:00"))
+    days.setNote(ORIGINAL_CALENDAR, day, "早めに出る")
     val calendar = test.awaitCalendar { it.note(day) != null }
     assertEquals(DayEntry("night", end = "10:00"), calendar.shown(day, day)[day])
     assertEquals("早めに出る", calendar.note(day))
     assertEquals(mapOf(day.minusDays(1) to DayEntry("day"), day.plusDays(1) to DayEntry("day")), calendar.shown(day.minusDays(1), day.plusDays(1)) - day)
-    days.setNote(day, "")
+    days.setNote(ORIGINAL_CALENDAR, day, "")
     assertNull(test.awaitCalendar { it.note(day) == null }.note(day))
   }
 
   @Test
   fun aClearedDayShowsNothingAndKeepsItsMemo() {
-    days.setNote(day, "研修")
-    days.set(day, null)
+    days.setNote(ORIGINAL_CALENDAR, day, "研修")
+    days.set(ORIGINAL_CALENDAR, day, null)
     val calendar = test.awaitCalendar { it.shown(day, day).isEmpty() }
     assertEquals("研修", calendar.note(day))
   }
 
   @Test
   fun aDayOfAPatternNotAmongThePatternsShowsNothing() {
-    days.set(day, DayEntry("duty"))
-    days.setNote(day, "研修")
+    days.set(ORIGINAL_CALENDAR, day, DayEntry("duty"))
+    days.setNote(ORIGINAL_CALENDAR, day, "研修")
     assertNull(test.awaitCalendar { it.note(day) != null }.shown(day, day)[day])
   }
 
@@ -175,7 +175,7 @@ class SyncedDaysTest {
   fun someoneAddedFromADayIsOnItAndAtTheEndOfTheList() {
     val first = days.addCoworker("佐藤")
     val second = days.addCoworker("鈴木")
-    days.set(day, DayEntry("day", people = listOf(second.id)))
+    days.set(ORIGINAL_CALENDAR, day, DayEntry("day", people = listOf(second.id)))
     val calendar = test.awaitCalendar { it.coworkers.size == 2 && it.shown(day, day)[day]?.people?.isNotEmpty() == true }
     assertEquals(listOf(first, second), calendar.coworkers)
     assertEquals(DayEntry("day", people = listOf(second.id)), calendar.shown(day, day)[day])
@@ -185,9 +185,9 @@ class SyncedDaysTest {
   fun editsLandInTheOrderTheyWereMade() {
     val a = days.addCoworker("佐藤")
     val b = days.addCoworker("鈴木")
-    days.set(day, DayEntry("night", people = listOf(a.id)))
-    days.set(day, DayEntry("night", people = listOf(a.id, b.id)))
-    days.setNote(day, "done")
+    days.set(ORIGINAL_CALENDAR, day, DayEntry("night", people = listOf(a.id)))
+    days.set(ORIGINAL_CALENDAR, day, DayEntry("night", people = listOf(a.id, b.id)))
+    days.setNote(ORIGINAL_CALENDAR, day, "done")
     val calendar = test.awaitCalendar { it.note(day) == "done" }
     assertEquals(DayEntry("night", people = listOf(a.id, b.id)), calendar.shown(day, day)[day])
   }

@@ -76,12 +76,12 @@ class RepeatPagesTest {
   @Test
   fun aNewOrderTypedOnTheMonthIsPutInFromItsFirstDay() {
     dayAndOffInAnOrder()
-    show(listOf(RootPage.Repeat, RootPage.RepeatEditor(RepeatMode.Switch))) { RepeatEditor(RepeatMode.Switch, navigation) }
+    show(listOf(RootPage.Repeat(ORIGINAL_CALENDAR), RootPage.RepeatEditor(ORIGINAL_CALENDAR, RepeatMode.Switch))) { RepeatEditor(ORIGINAL_CALENDAR, RepeatMode.Switch, navigation) }
     // It starts from the newest order's sequence, 日勤 alone: a 休み typed after it makes two days.
     compose.onAllNodesWithText("休み").onLast().performClick()
     compose.onNodeWithText("完了").performClick()
     compose.onNodeWithText("切り替える").performClick()
-    compose.awaitRoutes(navigator, Tabs, RootPage.Repeat)
+    compose.awaitRoutes(navigator, Tabs, RootPage.Repeat(ORIGINAL_CALENDAR))
     val start = nextMonthStart()
     val orders = test.awaitCalendar(compose) { it.orders.size == 2 }.orders
     assertEquals(listOf("day", "off") to start, orders.last().sequence to orders.last().start)
@@ -98,7 +98,7 @@ class RepeatPagesTest {
   @Test
   fun holidaysOnWithNoDayOffLeftCanStillBeTurnedOff() {
     holidaysOnAPatternNoLongerOff()
-    show(listOf(RootPage.Repeat, RootPage.RepeatPeriod("2026-01-01"))) { RepeatPeriodPage("2026-01-01", navigation) }
+    show(listOf(RootPage.Repeat(ORIGINAL_CALENDAR), RootPage.RepeatPeriod(ORIGINAL_CALENDAR, "2026-01-01"))) { RepeatPeriodPage(ORIGINAL_CALENDAR, "2026-01-01", navigation) }
     compose.onNodeWithText("祝日は休みにする").assertIsEnabled().performClick()
     compose.waitForIdle()
     assertEquals(listOf(false to "off"), test.awaitCalendar(compose) { !it.orders.single().holidaysOff }.orders.map { it.holidaysOff to it.holidayShift })
@@ -108,10 +108,10 @@ class RepeatPagesTest {
   fun settingAPeriodAgainKeepsItsHolidayPattern() {
     holidaysOnAPatternNoLongerOff()
     val fix = RepeatMode.Fix("2026-01-01")
-    show(listOf(RootPage.Repeat, RootPage.RepeatEditor(fix))) { RepeatEditor(fix, navigation) }
+    show(listOf(RootPage.Repeat(ORIGINAL_CALENDAR), RootPage.RepeatEditor(ORIGINAL_CALENDAR, fix))) { RepeatEditor(ORIGINAL_CALENDAR, fix, navigation) }
     compose.onNodeWithText("完了").performClick()
     compose.onNodeWithText("入れ直す").performClick()
-    compose.awaitRoutes(navigator, Tabs, RootPage.Repeat)
+    compose.awaitRoutes(navigator, Tabs, RootPage.Repeat(ORIGINAL_CALENDAR))
     // Written again, the period now names its anchor.
     assertEquals(listOf(true to "off"), test.awaitCalendar(compose) { it.orders.single().anchor != null }.orders.map { it.holidaysOff to it.holidayShift })
   }
@@ -128,11 +128,11 @@ class RepeatPagesTest {
     }
     test.awaitCalendar(compose) { calendar -> calendar.patterns.single { it.id == "off" }.countsAsOff.not() && calendar.patterns.size == 3 }
     val fix = RepeatMode.Fix("2026-01-01")
-    show(listOf(RootPage.Repeat, RootPage.RepeatEditor(fix))) { RepeatEditor(fix, navigation) }
+    show(listOf(RootPage.Repeat(ORIGINAL_CALENDAR), RootPage.RepeatEditor(ORIGINAL_CALENDAR, fix))) { RepeatEditor(ORIGINAL_CALENDAR, fix, navigation) }
     compose.onNodeWithText("完了").performClick()
     compose.onNodeWithText("祝日は休みにする").performClick()
     compose.onNodeWithText("入れ直す").performClick()
-    compose.awaitRoutes(navigator, Tabs, RootPage.Repeat)
+    compose.awaitRoutes(navigator, Tabs, RootPage.Repeat(ORIGINAL_CALENDAR))
     // The period page turns it on the same way (spec/vectors/repeat.json, holidayChoice).
     assertEquals(listOf(true to "paid"), test.awaitCalendar(compose) { it.orders.single().holidaysOff }.orders.map { it.holidaysOff to it.holidayShift })
   }
@@ -140,9 +140,9 @@ class RepeatPagesTest {
   @Test
   fun stoppingPutsInAPeriodWithoutRepeating() {
     dayAndOffInAnOrder()
-    show(listOf(RootPage.Repeat, RootPage.StopRepeat)) { StopRepeatPage(navigation) }
+    show(listOf(RootPage.Repeat(ORIGINAL_CALENDAR), RootPage.StopRepeat(ORIGINAL_CALENDAR))) { StopRepeatPage(ORIGINAL_CALENDAR, navigation) }
     compose.onNodeWithText("から繰り返しをやめる", substring = true).performClick()
-    compose.awaitRoutes(navigator, Tabs, RootPage.Repeat)
+    compose.awaitRoutes(navigator, Tabs, RootPage.Repeat(ORIGINAL_CALENDAR))
     val orders = test.awaitCalendar(compose) { it.orders.size == 2 }.orders
     assertEquals(emptyList<String>() to nextMonthStart(), orders.last().sequence to orders.last().start)
   }
@@ -150,14 +150,14 @@ class RepeatPagesTest {
   @Test
   fun aNewJobsOrderTakesOverFromItsFirstDay() {
     dayAndOffInAnOrder()
-    show(listOf(RootPage.Patterns, RootPage.JobChange)) { JobChangePage(navigation) }
+    show(listOf(RootPage.Patterns(ORIGINAL_CALENDAR), RootPage.JobChange(ORIGINAL_CALENDAR))) { JobChangePage(ORIGINAL_CALENDAR, navigation) }
     compose.onNodeWithText("次へ").performClick()
     compose.onNodeWithText("繰り返しがある").performClick()
     compose.onNodeWithText("当番・非番・休み").performClick()
     compose.onNodeWithText("次へ").performClick()
     compose.onNodeWithText("完了").performClick()
     compose.onNodeWithText("切り替える").performClick()
-    compose.awaitRoutes(navigator, Tabs, RootPage.Patterns)
+    compose.awaitRoutes(navigator, Tabs, RootPage.Patterns(ORIGINAL_CALENDAR))
     // The patterns and the orders show from queries of their own, so the last to show is waited for.
     val calendar = test.awaitCalendar(compose) { it.orders.size == 2 && it.patterns.size == 4 }
     // 日勤 is still on the days before the switch, so it stays, archived; the person's 休み, on no day before, gives way.

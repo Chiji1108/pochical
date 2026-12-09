@@ -43,9 +43,10 @@ sealed interface AppLink {
 
 /**
  * The link that opens the app on a day of the person's [calendar] (spec/widgets.md, Opening the
- * app), which names it after the day, the "" calendar as an empty one.
+ * app), which names it after the day, the "" calendar as an empty one; none, a sample's of no
+ * calendar, names none, opening the day on the one shown.
  */
-fun dayLink(day: LocalDate, calendar: String): String = "pochical://day/$day#calendar=$calendar"
+fun dayLink(day: LocalDate, calendar: String?): String = "pochical://day/$day" + calendar?.let { "#calendar=$it" }.orEmpty()
 
 /** The site, whose invitations' and days' links the app holds as App Links. */
 internal const val SITE_HOST = "pochical.app"
