@@ -120,10 +120,13 @@ class SyncedDaysTest {
     assertEquals(listOf("day", "night"), fixed.patterns.map { it.id })
     assertEquals(ORIGINAL_CALENDAR, test.picked.value)
 
-    days.showKept("gone")
+    // One not kept leaves the one shown; one kept is given once it is the one shown.
+    assertEquals(ORIGINAL_CALENDAR, days.showKept("gone").id)
     assertEquals(ORIGINAL_CALENDAR, test.picked.value)
-    days.showKept(plans)
+    assertEquals(ORIGINAL_CALENDAR, days.showKept(null).id)
+    assertEquals(plans, days.showKept(plans).id)
     assertEquals(plans, test.picked.value)
+    assertEquals(plans, days.calendar.value.id)
   }
 
   @Test

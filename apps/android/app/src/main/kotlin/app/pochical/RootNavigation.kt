@@ -292,13 +292,16 @@ class RootNavigator(
   }
 
   /** The day a link asks the calendar to open, until it has. */
-  var openingDay by mutableStateOf<LocalDate?>(null)
+  var openingDay by mutableStateOf<DayOpening?>(null)
 
-  /** Shows [day] in the calendar, opened as a tap opens it, in place of the pages open (spec/widgets.md, Opening the app). */
-  fun showDay(day: LocalDate) {
+  /**
+   * Shows [day] of the calendar [calendar], shown already, opened as a tap opens it, in place of the
+   * pages open (spec/widgets.md, Opening the app).
+   */
+  fun showDay(day: LocalDate, calendar: String) {
     pages.clear()
     tab = RootTab.Calendar
-    openingDay = day
+    openingDay = DayOpening(day, calendar)
   }
 
   /**
@@ -424,3 +427,6 @@ private class KeptGroup(private val kept: SharedPreferences, private val state: 
     private const val KEY = "id"
   }
 }
+
+/** A day a link opens, of the calendar it is shown in, which the calendar opens once it shows that one. */
+data class DayOpening(val day: LocalDate, val calendar: String)

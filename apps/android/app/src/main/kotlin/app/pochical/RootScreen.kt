@@ -85,15 +85,9 @@ fun RootScreen(navigator: RootNavigator) {
   LaunchedEffect(links.pending, groups) {
     when (val link = links.pending) {
       is AppLink.Invite -> navigator.openOnce(RootPage.Join(link.code))
-      is AppLink.Day -> {
-        link.calendar?.let { ownDays.showKept(it) }
-        navigator.showDay(link.day)
-      }
-      AppLink.Today -> {
-        ownDays.showFixed()
-        navigator.showDay(LocalDate.now())
-      }
-      AppLink.NextOff -> navigator.showDay(ownDays.showFixed().nextDayOff(LocalDate.now()))
+      is AppLink.Day -> navigator.showDay(link.day, ownDays.showKept(link.calendar).id)
+      AppLink.Today -> navigator.showDay(LocalDate.now(), ownDays.showFixed().id)
+      AppLink.NextOff -> ownDays.showFixed().let { navigator.showDay(it.nextDayOff(LocalDate.now()), it.id) }
       is AppLink.Group -> {
         val known = groups ?: return@LaunchedEffect
         if (link.day != null && known.any { it.id == link.groupId }) {

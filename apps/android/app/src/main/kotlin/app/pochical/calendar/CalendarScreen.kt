@@ -12,6 +12,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
+import app.pochical.DayOpening
 import app.pochical.Tip
 import app.pochical.paneDirective
 import app.pochical.TabletopSplit
@@ -186,8 +187,8 @@ private const val FADE_THROUGH_IN = 210
  * the month (On a wide screen); the state is one, so the window widened or narrowed keeps where it was.
  * `hidesTabBar` says when a day or the tray takes the tab bar's place.
  * `closePane` takes away シフト's list standing in the pane's place, as a day tapped does.
- * `opening` is a day a link asks to open, as a tap on it does (spec/widgets.md,
- * Opening the app), taken with `onOpening`.
+ * `opening` is a day a link asks to open, as a tap on it does, once its calendar is the one shown
+ * (spec/widgets.md, Opening the app), taken with `onOpening`.
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
@@ -195,7 +196,7 @@ fun CalendarScreen(
   open: (RootPage) -> Unit,
   hidesTabBar: (Boolean) -> Unit,
   closePane: () -> Unit,
-  opening: LocalDate? = null,
+  opening: DayOpening? = null,
   onOpening: () -> Unit = {},
 ) {
   val days = LocalOwnDays.current
@@ -290,9 +291,9 @@ fun CalendarScreen(
   // calendar they did not start on; a memo being written is kept in its own as its field goes
   // (spec/calendar.md, Calendars).
   var enteringOn by rememberSaveable { mutableStateOf(calendar.id) }
-  LaunchedEffect(calendar.id) {
-    if (calendar.id == enteringOn) return@LaunchedEffect
-    enteringOn = calendar.id
+  fun follow(shown: String) {
+    if (shown == enteringOn) return
+    enteringOn = shown
     enteringKey = null
     said = null
     gapKeys = ""
@@ -302,6 +303,7 @@ fun CalendarScreen(
     entered = false
     memoWriting.draft = null
   }
+  LaunchedEffect(calendar.id) { follow(calendar.id) }
   // The day the pane shows on a wide window: the day being entered while entering, else the day open,
   // the last day entered while 完了 asks about the blank days, and today's while none is; and what is
   // under its bar on the way to another.
@@ -450,10 +452,13 @@ fun CalendarScreen(
   }
   BackHandler(enabled = entering != null, onBack = ::finish)
 
-  // A day a link opens: on its page, opened as a tap opens it, or entered next while entering.
-  LaunchedEffect(opening) {
-    val day = opening ?: return@LaunchedEffect
-    if (entering != null) {
+  // A day a link opens: on its page, opened as a tap opens it, or entered next while entering; once
+  // its calendar is shown, entering on another ended first.
+  LaunchedEffect(opening, calendar.id) {
+    val (day, linked) = opening ?: return@LaunchedEffect
+    if (linked != calendar.id) return@LaunchedEffect
+    follow(linked)
+    if (enteringKey != null) {
       selectDay(day)
     } else if (day in reachable) {
       // The month is asked of the pages, which take it as they are next laid out: with a day open,

@@ -118,8 +118,11 @@ interface OwnDays {
   /** The calendar [id] as it is now, again as it changes; nothing once it is gone but what it held then. */
   fun calendar(id: String): Flow<OwnCalendar>
 
-  /** Shows the calendar [id] once the calendars are read, if it is one of them, as a link naming it opens it. */
-  suspend fun showKept(id: String)
+  /**
+   * Shows the calendar [id] once the calendars are read, if it is one of them, as a link naming it
+   * opens it, and gives the calendar shown then once it is read: [id], or the one shown before.
+   */
+  suspend fun showKept(id: String?): OwnCalendar
 
   /**
    * Shows the calendar what answers without a calendar picked reads, the launcher's 今日のシフト and

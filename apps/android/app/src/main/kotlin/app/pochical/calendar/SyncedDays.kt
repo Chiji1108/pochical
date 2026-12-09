@@ -155,14 +155,14 @@ class SyncedDays(
   /** The calendars once read, never none: the last of them is never deleted. */
   private suspend fun keptCalendars(): List<KeptCalendar> = calendars.first { it.isNotEmpty() }
 
-  override suspend fun showKept(id: String) {
-    if (keptCalendars().any { it.id == id }) pick(id)
-  }
+  override suspend fun showKept(id: String?): OwnCalendar = showing(id?.takeIf { id -> keptCalendars().any { it.id == id } })
 
-  override suspend fun showFixed(): OwnCalendar {
-    val id = fixedCalendar(keptCalendars())
-    pick(id)
-    return calendar.first { it !== unread && it.id == id }
+  override suspend fun showFixed(): OwnCalendar = showing(fixedCalendar(keptCalendars()))
+
+  /** Shows the calendar [id], or the one shown for none, and gives it once it is the one shown and read. */
+  private suspend fun showing(id: String?): OwnCalendar {
+    id?.let(pick)
+    return calendar.first { it !== unread && (id == null || it.id == id) }
   }
 
   override suspend fun addCalendar(name: String, planSet: PlanSet): Boolean = made(inTurn { edits.makeCalendar(name, planSet) })

@@ -29,10 +29,12 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
+import app.pochical.DayOpening
 import app.pochical.DeviceSettingsState
 import app.pochical.LocalDeviceSettings
 import app.pochical.PochicalTheme
 import app.pochical.RootPage
+import app.pochical.design.ReadyPatterns
 import app.pochical.kit.Blanks
 import app.pochical.kit.DeviceSettings
 import app.pochical.notifications.LocalNotificationAsking
@@ -68,6 +70,9 @@ class CalendarScreenTest {
   /** The question whether the app may notify, which the calendar may not put here. */
   private val asking = NotificationAsking(mutableStateOf(NotificationAsking.Asked(mayAsk = false, asked = false))) {}
 
+  /** The day a link asks to open, as the navigator holds it. */
+  private var opening by mutableStateOf<DayOpening?>(null)
+
   private fun show() {
     val settings = DeviceSettings()
     compose.setContent {
@@ -76,7 +81,9 @@ class CalendarScreenTest {
         LocalOwnDays provides days,
         LocalNotificationAsking provides asking,
       ) {
-        PochicalTheme(settings) { CalendarScreen(open = { opened += it }, hidesTabBar = { tabBarHidden = it }, closePane = {}) }
+        PochicalTheme(settings) {
+          CalendarScreen(open = { opened += it }, hidesTabBar = { tabBarHidden = it }, closePane = {}, opening = opening, onOpening = { opening = null })
+        }
       }
     }
   }
@@ -87,7 +94,6 @@ class CalendarScreenTest {
   fun aLinkedDayOpensOverADayRestoredOpen() {
     val settings = DeviceSettings()
     val restoration = StateRestorationTester(compose)
-    var opening by mutableStateOf<LocalDate?>(null)
     restoration.setContent {
       CompositionLocalProvider(
         LocalDeviceSettings provides DeviceSettingsState(settings) {},
@@ -103,7 +109,7 @@ class CalendarScreenTest {
     // Made again with the day open: its week shows, and the month's pages are not laid out.
     restoration.emulateSavedInstanceStateRestore()
     val linked = today.plusMonths(2).withDayOfMonth(3)
-    opening = linked
+    opening = DayOpening(linked, ORIGINAL_CALENDAR)
     compose.waitForIdle()
     assertNull("the link is taken", opening)
     compose.onNodeWithText(linked.fullText).assertIsDisplayed()
@@ -313,6 +319,28 @@ class CalendarScreenTest {
     compose.onNode(button).assertDoesNotExist()
     back()
     compose.onNode(button).assertIsDisplayed()
+  }
+
+  /**
+   * spec/widgets.md, Opening the app: a link to a day of another calendar while entering waits for
+   * that calendar to show, which ends entering first, then opens the day.
+   */
+  @Test
+  fun aLinkToAnotherCalendarEndsEnteringAndOpensItsDay() {
+    val other = checkNotNull(runBlocking { test.edits.makeCalendar("推し活", ReadyPatterns.planSets.first()) })
+    show()
+    startEntering()
+    val linked = today.withDayOfMonth(12)
+    opening = DayOpening(linked, other)
+    compose.waitForIdle()
+    assertEquals("waits for its calendar", DayOpening(linked, other), opening)
+    assertTrue(tabBarHidden)
+
+    days.show(other)
+    compose.waitUntil(5_000) { opening == null }
+    compose.onNodeWithText(linked.fullText).assertIsDisplayed()
+    back()
+    compose.onNodeWithText("ポチポチ入力").assertIsDisplayed()
   }
 
   @Test
