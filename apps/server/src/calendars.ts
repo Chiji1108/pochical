@@ -6,16 +6,13 @@ import type { Calendar, Change } from "./gen/pochical/v1/sync_pb";
 // A person's calendars (#1314, spec/sync-protocol.md, Calendars). "" is
 // the id of the calendar there was before calendars, which every day,
 // pattern and order from before then is of; an app of protocol 2 knows no
-// other.
+// other, and groups are shown it alone so far. It is otherwise as any
+// other: renamed, its blanks set and deleted alike.
 export const OWN_CALENDAR = "";
 
-/**
- * Whether the User DO takes edits of the calendar: "" alone, until an
- * account keeps calendars of its own making. An edit of any other is
- * acknowledged and dropped, as one of a calendar no longer held.
- */
-export const holdsCalendar = (calendarId: string): boolean =>
-  calendarId === OWN_CALENDAR;
+/** Whether an id can be a calendar's: "" or an id as the apps make them. */
+export const isCalendarId = (id: string): boolean =>
+  id === OWN_CALENDAR || isId(id);
 
 const BLANKS: ReadonlySet<number> = new Set([
   Calendar_Blanks.UNSPECIFIED,

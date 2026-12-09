@@ -25,7 +25,7 @@ import type { OwnNumbers } from "./admin-numbers";
 import { Alarm } from "./alarm";
 import { deleteOrphans } from "./bucket-audit";
 import type { Orphan, OwnerCleanup } from "./bucket-audit";
-import { holdsCalendar, OWN_CALENDAR } from "./calendars";
+import { OWN_CALENDAR } from "./calendars";
 import { hasKey, isDate, SHARED_DAY_FIELDS } from "./day-values";
 import {
   ChangesSchema,
@@ -78,6 +78,7 @@ import {
 } from "./sync-socket";
 import {
   applyCalendar,
+  applyCalendarOrder,
   applyCoworker,
   applyCoworkerOrder,
   applyDay,
@@ -85,10 +86,12 @@ import {
   applyPatternOrder,
   applyPreference,
   applyRepeatOrders,
+  heldCalendarsOf,
   orderFloorsOf,
 } from "./user-do-edits";
 import migrations from "./user-do-migrations/migrations.js";
 import {
+  calendarOrder,
   calendars,
   coworkerOrder,
   coworkers,
@@ -113,6 +116,7 @@ import {
 } from "./user-do-schema";
 import {
   calendarChange,
+  calendarOrderChange,
   clockOfHlc,
   coworkerChange,
   coworkerOrderChange,
@@ -1476,6 +1480,16 @@ export class UserDO extends DurableObject<Env> {
         after: (cursor) =>
           db
             .select()
+            .from(calendarOrder)
+            .where(gt(calendarOrder.cursor, cursor))
+            .all()
+            .map(calendarOrderChange),
+        shared: false,
+      },
+      {
+        after: (cursor) =>
+          db
+            .select()
             .from(coworkers)
             .where(gt(coworkers.cursor, cursor))
             .all()
@@ -1749,17 +1763,18 @@ export class UserDO extends DurableObject<Env> {
    * the one stored. An edit whose value does not fit its field is answered
    * with the stored value under a newer clock, so the device that made it
    * is corrected; one for no real day or field, or of a calendar the user
-   * does not hold (holdsCalendar), is only acknowledged, as are patterns
+   * does not hold (heldCalendarsOf), is only acknowledged, as are patterns
    * and orders of such a calendar.
    */
   private takeDayEdits(ws: WebSocket, { edits }: DayEdits): void {
     const floorsOf = orderFloorsOf(this.db);
+    const holds = heldCalendarsOf(this.db);
     this.takeEdits(
       ws,
       edits,
       ({ value }) => value?.hlc,
       ({ value }, nextCursor) =>
-        hasKey(value) && holdsCalendar(value.calendarId)
+        hasKey(value) && holds(value.calendarId)
           ? applyDay(this.db, value, nextCursor, floorsOf)
           : undefined
     );
@@ -1767,12 +1782,13 @@ export class UserDO extends DurableObject<Env> {
 
   /** The owner's pattern edits, taken as their days are. */
   private takePatternEdits(ws: WebSocket, { edits }: PatternEdits): void {
+    const holds = heldCalendarsOf(this.db);
     this.takeEdits(
       ws,
       edits,
       ({ kind }) => kind.value?.hlc,
       ({ kind }, nextCursor) => {
-        if (kind.value === undefined || !holdsCalendar(kind.value.calendarId)) {
+        if (kind.value === undefined || !holds(kind.value.calendarId)) {
           return undefined;
         }
         if (kind.case === "pattern") {
@@ -1788,32 +1804,37 @@ export class UserDO extends DurableObject<Env> {
     ws: WebSocket,
     { edits }: RepeatOrdersEdits
   ): void {
+    const holds = heldCalendarsOf(this.db);
     this.takeEdits(
       ws,
       edits,
       ({ orders }) => orders?.hlc,
       (edit, nextCursor) =>
-        edit.orders !== undefined && holdsCalendar(edit.orders.calendarId)
+        edit.orders !== undefined && holds(edit.orders.calendarId)
           ? applyRepeatOrders(this.db, edit, nextCursor)
           : []
     );
   }
 
   /**
-   * The owner's calendars, each taken as a pattern is: those of the ""
-   * calendar alone for now (holdsCalendar), and neither their order nor
-   * which a group is shown, which only later apps send
-   * (spec/sync-protocol.md, Calendars).
+   * The owner's calendars, each taken as a pattern is, and their order;
+   * which a group is shown is only acknowledged until groups are shown
+   * more than the "" calendar (spec/sync-protocol.md, Calendars).
    */
   private takeCalendarEdits(ws: WebSocket, { edits }: CalendarEdits): void {
     this.takeEdits(
       ws,
       edits,
       ({ kind }) => kind.value?.hlc,
-      ({ kind }, nextCursor) =>
-        kind.case === "calendar" && holdsCalendar(kind.value.id)
-          ? applyCalendar(this.db, kind.value, nextCursor)
-          : undefined
+      ({ kind }, nextCursor) => {
+        if (kind.case === "calendar") {
+          return applyCalendar(this.db, kind.value, nextCursor);
+        }
+        if (kind.case === "order") {
+          return applyCalendarOrder(this.db, kind.value, nextCursor);
+        }
+        return undefined;
+      }
     );
   }
 
