@@ -133,20 +133,21 @@ function YearSection({
   zoomName: string;
   onPick: (month: Date) => void;
 }) {
-  // The calendar's days through the year's end, and which are tinted as
-  // the month's summary counts them: a day-off pattern's, a blank day
-  // too where blanks are days off, and on a calendar of plans, the
-  // plans.
+  // The calendar's days through the year's end, and how each is marked.
+  // A tint always means 休み: a day-off pattern's day, a blank one too
+  // where blanks are days off. A calendar of plans has no days off, so
+  // a day with a plan takes a dot under its date instead.
   const schedule = useShownDays(new Date(year, 11, 1));
   const patterns = useUser((state) => state.patterns);
   const { blanks } = useBlanks();
   const off = new Set(patterns.filter(isDayOff).map(({ id }) => id));
-  const isOff = (date: Date) => {
+  const markOf = (date: Date): DayMark | undefined => {
     const shift = schedule[dateKey(date)]?.shift;
     if (blanks === "none") {
-      return shift !== undefined;
+      return shift === undefined ? undefined : "plan";
     }
-    return shift === undefined ? blanks === "off" : off.has(shift);
+    const isOff = shift === undefined ? blanks === "off" : off.has(shift);
+    return isOff ? "off" : undefined;
   };
   const { english } = useWeek();
   return (
@@ -186,7 +187,7 @@ function YearSection({
               >
                 {monthTitleOf(shown, english)}
               </span>
-              <MiniMonth isOff={isOff} month={shown} />
+              <MiniMonth markOf={markOf} month={shown} />
             </button>
           );
         })}
@@ -195,12 +196,14 @@ function YearSection({
   );
 }
 
+type DayMark = "off" | "plan";
+
 function MiniMonth({
   month,
-  isOff,
+  markOf,
 }: {
   month: Date;
-  isOff: (date: Date) => boolean;
+  markOf: (date: Date) => DayMark | undefined;
 }) {
   const week = useWeek();
   return (
@@ -213,7 +216,8 @@ function MiniMonth({
           <span
             className={cx(
               styles.day,
-              isOff(date) && styles.off,
+              markOf(date) === "off" && styles.off,
+              markOf(date) === "plan" && styles.plan,
               dateKey(date) === dateKey(designToday) && styles.today
             )}
             key={dateKey(date)}
@@ -274,7 +278,25 @@ const styles = {
     rowGap: "1px",
     textAlign: "center",
   }),
-  day: css({ borderRadius: "full", fontVariantNumeric: "tabular-nums" }),
+  day: css({
+    borderRadius: "full",
+    fontVariantNumeric: "tabular-nums",
+    position: "relative",
+  }),
   off: css({ bg: "calendar.offTint" }),
+  // A plan's dot, under the date in the row's own room.
+  plan: css({
+    _after: {
+      bg: "accent.default",
+      borderRadius: "full",
+      bottom: "-2px",
+      content: '""',
+      height: "3px",
+      left: "50%",
+      position: "absolute",
+      transform: "translateX(-50%)",
+      width: "3px",
+    },
+  }),
   today: css({ color: "accent.default", fontWeight: 800 }),
 };
