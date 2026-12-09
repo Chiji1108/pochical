@@ -1,6 +1,6 @@
 import { Menu, useMenu } from "@ark-ui/react";
 import { css } from "@pochical/styled-system/css";
-import { CalendarDays, Check, Plus, Settings } from "lucide-react";
+import { CalendarDays, Check, Pencil, Plus } from "lucide-react";
 import { useEffect, useReducer, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -143,7 +143,7 @@ export function inOrder(ids: string[], order: readonly string[]) {
 // that turns one into the other leaves it open: each view draws only its
 // button (CalendarMenuButton). Its menu: the calendars shown on home, each
 // ticked on or off (one on shows its month, more lay them out side by
-// side, the last one staying on); カレンダーを追加; and カレンダーの設定…,
+// side, the last one staying on); カレンダーを追加; and カレンダーを編集…,
 // the page of every calendar.
 export function CalendarMenu({
   calendars,
@@ -219,8 +219,8 @@ export function CalendarMenu({
             onSelect={onManage}
             value="settings"
           >
-            <Settings aria-hidden="true" size={20} />
-            <Menu.ItemText>カレンダーの設定…</Menu.ItemText>
+            <Pencil aria-hidden="true" size={20} />
+            <Menu.ItemText>カレンダーを編集…</Menu.ItemText>
           </Menu.Item>
         </Menu.Content>
       </Menu.Positioner>
@@ -446,7 +446,7 @@ export function AddedCalendarSheet({
             <List>
               <SwitchRow
                 checked={hidden.includes(calendar.id)}
-                detail="カレンダーの設定から、また表示できます"
+                detail="「カレンダーを編集」から、また表示できます"
                 label="ホームに表示しない"
                 onChange={(hide) => {
                   owners?.setHidden(calendar.id, hide);
