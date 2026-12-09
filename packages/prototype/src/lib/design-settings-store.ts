@@ -128,13 +128,12 @@ type SettingsState = {
 };
 
 // Letters already sit on tinted tiles and are the shift's name, so they
-// start without names and without the days-off highlight behind them.
-// Emoji bring their own colors, which a tint behind them fights with, so
-// they start without the highlight too.
+// start without names. Every shape starts with days off as their mark
+// alone (印だけ), so the month's color is the days at work.
 const defaultCalendar: Record<ShiftMarkStyle, CalendarOptions> = {
   badge: { names: false, off: "mark" },
   emoji: { names: false, off: "mark" },
-  icon: { names: false, off: "highlight" },
+  icon: { names: false, off: "mark" },
 };
 
 // `offs` with only the patterns among `offPatterns` kept, so what is kept
