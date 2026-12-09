@@ -220,8 +220,8 @@ struct CalendarAddSheet: View {
   }
 }
 
-/// カレンダーの設定, for the calendar shown as it opens: its name, 入れていない日
-/// for a calendar of shifts, its switches, the calendars' order while
+/// カレンダーの設定, for the calendar shown as it opens: its name, シフトの期間
+/// and 入れていない日 for a calendar of shifts, its switches, the calendars' order while
 /// there are two or more, and deleting it, not offered for the account's
 /// last.
 struct CalendarSettingsPage: View {
@@ -249,9 +249,32 @@ struct CalendarSettingsPage: View {
           }
         }
         .settingsRows()
-        // A calendar of shifts' alone: a calendar of plans' 何もない is
-        // chosen as it is made (spec/calendar.md, Days left blank).
+        // A calendar of shifts' alone: a calendar of plans pages by the
+        // month, and its 何もない is chosen as it is made (spec/calendar.md,
+        // The shift period, Days left blank).
         if calendar.ofShifts {
+          // Most people's shifts come by the month, so it starts as the
+          // month; a workplace closing on its own day picks the day its
+          // shifts start.
+          Section {
+            Picker(
+              "1ページの期間",
+              selection: Binding(
+                get: { calendar.period(account: settings.device.period).start },
+                set: { start in
+                  write { try OwnValues.setPeriod(start, of: calendar.id, now: nowMs(), in: $0) }
+                })
+            ) {
+              ForEach(ShiftPeriod.starts, id: \.self) { start in
+                Text(ShiftPeriod.name(of: start)).tag(start)
+              }
+            }
+          } header: {
+            Text("シフトの期間")
+          } footer: {
+            Text("シフトが15日から翌月14日の分で出るなら「15日〜翌月14日」に。このカレンダーの1ページ、お休みの数、画像と端末カレンダーへの保存が、この期間になります。")
+          }
+          .settingsRows()
           Section {
             Picker(
               "入れていない日",
