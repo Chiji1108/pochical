@@ -936,36 +936,30 @@ struct CalendarScreen: View {
   }
 
   private var heading: some View {
-    HStack(alignment: .center) {
-      // The month's name, a glass button (〔2026年12月 ▾〕): only the month on
-      // its own opens 月を選ぶ, or with おたのしみ drifts the sky; entering
-      // and a day's week keep to the days around (spec/calendar.md,
-      // Calendars).
-      let name = RollingMonthTitle(
-        position: position, monthAt: monthOfPage, period: period, font: .headline)
+    HStack(alignment: .bottom) {
+      // Only the month on its own opens 月を選ぶ; entering and a day's week
+      // keep to the days around (/design's calendar heading).
       if entering == nil, shownFolded == nil, settings.device.heading.surprise {
         // おたのしみ: the name drifts the sky to another.
         Button {
           settings.device.heading.sky = SurpriseSky.next(
             after: settings.device.heading.sky, theme: settings.device.theme)
         } label: {
-          name
+          MonthName(position: position, monthAt: monthOfPage, period: period)
         }
-        .buttonStyle(BarButton())
+        .buttonStyle(.plain)
         .accessibilityHint("空の色を変えます")
       } else if entering == nil, shownFolded == nil {
         MonthTitleButton(
           month: shownMonth ?? thisMonth, first: thisMonth.addingMonths(-Self.monthsAround),
-          last: thisMonth.addingMonths(Self.monthsAround), glass: true
+          last: thisMonth.addingMonths(Self.monthsAround), chevron: false
         ) { picked in
           withAnimation(Springs.standard) { shownMonth = picked }
         } label: {
-          name
+          MonthName(position: position, monthAt: monthOfPage, period: period)
         }
       } else {
-        name
-          .padding(.horizontal, 14)
-          .frame(minHeight: Metrics.touch)
+        MonthName(position: position, monthAt: monthOfPage, period: period)
       }
       Spacer()
       actions

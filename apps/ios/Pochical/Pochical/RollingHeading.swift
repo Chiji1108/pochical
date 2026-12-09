@@ -14,18 +14,96 @@ import SwiftUI
   }
 }
 
+/// The year over the month, as /design's MonthName: while the pages move,
+/// by a finger or on their own, each rolls within its own line toward the
+/// month coming in, the next coming up from below and the one before down
+/// from above, and the year rolls only when it changes. With reduced
+/// motion they just change.
+struct MonthName: View {
+  @Environment(\.english) private var english
+  @Environment(\.themeColors) private var colors
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  let position: PagerPosition
+  /// The month the page at an index shows.
+  let monthAt: (Int) -> Day
+  /// シフトの期間: with one, a page is named by its days rather than its
+  /// month (spec/calendar.md, The shift period): its first large, 10/15,
+  /// its last after it as small as 月, 〜11/14.
+  var period = ShiftPeriod()
+
+  var body: some View {
+    let at = position.pages
+    let page = Int(at.rounded())
+    // From the nearest page, so a month comes in whole as its page lands.
+    let share = reduceMotion ? 0 : at - CGFloat(page)
+    let month = monthAt(page)
+    let coming = share > 0 ? monthAt(page + 1) : share < 0 ? monthAt(page - 1) : month
+    VStack(alignment: .leading, spacing: 4) {
+      RollingText(text: year(month), coming: year(coming), share: share)
+        .font(.system(size: 11))
+        .foregroundStyle(colors.textTertiary)
+      HStack(alignment: .firstTextBaseline, spacing: 4) {
+        if period.byPeriod {
+          // English months a letter at a time, as a month's name rolls.
+          rolling(first(month), coming: first(coming), share: share)
+            .font(.system(size: 36, weight: .semibold))
+          rolling(last(month), coming: last(coming), share: share)
+            .font(.system(size: 14, weight: .medium))
+        } else if english {
+          // A lettered calendar's month, lower case and cut short: sep.
+          RollingLetters(text: month.headingMonth, coming: coming.headingMonth, share: share)
+            .font(.system(size: 36, weight: .semibold))
+        } else {
+          RollingText(text: String(month.month), coming: String(coming.month), share: share)
+            .font(.system(size: 36, weight: .semibold))
+          Text("月")
+            .font(.system(size: 14, weight: .medium))
+        }
+      }
+      .foregroundStyle(colors.textPrimary)
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(period.byPeriod ? period.page(month).fullText : month.yearMonthText)
+    .accessibilityAddTraits(.isHeader)
+  }
+
+  /// The year over the name, each of a period's when it runs into the
+  /// next.
+  private func year(_ month: Day) -> String {
+    let page = period.page(month)
+    return page.first.year == page.last.year
+      ? String(page.first.year) : "\(page.first.year) – \(page.last.year)"
+  }
+
+  @ViewBuilder private func rolling(_ text: String, coming: String, share: CGFloat) -> some View {
+    if english {
+      RollingLetters(text: text, coming: coming, share: share)
+    } else {
+      RollingText(text: text, coming: coming, share: share)
+    }
+  }
+
+  /// A period's day as the heading writes it: 10/15, or oct. 15.
+  private func dayName(_ day: Day) -> String {
+    english ? "\(day.headingMonth) \(day.day)" : day.slashText
+  }
+
+  private func first(_ month: Day) -> String {
+    dayName(period.page(month).first)
+  }
+
+  private func last(_ month: Day) -> String {
+    "\(english ? " – " : "〜")\(dayName(period.page(month).last))"
+  }
+}
+
 /// A month and its year on one line, 2026年9月, rolling as MonthName does
-/// while the pages move (/design's MonthRow under 1人ずつ, and the
-/// calendar's heading). With シフトの期間 a page is named by its days
-/// after the year, 2026年 10/15〜11/14 (spec/calendar.md, The shift
-/// period).
+/// while the pages move (/design's MonthRow under 1人ずつ).
 struct RollingMonthTitle: View {
   @Environment(\.english) private var english
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   let position: PagerPosition
   let monthAt: (Int) -> Day
-  var period = ShiftPeriod()
-  var font: Font = .title3.bold()
 
   var body: some View {
     let at = position.pages
@@ -34,12 +112,7 @@ struct RollingMonthTitle: View {
     let month = monthAt(page)
     let coming = share > 0 ? monthAt(page + 1) : share < 0 ? monthAt(page - 1) : month
     HStack(alignment: .firstTextBaseline, spacing: 0) {
-      if period.byPeriod {
-        let days = { (month: Day) in period.page(month).text }
-        RollingText(text: String(month.year), coming: String(coming.year), share: share)
-        Text(english ? " " : "年 ")
-        RollingText(text: days(month), coming: days(coming), share: share)
-      } else if english {
+      if english {
         // September 2026
         RollingLetters(
           text: month.monthTitle(english: true), coming: coming.monthTitle(english: true),
@@ -53,9 +126,9 @@ struct RollingMonthTitle: View {
         Text("月")
       }
     }
-    .font(font)
+    .font(.title3.bold())
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel(period.byPeriod ? period.page(month).fullText : month.yearMonthText)
+    .accessibilityLabel(month.yearMonthText)
     .accessibilityAddTraits(.isHeader)
   }
 }

@@ -82,10 +82,10 @@ struct StylePreview: View {
       if heading {
         // The page holding today, as the calendar heads it: by its days
         // with a シフトの期間.
-        RollingMonthTitle(
+        MonthName(
           position: PagerPosition(pages: 0),
           monthAt: { _ in settings.device.period.month(holding: today) },
-          period: settings.device.period, font: .headline)
+          period: settings.device.period)
           .padding(.horizontal, 8)
           .padding(.bottom, 8)
       }
