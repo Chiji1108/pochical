@@ -126,7 +126,7 @@ data class ReminderFiring(
   /** The shift by name, its 早出 or 残業 said: 日勤（残業）. */
   val shift: String,
   /** The person's calendar the shift is of. */
-  val calendar: String = ORIGINAL_CALENDAR,
+  val calendar: String,
 ) {
   /** When it arrives in [zone]; a minute the clocks skip that day comes as they go on. */
   fun at(zone: ZoneId): ZonedDateTime = day.atTime(minute / 60, minute % 60).atZone(zone)

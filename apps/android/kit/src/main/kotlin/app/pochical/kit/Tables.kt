@@ -27,7 +27,7 @@ data class DayRow(
   val note: String? = null,
   /** Coworker ids separated by spaces, in the order they were added. */
   val people: String? = null,
-  @ColumnInfo(defaultValue = "") val calendarId: String = ORIGINAL_CALENDAR,
+  @ColumnInfo(defaultValue = "") val calendarId: String,
 )
 
 /** One of a calendar's patterns, also a member's, embedded in [MemberPatternRow] with its calendar. */
@@ -44,12 +44,17 @@ data class PatternRow(
   val countsAsOff: Boolean,
   val nextDay: String?,
   val archived: Boolean,
+  /**
+   * The calendar a stored row is of. A pattern as a value, a ready-made copy among them, is of none
+   * until it is written, and every write names its own calendar (OwnEdits), so its "" here is the
+   * row's alone, never where it goes.
+   */
   @ColumnInfo(defaultValue = "") val calendarId: String = ORIGINAL_CALENDAR,
 )
 
 /** The order a calendar's patterns are shown in, one row a place. */
 @Entity(tableName = "patternOrder", primaryKeys = ["calendarId", "position"])
-data class PatternOrderRow(val position: Int, val patternId: String, @ColumnInfo(defaultValue = "") val calendarId: String = ORIGINAL_CALENDAR)
+data class PatternOrderRow(val position: Int, val patternId: String, @ColumnInfo(defaultValue = "") val calendarId: String)
 
 /**
  * A calendar's repeating orders, one row an order, in their timeline's order; also a member's,
@@ -65,7 +70,7 @@ data class RepeatOrderRow(
   val holidaysOff: Boolean,
   val holidayShift: String?,
   val holidayCountry: String,
-  @ColumnInfo(defaultValue = "") val calendarId: String = ORIGINAL_CALENDAR,
+  @ColumnInfo(defaultValue = "") val calendarId: String,
 )
 
 /**
@@ -245,7 +250,7 @@ data class MemberDayRow(
   val pattern: String? = null,
   val start: String? = null,
   val end: String? = null,
-  @ColumnInfo(defaultValue = "") val calendarId: String = ORIGINAL_CALENDAR,
+  @ColumnInfo(defaultValue = "") val calendarId: String,
 )
 
 /**

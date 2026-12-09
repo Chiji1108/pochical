@@ -272,7 +272,7 @@ private fun Change.cleared(): Change =
     else -> this
   }
 
-internal fun Pattern.row(id: String, calendarId: String = ORIGINAL_CALENDAR) =
+internal fun Pattern.row(id: String, calendarId: String) =
   PatternRow(
     id = id,
     name = name,
@@ -304,7 +304,7 @@ internal val PatternRow.wire: Pattern
       archived = this@wire.archived
     }
 
-internal fun RepeatOrder.row(position: Int, calendarId: String = ORIGINAL_CALENDAR) =
+internal fun RepeatOrder.row(position: Int, calendarId: String) =
   RepeatOrderRow(
     position = position,
     start = start,

@@ -240,6 +240,32 @@ class CalendarsTest {
   }
 
   @Test
+  fun anEditOfACalendarDeletedWritesNothing() = runTest {
+    // As a page bound to it saves after another device deleted it: nothing lands, here or in another.
+    val other = checkNotNull(edits.makeCalendar("けんた"))
+    edits.savePattern(other, "day", markedPattern("日勤"))
+    assertEquals(true, edits.deleteCalendar(other))
+    val written = database.write { outbox() }.size
+    edits.setDay(other, "2026-10-10", DayField.DAY_FIELD_PATTERN, "day")
+    edits.setDays(other, mapOf(october to ShownDay("day")))
+    edits.enter(other, "day", october)
+    edits.fill(other, listOf(october), "day")
+    assertEquals(null, edits.savePattern(other, "night", markedPattern("夜勤")))
+    assertEquals(null, edits.deletePattern(other, "day"))
+    edits.orderPatterns(other, listOf("day"))
+    edits.putOrder(other, RepeatOrder(listOf("day"), october, holidayCountry = "JP"))
+    assertEquals(false, edits.moveOrder(other, october, october.plusDays(1)))
+    edits.removeOrder(other, october)
+    edits.setHolidaysOff(other, true, start = october)
+    assertEquals(false, edits.changeJob(other, readyCopies(listOf("night")), listOf("night"), october, october, "JP"))
+    edits.begin(other, readyCopies(listOf("night")), listOf("night"), october, october, "JP")
+    edits.setBlanks(other, Blanks.Off)
+    assertEquals(written, database.write { outbox() }.size)
+    assertEquals(listOf(ORIGINAL_CALENDAR), database.calendars().first().map { it.id })
+    assertEquals(emptyList<PatternRow>(), database.ownCalendar(ORIGINAL_CALENDAR).first().patterns)
+  }
+
+  @Test
   fun aCalendarsSwitchesAndNameAreItsValueSentWhole() = runTest {
     database.write {
       takeOwn(change { calendar = calendarValue { id = ORIGINAL_CALENDAR; calendar = Calendar.newBuilder().setName("シフト").setPlanSet("kept").build() } })
