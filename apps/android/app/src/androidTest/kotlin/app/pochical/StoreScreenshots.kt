@@ -371,12 +371,13 @@ class StoreScreenshots {
   }
 
   /**
-   * Picks [period] as 設定 › カレンダー's シフトの期間, in its dialog: a list longer than the dialog,
-   * dragged until the row is in sight, on from where it opens and then back.
+   * Picks [period] as the calendar shown's シフトの期間, in カレンダーの設定's dialog: a list longer
+   * than the dialog, dragged until the row is in sight, on from where it opens and then back.
    */
   private fun pickPeriod(period: String) {
-    device.tap(By.text("設定"), By.text("スタイル"))
-    device.tap(By.textContains("曜はじまり"), By.text("週の始まり"))
+    device.tap(By.text("カレンダー"), By.descStartsWith("カレンダー: "))
+    device.tap(By.descStartsWith("カレンダー: "), By.text("カレンダーの設定"))
+    device.tap(By.text("カレンダーの設定"), By.text("名前"))
     reveal(By.text("1ページの期間"))
     device.tap(By.text("1ページの期間"), By.text("キャンセル"))
     val row = By.text(period)
@@ -391,7 +392,7 @@ class StoreScreenshots {
       }
     }
     device.tap(row, Until.gone(By.text("キャンセル")))
-    device.back(By.text("週の始まり"))
+    device.back(By.text("1ページの期間"))
   }
 
   /**
