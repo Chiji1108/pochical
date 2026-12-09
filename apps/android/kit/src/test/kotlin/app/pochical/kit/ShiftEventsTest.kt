@@ -89,10 +89,17 @@ private data class DeviceCalendarVectors(
   ) : VectorCase
 
   @Serializable
-  data class Marking(override val name: String, val day: String, val user: String, val notes: String? = null, val expected: String) :
-    VectorCase
+  data class Marking(
+    override val name: String,
+    val day: String,
+    val user: String,
+    val calendar: String = ORIGINAL_CALENDAR,
+    val notes: String? = null,
+    val expected: String,
+  ) : VectorCase
 
-  @Serializable data class Mark(val day: String, val user: String)
+  /** A mark read, its calendar left out for "". */
+  @Serializable data class Mark(val day: String, val user: String, val calendar: String = ORIGINAL_CALENDAR)
 
   @Serializable data class Reading(override val name: String, val notes: String, val expected: Mark?) : VectorCase
 
@@ -136,12 +143,12 @@ class ShiftEventsTest {
 
   @Test
   fun marks() =
-    cases.marks.checkEach({ it.expected }) { EventMark(LocalDate.parse(it.day), it.user).appendedTo(it.notes) }
+    cases.marks.checkEach({ it.expected }) { EventMark(LocalDate.parse(it.day), it.user, it.calendar).appendedTo(it.notes) }
 
   @Test
   fun marksRead() =
     cases.marksRead.checkEach({ it.expected }) { case ->
-      EventMark.inNotes(case.notes)?.let { DeviceCalendarVectors.Mark(it.day.toString(), it.user) }
+      EventMark.inNotes(case.notes)?.let { DeviceCalendarVectors.Mark(it.day.toString(), it.user, it.calendar) }
     }
 
   @Test
@@ -160,7 +167,7 @@ class ShiftEventsTest {
         case.there.map {
           PutEvent(it.id, it.calendar == case.calendar, ShiftEvent(LocalDate.parse(it.day), it.title, it.start, it.end, it.notes))
         }
-      reflection(wanted, case.user, there).let { changes ->
+      reflection(wanted, case.user, ORIGINAL_CALENDAR, there).let { changes ->
         DeviceCalendarVectors.Changes(changes.remove, changes.add.map { it.day.toString() })
       }
     }

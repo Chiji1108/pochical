@@ -6,8 +6,8 @@ import androidx.room3.Query
 import androidx.room3.Upsert
 import kotlinx.coroutines.flow.Flow
 
-/** Where a query of the person's own values reads the base calendar alone. */
-internal const val BASE = "calendarId = ''"
+/** Where a query of what a group holds of its members reads their "" calendar alone, the one groups are shown so far. */
+internal const val SHOWN_TO_GROUPS = "calendarId = ''"
 
 /** What sync reads and writes, each call inside the transaction `AppDatabase.write` opens. */
 @Dao
@@ -21,15 +21,14 @@ internal interface SyncDao : ChatDao {
 
   @Query("SELECT COALESCE((SELECT firstRunDone FROM syncState WHERE id = 1), 0)") fun firstRunDone(): Flow<Boolean>
 
-  // The person's own days, patterns and orders are read of the base calendar alone ($BASE), and
-  // written into the calendar each value is of.
+  // The person's own days, patterns and orders, each of the calendar it is read or written in.
 
   @Query("SELECT * FROM days WHERE calendarId = :calendarId AND date = :date") suspend fun day(calendarId: String, date: String): DayRow?
 
-  @Query("SELECT * FROM days WHERE $BASE") suspend fun days(): List<DayRow>
+  @Query("SELECT * FROM days WHERE calendarId = :calendarId") suspend fun days(calendarId: String): List<DayRow>
 
-  @Query("SELECT * FROM days WHERE $BASE AND date >= :from AND date <= :through")
-  suspend fun days(from: String, through: String): List<DayRow>
+  @Query("SELECT * FROM days WHERE calendarId = :calendarId AND date >= :from AND date <= :through")
+  suspend fun days(calendarId: String, from: String, through: String): List<DayRow>
 
   @Upsert suspend fun upsert(day: DayRow)
 
@@ -39,7 +38,7 @@ internal interface SyncDao : ChatDao {
 
   @Query("DELETE FROM patterns WHERE calendarId = :calendarId AND id = :id") suspend fun deletePattern(calendarId: String, id: String)
 
-  @Query("SELECT * FROM patterns WHERE $BASE AND id = :id") suspend fun pattern(id: String): PatternRow?
+  @Query("SELECT * FROM patterns WHERE calendarId = :calendarId AND id = :id") suspend fun pattern(calendarId: String, id: String): PatternRow?
 
   @Insert suspend fun insertPatternOrder(rows: List<PatternOrderRow>)
 
@@ -50,6 +49,20 @@ internal interface SyncDao : ChatDao {
   @Query("DELETE FROM repeatOrders WHERE calendarId = :calendarId") suspend fun deleteRepeatOrders(calendarId: String)
 
   @Query("SELECT * FROM calendars WHERE id = :id") suspend fun calendar(id: String): CalendarRow?
+
+  @Query("SELECT * FROM calendars") suspend fun calendars(): List<CalendarRow>
+
+  @Query("SELECT calendarId FROM calendarOrder ORDER BY position") suspend fun calendarOrder(): List<String>
+
+  /**
+   * Whether the "" calendar is deleted: it has no row, though a value of it was heard or waits, which
+   * shows as no row only when it holds no calendar. With none heard it is kept, as nothing set.
+   */
+  @Query(
+    "SELECT NOT EXISTS(SELECT 1 FROM calendars WHERE id = '') AND " +
+      "(EXISTS(SELECT 1 FROM serverValues WHERE `key` = 'calendar/') OR EXISTS(SELECT 1 FROM outbox WHERE `key` = 'calendar/'))"
+  )
+  suspend fun originalCalendarDeleted(): Boolean
 
   @Upsert suspend fun upsert(calendar: CalendarRow)
 
@@ -68,11 +81,14 @@ internal interface SyncDao : ChatDao {
   @Query("SELECT coworkerId FROM coworkerOrder ORDER BY position")
   suspend fun coworkerOrder(): List<String>
 
-  @Query("SELECT patterns.id $PATTERNS_IN_ORDER") suspend fun patternIds(): List<String>
+  @Query("SELECT patterns.id $PATTERNS_IN_ORDER") suspend fun patternIds(calendarId: String): List<String>
 
-  @Query("SELECT patterns.* $PATTERNS_IN_ORDER") suspend fun patterns(): List<PatternRow>
+  @Query("SELECT patterns.* $PATTERNS_IN_ORDER") suspend fun patterns(calendarId: String): List<PatternRow>
 
-  @Query("SELECT * FROM repeatOrders WHERE $BASE ORDER BY position") suspend fun repeatOrders(): List<RepeatOrderRow>
+  @Query("SELECT EXISTS(SELECT 1 FROM patterns)") suspend fun holdsPatterns(): Boolean
+
+  @Query("SELECT * FROM repeatOrders WHERE calendarId = :calendarId ORDER BY position")
+  suspend fun repeatOrders(calendarId: String): List<RepeatOrderRow>
 
   @Query("SELECT coworkers.id $COWORKERS_IN_ORDER") suspend fun coworkerIds(): List<String>
 
@@ -106,9 +122,9 @@ internal interface SyncDao : ChatDao {
 
   @Query("SELECT * FROM serverValues") suspend fun serverValues(): List<ServerValue>
 
-  /** The server's day values from the day [first] names, "day/YYYY-MM-DD"; "0" sorts after "/". */
-  @Query("SELECT * FROM serverValues WHERE `key` >= :first AND `key` < 'day0'")
-  suspend fun serverDayValues(first: String): List<ServerValue>
+  /** The server's day values from the key [first] up to [end], a calendar's "day/YYYY-MM-DD" and "day0", as "0" sorts after "/". */
+  @Query("SELECT * FROM serverValues WHERE `key` >= :first AND `key` < :end")
+  suspend fun serverDayValues(first: String, end: String): List<ServerValue>
 
   @Upsert suspend fun upsert(value: ServerValue)
 
@@ -124,9 +140,9 @@ internal interface SyncDao : ChatDao {
 
   @Query("SELECT * FROM outbox WHERE clearFrom IS NOT NULL") suspend fun waitingOrders(): List<OutboxEdit>
 
-  /** The waiting day edits from the day [first] names, in outbox order. */
-  @Query("SELECT * FROM outbox WHERE `key` >= :first AND `key` < 'day0' ORDER BY id")
-  suspend fun waitingDayEdits(first: String): List<OutboxEdit>
+  /** The waiting day edits from the key [first] up to [end], as [serverDayValues] takes them, in outbox order. */
+  @Query("SELECT * FROM outbox WHERE `key` >= :first AND `key` < :end ORDER BY id")
+  suspend fun waitingDayEdits(first: String, end: String): List<OutboxEdit>
 
   @Query("SELECT EXISTS(SELECT 1 FROM outbox WHERE `key` = :key)") suspend fun isWaiting(key: String): Boolean
 

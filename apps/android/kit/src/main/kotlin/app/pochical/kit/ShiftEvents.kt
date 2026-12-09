@@ -53,17 +53,18 @@ data class PutEvent<Id>(val id: Id, val inTarget: Boolean, val event: ShiftEvent
 data class Reflection<Id>(val remove: List<Id>, val add: List<ShiftEvent>)
 
 /**
- * What putting [wanted] in as [user]'s changes, [there] being the events of those days carrying the
- * user's mark now (spec/calendar.md, Reflecting automatically): an event in the calendar picked
+ * What putting [wanted] in as [user]'s of their calendar [calendar] changes, [there] being the
+ * events of those days carrying that mark now (spec/calendar.md, Reflecting automatically): an
+ * event in the calendar picked
  * that says what a wanted one of its day would with its mark on stays, the first of several, so
  * nothing that did not change is written again; the others there are taken out, and the wanted
  * ones none stays for go in.
  */
-fun <Id> reflection(wanted: List<ShiftEvent>, user: String, there: List<PutEvent<Id>>): Reflection<Id> {
+fun <Id> reflection(wanted: List<ShiftEvent>, user: String, calendar: String, there: List<PutEvent<Id>>): Reflection<Id> {
   val left = there.toMutableList()
   val add =
     wanted.filter { event ->
-      val notes = noteLines(EventMark(event.day, user).appendedTo(event.notes))
+      val notes = noteLines(EventMark(event.day, user, calendar).appendedTo(event.notes))
       val kept = left.indexOfFirst { it.inTarget && it.event.copy(notes = null) == event.copy(notes = null) && noteLines(it.event.notes) == notes }
       if (kept >= 0) left.removeAt(kept)
       kept < 0
@@ -132,21 +133,23 @@ private fun shiftEvent(
 }
 
 /**
- * Pochical's mark on an event it puts in: the site's link to the event's day and whose shift it is,
- * `https://pochical.app/day/YYYY-MM-DD#by=<user id>` ([siteDayLink]), user ids being of letters and
- * digits alone, in the fragment, which a browser opening the link never sends to the site. It goes in the event's notes, which every calendar keeps, Google's sync too, where
- * an app's own columns do not survive, and which calendars make a link opening the day in the app
- * (spec/calendar.md, Adding a month to the device calendar).
+ * Pochical's mark on an event it puts in: the site's link to the event's day, whose shift it is and
+ * of which of their calendars, `https://pochical.app/day/YYYY-MM-DD#by=<user id>` ([siteDayLink]),
+ * then `&calendar=<calendar id>` for any calendar but the "" one, user ids being of letters and
+ * digits alone, in the fragment, which a browser opening the link never sends to the site. It goes
+ * in the event's notes, which every calendar keeps, Google's sync too, where an app's own columns do
+ * not survive, and which calendars make a link opening the day in the app (spec/calendar.md, Adding
+ * a month to the device calendar).
  */
-data class EventMark(val day: LocalDate, val user: String) {
+data class EventMark(val day: LocalDate, val user: String, val calendar: String) {
   val link: String
-    get() = "${siteDayLink(day)}#by=$user"
+    get() = "${siteDayLink(day)}#by=$user" + if (calendar == ORIGINAL_CALENDAR) "" else "&calendar=$calendar"
 
   /** The notes an event goes in with: its own, then the mark on a line of its own. */
   fun appendedTo(notes: String?): String = listOfNotNull(notes, link).joinToString("\n")
 
   companion object {
-    private val LINE = Regex(Regex.escape(SITE_DAY_LINKS) + """(\d{4}-\d{2}-\d{2})#by=([A-Za-z0-9]+)""")
+    private val LINE = Regex(Regex.escape(SITE_DAY_LINKS) + """(\d{4}-\d{2}-\d{2})#by=([A-Za-z0-9]+)(?:&calendar=([^\s&#=]+))?""")
 
     /**
      * The mark on a line of its own in an event's [notes], whoever's; none for an event not
@@ -156,9 +159,9 @@ data class EventMark(val day: LocalDate, val user: String) {
      */
     fun inNotes(notes: String?): EventMark? =
       notes?.split('\n')?.asReversed()?.firstNotNullOfOrNull { line ->
-        val (day, user) = LINE.matchEntire(line.trim(' ', '\t', '\r'))?.destructured ?: return@firstNotNullOfOrNull null
+        val (day, user, calendar) = LINE.matchEntire(line.trim(' ', '\t', '\r'))?.destructured ?: return@firstNotNullOfOrNull null
         try {
-          EventMark(LocalDate.parse(day), user)
+          EventMark(LocalDate.parse(day), user, calendar)
         } catch (_: DateTimeParseException) {
           null
         }

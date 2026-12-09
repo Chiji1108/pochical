@@ -110,7 +110,7 @@ fun patternsForJob(
 }
 
 /** Whether two patterns would show and count a day the same way, in use or not. */
-private fun PatternRow.isSame(other: PatternRow): Boolean = this == other.copy(id = id, archived = archived)
+private fun PatternRow.isSame(other: PatternRow): Boolean = this == other.copy(id = id, archived = archived, calendarId = calendarId)
 
 /**
  * Whether one of [orders], in their timeline's order, in use or to come on [today] puts the pattern
@@ -132,8 +132,8 @@ fun refusesArchiving(id: String, archived: Boolean, orders: List<RepeatOrder>, t
   !archived && repeats(id, orders, today)
 
 /**
- * How many days show the pattern, of their own or from an order, as deleting it asks: from the
- * first day either reaches through the last own day or the latest order's start, past which only
- * own days could show one the order in use does not repeat.
+ * How many days of the calendar [calendarId] show the pattern [id], of their own or from an order,
+ * as deleting it asks: from the first day either reaches through the last own day or the latest
+ * order's start, past which only own days could show one the order in use does not repeat.
  */
-suspend fun AppDatabase.daysShowing(id: String): Int = write { shownSoFar().count { it.shift == id } }
+suspend fun AppDatabase.daysShowing(calendarId: String, id: String): Int = write { shownSoFar(calendarId).count { it.shift == id } }

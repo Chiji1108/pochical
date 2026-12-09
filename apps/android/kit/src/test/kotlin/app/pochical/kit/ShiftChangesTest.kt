@@ -133,7 +133,7 @@ class ShiftChangesDatabaseTest {
     var now = LocalDate.parse("2026-09-30").atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     val edits = OwnEdits(database) { now }
     database.write { upsert(patternRow("day")) }
-    edits.enter("day", LocalDate.parse("2026-10-01"))
+    edits.enter(ORIGINAL_CALENDAR, "day", LocalDate.parse("2026-10-01"))
     edits.finishEntering()
     now += Duration.ofDays(1).toMillis()
     edits.finishEntering()

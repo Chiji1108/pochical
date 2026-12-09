@@ -4,6 +4,7 @@ import app.pochical.v1.Calendar
 import app.pochical.v1.Change
 import app.pochical.v1.DayField
 import app.pochical.v1.Pattern
+import app.pochical.v1.calendarOrder
 import app.pochical.v1.calendarValue
 import app.pochical.v1.change
 import app.pochical.v1.coworkerOrder
@@ -23,16 +24,17 @@ import java.util.UUID
 /**
  * The person's edits of their own values, each stamped with the device's next clock and kept in
  * the outbox in the same transaction as it shows (spec/sync-protocol.md, Outbox), whether a socket
- * is open or not: the user's socket sends it once it is.
+ * is open or not: the user's socket sends it once it is. A day, a pattern or the orders is edited in
+ * the calendar named with it (spec/sync-protocol.md, Calendars).
  */
 class OwnEdits(private val database: AppDatabase, private val now: () -> Long = System::currentTimeMillis) {
   /**
    * Sets one field of a day, or clears it with null; nothing when it already shows that, or when
    * the server would refuse it (spec/vectors/fits.json, dayField).
    */
-  suspend fun setDay(date: String, field: DayField, value: String?) = database.write {
+  suspend fun setDay(calendar: String, date: String, field: DayField, value: String?) = database.write {
     if (!fitsDayField(field, value)) return@write
-    val shown = day(date)
+    val shown = day(calendar, date)
     val current =
       when (field) {
         DayField.DAY_FIELD_PATTERN -> shown?.pattern
@@ -46,6 +48,7 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
     val clock = nextClock(now())
     edit(change {
       day = dayValue {
+        calendarId = calendar
         this.date = date
         this.field = field
         if (value != null) this.value = value
@@ -60,21 +63,21 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
    * differs from the repeating orders is kept as the person's (spec/vectors/own-days.json). A field
    * the server would refuse keeps every day as it was.
    */
-  suspend fun setDays(edits: Map<LocalDate, ShownDay?>) = database.write {
+  suspend fun setDays(calendar: String, edits: Map<LocalDate, ShownDay?>) = database.write {
     val first = edits.keys.minOrNull() ?: return@write
-    setShown(edits, ownCalendar(first, edits.keys.max()))
+    setShown(calendar, edits, ownCalendar(calendar, first, edits.keys.max()))
   }
 
   /**
    * Enters [shift] on [day], or clears it with null, as a key of ポチポチ入力's tray does: a pattern
    * with a next day fills the day after too (spec/vectors/entering.json, enter).
    */
-  suspend fun enter(shift: String?, day: LocalDate) = database.write {
+  suspend fun enter(calendar: String, shift: String?, day: LocalDate) = database.write {
     val next = day.plusDays(1)
-    val calendar = ownCalendar(day, next)
-    val shown = calendar.shown(day, next)
-    val entered = enteringShift(shift, day, shown, calendar::nextDay)
-    setShown(listOf(day, next).filter { entered[it] != shown[it] }.associateWith { entered[it] }, calendar)
+    val own = ownCalendar(calendar, day, next)
+    val shown = own.shown(day, next)
+    val entered = enteringShift(shift, day, shown, own::nextDay)
+    setShown(calendar, listOf(day, next).filter { entered[it] != shown[it] }.associateWith { entered[it] }, own)
   }
 
   /**
@@ -92,20 +95,21 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
   }
 
   /** Puts [shift] on each of [days], as filling the blanks 完了 asks about does. */
-  suspend fun fill(days: List<LocalDate>, shift: String) = database.write {
+  suspend fun fill(calendar: String, days: List<LocalDate>, shift: String) = database.write {
     val first = days.minOrNull() ?: return@write
-    setShown(days.associateWith { ShownDay(shift) }, ownCalendar(first, days.max()))
+    setShown(calendar, days.associateWith { ShownDay(shift) }, ownCalendar(calendar, first, days.max()))
   }
 
-  private suspend fun SyncDao.setShown(edits: Map<LocalDate, ShownDay?>, calendar: OwnCalendar) {
+  private suspend fun SyncDao.setShown(calendar: String, edits: Map<LocalDate, ShownDay?>, own: OwnCalendar) {
     if (edits.isEmpty()) return
-    val edited = editedOwnDays(calendar.own, calendar.planned(edits.keys.min(), edits.keys.max()), edits)
-    val changes = edits.keys.sorted().flatMap { day -> changedFields(calendar.own[day], edited[day]).map { (field, value) -> Triple(day, field, value) } }
+    val edited = editedOwnDays(own.own, own.planned(edits.keys.min(), edits.keys.max()), edits)
+    val changes = edits.keys.sorted().flatMap { day -> changedFields(own.own[day], edited[day]).map { (field, value) -> Triple(day, field, value) } }
     if (!changes.all { (_, field, value) -> fitsDayField(field, value) }) return
     for ((day, field, value) in changes) {
       val clock = nextClock(now())
       edit(change {
         this.day = dayValue {
+          calendarId = calendar
           date = day.toString()
           this.field = field
           if (value != null) this.value = value
@@ -120,16 +124,17 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
    * refuse, or archiving one a repeating order in use or to come still has, is refused, and nothing
    * is written.
    */
-  suspend fun savePattern(id: String, pattern: Pattern): PatternRefusal? = database.write {
+  suspend fun savePattern(calendar: String, id: String, pattern: Pattern): PatternRefusal? = database.write {
     // Asked before the edit shows it.
-    val saved = pattern(id)
+    val saved = pattern(calendar, id)
     // A new one joins the order, which takes SyncLimits.patterns at most.
-    if (!fitsPattern(pattern.row(id)) || (saved == null && !fitsPatternOrder(patternIds() + id))) return@write PatternRefusal.Unfit
-    if (pattern.archived && refusesArchiving(id, saved?.archived == true, repeatOrders().map { it.order })) {
+    val ids = patternIds(calendar)
+    if (!fitsPattern(pattern.row(id)) || (saved == null && !fitsPatternOrder(ids + id))) return@write PatternRefusal.Unfit
+    if (pattern.archived && refusesArchiving(id, saved?.archived == true, repeatOrders(calendar).map { it.order })) {
       return@write PatternRefusal.Repeating
     }
-    putPattern(id, pattern)
-    if (saved == null) orderPatterns(patternIds() - id + id)
+    putPattern(calendar, id, pattern)
+    if (saved == null) orderPatterns(calendar, ids - id + id)
     null
   }
 
@@ -138,29 +143,31 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
    * names it changes (spec/sync-protocol.md, Deleted values). One a repeating order in use or to
    * come still has is refused, and nothing is written.
    */
-  suspend fun deletePattern(id: String): PatternRefusal? = database.write {
-    if (repeats(id, repeatOrders().map { it.order })) return@write PatternRefusal.Repeating
-    putPattern(id, null)
-    orderPatterns(patternIds() - id)
+  suspend fun deletePattern(calendar: String, id: String): PatternRefusal? = database.write {
+    if (repeats(id, repeatOrders(calendar).map { it.order })) return@write PatternRefusal.Repeating
+    putPattern(calendar, id, null)
+    orderPatterns(calendar, patternIds(calendar) - id)
     null
   }
 
   /** Puts the patterns in this order; nothing for one the server would refuse (spec/vectors/fits.json, patternOrder). */
-  suspend fun orderPatterns(ids: List<String>) = database.write { if (fitsPatternOrder(ids)) orderPatterns(ids) }
+  suspend fun orderPatterns(calendar: String, ids: List<String>) = database.write { if (fitsPatternOrder(ids)) orderPatterns(calendar, ids) }
 
   /**
    * The repeating orders from now on, whole. A new job's order gives its start as [clearFrom], and
    * takes back the days' own shifts and times from there set before it (spec/sync-protocol.md,
    * Repeating orders).
    */
-  suspend fun setRepeatOrders(orders: List<RepeatOrder>, clearFrom: String? = null) = database.write { writeOrders(orders, clearFrom) }
+  suspend fun setRepeatOrders(calendar: String, orders: List<RepeatOrder>, clearFrom: String? = null) = database.write {
+    writeOrders(calendar, orders, clearFrom)
+  }
 
   /**
    * 繰り返し's periods: [order] put in on its start among the others, in place of one that started
    * that day, the rest kept. The days the person entered stay over it.
    */
-  suspend fun putOrder(order: RepeatOrder) = database.write {
-    writeOrders(ordersPutting(repeatOrders().map { it.order }, order))
+  suspend fun putOrder(calendar: String, order: RepeatOrder) = database.write {
+    writeOrders(calendar, ordersPutting(repeatOrders(calendar).map { it.order }, order))
   }
 
   /**
@@ -168,18 +175,18 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
    * on. A start not between those of the periods before and after it is refused, false, and nothing
    * is written, so no period runs over another.
    */
-  suspend fun moveOrder(from: LocalDate, to: LocalDate): Boolean = database.write {
-    val orders = repeatOrders().map { it.order }
+  suspend fun moveOrder(calendar: String, from: LocalDate, to: LocalDate): Boolean = database.write {
+    val orders = repeatOrders(calendar).map { it.order }
     val index = orders.indexOfFirst { it.start == from }
     if (index < 0 || !startFits(orders, index, to)) return@write false
     val order = orders[index]
-    if (to != from) writeOrders(ordersPutting(orders, order.copy(start = to, anchor = order.anchor ?: order.start), replacing = from))
+    if (to != from) writeOrders(calendar, ordersPutting(orders, order.copy(start = to, anchor = order.anchor ?: order.start), replacing = from))
     true
   }
 
   /** Takes out the period starting on [start], the one before running on. */
-  suspend fun removeOrder(start: LocalDate) = database.write {
-    writeOrders(ordersRemoving(repeatOrders().map { it.order }, start))
+  suspend fun removeOrder(calendar: String, start: LocalDate) = database.write {
+    writeOrders(calendar, ordersRemoving(repeatOrders(calendar).map { it.order }, start))
   }
 
   /**
@@ -187,15 +194,15 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
    * [holidaySetting] gives; with none in use that counts as off it cannot be turned on, but it can
    * always be turned off (spec/shift-patterns.md, Holidays).
    */
-  suspend fun setHolidaysOff(on: Boolean, picked: String? = null, start: LocalDate) = database.write {
-    val orders = repeatOrders().map { it.order }
+  suspend fun setHolidaysOff(calendar: String, on: Boolean, picked: String? = null, start: LocalDate) = database.write {
+    val orders = repeatOrders(calendar).map { it.order }
     val order = orders.find { it.start == start } ?: return@write
-    val daysOff = patterns().filter { it.countsAsOff && !it.archived }.map { it.id }
+    val daysOff = patterns(calendar).filter { it.countsAsOff && !it.archived }.map { it.id }
     val setting = holidaySetting(daysOff, order.holidaysOff, order.holidayShift, picked)
     if (on && !order.holidaysOff && !setting.canTurnOn) return@write
     // Turned off, it keeps the pattern holidays took, so turned on again it takes it again.
     val changed = order.copy(holidaysOff = on, holidayShift = setting.shift ?: order.holidayShift)
-    writeOrders(ordersPutting(orders, changed))
+    writeOrders(calendar, ordersPutting(orders, changed))
   }
 
   /**
@@ -206,12 +213,13 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
    * takes, the new job's with those kept for the days before it, write nothing: false.
    */
   suspend fun changeJob(
+    calendar: String,
     incoming: List<PatternRow>,
     sequence: List<String>,
     start: LocalDate,
     anchor: LocalDate,
     holidayCountry: String,
-  ): Boolean = database.write { takeJob(incoming, sequence, start, anchor, holidayCountry, repeating = true) }
+  ): Boolean = database.write { takeJob(calendar, incoming, sequence, start, anchor, holidayCountry, repeating = true) }
 
   /**
    * はじめの設定 (spec/shift-patterns.md, The first run), as iOS's `OwnValues.begin`: [incoming]
@@ -219,10 +227,17 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
    * from the month before [today]'s or from [anchor] when that is earlier, so the days just past
    * show it too. A roster's work, with no sequence, sets no order.
    */
-  suspend fun begin(incoming: List<PatternRow>, sequence: List<String>, anchor: LocalDate, today: LocalDate, holidayCountry: String): Unit =
+  suspend fun begin(
+    calendar: String,
+    incoming: List<PatternRow>,
+    sequence: List<String>,
+    anchor: LocalDate,
+    today: LocalDate,
+    holidayCountry: String,
+  ): Unit =
     database.write {
       val start = minOf(anchor, today.withDayOfMonth(1).minusMonths(1))
-      takeJob(incoming, sequence, start, anchor, holidayCountry, repeating = sequence.isNotEmpty())
+      takeJob(calendar, incoming, sequence, start, anchor, holidayCountry, repeating = sequence.isNotEmpty())
     }
 
   /**
@@ -232,6 +247,7 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
    * (spec/vectors/fits.json, patternOrder and repeatOrders) write nothing: false.
    */
   private suspend fun SyncDao.takeJob(
+    calendar: String,
     incoming: List<PatternRow>,
     sequence: List<String>,
     start: LocalDate,
@@ -239,16 +255,17 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
     holidayCountry: String,
     repeating: Boolean,
   ): Boolean {
-    val own = patterns()
-    val shownBefore = shownSoFar(through = start.minusDays(1)).mapTo(HashSet()) { it.shift }
+    val own = patterns(calendar)
+    val shownBefore = shownSoFar(calendar, through = start.minusDays(1)).mapTo(HashSet()) { it.shift }
     val job = patternsForJob(own, incoming, sequence, usedBefore = shownBefore::contains, newId = ::newId)
-    val orders = ordersAdding(repeatOrders().map { it.order }, jobOrder(job, start, anchor, holidayCountry))
+    val orders = ordersAdding(repeatOrders(calendar).map { it.order }, jobOrder(job, start, anchor, holidayCountry))
     if (!fitsPatternOrder(job.patterns.map { it.id }) || (repeating && !fitsRepeatOrders(orders))) return false
     val kept = job.patterns.mapTo(HashSet()) { it.id }
-    for (pattern in own) if (pattern.id !in kept) putPattern(pattern.id, null)
-    for (pattern in job.patterns) if (pattern !in own) putPattern(pattern.id, pattern.wire)
-    orderPatterns(job.patterns.map { it.id })
-    if (repeating) writeOrders(orders, clearFrom = start.toString())
+    for (pattern in own) if (pattern.id !in kept) putPattern(calendar, pattern.id, null)
+    // Compared as rows of this calendar, as the patterns read from it are.
+    for (pattern in job.patterns) if (pattern.copy(calendarId = calendar) !in own) putPattern(calendar, pattern.id, pattern.wire)
+    orderPatterns(calendar, job.patterns.map { it.id })
+    if (repeating) writeOrders(calendar, orders, clearFrom = start.toString())
     return true
   }
 
@@ -264,11 +281,12 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
    * The orders as one value; from [clearFrom], the days give their own shifts and times back to them.
    * A timeline the server would refuse (spec/vectors/fits.json, repeatOrders) writes nothing.
    */
-  private suspend fun SyncDao.writeOrders(orders: List<RepeatOrder>, clearFrom: String? = null) {
+  private suspend fun SyncDao.writeOrders(calendar: String, orders: List<RepeatOrder>, clearFrom: String? = null) {
     if (!fitsRepeatOrders(orders)) return
     val clock = nextClock(now())
     edit(change {
       repeatOrders = repeatOrders {
+        calendarId = calendar
         this.orders += orders.map { it.wire }
         hlc = clock
       }
@@ -277,11 +295,12 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
     finish()
   }
 
-  /** Keeps [pattern] under [id], or deletes it with null, kept as a tombstone. */
-  private suspend fun SyncDao.putPattern(id: String, pattern: Pattern?) {
+  /** Keeps [pattern] under [id] in [calendar], or deletes it with null, kept as a tombstone. */
+  private suspend fun SyncDao.putPattern(calendar: String, id: String, pattern: Pattern?) {
     val clock = nextClock(now())
     edit(change {
       this.pattern = patternValue {
+        calendarId = calendar
         this.id = id
         if (pattern != null) this.pattern = pattern
         hlc = clock
@@ -320,18 +339,97 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
   suspend fun orderCoworkers(ids: List<String>) = database.write { orderCoworkers(ids) }
 
   /**
-   * Sets what the base calendar's blank days mean (spec/calendar.md, Days left blank: 設定 ›
-   * カレンダー's 入れていない日, and 完了's 入れていない日はいつも休み): the calendar's value sent whole,
-   * the rest of it as kept. Nothing is written to the days; nothing at all when it says that already.
+   * Makes a calendar of the person's (spec/calendar.md, Calendars: カレンダーを追加) named [name], and
+   * gives back its id: a calendar of plans of [planSet], its blank days nothing and its plans put in
+   * as it is made, or with none a calendar of shifts with no patterns, its blank days not entered.
+   * Its value goes first, so the server holds it by the time what it holds comes, and it goes last
+   * in the calendars' order. None is made past `syncLimits.calendars`, or under a name the server
+   * would refuse: null.
    */
-  suspend fun setBlanks(blanks: Blanks) = database.write {
-    val kept = calendar(BASE_CALENDAR)?.value ?: Calendar.getDefaultInstance()
-    if (Blanks.of(kept.blanks) == blanks) return@write
+  suspend fun makeCalendar(name: String, planSet: PlanSet? = null): String? = database.write {
+    val kept = keptCalendars().map { it.id }
+    val id = newId()
+    val order = kept + id
+    if (!fitsCalendarName(name) || !fitsCalendarOrder(order)) return@write null
+    val made =
+      Calendar.newBuilder()
+        .setName(name)
+        .setBlanks(if (planSet != null) Blanks.None.wire else Blanks.Unentered.wire)
+        .setPlanSet(planSet?.id.orEmpty())
+        .build()
+    putCalendar(id, made)
+    if (planSet != null) {
+      for (pattern in planSet.patterns) putPattern(id, pattern.id, pattern.wire)
+      orderPatterns(id, planSet.patterns.map { it.id })
+    }
+    orderCalendars(order)
+    id
+  }
+
+  /** Gives the calendar [id] a new name; nothing for one the server would refuse. */
+  suspend fun renameCalendar(id: String, name: String) {
+    if (fitsCalendarName(name)) editCalendar(id) { it.setName(name) }
+  }
+
+  /**
+   * Sets what the calendar's blank days mean (spec/calendar.md, Days left blank: カレンダーの設定's
+   * 入れていない日, and 完了's 入れていない日はいつも休み). Nothing is written to the days.
+   */
+  suspend fun setBlanks(calendar: String, blanks: Blanks) = editCalendar(calendar) { it.setBlanks(blanks.wire) }
+
+  /** Turns the calendar's リマインド on or off (spec/calendar.md, Calendars). */
+  suspend fun setReminds(calendar: String, on: Boolean) = editCalendar(calendar) { it.setRemind(on) }
+
+  /** Turns the calendar's 端末カレンダーに追加 on or off, what 自動で反映 keeps in the device's calendar. */
+  suspend fun setAddsToDeviceCalendar(calendar: String, on: Boolean) = editCalendar(calendar) { it.setAddToDeviceCalendar(on) }
+
+  /**
+   * Deletes the calendar [id] for good (spec/sync-protocol.md, Calendars): its value goes with no
+   * calendar, and the server clears what it held on every device. The account's last is never
+   * deleted: false, and nothing is written.
+   */
+  suspend fun deleteCalendar(id: String): Boolean = database.write {
+    val kept = keptCalendars().map { it.id }
+    if (id !in kept || kept.size < 2) return@write false
     val clock = nextClock(now())
     edit(change {
       calendar = calendarValue {
-        id = BASE_CALENDAR
-        calendar = kept.toBuilder().setBlanks(blanks.wire).build()
+        this.id = id
+        hlc = clock
+      }
+    })
+    true
+  }
+
+  /** Lists the calendars in this order; nothing for one the server would refuse. */
+  suspend fun orderCalendars(ids: List<String>) = database.write { if (fitsCalendarOrder(ids)) orderCalendars(ids) }
+
+  /**
+   * Edits the calendar [id]'s value by [change], sent whole with the rest as kept; nothing for one
+   * not kept, deleted on this device or another, nor when it says that already.
+   */
+  private suspend fun editCalendar(id: String, change: (Calendar.Builder) -> Calendar.Builder) = database.write {
+    val kept = keptCalendars().find { it.id == id }?.value ?: return@write
+    val edited = change(kept.toBuilder()).build()
+    if (edited != kept) putCalendar(id, edited)
+  }
+
+  private suspend fun SyncDao.putCalendar(id: String, value: Calendar) {
+    val clock = nextClock(now())
+    edit(change {
+      calendar = calendarValue {
+        this.id = id
+        calendar = value
+        hlc = clock
+      }
+    })
+  }
+
+  private suspend fun SyncDao.orderCalendars(ids: List<String>) {
+    val clock = nextClock(now())
+    edit(change {
+      calendarOrder = calendarOrder {
+        this.ids += ids
         hlc = clock
       }
     })
@@ -356,10 +454,11 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
 
   private suspend fun SyncDao.edit(change: Change, clearFrom: String? = null) = edit(change, newId(), clearFrom)
 
-  private suspend fun SyncDao.orderPatterns(ids: List<String>) {
+  private suspend fun SyncDao.orderPatterns(calendar: String, ids: List<String>) {
     val clock = nextClock(now())
     edit(change {
       patternOrder = patternOrder {
+        calendarId = calendar
         this.ids += ids
         hlc = clock
       }

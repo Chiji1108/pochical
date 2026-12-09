@@ -120,52 +120,54 @@ fun OwnCalendar.summary(first: LocalDate, last: LocalDate): PageSummary =
   PageSummary.of(first, last, shown(first, last).mapValues { it.value.shift }, patterns, blanks, stretch)
 
 /**
- * The person's own calendar, again whenever sync or an edit changes the tables it is read from,
- * each one read in one transaction, as Room reads a `@Transaction` query: its days, patterns,
+ * The person's calendar [calendarId], again whenever sync or an edit changes the tables it is read
+ * from, each one read in one transaction, as Room reads a `@Transaction` query: its days, patterns,
  * orders and coworkers are the database's at one moment, never new days beside the patterns or the
  * coworkers before them.
  */
-fun AppDatabase.ownCalendar(): Flow<OwnCalendar> =
+fun AppDatabase.ownCalendar(calendarId: String): Flow<OwnCalendar> =
   invalidationTracker
     .createFlow(*OWN_CALENDAR_TABLES)
-    .map { read { ownCalendar() } }
+    .map { read { ownCalendar(calendarId) } }
 
 /**
- * The person's own calendar with the user it is of, empty while the database is no one's (a new
- * install's, or once erased), read in one transaction: what goes out of the device under a user's
- * name, as the events 自動で反映 marks (spec/calendar.md, Reflecting automatically), is never one
- * user's days under another's id while the account changes.
+ * Each of the person's calendars [which] takes, by id in their order, with the user they are of,
+ * empty while the database is no one's (a new install's, or once erased), read in one transaction:
+ * what goes out of the device under a user's name, as the events 自動で反映 marks
+ * (spec/calendar.md, Reflecting automatically), is never one user's days under another's id while
+ * the account changes.
  */
-fun AppDatabase.ownedCalendar(): Flow<Pair<String, OwnCalendar>> =
+fun AppDatabase.ownedCalendars(which: (KeptCalendar) -> Boolean): Flow<Pair<String, Map<String, OwnCalendar>>> =
   invalidationTracker
-    .createFlow(*OWN_CALENDAR_TABLES, "syncState")
-    .map { read { state().owner to ownCalendar() } }
+    .createFlow(*OWN_CALENDAR_TABLES, "calendarOrder", "serverValues", "outbox", "syncState")
+    .map { read { state().owner to keptCalendars().filter(which).associate { it.id to ownCalendar(it.id) } } }
 
-/** The tables the person's own calendar is read from. */
+/** The tables a calendar of the person's is read from. */
 private val OWN_CALENDAR_TABLES = arrayOf("days", "patterns", "patternOrder", "repeatOrders", "coworkers", "coworkerOrder", "calendars")
 
-/** The person's own calendar, the base calendar, read in the transaction it runs in. */
-internal suspend fun SyncDao.ownCalendar(): OwnCalendar =
-  OwnCalendar.of(days(), patterns(), repeatOrders(), coworkers(), calendar(BASE_CALENDAR))
+/** The person's calendar [calendarId], read in the transaction it runs in. */
+internal suspend fun SyncDao.ownCalendar(calendarId: String): OwnCalendar =
+  OwnCalendar.of(days(calendarId), patterns(calendarId), repeatOrders(calendarId), coworkers(), calendar(calendarId))
 
 /**
- * The calendar with the own days from [from] through [through], read in the transaction it runs
- * in: for edits of those days, so what lies outside them, its blank days among it, is not read.
+ * The calendar [calendarId] with the own days from [from] through [through], read in the
+ * transaction it runs in: for edits of those days, so what lies outside them, its blank days among
+ * it, is not read.
  */
-internal suspend fun SyncDao.ownCalendar(from: LocalDate, through: LocalDate): OwnCalendar =
-  OwnCalendar.of(days(from.toString(), through.toString()), patterns(), repeatOrders(), coworkers())
+internal suspend fun SyncDao.ownCalendar(calendarId: String, from: LocalDate, through: LocalDate): OwnCalendar =
+  OwnCalendar.of(days(calendarId, from.toString(), through.toString()), patterns(calendarId), repeatOrders(calendarId), coworkers())
 
 /**
- * The shifts every day shows, from the first own day or order's start through [through], else
- * through the last own day or the latest order's start, past which only own days could show one the
- * order in use does not repeat. Read in the transaction it runs in.
+ * The shifts every day of the calendar [calendarId] shows, from the first own day or order's start
+ * through [through], else through the last own day or the latest order's start, past which only own
+ * days could show one the order in use does not repeat. Read in the transaction it runs in.
  */
-internal suspend fun SyncDao.shownSoFar(through: LocalDate? = null): Collection<ShownDay> {
-  val days = days("0000-01-01", through?.toString() ?: "9999-12-31")
-  val orders = repeatOrders()
+internal suspend fun SyncDao.shownSoFar(calendarId: String, through: LocalDate? = null): Collection<ShownDay> {
+  val days = days(calendarId, "0000-01-01", through?.toString() ?: "9999-12-31")
+  val orders = repeatOrders(calendarId)
   val edges = days.map { LocalDate.parse(it.date) } + orders.map { LocalDate.parse(it.start) }
   val first = edges.minOrNull() ?: return emptyList()
   val last = through ?: edges.max()
   if (first > last) return emptyList()
-  return OwnCalendar.of(days, patterns(), orders, coworkers = emptyList()).shown(first, last).values
+  return OwnCalendar.of(days, patterns(calendarId), orders, coworkers = emptyList()).shown(first, last).values
 }

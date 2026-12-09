@@ -147,7 +147,7 @@ internal suspend fun SyncDao.restamp(now: Long) {
   }
   upsert(state.withLast(last))
   // A waiting new job's order with its new clock may take back more.
-  showDays(edits.mapNotNull { it.clearFrom })
+  showDays(edits)
 }
 
 /**
@@ -182,7 +182,8 @@ private val Change.frameKind: ClientFrame.KindCase?
       KindCase.COWORKER_ORDER -> ClientFrame.KindCase.COWORKER_EDITS
       KindCase.PREFERENCE -> ClientFrame.KindCase.PREFERENCE_EDITS
       KindCase.ENTRY_FINISHED -> ClientFrame.KindCase.ENTRY_FINISHED
-      KindCase.CALENDAR -> ClientFrame.KindCase.CALENDAR_EDITS
+      KindCase.CALENDAR,
+      KindCase.CALENDAR_ORDER -> ClientFrame.KindCase.CALENDAR_EDITS
       else -> null
     }
 
@@ -228,7 +229,9 @@ private fun frameOf(kind: ClientFrame.KindCase, changes: List<Pair<OutboxEdit, C
     ClientFrame.KindCase.CALENDAR_EDITS ->
       frame.setCalendarEdits(
         CalendarEdits.newBuilder().addAllEdits(changes.map { (edit, change) ->
-          CalendarEdit.newBuilder().setOpId(edit.opId).setCalendar(change.calendar).build()
+          CalendarEdit.newBuilder().setOpId(edit.opId).apply {
+            if (change.kindCase == KindCase.CALENDAR) setCalendar(change.calendar) else setOrder(change.calendarOrder)
+          }.build()
         })
       )
     ClientFrame.KindCase.ENTRY_FINISHED -> {

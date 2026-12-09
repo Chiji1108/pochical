@@ -10,7 +10,7 @@ import androidx.room3.PrimaryKey
 // outbox, else the server's (OwnValues.kt). Each table holds a value's fields as the wire carries
 // them, as iOS's Tables.swift does. A day, a pattern and the orders are each of one calendar
 // (spec/sync-protocol.md, Calendars), "" for the one there was before calendars, which every row
-// kept before them is of: the screens read the base calendar alone, "" for now (BASE_CALENDAR).
+// kept before them is of (ORIGINAL_CALENDAR).
 
 /**
  * A day's own values (spec/sync-protocol.md, On the wire): a null field is unset, and a day with
@@ -27,7 +27,7 @@ data class DayRow(
   val note: String? = null,
   /** Coworker ids separated by spaces, in the order they were added. */
   val people: String? = null,
-  @ColumnInfo(defaultValue = "") val calendarId: String = BASE_CALENDAR,
+  @ColumnInfo(defaultValue = "") val calendarId: String = ORIGINAL_CALENDAR,
 )
 
 /** One of a calendar's patterns, also a member's, embedded in [MemberPatternRow] with its calendar. */
@@ -44,12 +44,12 @@ data class PatternRow(
   val countsAsOff: Boolean,
   val nextDay: String?,
   val archived: Boolean,
-  @ColumnInfo(defaultValue = "") val calendarId: String = BASE_CALENDAR,
+  @ColumnInfo(defaultValue = "") val calendarId: String = ORIGINAL_CALENDAR,
 )
 
 /** The order a calendar's patterns are shown in, one row a place. */
 @Entity(tableName = "patternOrder", primaryKeys = ["calendarId", "position"])
-data class PatternOrderRow(val position: Int, val patternId: String, @ColumnInfo(defaultValue = "") val calendarId: String = BASE_CALENDAR)
+data class PatternOrderRow(val position: Int, val patternId: String, @ColumnInfo(defaultValue = "") val calendarId: String = ORIGINAL_CALENDAR)
 
 /**
  * A calendar's repeating orders, one row an order, in their timeline's order; also a member's,
@@ -65,14 +65,14 @@ data class RepeatOrderRow(
   val holidaysOff: Boolean,
   val holidayShift: String?,
   val holidayCountry: String,
-  @ColumnInfo(defaultValue = "") val calendarId: String = BASE_CALENDAR,
+  @ColumnInfo(defaultValue = "") val calendarId: String = ORIGINAL_CALENDAR,
 )
 
 /**
  * One of the user's calendars (spec/sync-protocol.md, Calendars): its `pochical.v1.Calendar`
  * encoded, as the server last sent it or a waiting edit set it, so an edit of one field sends the
- * rest as kept, those this app does not read yet among them. A calendar with no row is as one with
- * nothing set: the "" calendar's blank days not entered.
+ * rest as kept, those this app does not read yet among them. A calendar deleted has no row; the ""
+ * calendar with no row and no value of it heard is kept, as one with nothing set (`keptCalendars`).
  */
 @Entity(tableName = "calendars")
 class CalendarRow(@PrimaryKey val id: String, val calendar: ByteArray)
@@ -245,7 +245,7 @@ data class MemberDayRow(
   val pattern: String? = null,
   val start: String? = null,
   val end: String? = null,
-  @ColumnInfo(defaultValue = "") val calendarId: String = BASE_CALENDAR,
+  @ColumnInfo(defaultValue = "") val calendarId: String = ORIGINAL_CALENDAR,
 )
 
 /**

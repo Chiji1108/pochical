@@ -101,7 +101,7 @@ class ReminderTest {
     val now = ZonedDateTime.of(2026, 11, 1, 21, 0, 0, 0, zone)
 
     fun sending(through: ZonedDateTime) =
-      reminders.sending(calendar, now, through).map { it.reminderId to it.at(zone).toLocalDateTime().toString() }
+      reminders.sending(mapOf(ORIGINAL_CALENDAR to calendar), now, through).map { it.reminderId to it.at(zone).toLocalDateTime().toString() }
 
     assertEquals(
       listOf("before" to "2026-11-02T07:30", "evening" to "2026-11-02T21:00", "before" to "2026-11-02T23:30"),

@@ -68,10 +68,10 @@ class EnteringTest {
     }
 
   private suspend fun nightAndAfter() {
-    edits.savePattern("night", markedPattern("夜勤") {
+    edits.savePattern(ORIGINAL_CALENDAR, "night", markedPattern("夜勤") {
       nextDay = "after"
     })
-    edits.savePattern("after", markedPattern("明け"))
+    edits.savePattern(ORIGINAL_CALENDAR, "after", markedPattern("明け"))
   }
 
   private suspend fun calendar() = database.ownCalendar().first()
@@ -79,9 +79,9 @@ class EnteringTest {
   @Test
   fun aKeyFillsTheNextDayAndKeepsBothMemos() = runTest {
     nightAndAfter()
-    edits.setDay(night.toString(), DayField.DAY_FIELD_NOTE, "歯医者")
-    edits.setDay(after.toString(), DayField.DAY_FIELD_NOTE, "美容院")
-    edits.enter("night", night)
+    edits.setDay(ORIGINAL_CALENDAR, night.toString(), DayField.DAY_FIELD_NOTE, "歯医者")
+    edits.setDay(ORIGINAL_CALENDAR, after.toString(), DayField.DAY_FIELD_NOTE, "美容院")
+    edits.enter(ORIGINAL_CALENDAR, "night", night)
     assertEquals(
       mapOf(night to ShownDay("night", note = "歯医者"), after to ShownDay("after", note = "美容院")),
       calendar().shown(night, after),
@@ -91,9 +91,9 @@ class EnteringTest {
   @Test
   fun clearingADayKeepsItsMemoAndLeavesTheNextDay() = runTest {
     nightAndAfter()
-    edits.setDay(night.toString(), DayField.DAY_FIELD_NOTE, "棚卸し")
-    edits.enter("night", night)
-    edits.enter(null, night)
+    edits.setDay(ORIGINAL_CALENDAR, night.toString(), DayField.DAY_FIELD_NOTE, "棚卸し")
+    edits.enter(ORIGINAL_CALENDAR, "night", night)
+    edits.enter(ORIGINAL_CALENDAR, null, night)
     val calendar = calendar()
     assertEquals(mapOf(after to ShownDay("after")), calendar.shown(night, after))
     assertEquals("棚卸し", calendar.note(night))
@@ -101,11 +101,11 @@ class EnteringTest {
 
   @Test
   fun fillingTheBlanksPutsTheDayOffOnEach() = runTest {
-    edits.savePattern("off", markedPattern("休み") {
+    edits.savePattern(ORIGINAL_CALENDAR, "off", markedPattern("休み") {
       countsAsOff = true
     })
     val days = listOf(LocalDate.parse("2026-10-03"), LocalDate.parse("2026-10-05"))
-    edits.fill(days, "off")
+    edits.fill(ORIGINAL_CALENDAR, days, "off")
     assertEquals(days.associateWith { ShownDay("off") }, calendar().shown(days[0], days[1]))
   }
 

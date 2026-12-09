@@ -117,20 +117,27 @@ data class ReminderFiring(
   val body: String?,
   /** The shift by name, its 早出 or 残業 said: 日勤（残業）. */
   val shift: String,
+  /** The person's calendar the shift is of. */
+  val calendar: String = ORIGINAL_CALENDAR,
 ) {
   /** When it arrives in [zone]; a minute the clocks skip that day comes as they go on. */
   fun at(zone: ZoneId): ZonedDateTime = day.atTime(minute / 60, minute % 60).atZone(zone)
 }
 
 /**
- * What the reminders that are on send after [after] through [through], soonest first: the next one
- * the device has the system wake it for, and those due once it wakes.
+ * What the reminders that are on send after [after] through [through] of the shifts of
+ * [calendars], each of the person's calendars whose リマインド is on by id, soonest first: the next
+ * one the device has the system wake it for, and those due once it wakes. A day of two calendars is
+ * reminded of once for each.
  */
-fun List<Reminder>.sending(calendar: OwnCalendar, after: ZonedDateTime, through: ZonedDateTime): List<ReminderFiring> {
-  // A shift's reminder comes on its day or the day before.
-  val shown = calendar.shown(after.toLocalDate(), through.toLocalDate().plusDays(1))
-  return filter { it.on }
-    .flatMap { it.firings(calendar, shown) }
+fun List<Reminder>.sending(calendars: Map<String, OwnCalendar>, after: ZonedDateTime, through: ZonedDateTime): List<ReminderFiring> {
+  val on = filter { it.on }
+  return calendars
+    .flatMap { (id, calendar) ->
+      // A shift's reminder comes on its day or the day before.
+      val shown = calendar.shown(after.toLocalDate(), through.toLocalDate().plusDays(1))
+      on.flatMap { it.firings(calendar, shown) }.map { it.copy(calendar = id) }
+    }
     .map { it to it.at(after.zone) }
     .filter { (_, at) -> at > after && at <= through }
     .sortedBy { (_, at) -> at }

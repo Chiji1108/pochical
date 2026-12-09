@@ -41,13 +41,13 @@ class PochicalKit(context: Context) {
   val edits = OwnEdits(database)
 
   /**
-   * The person's own calendar, one reading for all that follow it (the screens, the reminders'
-   * alarms, the widgets), again whenever sync or an edit changes it. Once none follows it, what was
-   * read is forgotten, so the next to ask reads the database as it is then.
+   * The person's calendars in their order, one reading for all that follow them (the screens, the
+   * widgets), again whenever sync or an edit changes them. Once none follows them, what was read is
+   * forgotten, so the next to ask reads the database as it is then.
    */
-  val ownCalendar: SharedFlow<OwnCalendar> =
+  val calendars: SharedFlow<List<KeptCalendar>> =
     database
-      .ownCalendar()
+      .calendars()
       .shareIn(
         CoroutineScope(SupervisorJob() + Dispatchers.Default),
         SharingStarted.WhileSubscribed(replayExpirationMillis = 0),
