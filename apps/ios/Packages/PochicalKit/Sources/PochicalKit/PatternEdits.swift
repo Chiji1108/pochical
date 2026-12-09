@@ -52,7 +52,7 @@ extension OwnValues {
     guard pattern.fits else {
       throw PatternRefusal.unfit
     }
-    let saved = try PatternRow.find(pattern.id).fetchOne(db)
+    let saved = try PatternRow.base.where { $0.id.eq(pattern.id) }.fetchOne(db)
     let isNew = saved == nil
     if pattern.archived,
       refusesArchiving(

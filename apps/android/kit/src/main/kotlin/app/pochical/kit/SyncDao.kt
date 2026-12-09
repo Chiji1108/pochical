@@ -6,6 +6,9 @@ import androidx.room3.Query
 import androidx.room3.Upsert
 import kotlinx.coroutines.flow.Flow
 
+/** Where a query of the person's own values reads the base calendar alone. */
+internal const val BASE = "calendarId = ''"
+
 /** What sync reads and writes, each call inside the transaction `AppDatabase.write` opens. */
 @Dao
 internal interface SyncDao : ChatDao {
@@ -18,30 +21,45 @@ internal interface SyncDao : ChatDao {
 
   @Query("SELECT COALESCE((SELECT firstRunDone FROM syncState WHERE id = 1), 0)") fun firstRunDone(): Flow<Boolean>
 
-  @Query("SELECT * FROM days WHERE date = :date") suspend fun day(date: String): DayRow?
+  // The person's own days, patterns and orders are read of the base calendar alone ($BASE), and
+  // written into the calendar each value is of.
 
-  @Query("SELECT * FROM days") suspend fun days(): List<DayRow>
+  @Query("SELECT * FROM days WHERE calendarId = :calendarId AND date = :date") suspend fun day(calendarId: String, date: String): DayRow?
 
-  @Query("SELECT * FROM days WHERE date >= :from AND date <= :through")
+  @Query("SELECT * FROM days WHERE $BASE") suspend fun days(): List<DayRow>
+
+  @Query("SELECT * FROM days WHERE $BASE AND date >= :from AND date <= :through")
   suspend fun days(from: String, through: String): List<DayRow>
 
   @Upsert suspend fun upsert(day: DayRow)
 
-  @Query("DELETE FROM days WHERE date = :date") suspend fun deleteDay(date: String)
+  @Query("DELETE FROM days WHERE calendarId = :calendarId AND date = :date") suspend fun deleteDay(calendarId: String, date: String)
 
   @Upsert suspend fun upsert(pattern: PatternRow)
 
-  @Query("DELETE FROM patterns WHERE id = :id") suspend fun deletePattern(id: String)
+  @Query("DELETE FROM patterns WHERE calendarId = :calendarId AND id = :id") suspend fun deletePattern(calendarId: String, id: String)
 
-  @Query("SELECT * FROM patterns WHERE id = :id") suspend fun pattern(id: String): PatternRow?
+  @Query("SELECT * FROM patterns WHERE $BASE AND id = :id") suspend fun pattern(id: String): PatternRow?
 
   @Insert suspend fun insertPatternOrder(rows: List<PatternOrderRow>)
 
-  @Query("DELETE FROM patternOrder") suspend fun deletePatternOrder()
+  @Query("DELETE FROM patternOrder WHERE calendarId = :calendarId") suspend fun deletePatternOrder(calendarId: String)
 
   @Insert suspend fun insertRepeatOrders(rows: List<RepeatOrderRow>)
 
-  @Query("DELETE FROM repeatOrders") suspend fun deleteRepeatOrders()
+  @Query("DELETE FROM repeatOrders WHERE calendarId = :calendarId") suspend fun deleteRepeatOrders(calendarId: String)
+
+  @Query("SELECT * FROM calendars WHERE id = :id") suspend fun calendar(id: String): CalendarRow?
+
+  @Upsert suspend fun upsert(calendar: CalendarRow)
+
+  @Query("DELETE FROM calendars WHERE id = :id") suspend fun deleteCalendar(id: String)
+
+  @Insert suspend fun insertCalendarOrder(rows: List<CalendarOrderRow>)
+
+  @Query("DELETE FROM calendarOrder") suspend fun deleteCalendarOrder()
+
+  @Upsert suspend fun upsert(shares: CalendarSharesRow)
 
   @Upsert suspend fun upsert(coworker: CoworkerRow)
 
@@ -54,7 +72,7 @@ internal interface SyncDao : ChatDao {
 
   @Query("SELECT patterns.* $PATTERNS_IN_ORDER") suspend fun patterns(): List<PatternRow>
 
-  @Query("SELECT * FROM repeatOrders ORDER BY position") suspend fun repeatOrders(): List<RepeatOrderRow>
+  @Query("SELECT * FROM repeatOrders WHERE $BASE ORDER BY position") suspend fun repeatOrders(): List<RepeatOrderRow>
 
   @Query("SELECT coworkers.id $COWORKERS_IN_ORDER") suspend fun coworkerIds(): List<String>
 
@@ -71,6 +89,14 @@ internal interface SyncDao : ChatDao {
   @Query("DELETE FROM days") suspend fun deleteDays()
 
   @Query("DELETE FROM patterns") suspend fun deletePatterns()
+
+  @Query("DELETE FROM patternOrder") suspend fun deleteAllPatternOrders()
+
+  @Query("DELETE FROM repeatOrders") suspend fun deleteAllRepeatOrders()
+
+  @Query("DELETE FROM calendars") suspend fun deleteCalendars()
+
+  @Query("DELETE FROM calendarShares") suspend fun deleteCalendarShares()
 
   @Query("DELETE FROM coworkers") suspend fun deleteCoworkers()
 
@@ -145,6 +171,8 @@ internal interface SyncDao : ChatDao {
 
   @Query("SELECT COUNT(*) FROM groups") suspend fun groupCount(): Int
 
+  // What the device holds, as the server counts an account's: of every calendar the person holds.
+
   @Query("SELECT COUNT(*) FROM days WHERE pattern IS NOT NULL AND pattern != ''") suspend fun shiftDayCount(): Int
 
   @Query("SELECT EXISTS(SELECT 1 FROM repeatOrders)") suspend fun repeats(): Boolean
@@ -153,20 +181,35 @@ internal interface SyncDao : ChatDao {
 
   @Upsert suspend fun upsert(member: GroupMemberRow)
 
-  @Query("SELECT * FROM memberDays WHERE groupId = :groupId AND userId = :userId AND date = :date")
-  suspend fun memberDay(groupId: String, userId: String, date: String): MemberDayRow?
+  @Query("SELECT * FROM memberDays WHERE groupId = :groupId AND userId = :userId AND calendarId = :calendarId AND date = :date")
+  suspend fun memberDay(groupId: String, userId: String, calendarId: String, date: String): MemberDayRow?
 
   @Upsert suspend fun upsert(day: MemberDayRow)
 
-  @Query("DELETE FROM memberDays WHERE groupId = :groupId AND userId = :userId AND date = :date")
-  suspend fun deleteMemberDay(groupId: String, userId: String, date: String)
+  @Query("DELETE FROM memberDays WHERE groupId = :groupId AND userId = :userId AND calendarId = :calendarId AND date = :date")
+  suspend fun deleteMemberDay(groupId: String, userId: String, calendarId: String, date: String)
 
   @Upsert suspend fun upsert(pattern: MemberPatternRow)
 
-  @Query("DELETE FROM memberPatterns WHERE groupId = :groupId AND userId = :userId AND id = :id")
-  suspend fun deleteMemberPattern(groupId: String, userId: String, id: String)
+  @Query("DELETE FROM memberPatterns WHERE groupId = :groupId AND userId = :userId AND calendarId = :calendarId AND id = :id")
+  suspend fun deleteMemberPattern(groupId: String, userId: String, calendarId: String, id: String)
 
   @Insert suspend fun insertMemberOrders(rows: List<MemberOrderRow>)
+
+  @Query("DELETE FROM memberOrders WHERE groupId = :groupId AND userId = :userId AND calendarId = :calendarId")
+  suspend fun deleteMemberCalendarOrders(groupId: String, userId: String, calendarId: String)
+
+  @Upsert suspend fun upsert(calendar: MemberCalendarRow)
+
+  @Query("DELETE FROM memberCalendars WHERE groupId = :groupId AND userId = :userId AND calendarId = :calendarId")
+  suspend fun deleteMemberCalendar(groupId: String, userId: String, calendarId: String)
+
+  @Query("DELETE FROM memberCalendars WHERE groupId = :groupId AND userId = :userId")
+  suspend fun deleteMemberCalendars(groupId: String, userId: String)
+
+  @Query("DELETE FROM memberCalendars WHERE groupId = :groupId") suspend fun deleteGroupCalendars(groupId: String)
+
+  @Query("DELETE FROM memberCalendars") suspend fun deleteAllMemberCalendars()
 
   @Query("DELETE FROM memberDays WHERE groupId = :groupId AND userId = :userId")
   suspend fun deleteMemberDays(groupId: String, userId: String)

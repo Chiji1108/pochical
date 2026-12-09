@@ -13,6 +13,8 @@ struct SummaryRow<Label: View, Days: View>: View {
   @Environment(\.themeColors) private var colors
   /// What a screen reader hears for the whole row.
   let spoken: String
+  /// What the number counts in: 日, or 件 for plans.
+  var unit = "日"
   let onOpen: () -> Void
   @ViewBuilder let label: () -> Label
   @ViewBuilder let days: () -> Days
@@ -28,7 +30,7 @@ struct SummaryRow<Label: View, Days: View>: View {
           days()
             .font(.system(size: 25, weight: .semibold))
             .monospacedDigit()
-          Text("日").font(.footnote)
+          Text(unit).font(.footnote)
         }
         .foregroundStyle(colors.accentDefault)
         Image(systemName: "chevron.right")
@@ -54,7 +56,8 @@ struct SummaryRow<Label: View, Days: View>: View {
 /// as the page lands; the words around them stay put. With reduced motion
 /// they just change. A シフトの期間's page is この期間, as the heading over
 /// it names its days (spec/calendar.md, The shift period); only its count
-/// crossfades.
+/// crossfades. A calendar of plans counts its plans instead, 今月の予定 N件
+/// (spec/calendar.md, Days left blank).
 struct MonthSummary: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   let position: PagerPosition
@@ -62,7 +65,9 @@ struct MonthSummary: View {
   let monthAt: (Int) -> Day
   /// Whether the pages are シフトの期間's periods.
   var byPeriod = false
-  /// A month's days off.
+  /// The calendar is of plans.
+  var plans = false
+  /// A month's days off, or its plans.
   let daysOff: (Day) -> Int
   let onOpen: (Day) -> Void
 
@@ -72,12 +77,14 @@ struct MonthSummary: View {
     let share = reduceMotion ? 0 : at - CGFloat(page)
     let month = monthAt(page)
     let coming = share > 0 ? monthAt(page + 1) : share < 0 ? monthAt(page - 1) : month
-    SummaryRow(spoken: "\(name(month))のお休み \(daysOff(month))日") {
+    let counted = plans ? "の予定" : "のお休み"
+    let unit = plans ? "件" : "日"
+    SummaryRow(spoken: "\(name(month))\(counted) \(daysOff(month))\(unit)", unit: unit) {
       onOpen(month)
     } label: {
       HStack(alignment: .firstTextBaseline, spacing: 0) {
         FadingText(text: name(month), coming: name(coming), share: share)
-        Text("のお休み")
+        Text(counted)
       }
     } days: {
       FadingText(
@@ -91,7 +98,8 @@ struct MonthSummary: View {
   }
 }
 
-/// 今月の内訳: how many days of each pattern and how many still blank,
+/// 今月の内訳: how many days of each pattern and how many blank, by what
+/// they are (入れていない日（休み）, 未入力; neither in a calendar of plans),
 /// then the month's length; half the screen, or all of it for many
 /// patterns.
 struct MonthBreakdownSheet: View {
@@ -103,6 +111,10 @@ struct MonthBreakdownSheet: View {
   let byPeriod: Bool
   /// Each pattern in the person's order, with its days in the month.
   let counts: [(pattern: Pattern, days: Int)]
+  /// What the calendar's blank days mean.
+  let blanks: Blank
+  /// Blank days off, under 休み.
+  let blankOff: Int
   let unfilled: Int
 
   var body: some View {
@@ -120,10 +132,19 @@ struct MonthBreakdownSheet: View {
               }
             }
           }
-          LabeledContent {
-            days(unfilled)
-          } label: {
-            Text("未入力").foregroundStyle(colors.textTertiary)
+          if blanks == .off {
+            LabeledContent {
+              days(blankOff)
+            } label: {
+              Text("入れていない日（休み）").foregroundStyle(colors.textTertiary)
+            }
+          }
+          if blanks != .nothing {
+            LabeledContent {
+              days(unfilled)
+            } label: {
+              Text("未入力").foregroundStyle(colors.textTertiary)
+            }
           }
         } footer: {
           Text(

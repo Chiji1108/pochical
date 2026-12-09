@@ -26,12 +26,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.pochical.calendar.LocalOwnDays
 import app.pochical.calendar.StylePreview
 import app.pochical.calendar.rememberPreviewScheme
 import app.pochical.calendar.rememberToday
 import app.pochical.calendar.shortMonth
 import app.pochical.calendar.weekdayLetter
 import app.pochical.calendar.weekdayName
+import app.pochical.kit.Blanks
 import app.pochical.kit.ChosenPeriod
 import app.pochical.kit.ChosenWeek
 import app.pochical.kit.byPeriod
@@ -63,9 +66,11 @@ fun CalendarSettingsRow(open: (RootPage) -> Unit) {
 /**
  * 設定 > カレンダー (/design's カレンダー page, iOS's CalendarSettings): this week under the month's
  * heading, as the settings below draw it; 月と曜日, what a tap on the month's name does, the day the
- * week starts on, the days that take a color of their own, and シフトの期間, what each page holds.
- * Only this person's screens change, and each change is kept as it is picked. Material 3 Expressive's connected
- * buttons pick among a few words; the period, one of many, is picked in a dialog's list.
+ * week starts on, the days that take a color of their own, シフトの期間, what each page holds, and
+ * 入れていない日, what its blank days count as. Only this person's screens change, and each change is
+ * kept as it is picked, 入れていない日 as the calendar's own value, the rest as the person's
+ * settings. Material 3 Expressive's connected buttons pick among a few words; the period, one of
+ * many, is picked in a dialog's list.
  */
 @Composable
 fun CalendarSettingsPage(onBack: () -> Unit) {
@@ -75,6 +80,8 @@ fun CalendarSettingsPage(onBack: () -> Unit) {
   val scheme = rememberPreviewScheme()
   val colors = LocalThemeColors.current
   var pickingPeriod by rememberSaveable { mutableStateOf(false) }
+  val days = LocalOwnDays.current
+  val calendar by days.calendar.collectAsStateWithLifecycle()
   fun changeWeek(change: (ChosenWeek) -> ChosenWeek) = settings.change { it.copy(chosenWeek = change(it.chosenWeek)) }
   SettingsPage(stringResource(R.string.calendar_settings), onBack) { padding ->
     LazyColumn(contentPadding = padding) {
@@ -126,6 +133,20 @@ fun CalendarSettingsPage(onBack: () -> Unit) {
           row {
             SettingsRow(stringResource(R.string.period_page), R.drawable.ic_event, onClick = { pickingPeriod = true }, value = periodName(device.period.start), end = RowEnd.None)
           }
+        }
+      }
+      // After シフトの期間, as both say what a page counts (spec/calendar.md, Days left blank); a
+      // calendar of plans has nothing to choose.
+      if (calendar.blanks != Blanks.None) {
+        item {
+          SectionHeader(stringResource(R.string.calendar_blanks))
+          ChoiceButtons(
+            listOf(Blanks.Unentered, Blanks.Off),
+            calendar.blanks,
+            { stringResource(if (it == Blanks.Off) R.string.calendar_blanks_off else R.string.calendar_blanks_unentered) },
+            onPick = days::setBlanks,
+          )
+          Footnote(stringResource(R.string.calendar_blanks_note))
         }
       }
     }

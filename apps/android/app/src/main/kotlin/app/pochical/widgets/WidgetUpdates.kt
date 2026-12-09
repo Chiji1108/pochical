@@ -122,11 +122,22 @@ suspend fun publishWidgetPreviews(context: Context): Boolean {
 }
 
 /**
- * The tables a widget's entry is read from: the person's own, and their groups' for the widgets set
- * to someone.
+ * The tables a widget's entry is read from: the person's own, what their calendar's blank days mean
+ * among them, and their groups' for the widgets set to someone.
  */
 private val WIDGET_TABLES =
-  arrayOf("days", "patterns", "patternOrder", "repeatOrders", "groups", "groupMembers", "memberDays", "memberPatterns", "memberOrders")
+  arrayOf(
+    "days",
+    "patterns",
+    "patternOrder",
+    "repeatOrders",
+    "calendars",
+    "groups",
+    "groupMembers",
+    "memberDays",
+    "memberPatterns",
+    "memberOrders",
+  )
 
 /**
  * Draws the widgets again whenever, while the app runs, sync or an edit changes the tables they

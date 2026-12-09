@@ -175,7 +175,7 @@ private struct ColumnDay: View {
       // The mark in the middle of the room under the date, and what
       // changed hanging under it, so the marks stay level.
       Color.clear.frame(maxHeight: .infinity)
-      if off.mark != .none || day.pattern == nil {
+      if off.mark != .none || day.blank == .unentered {
         WidgetMark(day: day, size: size, faint: off.mark == .faint, named: named, reserve: true)
       }
       Color.clear

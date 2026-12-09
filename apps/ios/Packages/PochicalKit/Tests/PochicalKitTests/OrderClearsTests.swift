@@ -55,22 +55,22 @@ private func serverPattern(_ pattern: String, on date: String, ms: Int64, device
     try OwnValues.take(serverPattern("night", on: "2026-11-03", ms: 1_000, device: "ipad"), in: db)
     try OwnValues.start(
       RepeatOrder(sequence: ["day", "off"], start: start, holidayCountry: "JP"), now: 5_000, in: db)
-    #expect(try DayRow.find("2026-11-03").fetchOne(db)?.pattern == nil)
+    #expect(try DayRow.base.where { $0.date.eq("2026-11-03") }.fetchOne(db)?.pattern == nil)
 
     // While the order waits, another device's day set before it stays
     // hidden, and one set after it shows.
     try OwnValues.take(serverPattern("off", on: "2026-11-04", ms: 2_000, device: "ipad"), in: db)
     try OwnValues.take(serverPattern("night", on: "2026-11-05", ms: 9_000, device: "ipad"), in: db)
-    #expect(try DayRow.find("2026-11-04").fetchOne(db)?.pattern == nil)
-    #expect(try DayRow.find("2026-11-05").fetchOne(db)?.pattern == "night")
+    #expect(try DayRow.base.where { $0.date.eq("2026-11-04") }.fetchOne(db)?.pattern == nil)
+    #expect(try DayRow.base.where { $0.date.eq("2026-11-05") }.fetchOne(db)?.pattern == "night")
 
     // Acknowledged without the server's clears, as when newer orders won:
     // the days show the server's values again.
     let waiting = try OutboxEdit.all.fetchAll(db).map(\.opID)
     try OwnValues.acknowledge(waiting, in: db)
-    #expect(try DayRow.find("2026-11-03").fetchOne(db)?.pattern == "night")
-    #expect(try DayRow.find("2026-11-04").fetchOne(db)?.pattern == "off")
-    #expect(try DayRow.find("2026-11-05").fetchOne(db)?.pattern == "night")
+    #expect(try DayRow.base.where { $0.date.eq("2026-11-03") }.fetchOne(db)?.pattern == "night")
+    #expect(try DayRow.base.where { $0.date.eq("2026-11-04") }.fetchOne(db)?.pattern == "off")
+    #expect(try DayRow.base.where { $0.date.eq("2026-11-05") }.fetchOne(db)?.pattern == "night")
   }
 }
 
@@ -83,7 +83,7 @@ private func serverPattern(_ pattern: String, on date: String, ms: Int64, device
     try OwnValues.take(serverPattern("night", on: "2026-11-05", ms: 9_000, device: "ipad"), in: db)
     try OwnValues.acknowledge(try OutboxEdit.all.fetchAll(db).map(\.opID), in: db)
     #expect(try OutboxEdit.all.fetchCount(db) == 0)
-    #expect(try DayRow.find("2026-11-05").fetchOne(db)?.pattern == "night")
+    #expect(try DayRow.base.where { $0.date.eq("2026-11-05") }.fetchOne(db)?.pattern == "night")
   }
 }
 
@@ -94,10 +94,10 @@ private func serverPattern(_ pattern: String, on date: String, ms: Int64, device
       RepeatOrder(sequence: ["day", "off"], start: Day("2026-11-01")!, holidayCountry: "JP"),
       now: 5_000, in: db)
     try OwnValues.take(serverPattern("night", on: "2026-11-05", ms: 9_000, device: "ipad"), in: db)
-    #expect(try DayRow.find("2026-11-05").fetchOne(db)?.pattern == "night")
+    #expect(try DayRow.base.where { $0.date.eq("2026-11-05") }.fetchOne(db)?.pattern == "night")
 
     // CODE_CLOCK_AHEAD: the waiting order takes a clock after the 9_000 day.
     try Sync.restamp(now: 20_000, in: db)
-    #expect(try DayRow.find("2026-11-05").fetchOne(db)?.pattern == nil)
+    #expect(try DayRow.base.where { $0.date.eq("2026-11-05") }.fetchOne(db)?.pattern == nil)
   }
 }

@@ -30,6 +30,10 @@ import androidx.sqlite.execSQL
       // シフトの変更はいつも通知 beside メンションはいつも通知, on in a row kept before it, and how many
       // unread lines are shifts changed, none counted in a row kept before it.
       AutoMigration(from = 11, to = 12),
+      // Calendars (spec/sync-protocol.md, Calendars): each day, pattern and order of the user's and
+      // of their groups' members keyed by its calendar, every row kept before them the "" calendar's;
+      // a member's calendars shown; and the user's calendars, their order and their shares.
+      AutoMigration(from = 12, to = 13),
     ],
   entities =
     [
@@ -37,6 +41,9 @@ import androidx.sqlite.execSQL
       PatternRow::class,
       PatternOrderRow::class,
       RepeatOrderRow::class,
+      CalendarRow::class,
+      CalendarOrderRow::class,
+      CalendarSharesRow::class,
       CoworkerRow::class,
       CoworkerOrderRow::class,
       PreferenceRow::class,
@@ -48,6 +55,7 @@ import androidx.sqlite.execSQL
       MemberDayRow::class,
       MemberPatternRow::class,
       MemberOrderRow::class,
+      MemberCalendarRow::class,
       GroupCursorRow::class,
       GroupEndRow::class,
       ProfileRow::class,
@@ -80,7 +88,7 @@ abstract class AppDatabase : RoomDatabase() {
   suspend fun owner(): String? = read { state().owner }.ifEmpty { null }
 
   companion object {
-    const val VERSION = 12
+    const val VERSION = 13
 
     /** The app's database in [context]'s files, or one in memory alone for tests. */
     fun open(context: Context, inMemory: Boolean = false): AppDatabase =

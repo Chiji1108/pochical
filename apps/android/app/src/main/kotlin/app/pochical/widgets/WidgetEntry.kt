@@ -167,7 +167,8 @@ private fun pair(
         shifts[mine.date]?.let { shift ->
           WidgetDay.of(mine.date, ShownDay(shift.pattern.id, shift.start, shift.end), shift.pattern.row, false, week, holiday(mine.date))
         }
-      WidgetPairDay(theirs, together = mine.off && theirs?.off == true)
+      // The person's blank day off is not entered beside them, as a group reads it (spec/widgets.md, offs.next).
+      WidgetPairDay(theirs, together = mine.pattern != null && mine.off && theirs?.off == true)
     }
   return WidgetPair(companion.with, companion.me, days, member.markStyle, member.markFill)
 }

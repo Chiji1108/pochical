@@ -218,16 +218,19 @@ private fun PairColumns(drawn: Drawn, pair: WidgetPair, count: Int) {
   }
 }
 
-/** A day's mark and its one line in the middle of its cell, on the group tables' tile when it is off; a dash where not entered. */
+/**
+ * A day's mark and its one line in the middle of its cell, on the group tables' tile when it is
+ * off; a dash where not entered, nothing on the person's blank day that is off or of plans.
+ */
 @Composable
 private fun PairCell(day: WidgetDay?, together: Boolean, drawn: Drawn, look: Look, size: Dp, columns: Int, modifier: GlanceModifier) {
-  val tiled = day != null && day.off && !together
+  val tiled = day?.pattern != null && day.off && !together
   Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
     if (tiled) Fill(WidgetShape.tile, drawn.colors.groupTint)
     Column(if (tiled) GlanceModifier.padding(vertical = 3.dp) else GlanceModifier, horizontalAlignment = Alignment.CenterHorizontally) {
       val pattern = day?.pattern
       if (pattern == null) {
-        NothingMark(size, drawn.colors)
+        if (day?.notEntered != false) NothingMark(size, drawn.colors)
       } else {
         WidgetShiftMark(pattern, size, day.timeChange, look, drawn.colors)
         val line = day.columnHours() ?: pattern.name.takeIf { drawn.named }?.let(::dayName)

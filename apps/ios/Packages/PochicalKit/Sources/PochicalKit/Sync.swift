@@ -26,11 +26,12 @@ public enum Sync {
   /// calendars on the wire (`Change.calendar` and its kin, the values'
   /// `calendar_id`, `Member.shown_calendars`), which the server sends only
   /// to apps of protocol 3 (#1314): this app, of protocol 2, is sent none,
-  /// so the app that reads them raises it again.
+  /// so the app that reads them raises it again. 13: calendars read, as
+  /// this app of protocol 3 is sent them.
   /// `mise run sync:check` fails when `Change`'s messages in proto/ change
   /// while this stays, and its `--write` records each raise in
   /// `sync-wire.json`.
-  static let schema = 12
+  static let schema = 13
 
   /// A device that took its values under an older schema moves every
   /// cursor back to the start, its User DO's and every place's, so its
@@ -236,10 +237,21 @@ extension Pochical_V1_ClientFrame {
       edit.opID = opID
       edit.finished = finished
       entryFinished = edit
+    case .calendar(let value):
+      switch kind {
+      case nil, .calendarEdits: break
+      default: return false
+      }
+      var edit = Pochical_V1_CalendarEdit()
+      edit.opID = opID
+      edit.calendar = value
+      calendarEdits.edits.append(edit)
+    // The device edits a calendar's value alone (spec/sync-protocol.md,
+    // Calendars).
     case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
-      .chatLine, .readMark, .calendar, .calendarOrder, .calendarShares, .memberCalendar, nil:
+      .chatLine, .readMark, .calendarOrder, .calendarShares, .memberCalendar, nil:
       return false
     }
     return true
@@ -271,10 +283,13 @@ extension Pochical_V1_Change {
     case .coworker(let value): value.hasHlc ? value.hlc : nil
     case .coworkerOrder(let value): value.hasHlc ? value.hlc : nil
     case .preference(let value): value.hasHlc ? value.hlc : nil
+    case .calendar(let value): value.hasHlc ? value.hlc : nil
+    case .calendarOrder(let value): value.hasHlc ? value.hlc : nil
+    case .calendarShares(let value): value.hasHlc ? value.hlc : nil
     case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
-      .chatLine, .readMark, .entryFinished, .calendar, .calendarOrder, .calendarShares, .memberCalendar, nil:
+      .chatLine, .readMark, .entryFinished, .memberCalendar, nil:
       nil
     }
   }
@@ -289,10 +304,13 @@ extension Pochical_V1_Change {
     case .coworker: coworker.hlc = hlc
     case .coworkerOrder: coworkerOrder.hlc = hlc
     case .preference: preference.hlc = hlc
+    case .calendar: calendar.hlc = hlc
+    case .calendarOrder: calendarOrder.hlc = hlc
+    case .calendarShares: calendarShares.hlc = hlc
     case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
-      .chatLine, .readMark, .entryFinished, .calendar, .calendarOrder, .calendarShares, .memberCalendar, nil:
+      .chatLine, .readMark, .entryFinished, .memberCalendar, nil:
       break
     }
   }

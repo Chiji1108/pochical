@@ -79,7 +79,7 @@ private func change(_ value: String, cursor: UInt64, ms: Int64) -> Pochical_V1_C
     #expect(try Sync.cursor(in: db) == 0)
     try Sync.take([change("day", cursor: 4, ms: 9_000), change("night", cursor: 7, ms: 5_000)], in: db)
     #expect(try Sync.cursor(in: db) == 7)
-    #expect(try DayRow.find("2026-10-01").fetchOne(db)?.pattern == "night")
+    #expect(try DayRow.base.where { $0.date.eq("2026-10-01") }.fetchOne(db)?.pattern == "night")
     // The next edit orders after the latest clock taken.
     let next = try OwnValues.nextClock(now: 1_000, in: db)
     #expect(next.physicalMs == 9_000)
@@ -94,7 +94,7 @@ private func change(_ value: String, cursor: UInt64, ms: Int64) -> Pochical_V1_C
     try OwnValues.edit(dayChange("night"), opID: "a", in: db)
     try Sync.reset(in: db)
     #expect(try Sync.cursor(in: db) == 0)
-    #expect(try DayRow.find("2026-10-01").fetchOne(db)?.pattern == "night")
+    #expect(try DayRow.base.where { $0.date.eq("2026-10-01") }.fetchOne(db)?.pattern == "night")
   }
 }
 
@@ -130,7 +130,7 @@ private func synced(in db: Database) throws {
     #expect(try Sync.cursor(in: db) == 0)
     #expect(try GroupSync.cursor(of: "g1", in: db) == 0)
     #expect(try GroupSync.cursor(of: "support", in: db) == 0)
-    #expect(try DayRow.find("2026-10-01").fetchOne(db)?.pattern == "night")
+    #expect(try DayRow.base.where { $0.date.eq("2026-10-01") }.fetchOne(db)?.pattern == "night")
     #expect(try GroupMemberRow.where { $0.groupID.eq("g1") }.fetchCount(db) == 1)
     #expect(try OutboxEdit.all.fetchAll(db).map(\.opID) == ["a"])
     #expect(try Chats.lastWaiting(of: "g1", in: db) != nil)

@@ -138,6 +138,7 @@ import app.pochical.kit.ShiftPeriod
 import app.pochical.kit.Week
 import app.pochical.kit.byPeriod
 import app.pochical.kit.firstBlankDay
+import app.pochical.kit.Blanks
 import app.pochical.kit.gapDays
 import app.pochical.kit.monthHolding
 import app.pochical.kit.page
@@ -270,7 +271,7 @@ fun CalendarScreen(
   var breakingDown by rememberSaveable { mutableStateOf<String?>(null) }
   val offCounts =
     remember(calendar, period, pager.settledPage) {
-      (-2..2).map { range.monthAt(pager.settledPage + it) }.associateWith { calendar.daysOffCount(period.page(it)) }
+      (-2..2).map { range.monthAt(pager.settledPage + it) }.associateWith { calendar.summaryCount(period.page(it)) }
     }
   val hidesBar by rememberUpdatedState(hidesTabBar)
   val showsDay = opened != null && !closing
@@ -410,7 +411,8 @@ fun CalendarScreen(
   }
 
   // 完了, or a back: entering ends, then the page's blank days before its last entered one are
-  // asked about, when a pattern that counts as off could fill them.
+  // asked about, when a pattern that counts as off could fill them and the calendar's blank days
+  // are not entered.
   fun finish() {
     val day = enteringKey?.let(LocalDate::parse) ?: return
     finishing = true
@@ -418,10 +420,11 @@ fun CalendarScreen(
     said = null
     if (calendar.patterns.daysOff().isEmpty()) return closedEntering()
     val page = period.pageHolding(day)
+    val blanks = calendar.blanks
     scope.launch {
       val shown = days.shownOnceWritten(page.first, page.last)
       gapsPageFirst = page.first.toString()
-      gapKeys = gapDays(page.first, page.last, shown::contains).joinToString(",")
+      gapKeys = gapDays(blanks, page.first, page.last, shown::contains).joinToString(",")
       if (gapKeys.isEmpty()) closedEntering()
     }
   }
@@ -578,7 +581,8 @@ fun CalendarScreen(
       thisMonth = YearMonth.from(today),
       byPeriod = period.byPeriod,
       reduceMotion = reduceMotion,
-      daysOff = { month -> offCounts[month] ?: calendar.daysOffCount(period.page(month)) },
+      plans = calendar.blanks == Blanks.None,
+      count = { month -> offCounts[month] ?: calendar.summaryCount(period.page(month)) },
       // The row fading out as entering starts opens nothing.
       onOpen = { if (enteringKey == null) breakingDown = it.toString() },
       modifier = modifier,
@@ -876,6 +880,7 @@ fun CalendarScreen(
       picked = gapFill,
       onPick = { gapPick = it.id },
       onFill = { days.fill(gaps, it.id) },
+      onAlwaysOff = { days.setBlanks(Blanks.Off) },
       onDismiss = {
         gapKeys = ""
         gapPick = null
@@ -1130,6 +1135,7 @@ private class PageDays(
         isSelected = day == selected,
         framesToday = !isEntering,
         preview = preview[day].takeIf { entry == null },
+        blank = calendar.blank(day),
         // Blank days off come back faint while entering and in a day's week, where the days are looked at.
         offShown = if (selected != null) OffShown.Faint else OffShown.Hidden,
         withMonth = period.byPeriod && day.dayOfMonth == 1 && fadingOutside != null && day in fadingOutside,

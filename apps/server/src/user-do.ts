@@ -474,13 +474,12 @@ export class UserDO extends DurableObject<Env> {
         .where(isNull(memberships.leftAt))
         .all()
     );
-    const order = this.db
+    // Set when any calendar's timeline holds an order at all.
+    const repeating = this.db
       .select()
       .from(repeatOrders)
-      .where(eq(repeatOrders.calendarId, OWN_CALENDAR))
-      .get();
-    // Set when its timeline holds any order at all.
-    const repeating = order !== undefined && /\[\s*\{/u.test(order.data);
+      .all()
+      .some((order) => /\[\s*\{/u.test(order.data));
     return { coworkers: named, groups, repeating, shiftDays };
   }
 

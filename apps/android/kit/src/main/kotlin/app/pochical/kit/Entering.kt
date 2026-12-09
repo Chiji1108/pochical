@@ -40,9 +40,11 @@ fun selectedAfterEntering(shift: String?, day: LocalDate, last: LocalDate, nextD
 /**
  * The blank days 完了 asks about on the page from [first] through [last]: those before its last
  * entered day, [entered] saying which show a shift. Blanks after it are left alone, as more likely
- * not decided yet.
+ * not decided yet. Asked only while the calendar's [blanks] are not entered: under 休み they are days
+ * off already, and under 何もない nothing to fill (spec/vectors/blanks.json, gaps).
  */
-fun gapDays(first: LocalDate, last: LocalDate, entered: (LocalDate) -> Boolean): List<LocalDate> {
+fun gapDays(blanks: Blanks, first: LocalDate, last: LocalDate, entered: (LocalDate) -> Boolean): List<LocalDate> {
+  if (blanks != Blanks.Unentered) return emptyList()
   val page = daysFrom(first, last).toList()
   val lastEntered = page.lastOrNull(entered) ?: return emptyList()
   return page.filter { it < lastEntered && !entered(it) }
