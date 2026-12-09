@@ -6,6 +6,7 @@ import type { DayOrder } from "@pochical/design/orders";
 import { and, eq, max } from "drizzle-orm";
 import type { DrizzleSqliteDODatabase } from "drizzle-orm/durable-sqlite";
 
+import { OWN_CALENDAR } from "./calendars";
 import type { KeptShiftDay } from "./chat-content";
 import { DayField, RepeatOrdersSchema } from "./gen/pochical/v1/sync_pb";
 import type { Change } from "./gen/pochical/v1/sync_pb";
@@ -26,7 +27,9 @@ import {
 // first push since the member's last such line, worked out by their
 // patterns and orders as they were then too, and once they finish
 // entering, or SHIFT_CHANGE_SETTLE_MINUTES after their latest push when
-// no finish comes, writes what differs from the days then.
+// no finish comes, writes what differs from the days then. Only the
+// member's own calendar says so: its days, patterns and orders alone are
+// read.
 
 const SETTLE_MS = SHIFT_CHANGE_SETTLE_MINUTES * 60_000;
 
@@ -42,6 +45,7 @@ const ownPattern = (
     .where(
       and(
         eq(memberDays.userId, userId),
+        eq(memberDays.calendarId, OWN_CALENDAR),
         eq(memberDays.date, date),
         eq(memberDays.field, DayField.PATTERN)
       )
@@ -58,7 +62,11 @@ const patternNow = (
     .select({ data: memberPatterns.data })
     .from(memberPatterns)
     .where(
-      and(eq(memberPatterns.userId, userId), eq(memberPatterns.patternId, id))
+      and(
+        eq(memberPatterns.userId, userId),
+        eq(memberPatterns.calendarId, OWN_CALENDAR),
+        eq(memberPatterns.patternId, id)
+      )
     )
     .get()?.data ?? undefined;
 
@@ -70,7 +78,12 @@ const ordersNow = (
   db
     .select({ data: memberRepeatOrders.data })
     .from(memberRepeatOrders)
-    .where(eq(memberRepeatOrders.userId, userId))
+    .where(
+      and(
+        eq(memberRepeatOrders.userId, userId),
+        eq(memberRepeatOrders.calendarId, OWN_CALENDAR)
+      )
+    )
     .get()?.data;
 
 /** What a member's days are worked out by: their orders and patterns. */

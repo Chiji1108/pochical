@@ -1,4 +1,5 @@
 import migrations from "../src/group-do-migrations/migrations.js";
+import { groupBeforeCalendars } from "./before-calendars";
 
 // chat_lines as 0035 and 0036 left it: what a line was said by which of
 // its columns were set.
@@ -76,6 +77,8 @@ export const chatLinesBefore = (
   sql.exec("ALTER TABLE members DROP COLUMN told_ends_at");
   sql.exec("ALTER TABLE profile DROP COLUMN end_notice_at");
   sql.exec("ALTER TABLE profile DROP COLUMN ends_at");
+  // And the calendars (0049, 0050).
+  groupBeforeCalendars(sql);
   sql.exec("DELETE FROM __drizzle_migrations WHERE created_at >= ?", from);
   for (const line of lines) {
     sql.exec(

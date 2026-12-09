@@ -13,6 +13,7 @@ import { migrate } from "drizzle-orm/durable-sqlite/migrator";
 import { Alarm } from "./alarm";
 import { deleteGroupOrphans, groupReferences } from "./bucket-audit";
 import type { GroupReferences, Orphan, OwnerCleanup } from "./bucket-audit";
+import { OWN_CALENDAR } from "./calendars";
 import type { Notice } from "./chat-content";
 import { mentions } from "./chat-links";
 import {
@@ -1634,13 +1635,26 @@ export class GroupDO extends DurableObject<Env> {
         }
         let change: Change | undefined;
         if (kind.case === "day") {
-          change = takeMemberDay(this.db, userId, kind.value, nextCursor);
+          change = takeMemberDay(
+            this.db,
+            userId,
+            OWN_CALENDAR,
+            kind.value,
+            nextCursor
+          );
         } else if (kind.case === "pattern") {
-          change = takeMemberPattern(this.db, userId, kind.value, nextCursor);
+          change = takeMemberPattern(
+            this.db,
+            userId,
+            OWN_CALENDAR,
+            kind.value,
+            nextCursor
+          );
         } else if (kind.case === "repeatOrders") {
           change = takeMemberRepeatOrders(
             this.db,
             userId,
+            OWN_CALENDAR,
             kind.value,
             nextCursor
           );
@@ -2057,7 +2071,8 @@ export class GroupDO extends DurableObject<Env> {
 
   /**
    * Every kind of value the group keeps, of itself and its members, in
-   * one list so catch-up covers them all.
+   * one list so catch-up covers them all. Of members' days, patterns and
+   * orders, their own calendars' alone, the ones the wire carries.
    */
   private logs(): MemberLog[] {
     const { db } = this;
@@ -2085,7 +2100,12 @@ export class GroupDO extends DurableObject<Env> {
           db
             .select()
             .from(memberDays)
-            .where(gt(memberDays.cursor, cursor))
+            .where(
+              and(
+                eq(memberDays.calendarId, OWN_CALENDAR),
+                gt(memberDays.cursor, cursor)
+              )
+            )
             .all()
             .map(memberDayChange),
       },
@@ -2094,7 +2114,12 @@ export class GroupDO extends DurableObject<Env> {
           db
             .select()
             .from(memberPatterns)
-            .where(gt(memberPatterns.cursor, cursor))
+            .where(
+              and(
+                eq(memberPatterns.calendarId, OWN_CALENDAR),
+                gt(memberPatterns.cursor, cursor)
+              )
+            )
             .all()
             .map(memberPatternChange),
       },
@@ -2103,7 +2128,12 @@ export class GroupDO extends DurableObject<Env> {
           db
             .select()
             .from(memberRepeatOrders)
-            .where(gt(memberRepeatOrders.cursor, cursor))
+            .where(
+              and(
+                eq(memberRepeatOrders.calendarId, OWN_CALENDAR),
+                gt(memberRepeatOrders.cursor, cursor)
+              )
+            )
             .all()
             .map(memberRepeatOrdersChange),
       },

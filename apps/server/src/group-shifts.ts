@@ -30,9 +30,9 @@ import {
 } from "./user-do-values";
 
 // A Group DO's copy of its members' shared days, patterns and repeating
-// orders
-// (spec/sync-protocol.md, Group projection): each value last-writer-wins
-// by its HLC, so a push that arrives twice, or late, changes nothing.
+// orders (spec/sync-protocol.md, Group projection), each within one of the
+// member's calendars (`calendarId`): each value last-writer-wins by its
+// HLC, so a push that arrives twice, or late, changes nothing.
 
 type DayRow = typeof memberDays.$inferSelect;
 type PatternRow = typeof memberPatterns.$inferSelect;
@@ -81,6 +81,7 @@ export const memberPatternChange = (row: PatternRow): Change =>
 export const takeMemberDay = (
   db: DrizzleSqliteDODatabase,
   userId: string,
+  calendarId: string,
   day: DayValue,
   nextCursor: () => number
 ): Change | undefined => {
@@ -93,6 +94,7 @@ export const takeMemberDay = (
     .where(
       and(
         eq(memberDays.userId, userId),
+        eq(memberDays.calendarId, calendarId),
         eq(memberDays.date, day.date),
         eq(memberDays.field, day.field)
       )
@@ -104,6 +106,7 @@ export const takeMemberDay = (
   }
   const row: DayRow = {
     ...clockColumns(clock),
+    calendarId,
     cursor: nextCursor(),
     date: day.date,
     field: day.field,
@@ -114,7 +117,12 @@ export const takeMemberDay = (
     .values(row)
     .onConflictDoUpdate({
       set: row,
-      target: [memberDays.userId, memberDays.date, memberDays.field],
+      target: [
+        memberDays.userId,
+        memberDays.calendarId,
+        memberDays.date,
+        memberDays.field,
+      ],
     })
     .run();
   return memberDayChange(row);
@@ -124,6 +132,7 @@ export const takeMemberDay = (
 export const takeMemberPattern = (
   db: DrizzleSqliteDODatabase,
   userId: string,
+  calendarId: string,
   value: PatternValue,
   nextCursor: () => number
 ): Change | undefined => {
@@ -133,6 +142,7 @@ export const takeMemberPattern = (
     .where(
       and(
         eq(memberPatterns.userId, userId),
+        eq(memberPatterns.calendarId, calendarId),
         eq(memberPatterns.patternId, value.id)
       )
     )
@@ -143,6 +153,7 @@ export const takeMemberPattern = (
   }
   const row: PatternRow = {
     ...clockColumns(clock),
+    calendarId,
     cursor: nextCursor(),
     data:
       value.pattern === undefined
@@ -155,7 +166,11 @@ export const takeMemberPattern = (
     .values(row)
     .onConflictDoUpdate({
       set: row,
-      target: [memberPatterns.userId, memberPatterns.patternId],
+      target: [
+        memberPatterns.userId,
+        memberPatterns.calendarId,
+        memberPatterns.patternId,
+      ],
     })
     .run();
   return memberPatternChange(row);
@@ -174,13 +189,19 @@ export const memberRepeatOrdersChange = (row: OrdersRow): Change =>
 export const takeMemberRepeatOrders = (
   db: DrizzleSqliteDODatabase,
   userId: string,
+  calendarId: string,
   orders: RepeatOrders,
   nextCursor: () => number
 ): Change | undefined => {
   const stored = db
     .select()
     .from(memberRepeatOrders)
-    .where(eq(memberRepeatOrders.userId, userId))
+    .where(
+      and(
+        eq(memberRepeatOrders.userId, userId),
+        eq(memberRepeatOrders.calendarId, calendarId)
+      )
+    )
     .get();
   const clock = clockOfHlc(orders.hlc);
   if (!isNewer(clock, stored)) {
@@ -188,13 +209,17 @@ export const takeMemberRepeatOrders = (
   }
   const row: OrdersRow = {
     ...clockColumns(clock),
+    calendarId,
     cursor: nextCursor(),
     data: encodeOrders(orders.orders),
     userId,
   };
   db.insert(memberRepeatOrders)
     .values(row)
-    .onConflictDoUpdate({ set: row, target: memberRepeatOrders.userId })
+    .onConflictDoUpdate({
+      set: row,
+      target: [memberRepeatOrders.userId, memberRepeatOrders.calendarId],
+    })
     .run();
   return memberRepeatOrdersChange(row);
 };
