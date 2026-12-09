@@ -41,6 +41,7 @@ import {
 import { DesignGroup } from "./design-group";
 import type { GroupStart } from "./design-group";
 import { JoinScreen } from "./design-group-join";
+import { CalendarPeriodsContext, ShownPeriodContext } from "./design-pages";
 import { Phone } from "./design-phone";
 import { DesignSettings } from "./design-settings";
 import type { SettingsPage } from "./design-settings";
@@ -170,6 +171,15 @@ export function DesignApp({
   // What each calendar's blank days mean, set apart from what its kind
   // starts with by 空いた日はいつも休み.
   const [blanksSet, setBlanksSet] = useState<Record<string, Blanks>>({});
+  // Each calendar of shifts' シフトの期間 but the person's own, which is in
+  // the settings (#1314).
+  const [periods, setPeriods] = useState<Record<string, number>>({});
+  const calendarPeriods = {
+    of: (id: string) => periods[id] ?? 1,
+    set: (id: string, start: number) => {
+      setPeriods((now) => ({ ...now, [id]: start }));
+    },
+  };
   const blanksOf = (id: string): Blanks => {
     const kind = calendars.find((calendar) => calendar.id === id)?.kind;
     return blanksSet[id] ?? (kind ? blanksOfKind(kind) : "unentered");
@@ -232,180 +242,194 @@ export function DesignApp({
           <PhoneContext value={phoneRef}>
             <ToastContext value={toast}>
               <Phone fullScreen={fullScreen} ref={phoneRef} style={themeStyle}>
-                <CalendarOwners
-                  key={`${variants.shopViewer}-${variants.handoverSample}`}
-                  rowLabel={variants.rowLabel}
-                  sample={variants.handoverSample}
-                  added={calendars}
-                  onHidden={unpick}
-                  viewer={variants.shopViewer}
-                >
-                  {tab === "settings" && (
-                    <DesignSettings
-                      initialPage={initialSettingsPage}
-                      onChangeJob={changeJob}
-                      onPutRule={putOrder}
-                      onRemoveRule={removeOrder}
-                      onProfile={setProfile}
-                      calendarsPage={
-                        features.has("group")
-                          ? (onBack) => calendarsPage("カレンダー", onBack)
-                          : undefined
-                      }
-                      onTab={setTab}
-                      patterns={ownPatterns}
-                      profile={profile}
-                      rules={rules}
-                      schedule={schedule}
-                    />
-                  )}
-                  {tab === "group" && (
-                    <DesignGroup
-                      initialGroupId={openGroup}
-                      initialPage={initialGroupPage}
-                      others={groupOthers}
-                      photoFetch={variants.photoFetch}
-                      photoSend={variants.photoSend}
-                      scanResult={variants.scanResult}
-                      onTab={setTab}
-                      patterns={ownPatterns}
-                      profile={profile}
-                      schedule={schedule}
-                    />
-                  )}
-                  {joining && (
-                    <SettingsLists>
-                      <JoinScreen
-                        onClose={() => {
-                          setJoining(false);
-                        }}
-                        onJoin={(joined) => {
-                          setGroups([...groups, joined]);
-                          setJoining(false);
-                          setOpenGroup(joined.id);
-                          setTab("group");
-                          toast(`「${joined.name}」に参加しました`);
-                        }}
-                        profile={profile}
-                      />
-                    </SettingsLists>
-                  )}
-                  <CalendarMenu
-                    calendars={calendars}
-                    onAdd={() => {
-                      setAdding(true);
-                    }}
-                    onManage={() => {
-                      setManaging(true);
-                    }}
-                    onToggle={(id) => {
-                      setPicked((now) => {
-                        if (!now.includes(id)) {
-                          return [...now, id];
-                        }
-                        return now.length === 1
-                          ? now
-                          : now.filter((one) => one !== id);
-                      });
-                    }}
-                    order={order}
-                    picked={picked}
+                <CalendarPeriodsContext value={calendarPeriods}>
+                  <CalendarOwners
+                    key={`${variants.shopViewer}-${variants.handoverSample}`}
+                    rowLabel={variants.rowLabel}
+                    sample={variants.handoverSample}
+                    added={calendars}
+                    onHidden={unpick}
+                    viewer={variants.shopViewer}
                   >
-                    <BlanksContext value={blanksFor(picked[0])}>
-                      {added && (
-                        <UserStoreContext key={added.id} value={added.store}>
-                          <AddedCalendarScreen {...calendarProps} />
-                        </UserStoreContext>
-                      )}
-                      {!added && picked[0] !== OWN_CALENDAR && (
-                        <GroupCalendarScreen
-                          id={picked[0]}
-                          {...calendarProps}
-                        />
-                      )}
-                      {!added && picked[0] === OWN_CALENDAR && (
-                        <DesignCalendar
-                          {...calendarProps}
-                          entering={entering}
-                          initialCalendarAdd={initialCalendarAdd}
-                          initialDetail={initialDetail}
-                          key={OWN_CALENDAR}
-                          schedule={schedule}
-                        />
-                      )}
-                    </BlanksContext>
-                    {sideBySide && tab === "calendar" && !managing && (
-                      <SideBySide
-                        blanksOf={blanksOf}
-                        calendars={calendars}
-                        onMonth={setMonth}
-                        calendarLabel={calendarLabel}
-                        calendarMenu={calendarMenu}
-                        month={month}
-                        order={order}
+                    {tab === "settings" && (
+                      <DesignSettings
+                        initialPage={initialSettingsPage}
+                        onChangeJob={changeJob}
+                        onPutRule={putOrder}
+                        onRemoveRule={removeOrder}
+                        onProfile={setProfile}
+                        calendarsPage={(onBack) =>
+                          calendarsPage("設定", onBack)
+                        }
+                        onTab={setTab}
                         patterns={ownPatterns}
-                        picked={picked}
+                        profile={profile}
+                        rules={rules}
+                        schedule={schedule}
+                      />
+                    )}
+                    {tab === "group" && (
+                      <DesignGroup
+                        initialGroupId={openGroup}
+                        initialPage={initialGroupPage}
+                        others={groupOthers}
+                        photoFetch={variants.photoFetch}
+                        photoSend={variants.photoSend}
+                        scanResult={variants.scanResult}
+                        onTab={setTab}
+                        patterns={ownPatterns}
                         profile={profile}
                         schedule={schedule}
                       />
                     )}
-                  </CalendarMenu>
-                  {managing && (
-                    <SettingsLists>
-                      <Screen>
-                        <ScreenScroll>
-                          {calendarsPage("カレンダー", () => {
-                            setManaging(false);
-                          })}
-                        </ScreenScroll>
-                      </Screen>
-                    </SettingsLists>
-                  )}
-                  <AddCalendarSheet
-                    onAdd={(name, kind, set) => {
-                      const calendar: AddedCalendar = newCalendar(
-                        `added-${calendars.length}`,
-                        name,
-                        kind,
-                        {},
-                        set
-                      );
-                      setCalendars([...calendars, calendar]);
-                      setPicked([calendar.id]);
-                      setAdding(false);
-                      toast(`「${name}」を追加しました`);
-                    }}
-                    onOpenChange={setAdding}
-                    open={adding}
-                  />
-                  <AddedCalendarSheet
-                    calendar={calendars.find((one) => one.id === settingsOf)}
-                    onClose={() => {
-                      setSettingsOf(undefined);
-                    }}
-                    onRemove={() => {
-                      const gone = calendars.find(
-                        (one) => one.id === settingsOf
-                      );
-                      if (!gone) {
-                        return;
-                      }
-                      setCalendars((now) =>
-                        now.filter((one) => one.id !== gone.id)
-                      );
-                      unpick(gone.id);
-                      setSettingsOf(undefined);
-                      toast(`「${gone.name}」を消しました`);
-                    }}
-                    onRename={(name) => {
-                      setCalendars((now) =>
-                        now.map((one) =>
-                          one.id === settingsOf ? { ...one, name } : one
-                        )
-                      );
-                    }}
-                  />
-                </CalendarOwners>
+                    {joining && (
+                      <SettingsLists>
+                        <JoinScreen
+                          onClose={() => {
+                            setJoining(false);
+                          }}
+                          onJoin={(joined) => {
+                            setGroups([...groups, joined]);
+                            setJoining(false);
+                            setOpenGroup(joined.id);
+                            setTab("group");
+                            toast(`「${joined.name}」に参加しました`);
+                          }}
+                          profile={profile}
+                        />
+                      </SettingsLists>
+                    )}
+                    <CalendarMenu
+                      calendars={calendars}
+                      onAdd={() => {
+                        setAdding(true);
+                      }}
+                      onManage={() => {
+                        setManaging(true);
+                      }}
+                      onToggle={(id) => {
+                        setPicked((now) => {
+                          if (!now.includes(id)) {
+                            return [...now, id];
+                          }
+                          return now.length === 1
+                            ? now
+                            : now.filter((one) => one !== id);
+                        });
+                      }}
+                      order={order}
+                      picked={picked}
+                    >
+                      <ShownPeriodContext
+                        value={
+                          picked[0] === OWN_CALENDAR
+                            ? undefined
+                            : calendarPeriods.of(picked[0])
+                        }
+                      >
+                        <BlanksContext value={blanksFor(picked[0])}>
+                          {added && (
+                            <UserStoreContext
+                              key={added.id}
+                              value={added.store}
+                            >
+                              <AddedCalendarScreen {...calendarProps} />
+                            </UserStoreContext>
+                          )}
+                          {!added && picked[0] !== OWN_CALENDAR && (
+                            <GroupCalendarScreen
+                              id={picked[0]}
+                              {...calendarProps}
+                            />
+                          )}
+                          {!added && picked[0] === OWN_CALENDAR && (
+                            <DesignCalendar
+                              {...calendarProps}
+                              entering={entering}
+                              initialCalendarAdd={initialCalendarAdd}
+                              initialDetail={initialDetail}
+                              key={OWN_CALENDAR}
+                              schedule={schedule}
+                            />
+                          )}
+                        </BlanksContext>
+                      </ShownPeriodContext>
+                      {sideBySide && tab === "calendar" && !managing && (
+                        <SideBySide
+                          blanksOf={blanksOf}
+                          calendars={calendars}
+                          onMonth={setMonth}
+                          calendarLabel={calendarLabel}
+                          calendarMenu={calendarMenu}
+                          month={month}
+                          order={order}
+                          patterns={ownPatterns}
+                          picked={picked}
+                          profile={profile}
+                          schedule={schedule}
+                        />
+                      )}
+                    </CalendarMenu>
+                    {managing && (
+                      <SettingsLists>
+                        <Screen>
+                          <ScreenScroll>
+                            {calendarsPage("カレンダー", () => {
+                              setManaging(false);
+                            })}
+                          </ScreenScroll>
+                        </Screen>
+                      </SettingsLists>
+                    )}
+                    <AddCalendarSheet
+                      onAdd={(name, kind, set, periodStart) => {
+                        const calendar: AddedCalendar = newCalendar(
+                          `added-${calendars.length}`,
+                          name,
+                          kind,
+                          {},
+                          set
+                        );
+                        if (periodStart !== undefined) {
+                          calendarPeriods.set(calendar.id, periodStart);
+                        }
+                        setCalendars([...calendars, calendar]);
+                        setPicked([calendar.id]);
+                        setAdding(false);
+                        toast(`「${name}」を追加しました`);
+                      }}
+                      onOpenChange={setAdding}
+                      open={adding}
+                    />
+                    <AddedCalendarSheet
+                      calendar={calendars.find((one) => one.id === settingsOf)}
+                      onClose={() => {
+                        setSettingsOf(undefined);
+                      }}
+                      onRemove={() => {
+                        const gone = calendars.find(
+                          (one) => one.id === settingsOf
+                        );
+                        if (!gone) {
+                          return;
+                        }
+                        setCalendars((now) =>
+                          now.filter((one) => one.id !== gone.id)
+                        );
+                        unpick(gone.id);
+                        setSettingsOf(undefined);
+                        toast(`「${gone.name}」を消しました`);
+                      }}
+                      onRename={(name) => {
+                        setCalendars((now) =>
+                          now.map((one) =>
+                            one.id === settingsOf ? { ...one, name } : one
+                          )
+                        );
+                      }}
+                    />
+                  </CalendarOwners>
+                </CalendarPeriodsContext>
                 <PhoneToasts toaster={toaster} />
               </Phone>
             </ToastContext>

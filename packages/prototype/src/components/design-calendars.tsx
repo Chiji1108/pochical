@@ -38,6 +38,7 @@ import { menuStyle } from "./design-menu";
 import { MiniMonth } from "./design-mini-month";
 import type { DayMark } from "./design-mini-month";
 import { MonthName } from "./design-month-name";
+import { PeriodSection } from "./design-period";
 import { Sheet, SheetHeading } from "./design-sheet";
 import { SortableList } from "./design-sortable-list";
 import {
@@ -49,6 +50,7 @@ import {
   ScreenScroll,
   optionList,
 } from "./design-ui";
+import { PeriodDayStep, PeriodStep } from "./design-work-setup";
 
 // Trying several calendars (#1314): which one the calendar tab shows, the
 // person's own calendars side by side, and adding one.
@@ -440,6 +442,7 @@ export function AddedCalendarSheet({
                 }
               }}
             />
+            {calendar.kind === "person" && <PeriodSection id={calendar.id} />}
             <List>
               <SwitchRow
                 checked={hidden.includes(calendar.id)}
@@ -522,6 +525,9 @@ export function SideBySide({
     name: OWN_NAME,
   };
   const [swipeFrom, setSwipeFrom] = useState<number>();
+  // Laid out by the month, whatever each calendar's シフトの期間: the
+  // columns share one list of days, and calendars of different periods
+  // would have no page in common.
   const rows = inOrder(
     [OWN_CALENDAR, ...all.map((calendar) => calendar.id)],
     order
@@ -619,13 +625,58 @@ export function AddCalendarSheet({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onAdd: (name: string, kind: CalendarKind, set?: PlanSet) => void;
+  onAdd: (
+    name: string,
+    kind: CalendarKind,
+    set?: PlanSet,
+    periodStart?: number
+  ) => void;
 }) {
   const [name, setName] = useState("");
-  const add = (kind: CalendarKind, fallback: string, set?: PlanSet) => {
-    onAdd(name.trim() || fallback, kind, set);
+  // A calendar of shifts asks its シフトの期間 first, as はじめの設定 does.
+  const [asking, setAsking] = useState<"period" | "periodDay">();
+  const add = (
+    kind: CalendarKind,
+    fallback: string,
+    set?: PlanSet,
+    periodStart?: number
+  ) => {
+    onAdd(name.trim() || fallback, kind, set, periodStart);
     setName("");
+    setAsking(undefined);
   };
+  if (asking) {
+    return (
+      <Sheet label="カレンダーを追加" onOpenChange={onOpenChange} open={open}>
+        <div className={styles.form}>
+          {asking === "period" ? (
+            <PeriodStep
+              first={false}
+              onBack={() => {
+                setAsking(undefined);
+              }}
+              onMidMonth={() => {
+                setAsking("periodDay");
+              }}
+              onMonth={() => {
+                add("person", "けんた", undefined, 1);
+              }}
+            />
+          ) : (
+            <PeriodDayStep
+              first={false}
+              onBack={() => {
+                setAsking("period");
+              }}
+              onFinish={(start) => {
+                add("person", "けんた", undefined, start);
+              }}
+            />
+          )}
+        </div>
+      </Sheet>
+    );
+  }
   return (
     <Sheet label="カレンダーを追加" onOpenChange={onOpenChange} open={open}>
       <SheetHeading
@@ -656,7 +707,7 @@ export function AddCalendarSheet({
             icon="👥"
             note="家族や同僚のシフトを入れておく"
             onClick={() => {
-              add("person", "けんた");
+              setAsking("period");
             }}
             title="ほかの人のシフト"
           />

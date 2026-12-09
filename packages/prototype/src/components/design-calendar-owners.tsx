@@ -55,6 +55,7 @@ import { ChoiceList, ChoiceRow, Tag } from "./design-choices";
 import { PhotoAvatar } from "./design-group-parts";
 import { profileIn } from "./design-group-settings";
 import { List, ListRow, listRow, SwitchRow, useRowClass } from "./design-list";
+import { PeriodSection } from "./design-period";
 import {
   ConfirmDialog,
   Sheet,
@@ -880,6 +881,9 @@ function CalendarSheet({
               }}
             />
           </List>
+        )}
+        {mine && calendar.kind === "shift" && (
+          <PeriodSection id={calendar.id} />
         )}
         {calendar.id !== MINE && (
           <List>

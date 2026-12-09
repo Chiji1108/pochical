@@ -1,3 +1,4 @@
+import calendarSymbol from "@iconify-icons/material-symbols/calendar-month-outline-rounded";
 import descriptionSymbol from "@iconify-icons/material-symbols/description-outline-rounded";
 import handshakeSymbol from "@iconify-icons/material-symbols/handshake-outline-rounded";
 import helpSymbol from "@iconify-icons/material-symbols/help-outline-rounded";
@@ -40,8 +41,6 @@ import {
   AppearanceRow,
   AppIconPage,
   AppIconRow,
-  WeekPage,
-  WeekRow,
 } from "./design-settings-display";
 import { LicensePage, LicensesPage } from "./design-settings-licenses";
 import { ListSection, settingsParts } from "./design-settings-parts";
@@ -81,7 +80,6 @@ type Page =
   | "coworkers"
   | "mark"
   | "appearance"
-  | "week"
   | "appIcon"
   | "account"
   | "profile"
@@ -91,8 +89,6 @@ type Page =
   | "licenses"
   | "license"
   | "calendars";
-
-const holidayWeekDay = new Date(2026, 8, 21);
 
 export function DesignSettings({
   patterns,
@@ -136,13 +132,6 @@ export function DesignSettings({
   const weekTools = useWeek();
   const patternKeys = patternsInUse(patterns).map((pattern) => pattern.id);
   const preview = stylePreviewOf(patterns, weekTools.weekDates);
-  // From the week holding the 21st, so all three holidays of the 21st to
-  // 23rd fall in the fortnight whatever day the week starts on.
-  const weekPreview = stylePreviewOf(
-    patterns,
-    weekTools.weekDates,
-    holidayWeekDay
-  );
   // The period in use today, while it repeats: 設定's 繰り返し row says
   // how often it comes round.
   const inUse = rules.findLast((rule) => rule.start <= designToday);
@@ -215,6 +204,7 @@ export function DesignSettings({
             <SettingsTop
               coworkerCount={coworkers.list.length}
               current={current}
+              calendars={calendarsPage !== undefined}
               onOpen={setPage}
               patternKeys={patternKeys}
               profile={profile}
@@ -309,23 +299,9 @@ export function DesignSettings({
               preview={preview}
             />
           )}
-          {page === "week" && (
-            <WeekPage
-              onBack={() => {
-                setPage("top");
-              }}
-              onCalendars={
-                calendarsPage &&
-                (() => {
-                  setPage("calendars");
-                })
-              }
-              preview={weekPreview}
-            />
-          )}
           {page === "calendars" &&
             calendarsPage?.(() => {
-              setPage("week");
+              setPage("top");
             })}
           {page === "appIcon" && platform === "ios" && (
             <AppIconPage
@@ -415,7 +391,10 @@ function SettingsTop({
   coworkerCount,
   profile,
   onOpen,
+  calendars,
 }: {
+  // Whether the app has カレンダーの設定 (#1314).
+  calendars: boolean;
   current: RepeatRule | undefined;
   patternKeys: Shift[];
   coworkerCount: number;
@@ -490,11 +469,15 @@ function SettingsTop({
             onOpen("appearance");
           }}
         />
-        <WeekRow
-          onOpen={() => {
-            onOpen("week");
-          }}
-        />
+        {calendars && (
+          <ListRow
+            label="カレンダー"
+            onClick={() => {
+              onOpen("calendars");
+            }}
+            symbol={calendarSymbol}
+          />
+        )}
         {/* Outside the app, and changed least, so last. iOS's alone: an
             Android launcher takes one icon, tinted by its themed icons. */}
         {platform === "ios" && (

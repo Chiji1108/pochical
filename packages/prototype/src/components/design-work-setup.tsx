@@ -605,7 +605,7 @@ function PatternsStep({
 // calendar's page (spec/shift-patterns.md, Changing jobs): by the month
 // first, as most people's come, ending the questions in one tap; a period
 // starting mid-month goes on to its day.
-function PeriodStep({
+export function PeriodStep({
   first,
   onBack,
   onMonth,
@@ -619,7 +619,7 @@ function PeriodStep({
   return (
     <>
       <StepHeader
-        description="カレンダーの1ページを、この期間にします。あとから設定の「カレンダー」で変えられます。"
+        description="カレンダーの1ページを、この期間にします。あとからカレンダーの設定で変えられます。"
         onBack={onBack}
         title="シフト表は、いつからいつまでの分が出ますか？"
       />
@@ -673,7 +673,7 @@ const periodAnswers = [
 
 // The day a period starting mid-month starts on, 2 to 28 so every month
 // has it, with the range it makes under it.
-function PeriodDayStep({
+export function PeriodDayStep({
   first,
   onBack,
   onFinish,
