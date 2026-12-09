@@ -33,7 +33,6 @@ import {
   AddCalendarSheet,
   CalendarMenu,
   OWN_NAME,
-  ShownCalendarName,
   SideBySide,
   useFollow,
 } from "./design-calendars";
@@ -239,7 +238,6 @@ export function DesignApp({
     onTab: setTab,
     shown: tab === "calendar",
     switcher,
-    subtitle: <ShownCalendarName calendars={calendars} picked={picked} />,
     companion: sideBySide ? undefined : companionOf(companionId),
   };
   return (

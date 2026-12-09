@@ -106,10 +106,11 @@ export function MonthName({
   progress,
   swiped = false,
   beside: besideMonths,
-  inline = false,
+  withYear = true,
 }: {
-  // On one line, 2026年9月, as a navigation bar's title (#1314).
-  inline?: boolean;
+  // Without the year over it, where the bar's way back names it, 〈 2026年
+  // (#1314).
+  withYear?: boolean;
   month: Date;
   // A シフトの期間's page, named by its days (spec/calendar.md, The shift
   // period): its first large, 10/15, its last after it as small as 月,
@@ -151,50 +152,22 @@ export function MonthName({
   };
   const beside = (of: (date: Date) => string) =>
     progress ? { next: of(next), previous: of(previous) } : {};
-  if (inline && !period) {
-    const roll = (of: (date: Date) => string, letters = false) => (
-      <RollingName
-        {...beside(of)}
-        letters={letters}
-        progress={progress}
-        still={reduceMotion}
-        text={of(month)}
-        turn={turn}
-      />
-    );
-    return (
-      <>
-        <span className={srOnly}>{formatYearMonth(month)}</span>
-        <strong aria-hidden="true" className={monthName.inline}>
-          <Fragment key={style}>
-            {english ? (
-              <>
-                {roll(nameOf, true)} {roll(yearOf)}
-              </>
-            ) : (
-              <>
-                {roll(yearOf)}年{roll(nameOf)}月
-              </>
-            )}
-          </Fragment>
-        </strong>
-      </>
-    );
-  }
   return (
     <>
       <span className={srOnly}>
         {period ? formatPeriodInFull(period) : formatYearMonth(month)}
       </span>
-      <span aria-hidden="true" className={monthName.year({ lower: english })}>
-        <RollingName
-          {...beside(yearOf)}
-          progress={progress}
-          still={reduceMotion}
-          text={yearOf(month)}
-          turn={turn}
-        />
-      </span>
+      {withYear && (
+        <span aria-hidden="true" className={monthName.year({ lower: english })}>
+          <RollingName
+            {...beside(yearOf)}
+            progress={progress}
+            still={reduceMotion}
+            text={yearOf(month)}
+            turn={turn}
+          />
+        </span>
+      )}
       <strong aria-hidden="true" className={monthName.month}>
         {/* A new piece for the other 月と曜日, so switching it does not
             roll as a turn would. */}
@@ -228,6 +201,7 @@ export function MonthName({
   );
 }
 
+// On one line, 2026年9月, as a navigation bar's title.
 export const inlineMonthTitle = css({
   alignItems: "baseline",
   display: "inline-flex",
@@ -237,7 +211,6 @@ export const inlineMonthTitle = css({
 });
 
 const monthName = {
-  inline: inlineMonthTitle,
   month: css({ fontSize: "36px", fontWeight: 600, lineHeight: 1.1 }),
   unit: css({ fontSize: "14px", fontWeight: 500, marginLeft: "4px" }),
   // Lower case stands about 0.2em shorter than the digits, 7px at 36px,

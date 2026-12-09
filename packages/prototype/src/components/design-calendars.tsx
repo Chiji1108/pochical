@@ -1,6 +1,13 @@
 import { Menu } from "@ark-ui/react";
-import { css } from "@pochical/styled-system/css";
-import { CalendarDays, Check, EyeOff, Plus, Settings } from "lucide-react";
+import { css, cx } from "@pochical/styled-system/css";
+import {
+  CalendarDays,
+  Check,
+  ChevronDown,
+  EyeOff,
+  Plus,
+  Settings,
+} from "lucide-react";
 import { useEffect, useReducer, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -23,6 +30,7 @@ import { menuStyle } from "./design-menu";
 import { inlineMonthTitle } from "./design-month-name";
 import { Sheet, SheetHeading } from "./design-sheet";
 import {
+  barCapsule,
   iconButtonStyle,
   OptionCard,
   Screen,
@@ -40,6 +48,18 @@ const styles = {
     padding: "4px 12px",
   }),
   menuText: css({ flex: 1 }),
+  // The calendar button's words, as wide as the bar spares them.
+  named: css({ maxWidth: "200px", paddingInline: "12px" }),
+  icon: css({ flexShrink: 0 }),
+  name: css({
+    fontSize: "15px",
+    fontWeight: 600,
+    minWidth: 0,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  }),
+  chevron: css({ color: "text.tertiary", flexShrink: 0 }),
   field: css({
     bg: "background.secondary",
     border: 0,
@@ -80,8 +100,8 @@ function nameOf(calendars: AddedCalendar[], id: string) {
 
 // Which calendars the calendar tab shows (#1314), from a trailing button
 // beside the save menu, the two in one piece of glass as iOS 26 groups a
-// bar's neighbors; the month stays the bar's leading title, the calendar
-// shown named under it once there is more than one. Its menu only picks:
+// bar's neighbors: 〔📅 推し活 ▾〕 naming the calendar shown, its icon
+// alone while there is one. Its menu only picks:
 // each calendar of one's own and of the groups' one edits on or off (one
 // on shows its month, more lay them out side by side, the last one
 // staying on), one to set beside the month's days (添えて見る), the
@@ -116,16 +136,30 @@ export function CalendarMenu({
   ].filter((id) => id !== one);
   const hidden = owners?.owners.hidden.length ?? 0;
   const groupShown = groupCalendars.some((calendar) => calendar.id === one);
+  // The button names the calendar shown once there is more than one, cut
+  // short with … when long: 〔📅 推し活 ▾〕; with one, its icon alone.
+  const several = ids.length > 1;
+  const shownNames = shown.map((id) => nameOf(all, id)).join("・");
   return (
     <Menu.Root
       closeOnSelect={false}
       positioning={{ gutter: 6, placement: "bottom-end" }}
     >
       <Menu.Trigger
-        aria-label={`表示するカレンダー: ${shown.map((id) => nameOf(all, id)).join("、")}`}
-        className={iconButtonStyle()}
+        aria-label={`表示するカレンダー: ${shownNames}`}
+        className={several ? cx(barCapsule, styles.named) : iconButtonStyle()}
       >
-        <CalendarDays aria-hidden="true" size={21} />
+        <CalendarDays aria-hidden="true" className={styles.icon} size={21} />
+        {several && (
+          <>
+            <span className={styles.name}>{shownNames}</span>
+            <ChevronDown
+              aria-hidden="true"
+              className={styles.chevron}
+              size={16}
+            />
+          </>
+        )}
       </Menu.Trigger>
       <Menu.Positioner>
         <Menu.Content className={menuStyle.content}>
@@ -227,22 +261,6 @@ export function CalendarMenu({
       </Menu.Positioner>
     </Menu.Root>
   );
-}
-
-// The name of the calendar shown, under the month, once the person has
-// more than one calendar to show; nothing while they have one.
-export function ShownCalendarName({
-  calendars,
-  picked,
-}: {
-  calendars: AddedCalendar[];
-  picked: readonly string[];
-}) {
-  const all = [...calendars, ...useGroupCalendars()];
-  if (all.length === 0) {
-    return null;
-  }
-  return <>{picked.map((id) => nameOf(all, id)).join("・")}</>;
 }
 
 const NO_COMPANION = "none";

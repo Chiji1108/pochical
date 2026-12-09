@@ -192,7 +192,22 @@ const barGroupStyle = css({
   bg: "fill.quaternary",
   borderRadius: "full",
   display: "flex",
-  flexShrink: 0,
+  // A button of words in it gives way first, cut short.
+  minWidth: 0,
+});
+
+// A bar button with words, as iOS 26's: its own round-ended glass, the
+// height of an icon button's, as the calendar bar's 〔📅 推し活 ▾〕.
+export const barCapsule = css({
+  alignItems: "center",
+  bg: "fill.quaternary",
+  borderRadius: "full",
+  color: "text.primary",
+  display: "inline-flex",
+  gap: "4px",
+  height: "touch",
+  minWidth: 0,
+  paddingInline: "14px",
 });
 
 export function BarGroup({ children }: { children: ReactNode }) {

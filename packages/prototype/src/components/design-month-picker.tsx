@@ -162,8 +162,7 @@ export function MonthTitleButton({
   );
 }
 
-// Also the month name's button when it plays おたのしみ instead.
-export const monthTitle = css({
+const monthTitle = css({
   alignItems: "center",
   bg: "transparent",
   border: 0,

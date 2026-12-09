@@ -358,8 +358,6 @@ export function WeekPage({
   const setWeek = useSettings((state) => state.setWeek);
   const monthName = useSettings((state) => state.device.monthName);
   const setMonthName = useSettings((state) => state.setMonthName);
-  const monthTap = useSettings((state) => state.device.monthTap);
-  const setMonthTap = useSettings((state) => state.setMonthTap);
   const periodStart = useSettings((state) => state.device.periodStart);
   const setPeriodStart = useSettings((state) => state.setPeriodStart);
   return (
@@ -387,22 +385,6 @@ export function WeekPage({
           <Segment label="英語" value="english">
             {shortMonthOf(designToday, true)}・
             {weekdayNameOf(designToday.getDay(), true)}
-          </Segment>
-        </SegmentedControl>
-      </Section>
-      <Section title="月名をタップしたとき">
-        <SegmentedControl
-          label="月名をタップしたとき"
-          onValueChange={(value) => {
-            setMonthTap(value === "surprise" ? "surprise" : "pick");
-          }}
-          value={monthTap}
-        >
-          <Segment label="月を選ぶ" value="pick">
-            月を選ぶ
-          </Segment>
-          <Segment label="おたのしみ" value="surprise">
-            おたのしみ
           </Segment>
         </SegmentedControl>
       </Section>

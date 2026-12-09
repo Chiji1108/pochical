@@ -19,14 +19,13 @@ import {
   monthAfter,
 } from "../lib/design-days";
 import { useAppFeatures } from "../lib/design-features";
-import { useSettings } from "../lib/design-settings-store";
 import { designToday } from "../lib/design-today";
 import { useReducedMotion } from "../lib/device-media";
 import { DoneButton, TodayButton } from "./design-header";
 import { SummaryRow } from "./design-list";
 import { IconMenu, MenuItem } from "./design-menu";
 import { MonthName } from "./design-month-name";
-import { MonthTitleButton, monthTitle } from "./design-month-picker";
+import { MonthTitleButton } from "./design-month-picker";
 import { usePages } from "./design-pages";
 import {
   monthIndex,
@@ -63,6 +62,7 @@ export const heading = {
     alignSelf: "flex-end",
     display: "flex",
     marginBottom: "-4px",
+    minWidth: 0,
   }),
   bar: css({
     alignItems: "center",
@@ -83,17 +83,8 @@ export const heading = {
     width: "36px",
   }),
   title: css({ flexShrink: 0, fontWeight: 400, margin: 0 }),
-  titles: css({ display: "flex", flexDirection: "column", minWidth: 0 }),
-  // Nothing to name while there is one calendar.
-  subtitle: css({
-    "&:empty": { display: "none" },
-    color: "text.secondary",
-    margin: 0,
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    textStyle: "footnote",
-    whiteSpace: "nowrap",
-  }),
+  // Under a year page, the month's large heading under the bar (#1314).
+  large: css({ flexShrink: 0, padding: "0 8px 12px" }),
 };
 
 // 今月のお休み, or 10月のお休み away from this month. The month and the
@@ -181,80 +172,50 @@ export function MonthSummary({
 
 // The year over the month. Looking at months, its name opens a choice of
 // months, left plain like minical's so the heading stays a picture: the
-// swipe and the input's date picker are the ways that show. With the
-// カレンダー page's おたのしみ it changes the sky over the calendar
-// instead.
+// swipe and the input's date picker are the ways that show. Under a year
+// page (#1314) the bar's 〈 2026年 names the year and goes to the months,
+// so the name is the month alone, 12月, a heading and no button.
 export function MonthHeading({
   month,
   period,
   mode,
   onPick,
-  onSurprise,
   progress,
   swiped,
   beside,
-  inline = false,
-  subtitle,
+  underYear = false,
 }: {
-  // On one line, as a navigation bar's title (#1314).
-  inline?: boolean;
-  // Under the title, as iOS 26's navigationSubtitle and Material 3's
-  // TopAppBar subtitle: the calendar shown, where there are several.
-  subtitle?: ReactNode;
+  underYear?: boolean;
   month: Date;
   // A シフトの期間's page, named by its days rather than its month.
   period?: Period;
   mode: "view" | "edit" | "week";
   onPick: (month: Date) => void;
-  onSurprise: () => void;
   // The pages being dragged, which the name follows to the month the page
   // coming in shows.
   progress: MotionValue<number>;
   swiped: boolean;
   beside?: { previous: Date; next: Date };
 }) {
-  const tap = useSettings((state) => state.device.monthTap);
   const name = (
     <MonthName
       beside={beside}
-      inline={inline}
       month={month}
       period={period}
       progress={progress}
       swiped={swiped}
+      withYear={!underYear || period !== undefined}
     />
   );
-  let title = (
+  if (mode !== "view" || underYear) {
+    return <h3 className={heading.title}>{name}</h3>;
+  }
+  return (
     <h3 className={heading.title}>
       <MonthTitleButton chevron={false} month={month} onPick={onPick}>
         <span>{name}</span>
       </MonthTitleButton>
     </h3>
-  );
-  if (mode !== "view") {
-    title = <h3 className={heading.title}>{name}</h3>;
-  } else if (tap === "surprise") {
-    title = (
-      <h3 className={heading.title}>
-        <button
-          className={monthTitle}
-          data-month-title=""
-          onClick={onSurprise}
-          type="button"
-        >
-          <span>{name}</span>
-        </button>
-      </h3>
-    );
-  }
-  if (subtitle === undefined || mode !== "view") {
-    return title;
-  }
-  return (
-    <div className={heading.titles}>
-      {title}
-      <p className={heading.subtitle}>{subtitle}</p>
-    </div>
   );
 }
 

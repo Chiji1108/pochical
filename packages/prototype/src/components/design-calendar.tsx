@@ -57,12 +57,13 @@ import {
   shiftInput,
   StartArea,
 } from "./design-shift-input";
-import { surpriseStyles, useSurprise } from "./design-surprise";
+import { MonthSky, surpriseStyles } from "./design-surprise";
 import { TabBar } from "./design-tab-bar";
 import type { Tab } from "./design-tab-bar";
 import { IconButton, Screen, srOnly } from "./design-ui";
 import { useWeek, weekdayNames } from "./design-week";
 import { FoldingGrid, useWeekFold } from "./design-week-fold";
+import { useMonthZoom, YearBackButton, YearPage } from "./design-year";
 import { OffFaintContext, useOffLooks } from "./shift-mark";
 
 // Entering as a page tells it rather than as a person does it: the day
@@ -88,7 +89,6 @@ export function DesignCalendar({
   onTab,
   calendarAccess = "granted",
   switcher,
-  subtitle,
   companion,
   ownShifts = true,
 }: {
@@ -98,9 +98,6 @@ export function DesignCalendar({
   // Which calendars are shown, a trailing button beside the save menu,
   // where there are several (#1314).
   switcher?: ReactNode;
-  // The calendar shown, named under the month once there is more than
-  // one (#1314).
-  subtitle?: ReactNode;
   // Another calendar set beside the month's days (添えて見る, #1314): what
   // it holds on a day, drawn small in the day's corner.
   companion?: Companion;
@@ -160,7 +157,6 @@ export function DesignCalendar({
   const setOwn = useUser((state) => state.setSchedule);
   // 一緒に働く人 stays unfolded from one opened day to the next.
   const [membersOpen, setMembersOpen] = useState(false);
-  const surprise = useSurprise();
   // A change keeps only what differs from the repeating orders as the
   // person's own.
   const onChange = useChangeDays(month);
@@ -373,8 +369,46 @@ export function DesignCalendar({
   function changeEntry(date: Date, entry: DayEntry | undefined) {
     onChange((previous) => ({ ...previous, [dateKey(date)]: entry }));
   }
+  // Under a year page, where the calendar tab offers more than the
+  // calendar (#1314): the month goes back to its year, and a month picked
+  // there grows into this page.
+  const underYear = switcher !== undefined;
+  const [yearShown, setYearShown] = useState(false);
+  const { name: zoomName, zoom } = useMonthZoom();
+  function pickFromYear(target: Date) {
+    zoom(() => {
+      setYearShown(false);
+      turnTo(target);
+      // The zoom brings it in, so its name does not roll.
+      setSwipedTo(dateKey(target));
+    });
+  }
+  // The month's name: the bar's title, or under a year page the large
+  // heading under the bar, the year in its way back (#1314).
+  const monthHeading = (
+    <MonthHeading
+      beside={besideMonths}
+      mode={headingMode}
+      month={month}
+      onPick={goToMonth}
+      period={pages.byPeriod ? page : undefined}
+      progress={pageDrag}
+      swiped={swipedTo === dateKey(month)}
+      underYear={underYear}
+    />
+  );
   return (
     <>
+      {tabShown && yearShown && (
+        <YearPage
+          hidden={covered}
+          month={month}
+          onPick={pickFromYear}
+          onTab={onTab}
+          trailing={switcher}
+          zoomName={zoomName}
+        />
+      )}
       {tabShown && imagePreview && (
         <ImagePreviewPage
           month={month}
@@ -390,24 +424,22 @@ export function DesignCalendar({
       )}
       <Screen
         className={surpriseStyles.screen}
-        hidden={!tabShown || imagePreview || covered}
+        hidden={!tabShown || imagePreview || covered || yearShown}
       >
-        {surprise.layer}
+        <MonthSky />
         <div className={heading.bar}>
-          <MonthHeading
-            beside={besideMonths}
-            subtitle={subtitle}
-            inline={switcher !== undefined}
-            mode={headingMode}
-            month={month}
-            onPick={goToMonth}
-            period={pages.byPeriod ? page : undefined}
-            onSurprise={() => {
-              surprise.play();
-            }}
-            progress={pageDrag}
-            swiped={swipedTo === dateKey(month)}
-          />
+          {underYear
+            ? headingMode === "view" && (
+                <YearBackButton
+                  onClick={() => {
+                    zoom(() => {
+                      setYearShown(true);
+                    });
+                  }}
+                  year={month.getFullYear()}
+                />
+              )
+            : monthHeading}
           <HeadingActions
             calendarMenu={switcher}
             closeLabel={
@@ -436,10 +468,14 @@ export function DesignCalendar({
             swiped={swipedTo === dateKey(month)}
           />
         </div>
+        {underYear && <div className={heading.large}>{monthHeading}</div>}
         {/* The open week and the day's details under it can be pulled
         down to unfold the month again. */}
         <div className={calendarPage.pull} ref={pullRef}>
-          <div className={calendarPage.scroll({ weekDetail })}>
+          <div
+            className={calendarPage.scroll({ weekDetail })}
+            style={underYear ? { viewTransitionName: zoomName } : undefined}
+          >
             <WeekdayRow />
             <OffFaintContext value={weekDetail}>
               <Pager
