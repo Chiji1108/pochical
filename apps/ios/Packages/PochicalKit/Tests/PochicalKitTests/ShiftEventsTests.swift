@@ -65,6 +65,7 @@ struct DeviceCalendarVectors: Decodable {
     let name: String
     let day: String
     let user: String
+    let calendar: String?
     let notes: String?
     let expected: String
   }
@@ -72,6 +73,8 @@ struct DeviceCalendarVectors: Decodable {
   struct Mark: Decodable, Sendable, Equatable {
     let day: String
     let user: String
+    /// Left out for "".
+    var calendar: String? = nil
   }
 
   struct ReadCase: VectorCase {
@@ -190,14 +193,18 @@ func patternsPicked(_ vector: DeviceCalendarVectors.PickCase) {
 
 @Test(arguments: try vectors("device-calendar", as: DeviceCalendarVectors.self).marks)
 func eventsMarked(_ vector: DeviceCalendarVectors.MarkCase) throws {
-  let mark = EventMark(day: try #require(Day(vector.day)), user: vector.user)
+  let mark = EventMark(
+    day: try #require(Day(vector.day)), user: vector.user, calendar: vector.calendar ?? "")
   #expect(mark.appended(to: vector.notes) == vector.expected)
 }
 
 @Test(arguments: try vectors("device-calendar", as: DeviceCalendarVectors.self).marksRead)
 func marksRead(_ vector: DeviceCalendarVectors.ReadCase) {
   let mark = EventMark(notes: vector.notes)
-  #expect(mark.map { .init(day: $0.day.key, user: $0.user) } == vector.expected)
+  #expect(
+    mark.map {
+      .init(day: $0.day.key, user: $0.user, calendar: $0.calendar.isEmpty ? nil : $0.calendar)
+    } == vector.expected)
 }
 
 @Test(arguments: try vectors("device-calendar", as: DeviceCalendarVectors.self).daysOpened)
@@ -223,11 +230,11 @@ func eventsReflected(_ vector: DeviceCalendarVectors.ReflectionCase) throws {
       event: ShiftEvent(
         day: try #require(Day($0.day)), title: $0.title, start: $0.start, end: $0.end, notes: $0.notes))
   }
-  let changes = ShiftEvents.reflection(of: wanted, by: vector.user, over: there)
+  let changes = ShiftEvents.reflection(of: wanted, by: vector.user, calendar: "", over: there)
   #expect(.init(remove: changes.remove, add: changes.add.map(\.day.key)) == vector.expected)
 }
 
 @Test func anEventsMarkOpensItsDay() throws {
   let day = try #require(Day("2026-09-24"))
-  #expect(openedDay(of: try #require(URL(string: EventMark(day: day, user: "u7Hk2Qx").link))) == day)
+  #expect(openedDay(of: try #require(URL(string: EventMark(day: day, user: "u7Hk2Qx", calendar: "oshi").link))) == day)
 }

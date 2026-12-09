@@ -27,44 +27,49 @@ extension OwnValues {
   /// sequence ends repeating there.
   public static func changeJob(
     to incoming: [Pattern], sequence: [PatternID], start: Day, anchor: Day,
-    holidayCountry: String, now: Int64, in db: Database
+    holidayCountry: String, of calendar: CalendarID, now: Int64, in db: Database
   ) throws {
-    let changed = try takePatterns(incoming, sequence: sequence, start: start, now: now, in: db)
+    let changed = try takePatterns(
+      incoming, sequence: sequence, start: start, of: calendar, now: now, in: db)
     try repeatFrom(
       start, anchor: anchor, sequence: changed.sequence, patterns: changed.patterns,
-      holidayCountry: holidayCountry, now: now, in: db)
+      holidayCountry: holidayCountry, of: calendar, now: now, in: db)
   }
 
-  /// はじめの設定 (spec/shift-patterns.md, The first run): a kind of
-  /// work's patterns become the person's, and its sequence, if it has one,
-  /// repeats counted from `anchor`, from the month before `today`'s or
-  /// from `anchor` when that is earlier.
+  /// はじめの設定 (spec/shift-patterns.md, The first run), and a calendar
+  /// of shifts just added asking the same: a kind of work's patterns
+  /// become the calendar's, and its sequence, if it has one, repeats
+  /// counted from `anchor`, from the month before `today`'s or from
+  /// `anchor` when that is earlier.
   public static func begin(
     with incoming: [Pattern], sequence: [PatternID], anchor: Day, today: Day,
-    holidayCountry: String, now: Int64, in db: Database
+    holidayCountry: String, of calendar: CalendarID, now: Int64, in db: Database
   ) throws {
     let monthBefore = today.firstOfMonth.addingMonths(-1)
     let start = min(anchor, monthBefore)
-    let changed = try takePatterns(incoming, sequence: sequence, start: start, now: now, in: db)
+    let changed = try takePatterns(
+      incoming, sequence: sequence, start: start, of: calendar, now: now, in: db)
     guard !changed.sequence.isEmpty else { return }
     try repeatFrom(
       start, anchor: anchor, sequence: changed.sequence, patterns: changed.patterns,
-      holidayCountry: holidayCountry, now: now, in: db)
+      holidayCountry: holidayCountry, of: calendar, now: now, in: db)
   }
 
   /// `incoming` take over the patterns from `start`, a pattern of the
   /// person's still on a day before it staying after them.
   private static func takePatterns(
-    _ incoming: [Pattern], sequence: [PatternID], start: Day, now: Int64, in db: Database
+    _ incoming: [Pattern], sequence: [PatternID], start: Day, of calendar: CalendarID,
+    now: Int64, in db: Database
   ) throws -> (patterns: [Pattern], sequence: [PatternID]) {
-    let own = try patterns(in: db)
-    let before = try patternsShown(before: start, in: db)
+    let own = try patterns(of: calendar, in: db)
+    let before = try patternsShown(before: start, of: calendar, in: db)
     let changed = patternsForJob(
       own: own, incoming: incoming, sequence: sequence, usedBefore: { before.contains($0) },
       newID: { UUID().uuidString.lowercased() })
     let kept = Set(changed.patterns.map(\.id))
     for pattern in own where !kept.contains(pattern.id) {
       var value = Pochical_V1_PatternValue()
+      value.calendarID = calendar
       value.id = pattern.id
       value.hlc = try nextClock(now: now, in: db)
       var change = Pochical_V1_Change()
@@ -73,6 +78,7 @@ extension OwnValues {
     }
     for pattern in changed.patterns where !own.contains(pattern) {
       var value = Pochical_V1_PatternValue()
+      value.calendarID = calendar
       value.id = pattern.id
       value.pattern = pattern.wire
       value.hlc = try nextClock(now: now, in: db)
@@ -80,7 +86,7 @@ extension OwnValues {
       change.pattern = value
       try edit(change, opID: UUID().uuidString.lowercased(), in: db)
     }
-    try order(changed.patterns.map(\.id), now: now, in: db)
+    try order(changed.patterns.map(\.id), of: calendar, now: now, in: db)
     return (changed.patterns, changed.sequence)
   }
 
@@ -88,7 +94,7 @@ extension OwnValues {
   /// as its days suggest; an empty sequence ends repeating there.
   private static func repeatFrom(
     _ start: Day, anchor: Day, sequence: [PatternID], patterns: [Pattern],
-    holidayCountry: String, now: Int64, in db: Database
+    holidayCountry: String, of calendar: CalendarID, now: Int64, in db: Database
   ) throws {
     let byID = Dictionary(patterns.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     let offShift = holidayShift(of: patterns.inUse)
@@ -98,13 +104,15 @@ extension OwnValues {
       RepeatOrder(
         sequence: sequence, start: start, anchor: anchor, holidaysOff: holidaysOff,
         holidayShift: holidaysOff ? offShift : nil, holidayCountry: holidayCountry),
-      now: now, in: db)
+      of: calendar, now: now, in: db)
   }
 
   /// The patterns some day before `day` shows, of its own or from an
   /// order.
-  private static func patternsShown(before day: Day, in db: Database) throws -> Set<PatternID> {
-    let calendar = try OwnCalendar(db)
+  private static func patternsShown(
+    before day: Day, of calendarID: CalendarID, in db: Database
+  ) throws -> Set<PatternID> {
+    let calendar = try OwnCalendar(db, of: calendarID)
     let edges = Array(calendar.own.keys) + calendar.orders.map(\.start)
     guard let first = edges.min(), first < day else { return [] }
     return Set(calendar.shown(from: first, through: day.adding(days: -1)).values.map(\.shift))

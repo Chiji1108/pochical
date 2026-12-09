@@ -15,6 +15,7 @@ import Testing
   #expect(settings.picture.options.names)
   #expect(settings.picture.options.offLook(of: "off") == .highlight)
   #expect(settings.picture.dark == nil)
+  #expect(settings.shownCalendar == nil)
 }
 
 @MainActor @Test func settingsAreKeptAsTheyChange() throws {
@@ -25,7 +26,9 @@ import Testing
   #expect(settings.device == DeviceSettings())
   settings.device.week.start = 1
   settings.device.week.saturday = false
+  settings.device.shownCalendar = "oshi"
   #expect(Settings(store: store).device == settings.device)
+  #expect(Settings(store: store).device.shownCalendar == "oshi")
 }
 
 @Test func eachShapeKeepsItsOwnOptions() throws {

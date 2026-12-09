@@ -5,10 +5,9 @@ public func monthWeeks(_ month: Day, weekStart: Int) -> [[Day]] {
   Period(of: month, start: 1).weeks(weekStart: weekStart)
 }
 
-/// The person's own calendar as the device holds it, the base calendar's
-/// (`baseCalendarID`): its days, patterns, repeating orders and what its
-/// blank days mean, and the coworkers its days note, read from the tables
-/// that show them.
+/// One of the person's calendars as the device holds it: its days,
+/// patterns, repeating orders and what its blank days mean, and the
+/// coworkers its days note, read from the tables that show them.
 public struct OwnCalendar: Hashable, Sendable {
   /// Nothing entered: no days, patterns, orders or coworkers.
   public static let empty = OwnCalendar(days: [], patterns: [], patternOrder: [], orders: [])

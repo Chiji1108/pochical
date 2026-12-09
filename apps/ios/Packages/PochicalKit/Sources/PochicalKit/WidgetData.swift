@@ -117,8 +117,8 @@ public func widgetCompanion(
 }
 
 /// What one read of the database gives a widget, a control or a shortcut
-/// (spec/widgets.md, Shortcuts and controls): the person's calendar, and
-/// who it is set to as they are now.
+/// (spec/widgets.md, Shortcuts and controls): the calendar of the
+/// person's it reads, and who it is set to as they are now.
 public struct WidgetRead {
   public let calendar: OwnCalendar
   public let choice: WidgetChoice?
@@ -136,11 +136,13 @@ public struct WidgetRead {
   }
 }
 
-/// The person's days, beside who `choice` is; nil until the app has made
-/// its database.
-public func readWidget(choice: WidgetChoice?) -> WidgetRead? {
+/// The days of the person's calendar `picked`, else the first of their
+/// order (spec/widgets.md, カレンダー), beside who `choice` is; nil until
+/// the app has made its database.
+public func readWidget(calendar picked: CalendarID?, choice: WidgetChoice?) -> WidgetRead? {
   try? readWidgetDatabase { db in
-    let calendar = try OwnCalendar(db)
+    let shown = try OwnValues.calendars(in: db).map(\.id)
+    let calendar = try OwnCalendar(db, of: pickedCalendar(picked, of: shown) ?? "")
     let companion = try choice.flatMap {
       try widgetCompanion($0, me: widgetMeID(), around: Day(.now, in: .current), in: db)
     }
@@ -148,9 +150,12 @@ public func readWidget(choice: WidgetChoice?) -> WidgetRead? {
   }
 }
 
-/// The entry now, which a control or a shortcut answers from; before the
-/// app has made its database, as before anything is entered.
-public func currentWidgetEntry(choice: WidgetChoice?, _ settings: DeviceSettings) -> WidgetEntry {
-  readWidget(choice: choice)?.entry(at: .now, settings)
+/// The entry now, which a control or a shortcut answers from, of the
+/// calendar `picked`, else the first; before the app has made its
+/// database, as before anything is entered.
+public func currentWidgetEntry(
+  calendar picked: CalendarID?, choice: WidgetChoice?, _ settings: DeviceSettings
+) -> WidgetEntry {
+  readWidget(calendar: picked, choice: choice)?.entry(at: .now, settings)
     ?? .nothingYet(at: .now, week: settings.week)
 }

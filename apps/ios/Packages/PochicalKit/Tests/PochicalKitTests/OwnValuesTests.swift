@@ -77,7 +77,7 @@ func localEdits(_ vector: LocalEditsVectors.Case) throws {
       case .reset:
         try OwnValues.reset(in: db)
       }
-      return try DayRow.base.where { $0.date.eq("2026-10-01") }.fetchOne(db)?.pattern
+      return try DayRow.of("").where { $0.date.eq("2026-10-01") }.fetchOne(db)?.pattern
     }
     #expect(shown == step.shows, "after \(step.event)")
   }
@@ -126,12 +126,12 @@ func localEdits(_ vector: LocalEditsVectors.Case) throws {
     try OwnValues.edit(change, opID: "a", in: db)
   }
   try database.read { db in
-    #expect(try OwnValues.patterns(in: db).map(\.id) == ["after", "night"])
-    #expect(try OwnValues.patterns(in: db).last?.time == ShiftTime(start: "16:30", end: "09:30"))
+    #expect(try OwnValues.patterns(of: "", in: db).map(\.id) == ["after", "night"])
+    #expect(try OwnValues.patterns(of: "", in: db).last?.time == ShiftTime(start: "16:30", end: "09:30"))
     #expect(
-      try OwnValues.repeatOrders(in: db)
+      try OwnValues.repeatOrders(of: "", in: db)
         == [RepeatOrder(sequence: ["night", "after"], start: Day("2026-10-01")!, holidayCountry: "JP")])
-    let days = try OwnValues.ownDays(from: Day("2026-10-01")!, through: Day("2026-10-31")!, in: db)
+    let days = try OwnValues.ownDays(from: Day("2026-10-01")!, through: Day("2026-10-31")!, of: "", in: db)
     #expect(days == [Day("2026-10-02")!: OwnDay(people: ["c1", "c2"])])
   }
 }

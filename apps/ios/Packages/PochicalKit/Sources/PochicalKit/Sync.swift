@@ -172,7 +172,7 @@ extension Sync {
     state.lastCounter = Int64(last.counter)
     try SyncState.upsert { state }.execute(db)
     // A waiting new job's order with its new clock may take back more.
-    try OwnValues.showDays(from: edits.compactMap(\.clearFrom), in: db)
+    try OwnValues.showDays(from: try OwnValues.clearing(edits), in: db)
   }
 }
 
@@ -238,21 +238,22 @@ extension Pochical_V1_ClientFrame {
       edit.opID = opID
       edit.finished = finished
       entryFinished = edit
-    case .calendar(let value):
+    case .calendar, .calendarOrder:
       switch kind {
       case nil, .calendarEdits: break
       default: return false
       }
       var edit = Pochical_V1_CalendarEdit()
       edit.opID = opID
-      edit.calendar = value
+      if case .calendar(let value) = change.kind { edit.calendar = value }
+      if case .calendarOrder(let order) = change.kind { edit.order = order }
       calendarEdits.edits.append(edit)
-    // The device edits a calendar's value alone (spec/sync-protocol.md,
-    // Calendars).
+    // The device edits calendars and their order, not yet which a group
+    // is shown (spec/sync-protocol.md, Calendars).
     case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
-      .chatLine, .readMark, .calendarOrder, .calendarShares, .memberCalendar, nil:
+      .chatLine, .readMark, .calendarShares, .memberCalendar, nil:
       return false
     }
     return true

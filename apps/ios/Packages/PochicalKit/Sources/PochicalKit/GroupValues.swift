@@ -301,7 +301,7 @@ public enum GroupSync {
       }
       .delete().execute(db)
       if value.hasPattern {
-        let pattern = PatternRow(id: value.id, value.pattern)
+        let pattern = PatternRow(id: value.id, value.pattern, calendarID: value.calendarID)
         let row = MemberPatternRow(
           groupID: groupID, userID: member.userID, id: pattern.id, name: pattern.name,
           emoji: pattern.emoji, symbol: pattern.symbol, icon: pattern.icon, color: pattern.color,

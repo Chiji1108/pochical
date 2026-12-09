@@ -135,6 +135,11 @@ public struct DeviceSettings: Codable, Equatable, Sendable {
   /// The user whose days 自動で反映 last kept in the calendar: once the
   /// device is another's, theirs are taken out of the days kept.
   public var calendarReflectedBy: String?
+  /// The calendar of the person's カレンダー shows, picked in its calendar
+  /// menu and kept on the device, as a view is (spec/calendar.md,
+  /// Calendars); none, or one deleted, shows the first of their order
+  /// (`pickedCalendar`).
+  public var shownCalendar: CalendarID?
 
   /// The テーマ: the one chosen, else, or when no longer known, the app's
   /// own.
@@ -146,6 +151,7 @@ public struct DeviceSettings: Codable, Equatable, Sendable {
   private enum CodingKeys: String, CodingKey {
     case week, period, heading, look, chosenThemeID = "themeID", appearance, picture, reminders
     case calendarAdd, deviceCalendar, calendarReflects, calendarReflectAsked, calendarReflectedBy
+    case shownCalendar
   }
 
   public init() {}
@@ -166,6 +172,7 @@ public struct DeviceSettings: Codable, Equatable, Sendable {
     calendarReflectAsked =
       try container.decodeIfPresent(Bool.self, forKey: .calendarReflectAsked) ?? false
     calendarReflectedBy = try container.decodeIfPresent(String.self, forKey: .calendarReflectedBy)
+    shownCalendar = try container.decodeIfPresent(String.self, forKey: .shownCalendar)
   }
 }
 

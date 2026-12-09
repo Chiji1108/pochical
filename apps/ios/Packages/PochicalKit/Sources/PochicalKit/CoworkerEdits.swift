@@ -47,9 +47,10 @@ extension OwnValues {
     try edit(change, opID: UUID().uuidString.lowercased(), in: db)
   }
 
-  /// How many days note someone.
+  /// How many days note someone, of every calendar: the coworkers are the
+  /// account's, which any calendar's days may name.
   public static func daysWithCoworker(_ id: String, in db: Database) throws -> Int {
-    try DayRow.base.where { $0.people.isNot(nil) }.fetchAll(db).count { row in
+    try DayRow.where { $0.people.isNot(nil) }.fetchAll(db).count { row in
       (row.people ?? "").split(separator: " ").contains { $0 == id }
     }
   }
