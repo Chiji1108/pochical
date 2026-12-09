@@ -40,7 +40,7 @@ struct TodayShiftIntent: AppIntent {
   @MainActor func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
     let settings = DeviceSettings.kept()
     let english = settings.heading.english
-    let entry = currentWidgetEntry(choice: nil, settings)
+    let entry = currentWidgetEntry(settings)
     opener.open(OpenedPlace.today.link(in: entry))
     return .result(
       dialog: IntentDialog(stringLiteral: entry.spokenToday(english: english)),

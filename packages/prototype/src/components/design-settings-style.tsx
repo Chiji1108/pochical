@@ -27,6 +27,7 @@ import { PageHeader } from "./design-header";
 import { ListRow } from "./design-list";
 import { Pager } from "./design-pager";
 import { PresetContexts } from "./design-providers";
+import { CalendarFrameSections } from "./design-settings-display";
 import { settingsParts } from "./design-settings-parts";
 import { StylePreview, useOwnSamples } from "./design-settings-preview";
 import type { StylePreviewData } from "./design-settings-preview";
@@ -212,6 +213,7 @@ export function MarkPage({
           <OffLookChoices offs={offs} />
         </Section>
       )}
+      <CalendarFrameSections />
     </>
   );
 }

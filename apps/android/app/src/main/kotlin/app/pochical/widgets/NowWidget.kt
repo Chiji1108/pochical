@@ -57,7 +57,7 @@ class NowWidget : PochicalWidget(previews = setOf(SMALL)) {
     val words = NowWords(drawn.english, now.at)
     val span = now.on ?: now.next
     Box(
-      GlanceModifier.fillMaxSize().opening(dayLink(span?.day?.date ?: entry.date)).semantics { contentDescription = words.spoken(now) },
+      GlanceModifier.fillMaxSize().opening(dayLink(span?.day?.date ?: entry.date, entry.calendar)).semantics { contentDescription = words.spoken(now) },
       contentAlignment = Alignment.Center,
     ) {
       when {

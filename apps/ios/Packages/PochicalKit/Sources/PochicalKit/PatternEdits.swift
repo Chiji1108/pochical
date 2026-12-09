@@ -48,19 +48,23 @@ extension OwnValues {
   /// Keeps `pattern` as it is now, a new one at the end of the order.
   /// One the server would refuse, or archiving one a repeating order still
   /// has, is refused, and nothing is written.
-  public static func save(_ pattern: Pattern, now: Int64, in db: Database) throws {
+  public static func save(
+    _ pattern: Pattern, of calendar: CalendarID, now: Int64, in db: Database
+  ) throws {
     guard pattern.fits else {
       throw PatternRefusal.unfit
     }
-    let saved = try PatternRow.base.where { $0.id.eq(pattern.id) }.fetchOne(db)
+    let saved = try PatternRow.of(calendar).where { $0.id.eq(pattern.id) }.fetchOne(db)
     let isNew = saved == nil
     if pattern.archived,
       refusesArchiving(
-        pattern.id, archived: saved?.archived == true, orders: try repeatOrders(in: db))
+        pattern.id, archived: saved?.archived == true,
+        orders: try repeatOrders(of: calendar, in: db))
     {
       throw PatternRefusal.repeating
     }
     var value = Pochical_V1_PatternValue()
+    value.calendarID = calendar
     value.id = pattern.id
     value.pattern = pattern.wire
     value.hlc = try nextClock(now: now, in: db)
@@ -68,36 +72,45 @@ extension OwnValues {
     change.pattern = value
     try edit(change, opID: UUID().uuidString.lowercased(), in: db)
     if isNew {
-      try order(try patterns(in: db).map(\.id).filter { $0 != pattern.id } + [pattern.id],
-        now: now, in: db)
+      try order(
+        try patterns(of: calendar, in: db).map(\.id).filter { $0 != pattern.id } + [pattern.id],
+        of: calendar, now: now, in: db)
     }
   }
 
   /// Deletes a pattern (spec/shift-patterns.md, Deleting a pattern): it
   /// goes from the list and its order, and nothing that names it changes.
   /// One a repeating order still has is refused.
-  public static func deletePattern(_ id: PatternID, now: Int64, in db: Database) throws {
-    if try isRepeating(id, in: db) {
+  public static func deletePattern(
+    _ id: PatternID, of calendar: CalendarID, now: Int64, in db: Database
+  ) throws {
+    if try isRepeating(id, of: calendar, in: db) {
       throw PatternRefusal.repeating
     }
     var value = Pochical_V1_PatternValue()
+    value.calendarID = calendar
     value.id = id
     value.hlc = try nextClock(now: now, in: db)
     var change = Pochical_V1_Change()
     change.pattern = value
     try edit(change, opID: UUID().uuidString.lowercased(), in: db)
-    try order(try patterns(in: db).map(\.id).filter { $0 != id }, now: now, in: db)
+    try order(
+      try patterns(of: calendar, in: db).map(\.id).filter { $0 != id }, of: calendar, now: now,
+      in: db)
   }
 
   /// Puts the patterns in this order, ポチポチ入力's buttons with them.
   /// One the server would refuse (`fitsPatternOrder`), as a pattern past
   /// `SyncLimits.patterns` makes it, throws `Unfit`, so the write it is part
   /// of keeps nothing.
-  public static func order(_ ids: [PatternID], now: Int64, in db: Database) throws {
+  public static func order(
+    _ ids: [PatternID], of calendar: CalendarID, now: Int64, in db: Database
+  ) throws {
     guard fitsPatternOrder(ids) else {
       throw Unfit()
     }
     var order = Pochical_V1_PatternOrder()
+    order.calendarID = calendar
     order.ids = ids
     order.hlc = try nextClock(now: now, in: db)
     var change = Pochical_V1_Change()
@@ -108,18 +121,20 @@ extension OwnValues {
   /// Whether a repeating order in use or to come puts the pattern on days,
   /// in its sequence or on holidays: it cannot be deleted until that order
   /// changes. One only in periods over can.
-  public static func isRepeating(_ id: PatternID, today: Day = .today, in db: Database) throws
-    -> Bool
-  {
-    repeats(id, in: try repeatOrders(in: db), today: today)
+  public static func isRepeating(
+    _ id: PatternID, of calendar: CalendarID, today: Day = .today, in db: Database
+  ) throws -> Bool {
+    repeats(id, in: try repeatOrders(of: calendar, in: db), today: today)
   }
 
   /// How many days show the pattern, of their own or from an order: from
   /// the first day either reaches through the last own day or the latest
   /// order's start, past which only own days could show one the order in
   /// use does not repeat.
-  public static func daysShowing(_ id: PatternID, in db: Database) throws -> Int {
-    let calendar = try OwnCalendar(db)
+  public static func daysShowing(
+    _ id: PatternID, of calendarID: CalendarID, in db: Database
+  ) throws -> Int {
+    let calendar = try OwnCalendar(db, of: calendarID)
     let edges = Array(calendar.own.keys) + calendar.orders.map(\.start)
     guard let first = edges.min(), let last = edges.max() else { return 0 }
     return calendar.shown(from: first, through: last).values.count { $0.shift == id }

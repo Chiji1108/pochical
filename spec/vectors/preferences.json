@@ -1,5 +1,5 @@
 {
-  "about": "The preferences a device keeps with the account (spec/sync-protocol.md, Preferences): a key each, its value the part of the device's settings it names, as the message messages names for the key (messagesV1 for a key without .v2) (proto/pochical/v1/preferences.proto), written here in its JSON form, enums by number where the name is one the app does not know. A value holds only what the person chose, a field left out reading as the app's own default. defaults is what each key holds on a device where nothing was chosen yet, every key the account keeps: nothing. Each of roundTrips is one value of its key a device takes from the account and then holds for that key again, the other keys left as they were. Each of unreadable is a value a device cannot take (a name it has none of, or a number out of its range), or a key it has none of, or a key without .v2 once the account holds the key with .v2, which leaves a device holding the values of roundTrips as it was. Each of fromV1 is a value an app before 1.7.0 wrote under the key without .v2, every field written and a zero left out, and what a device holds for the key with .v2 after reading it while the account has none under that key: the fields the person chose, a field the same as the app's default then read as not chosen, and a shape's off, a copy of the default no one could choose, left out. Each of unreadableV1 is such a value a device cannot read, which leaves a device that holds nothing as it was. Each of markLookToSend is the account's look (only its style and fill matter; null while the account keeps none) and the shape the account last said the user's marks are drawn in (Profile's mark_look; null before any device sent one), and what a device sends with SetMarkLook then, null for nothing (spec/sync-protocol.md, Profile).",
+  "about": "The preferences a device keeps with the account (spec/sync-protocol.md, Preferences): a key each, its value the part of the device's settings it names, as the message messages names for the key (messagesV1 for a key without .v2) (proto/pochical/v1/preferences.proto), written here in its JSON form, enums by number where the name is one the app does not know. A value holds only what the person chose, a field left out reading as the app's own default. defaults is what each key holds on a device where nothing was chosen yet, every key the account keeps: nothing. Each of roundTrips is one value of its key a device takes from the account and then holds for that key again, the other keys left as they were. Each of takenAs is a value a device takes and then holds as `expected`, which is what it sends for the key from then on: calendarAdd.v2's `chosen`, the picks of 入れるシフト as the test builds of 1.7.0 kept them before calendars, are the calendar `\"\"`'s while `calendars` has none of its own, and are never written again. Each of unreadable is a value a device cannot take (a name it has none of, or a number out of its range), or a key it has none of, or a key without .v2 once the account holds the key with .v2, which leaves a device holding the values of roundTrips as it was. Each of fromV1 is a value an app before 1.7.0 wrote under the key without .v2, every field written and a zero left out, and what a device holds for the key with .v2 after reading it while the account has none under that key: the fields the person chose, a field the same as the app's default then read as not chosen, and a shape's off, a copy of the default no one could choose, left out; 入れるシフト's picks (calendarAdd's `chosen`), from before calendars, are those of the calendar there was before calendars, `\"\"`. Each of unreadableV1 is such a value a device cannot read, which leaves a device that holds nothing as it was. Each of markLookToSend is the account's look (only its style and fill matter; null while the account keeps none) and the shape the account last said the user's marks are drawn in (Profile's mark_look; null before any device sent one), and what a device sends with SetMarkLook then, null for nothing (spec/sync-protocol.md, Profile).",
   "messages": {
     "calendarAdd.v2": "pochical.v1.CalendarAddPreferenceV2",
     "heading.v2": "pochical.v1.HeadingPreferenceV2",
@@ -89,12 +89,12 @@
       }
     },
     {
-      "name": "端末カレンダーに追加 with patterns picked, the memo and people",
+      "name": "端末カレンダーに追加 with patterns picked in two calendars, the memo and people",
       "key": "calendarAdd.v2",
       "value": {
-        "chosen": {
-          "p1": false,
-          "p2": true
+        "calendars": {
+          "": { "chosen": { "p1": false, "p2": true } },
+          "oshi": { "chosen": { "p1": true } }
         },
         "notes": true,
         "people": true
@@ -132,6 +132,40 @@
       "value": {
         "startDay": 1
       }
+    }
+  ],
+  "takenAs": [
+    {
+      "name": "入れるシフト's picks as kept before calendars",
+      "key": "calendarAdd.v2",
+      "value": { "chosen": { "p1": false }, "notes": true },
+      "expected": {
+        "calendars": { "": { "chosen": { "p1": false } } },
+        "notes": true
+      }
+    },
+    {
+      "name": "picks kept before calendars beside another calendar's",
+      "key": "calendarAdd.v2",
+      "value": {
+        "chosen": { "p1": false },
+        "calendars": { "oshi": { "chosen": { "p1": true } } }
+      },
+      "expected": {
+        "calendars": {
+          "": { "chosen": { "p1": false } },
+          "oshi": { "chosen": { "p1": true } }
+        }
+      }
+    },
+    {
+      "name": "picks kept before calendars where the calendar has its own",
+      "key": "calendarAdd.v2",
+      "value": {
+        "chosen": { "p1": false },
+        "calendars": { "": { "chosen": { "p2": true } } }
+      },
+      "expected": { "calendars": { "": { "chosen": { "p2": true } } } }
     }
   ],
   "unreadable": [
@@ -346,9 +380,7 @@
         "notes": true
       },
       "expected": {
-        "chosen": {
-          "p1": false
-        },
+        "calendars": { "": { "chosen": { "p1": false } } },
         "notes": true
       }
     }

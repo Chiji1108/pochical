@@ -121,7 +121,8 @@ struct PreferenceVectors: Decodable {
     let value: JSONValue
   }
 
-  struct FromV1: VectorCase {
+  /// A value, and what a device holds for its key once it takes it.
+  struct Taken: VectorCase {
     let name: String
     let key: String
     let value: JSONValue
@@ -132,8 +133,9 @@ struct PreferenceVectors: Decodable {
   let messagesV1: [String: String]
   let defaults: [String: JSONValue]
   let roundTrips: [Case]
+  let takenAs: [Taken]
   let unreadable: [Case]
-  let fromV1: [FromV1]
+  let fromV1: [Taken]
   let unreadableV1: [Case]
 }
 
@@ -200,6 +202,13 @@ func aPreferenceTakenIsHeldAgain(_ vector: PreferenceVectors.Case) throws {
   #expect(try held(by: device) == read(expected))
 }
 
+@Test(arguments: try vectors("preferences", as: PreferenceVectors.self).takenAs)
+func aPreferenceIsHeldAsTheDeviceTookIt(_ vector: PreferenceVectors.Taken) throws {
+  var device = DeviceSettings()
+  device.adopt(try account([vector.key: vector.value]))
+  #expect(try held(by: device)[vector.key] == read([vector.key: vector.expected])[vector.key])
+}
+
 @Test(arguments: try vectors("preferences", as: PreferenceVectors.self).unreadable)
 func aPreferenceTheDeviceCannotTakeLeavesItsOwn(_ vector: PreferenceVectors.Case) throws {
   let held = try account(
@@ -215,7 +224,7 @@ func aPreferenceTheDeviceCannotTakeLeavesItsOwn(_ vector: PreferenceVectors.Case
 }
 
 @Test(arguments: try vectors("preferences", as: PreferenceVectors.self).fromV1)
-func aPreferenceOfAnAppBefore170IsTakenAsWhatWasChosen(_ vector: PreferenceVectors.FromV1) throws {
+func aPreferenceOfAnAppBefore170IsTakenAsWhatWasChosen(_ vector: PreferenceVectors.Taken) throws {
   let part = try #require(DeviceSettings.preferenceParts.first { $0.keyV1 == vector.key })
   var device = DeviceSettings()
   device.adopt(try account([vector.key: vector.value]))

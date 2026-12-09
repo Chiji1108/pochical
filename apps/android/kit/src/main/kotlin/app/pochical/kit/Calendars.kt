@@ -1,13 +1,16 @@
 package app.pochical.kit
 
 import app.pochical.v1.Calendar
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 // The user's calendars as the device keeps them (spec/sync-protocol.md, Calendars): each one's
-// value, their order and which each group is shown, as the server sent them, and the edit the
-// device makes of them so far, the base calendar's blank days.
+// value, their order and which each group is shown, as the server sent them or a waiting edit set
+// them, and how the apps list them and pick one (spec/vectors/calendars.json).
 
 private val idsSerializer = ListSerializer(String.serializer())
 
@@ -25,3 +28,94 @@ val CalendarRow.blanks: Blanks
 /** What the blank days of the member's calendar mean. */
 val MemberCalendarRow.blanks: Blanks
   get() = Blanks.of(Calendar.parseFrom(calendar).blanks)
+
+/**
+ * One of the person's calendars: its [id] and its [value], whole, so an edit of one field sends the
+ * rest as kept; the "" calendar with no value heard is one with nothing set.
+ */
+data class KeptCalendar(val id: String, val value: Calendar) {
+  /** Its own name, empty for none, for which the app names it by what it holds. */
+  val name: String
+    get() = value.name
+
+  /** What its blank days mean: a calendar of plans' are [Blanks.None]. */
+  val blanks: Blanks
+    get() = Blanks.of(value.blanks)
+
+  /** A calendar of plans, made as one (予定): its blank days are nothing. */
+  val plans: Boolean
+    get() = blanks == Blanks.None
+
+  /** Its shifts are reminded of (spec/calendar.md, Reminders). */
+  val reminds: Boolean
+    get() = switchOn(blanks, if (value.hasRemind()) value.remind else null)
+
+  /** Its shifts are kept in the device's calendar while 自動で反映 is on (Reflecting automatically). */
+  val addsToDeviceCalendar: Boolean
+    get() = switchOn(blanks, if (value.hasAddToDeviceCalendar()) value.addToDeviceCalendar else null)
+
+  /** The シフトの期間 it pages by, [account] the account's of before ([calendarPeriod]). */
+  fun period(account: ShiftPeriod): ShiftPeriod = calendarPeriod(blanks, value.ownPeriod, account)
+}
+
+/** The calendar's own シフトの期間, the day its pages start on, null unset. */
+val Calendar.ownPeriod: Int?
+  get() = if (hasPeriodStartDay()) periodStartDay else null
+
+/**
+ * The シフトの期間 a calendar of [blanks] pages by (spec/calendar.md, The shift period;
+ * spec/vectors/calendars.json, period): its [own] (`period_start_day`, null unset), else [account],
+ * the account's period.v2, which every calendar had before each had its own; a calendar of plans
+ * by the month whatever it keeps. An own day no month has, as a newer app might keep, reads as unset.
+ */
+fun calendarPeriod(blanks: Blanks, own: Int?, account: ShiftPeriod): ShiftPeriod =
+  when {
+    blanks == Blanks.None -> ShiftPeriod()
+    own != null && own in ShiftPeriod.STARTS -> ShiftPeriod(own)
+    else -> account
+  }
+
+/**
+ * Whether a calendar's switch, リマインド or 端末カレンダーに追加, is on, [set] as kept, null unset: as
+ * set, else on but for a calendar of plans (spec/vectors/calendars.json, switches).
+ */
+fun switchOn(blanks: Blanks, set: Boolean?): Boolean = set ?: (blanks != Blanks.None)
+
+/**
+ * The calendars in the order the apps list them (spec/vectors/calendars.json, shown): those [order]
+ * names that are [kept], each once, in its order, then the kept ones it does not name, by id, "" first.
+ */
+fun shownCalendars(kept: Collection<String>, order: List<String>): List<String> {
+  val named = order.filter { it in kept }.distinct()
+  return named + kept.filter { it !in named }.sorted()
+}
+
+/**
+ * The calendar a widget, or the calendar shown, reads (spec/vectors/calendars.json, widget): its
+ * [picked] one while it is among [shown], else the first of them.
+ */
+fun calendarPicked(picked: String?, shown: List<String>): String = picked?.takeIf { it in shown } ?: shown.firstOrNull() ?: ORIGINAL_CALENDAR
+
+/**
+ * The calendar what answers without a calendar picked reads, the launcher's 今日のシフト and 次の休み
+ * (spec/shortcuts.md; spec/vectors/calendars.json, fixed): the first of [shown], the calendars in
+ * the order the apps list them, that is a calendar of shifts, else the first of them.
+ */
+fun fixedCalendar(shown: List<KeptCalendar>): String = (shown.firstOrNull { !it.plans } ?: shown.firstOrNull())?.id ?: ORIGINAL_CALENDAR
+
+/** The person's calendars in the order the apps list them, read in the transaction it runs in. */
+internal suspend fun SyncDao.keptCalendars(): List<KeptCalendar> {
+  val values = calendars().associate { it.id to it.value }.toMutableMap()
+  if (ORIGINAL_CALENDAR !in values && !originalCalendarDeleted()) values[ORIGINAL_CALENDAR] = Calendar.getDefaultInstance()
+  return shownCalendars(values.keys, calendarOrder()).map { KeptCalendar(it, values.getValue(it)) }
+}
+
+/**
+ * The person's calendars in the order the apps list them, again whenever sync or an edit changes
+ * them: the calendar menu's, the widgets' カレンダー, and every reader of all of them.
+ */
+fun AppDatabase.calendars(): Flow<List<KeptCalendar>> =
+  invalidationTracker
+    .createFlow("calendars", "calendarOrder", "serverValues", "outbox")
+    .map { read { keptCalendars() } }
+    .distinctUntilChanged()

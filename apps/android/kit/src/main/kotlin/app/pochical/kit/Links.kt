@@ -1,5 +1,6 @@
 package app.pochical.kit
 
+import java.net.URI
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
@@ -15,9 +16,11 @@ sealed interface AppLink {
   /**
    * A day of the calendar: pochical://day/{yyyy-mm-dd}, as a widget opens it (spec/widgets.md,
    * Opening the app), or the site's https://pochical.app/day/{yyyy-mm-dd}, which the app holds as an
-   * App Link, as a device calendar's event carries it (spec/calendar.md).
+   * App Link, as a device calendar's event carries it (spec/calendar.md); in the [calendar] its
+   * fragment names (`calendar=<id>`, "" for an empty one), none for the one shown
+   * (spec/vectors/device-calendar.json, calendarsOpened).
    */
-  data class Day(val day: LocalDate) : AppLink
+  data class Day(val day: LocalDate, val calendar: String? = null) : AppLink
 
   /** A group's table at a day, or its top: pochical://group/{groupId}, with /day/{yyyy-mm-dd} after it. */
   data class Group(val groupId: String, val day: LocalDate? = null) : AppLink
@@ -38,8 +41,12 @@ sealed interface AppLink {
   data class Chat(val groupId: String, val threadId: String) : AppLink
 }
 
-/** The link that opens the app on a day (spec/widgets.md, Opening the app). */
-fun dayLink(day: LocalDate): String = "pochical://day/$day"
+/**
+ * The link that opens the app on a day of the person's [calendar] (spec/widgets.md, Opening the
+ * app), which names it after the day, the "" calendar as an empty one; none, a sample's of no
+ * calendar, names none, opening the day on the one shown.
+ */
+fun dayLink(day: LocalDate, calendar: String?): String = "pochical://day/$day" + calendar?.let { "#calendar=$it" }.orEmpty()
 
 /** The site, whose invitations' and days' links the app holds as App Links. */
 internal const val SITE_HOST = "pochical.app"
@@ -63,13 +70,13 @@ fun appLink(url: String): AppLink? {
   val uri = parsed(url) ?: return null
   val parts = uri.path.orEmpty().split("/").filter { it.isNotEmpty() }
   if (uri.scheme.equals("https", ignoreCase = true) && uri.host.equals(SITE_HOST, ignoreCase = true)) {
-    return parts.takeIf { it.size == 2 && it[0] == "day" }?.let { dayOf(it[1]) }?.let(AppLink::Day)
+    return parts.takeIf { it.size == 2 && it[0] == "day" }?.let { dayOf(it[1]) }?.let { AppLink.Day(it, calendarIn(uri)) }
   }
   if (!uri.scheme.equals("pochical", ignoreCase = true)) return null
   return when (uri.host?.lowercase()) {
     "today" -> AppLink.Today.takeIf { parts.isEmpty() }
     "next-off" -> AppLink.NextOff.takeIf { parts.isEmpty() }
-    "day" -> parts.singleOrNull()?.let(::dayOf)?.let(AppLink::Day)
+    "day" -> parts.singleOrNull()?.let(::dayOf)?.let { AppLink.Day(it, calendarIn(uri)) }
     "group" -> {
       val groupId = parts.firstOrNull() ?: return null
       AppLink.Group(groupId, parts.takeIf { it.size == 3 && it[1] == "day" }?.let { dayOf(it[2]) })
@@ -77,6 +84,9 @@ fun appLink(url: String): AppLink? {
     else -> null
   }
 }
+
+/** The calendar [uri]'s fragment names among its parameters (`calendar=<id>`, "" for an empty one), none for none. */
+private fun calendarIn(uri: URI): String? = uri.rawFragment?.split('&')?.firstNotNullOfOrNull { it.removePrefix("calendar=").takeIf { id -> id != it } }
 
 private fun dayOf(text: String): LocalDate? =
   try {

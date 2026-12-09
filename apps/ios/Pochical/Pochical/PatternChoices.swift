@@ -76,12 +76,12 @@ extension JobTemplate {
   var asksMore: Bool { !startsWeekly }
 }
 
-/// What はじめの設定 and 新しい仕事にする ask a roster's work about the
-/// period its shifts are handed out for (spec/shift-patterns.md, Changing
+/// What はじめの設定, カレンダーを追加 and 新しい仕事にする ask a roster's work
+/// about the period its shifts are handed out for, the calendar's (spec/shift-patterns.md, Changing
 /// jobs), each drawing the answers its own way.
 enum PeriodQuestion {
   static let title = "シフト表は、いつからいつまでの分が出ますか？"
-  static let description = "カレンダーの1ページを、この期間にします。あとから設定の「カレンダー」で変えられます。"
+  static let description = "カレンダーの1ページを、この期間にします。あとからカレンダーの設定で変えられます。"
   static let month = (icon: "🗓️", title: "毎月1日から末日まで", note: "月ごとに出る")
   static let midMonth = (icon: "📌", title: "月の途中から始まる", note: "15日から翌月14日まで、など")
   static let dayTitle = "何日から始まりますか？"

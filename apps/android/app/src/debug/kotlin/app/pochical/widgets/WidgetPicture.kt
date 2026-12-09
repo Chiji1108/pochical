@@ -47,5 +47,5 @@ suspend fun PochicalWidget.drawnNow(context: Context, choice: WidgetChoice?): Dr
   val companion = choice?.let { sources.values.companion(it, LocalDate.now()).first() }
   val faces = companion?.let { widgetFaces(context, WidgetPhotos.of(it, ownFace = chooses == PochicalWidget.Choosing.People)) } ?: WidgetFaces()
   val settings = sources.settings.first()
-  return Drawn(entryNow(sources.calendar.first(), settings, holidayCountry(), companion), settings, faces)
+  return Drawn(entryNow(sources.calendar(picked = null).first(), settings, holidayCountry(), companion), settings, faces)
 }

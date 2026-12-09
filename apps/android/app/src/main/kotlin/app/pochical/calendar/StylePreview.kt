@@ -73,6 +73,7 @@ import app.pochical.isDark
 import app.pochical.kit.OwnCalendar
 import app.pochical.kit.OwnDay
 import app.pochical.kit.Week
+import app.pochical.kit.ShiftPeriod
 import app.pochical.kit.monthHolding
 import app.pochical.kit.stylePreviewDays
 import app.pochical.kit.styleSamples as sampleIds
@@ -122,7 +123,7 @@ data class StylePreviewInput(val today: LocalDate, val patterns: List<Pattern>, 
   /** The widgets' entry for the fortnight, as the calendar's page shows it, with or without the person's days entered. */
   fun widgetEntry(week: Week): WidgetEntry =
     OwnCalendar(patterns.map { it.row }, shown.mapValues { OwnDay(it.value) }, emptyList())
-      .widgetEntry(today.atStartOfDay(ZoneId.systemDefault()), week, { false })
+      .widgetEntry(null, today.atStartOfDay(ZoneId.systemDefault()), week, { false })
       .copy(nothingEntered = false)
 
   companion object {
@@ -164,7 +165,7 @@ fun StylePreview(scheme: PreviewScheme, today: LocalDate, modifier: Modifier = M
         val colors = LocalThemeColors.current
         HorizontalPager(pages, Modifier.fillMaxWidth(), pageSpacing = 12.dp, verticalAlignment = Alignment.Top) { page ->
           if (page == 0) {
-            CalendarPage(input, withHeading, Modifier.onSizeChanged { calendarHeight = it.height })
+            CalendarPage(input, calendar.period(device.accountPeriod), withHeading, Modifier.onSizeChanged { calendarHeight = it.height })
           } else {
             HomePreview(input, dark, with(density) { calendarHeight.toDp() })
           }
@@ -194,9 +195,12 @@ fun StylePreview(scheme: PreviewScheme, today: LocalDate, modifier: Modifier = M
   }
 }
 
-/** The calendar's page of the preview: [input]'s fortnight, or its first week under the month's heading [withHeading]. */
+/**
+ * The calendar's page of the preview: [input]'s fortnight, or its first week under the month's
+ * heading [withHeading], headed as the calendar of [period] heads it.
+ */
 @Composable
-private fun CalendarPage(input: StylePreviewInput, withHeading: Boolean, modifier: Modifier) {
+private fun CalendarPage(input: StylePreviewInput, period: ShiftPeriod, withHeading: Boolean, modifier: Modifier) {
   val colors = LocalThemeColors.current
   val device = LocalDeviceSettings.current.device
   val today = input.today
@@ -215,8 +219,8 @@ private fun CalendarPage(input: StylePreviewInput, withHeading: Boolean, modifie
   ) {
     if (withHeading) {
       // The page holding today, as the calendar heads it: by its days with a シフトの期間.
-      val month = device.period.monthHolding(today)
-      MonthName(0f, { month }, reduceMotion = true, Modifier.padding(start = 8.dp, bottom = 8.dp))
+      val month = period.monthHolding(today)
+      MonthName(0f, { month }, period, reduceMotion = true, Modifier.padding(start = 8.dp, bottom = 8.dp))
     }
     WeekdayRow(device.week, Modifier.padding(bottom = 8.dp))
     for (row in days.chunked(7)) {

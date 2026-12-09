@@ -7,7 +7,9 @@ package app.pochical.v1;
 
 /**
  * <pre>
- * The order the user's calendars are shown in: one last-writer-wins value.
+ * The order the user's calendars are shown in: one last-writer-wins value,
+ * calendar ids each once, syncLimits.calendars at most. One it does not
+ * name is shown after those it does (spec/vectors/calendars.json, shown).
  * </pre>
  *
  * Protobuf type {@code pochical.v1.CalendarOrder}
@@ -247,7 +249,9 @@ public  final class CalendarOrder extends
 
   /**
    * <pre>
-   * The order the user's calendars are shown in: one last-writer-wins value.
+   * The order the user's calendars are shown in: one last-writer-wins value,
+   * calendar ids each once, syncLimits.calendars at most. One it does not
+   * name is shown after those it does (spec/vectors/calendars.json, shown).
    * </pre>
    *
    * Protobuf type {@code pochical.v1.CalendarOrder}

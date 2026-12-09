@@ -3,6 +3,7 @@ import { useMotionValue } from "motion/react";
 import { useContext, useState } from "react";
 import type { ReactNode } from "react";
 
+import { EnterDayContext } from "../lib/design-calendar-owners";
 import {
   dateKey,
   daysOfMonth,
@@ -332,6 +333,7 @@ function PickedDaySheet({
     setDate(picked);
   }
   const phone = useContext(PhoneContext);
+  const enter = useContext(EnterDayContext);
   const together = everyoneOff(members, date);
   return (
     <Sheet
@@ -383,8 +385,17 @@ function PickedDaySheet({
             const item = patternOn(member, date);
             return (
               <ListRow
-                detail={chat && dayChangeText(chat, member, date)}
+                detail={
+                  member.note ?? (chat && dayChangeText(chat, member, date))
+                }
                 key={member.id}
+                onClick={
+                  enter && member.enters && !member.me
+                    ? () => {
+                        enter(member.id, date);
+                      }
+                    : undefined
+                }
                 label={member.name}
                 truncate
                 value={

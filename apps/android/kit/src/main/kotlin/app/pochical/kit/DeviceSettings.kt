@@ -21,6 +21,10 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.encodeToStream
 
@@ -42,13 +46,21 @@ data class DeviceSettings(
   val appearance: Appearance = Appearance.System,
   @SerialName("look") val chosenLook: ChosenLook = ChosenLook(),
   @SerialName("week") val chosenWeek: ChosenWeek = ChosenWeek(),
-  /** シフトの期間: what each page of the calendar holds. */
+  /**
+   * シフトの期間 as the account kept it before each calendar had its own (period.v2): taken as the
+   * account holds it and never changed on the device, so never sent again ([accountPeriod]).
+   */
   @SerialName("period") val chosenPeriod: ChosenPeriod = ChosenPeriod(),
   @SerialName("heading") val chosenHeading: ChosenHeading = ChosenHeading(),
   /** How a month saved as a picture looks, apart from the app's own look. */
   @SerialName("picture") val chosenPicture: ChosenPicture = ChosenPicture(),
   /** What 端末カレンダーに追加 puts in besides the shifts, as last left. */
   @SerialName("calendarAdd") val chosenCalendarAdd: ChosenCalendarAdd = ChosenCalendarAdd(),
+  /**
+   * The person's calendar カレンダー shows, picked in the calendar menu, the device's own as a view is
+   * (spec/calendar.md, Calendars); none, or one deleted, shows the first of their order.
+   */
+  val shownCalendar: String? = null,
   /**
    * The device's calendar 端末カレンダーに追加 put events in last, picked first next time, and the one
    * 自動で反映 writes to; the device's own, as its calendars are.
@@ -96,7 +108,11 @@ data class DeviceSettings(
   val week: Week
     get() = chosenWeek.resolved
 
-  val period: ShiftPeriod
+  /**
+   * The account's シフトの期間 of before, period.v2, which a calendar with none of its own pages by
+   * (KeptCalendar.period): read, never written.
+   */
+  val accountPeriod: ShiftPeriod
     get() = chosenPeriod.resolved
 
   val heading: Heading
@@ -229,9 +245,14 @@ enum class DayTone { Holiday, Saturday, Plain }
 
 /**
  * シフトの期間 (spec/calendar.md, The shift period), as it shows: the day of the month a page starts
- * on, 1 for the month itself, else 2 to [Days.periodLastStart].
+ * on, 1 for the month itself, else 2 to [Days.periodLastStart]. No other can be made, so none is
+ * ever kept or sent: a value read from elsewhere is checked against [STARTS] first.
  */
 data class ShiftPeriod(val start: Int = 1) {
+  init {
+    require(start in STARTS) { "A period starts on the ${start}th" }
+  }
+
   companion object {
     val STARTS = 1..Days.periodLastStart
   }
@@ -263,10 +284,11 @@ data class PictureLook(
 
 /**
  * What 端末カレンダーに追加 puts in (spec/calendar.md), as it shows: the patterns picked otherwise
- * than they start, the day's memo and those on it, the last two off until turned on.
+ * than they start, of each calendar by its id, the day's memo and those on it, the last two off
+ * until turned on.
  */
 data class CalendarAdd(
-  val chosen: Map<String, Boolean> = emptyMap(),
+  val calendars: Map<String, Map<String, Boolean>> = emptyMap(),
   val notes: Boolean = false,
   val people: Boolean = false,
 )
@@ -397,7 +419,7 @@ data class ChosenWeek(
 @Serializable
 data class ChosenPeriod(val start: Int? = null) {
   val resolved: ShiftPeriod
-    get() = ShiftPeriod().let { ShiftPeriod(start ?: it.start) }
+    get() = ShiftPeriod(start?.takeIf { it in ShiftPeriod.STARTS } ?: ShiftPeriod().start)
 
   internal fun fromV1() = ChosenPeriod(start.chosenOver(BeforeV17.PERIOD_START))
 }
@@ -429,16 +451,17 @@ data class ChosenPicture(
 
 /**
  * What the person chose of [CalendarAdd], each field null until chosen, and each pattern they
- * picked otherwise than it starts.
+ * picked otherwise than it starts, of each calendar by its id (spec/calendar.md: a calendar's
+ * patterns are its own).
  */
 @Serializable
 data class ChosenCalendarAdd(
-  val chosen: Map<String, Boolean> = emptyMap(),
+  val calendars: Map<String, Map<String, Boolean>> = emptyMap(),
   val notes: Boolean? = null,
   val people: Boolean? = null,
 ) {
   val resolved: CalendarAdd
-    get() = CalendarAdd().let { CalendarAdd(it.chosen + chosen, notes ?: it.notes, people ?: it.people) }
+    get() = CalendarAdd().let { CalendarAdd(it.calendars + calendars, notes ?: it.notes, people ?: it.people) }
 
   internal fun fromV1() = copy(notes = notes.chosenOver(BeforeV17.NOTES), people = people.chosenOver(BeforeV17.PEOPLE))
 }
@@ -491,7 +514,7 @@ private class KeptBefore17(private val file: File, private val due: () -> Boolea
 
   override suspend fun migrate(currentData: DeviceSettings): DeviceSettings =
     try {
-      file.inputStream().use { DeviceSettingsSerializer.json.decodeFromStream<DeviceSettings>(it) }.fromV1()
+      file.inputStream().use { DeviceSettingsSerializer.decode(it) }.fromV1()
     } catch (e: SerializationException) {
       // Settings no app reads are no one's: the defaults, as a file of the new shape that cannot be read.
       currentData
@@ -517,10 +540,28 @@ private object DeviceSettingsSerializer : Serializer<DeviceSettings> {
 
   override suspend fun readFrom(input: InputStream): DeviceSettings =
     try {
-      json.decodeFromStream(input)
+      decode(input)
     } catch (e: SerializationException) {
       throw CorruptionException("The device settings are not JSON this app reads", e)
     }
+
+  /**
+   * The settings in [input], those kept before calendars read as the calendar there was then's
+   * (`""`, spec/sync-protocol.md, Calendars): 入れるシフト's picks (`calendarAdd.chosen`), and what
+   * each reminder skips (`reminders[].skip`).
+   */
+  fun decode(input: InputStream): DeviceSettings {
+    val kept = json.decodeFromStream<JsonElement>(input)
+    return json.decodeFromJsonElement(if (kept is JsonObject) kept.beforeCalendars() else kept)
+  }
+
+  private fun JsonObject.beforeCalendars(): JsonObject {
+    fun JsonElement.byCalendar(old: String, new: String) =
+      if (this is JsonObject && old in this && new !in this) JsonObject(this - old + (new to JsonObject(mapOf(ORIGINAL_CALENDAR to getValue(old))))) else this
+    val add = get("calendarAdd")?.byCalendar("chosen", "calendars")
+    val reminders = (get("reminders") as? JsonArray)?.let { list -> JsonArray(list.map { it.byCalendar("skip", "skips") }) }
+    return JsonObject(this + listOfNotNull(add?.let { "calendarAdd" to it }, reminders?.let { "reminders" to it }))
+  }
 
   override suspend fun writeTo(t: DeviceSettings, output: OutputStream) {
     json.encodeToStream(t, output)

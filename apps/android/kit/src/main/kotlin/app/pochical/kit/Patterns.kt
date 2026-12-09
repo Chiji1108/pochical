@@ -82,6 +82,20 @@ fun ReadyPattern.personsCopy(keeping: Set<String>): PatternRow =
 fun readyCopies(ids: List<String>, keeping: Set<String> = ids.toSet()): List<PatternRow> =
   ids.mapNotNull { id -> ReadyPatterns.all.find { it.id == id }?.personsCopy(keeping) }
 
+/**
+ * A job as はじめの設定 takes it (spec/shift-patterns.md, The first run): [incoming] become the
+ * calendar's patterns, and [sequence], when there is one, repeats counted from [anchor]; a
+ * roster's [period], when asked, becomes the calendar's シフトの期間 (spec/calendar.md, The shift period).
+ */
+data class FirstJob(
+  val incoming: List<PatternRow>,
+  val sequence: List<String>,
+  val anchor: LocalDate,
+  val today: LocalDate,
+  val holidayCountry: String,
+  val period: ShiftPeriod? = null,
+)
+
 /** The patterns and order a new job brings, once its patterns take over the person's. */
 data class NewJob(val patterns: List<PatternRow>, val sequence: List<String>)
 
@@ -110,7 +124,7 @@ fun patternsForJob(
 }
 
 /** Whether two patterns would show and count a day the same way, in use or not. */
-private fun PatternRow.isSame(other: PatternRow): Boolean = this == other.copy(id = id, archived = archived)
+private fun PatternRow.isSame(other: PatternRow): Boolean = this == other.copy(id = id, archived = archived, calendarId = calendarId)
 
 /**
  * Whether one of [orders], in their timeline's order, in use or to come on [today] puts the pattern
@@ -132,8 +146,8 @@ fun refusesArchiving(id: String, archived: Boolean, orders: List<RepeatOrder>, t
   !archived && repeats(id, orders, today)
 
 /**
- * How many days show the pattern, of their own or from an order, as deleting it asks: from the
- * first day either reaches through the last own day or the latest order's start, past which only
- * own days could show one the order in use does not repeat.
+ * How many days of the calendar [calendarId] show the pattern [id], of their own or from an order,
+ * as deleting it asks: from the first day either reaches through the last own day or the latest
+ * order's start, past which only own days could show one the order in use does not repeat.
  */
-suspend fun AppDatabase.daysShowing(id: String): Int = write { shownSoFar().count { it.shift == id } }
+suspend fun AppDatabase.daysShowing(calendarId: String, id: String): Int = write { shownSoFar(calendarId).count { it.shift == id } }

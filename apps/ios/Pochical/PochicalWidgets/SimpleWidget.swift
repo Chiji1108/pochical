@@ -7,7 +7,9 @@ import WidgetKit
 /// Views): today alone, large, and beside tomorrow in the medium one.
 struct SimpleWidget: Widget {
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: "simple", provider: DayTimeline()) { moment in
+    AppIntentConfiguration(
+      kind: "simple", intent: CalendarIntent.self, provider: ChosenTimeline<CalendarIntent>()
+    ) { moment in
       WidgetLook(settings: moment.settings) {
         SimpleView(entry: moment.entry, names: moment.settings.look.options.names)
       }
@@ -28,26 +30,26 @@ private struct SimpleView: View {
     if family == .accessoryCircular {
       // The round ones stay as on a day with nothing entered, a dash.
       TodayCircular(day: entry.today)
-        .widgetURL(dayLink(entry.date))
+        .widgetURL(dayLink(entry.date, calendar: entry.calendarID))
     } else if family == .accessoryInline {
       TodayInline(entry: entry)
-        .widgetURL(dayLink(entry.date))
+        .widgetURL(dayLink(entry.date, calendar: entry.calendarID))
     } else if entry.nothingEntered {
       FirstRun()
-        .widgetURL(dayLink(entry.date))
+        .widgetURL(dayLink(entry.date, calendar: entry.calendarID))
     } else if family == .systemMedium, entry.upcoming.count > 1 {
       HStack(spacing: 16) {
-        Link(destination: dayLink(entry.today.date)) {
+        Link(destination: dayLink(entry.today.date, calendar: entry.calendarID)) {
           SimpleDay(day: entry.today, names: names)
         }
         Rectangle().fill(colors.separator).frame(width: 1)
-        Link(destination: dayLink(entry.upcoming[1].date)) {
+        Link(destination: dayLink(entry.upcoming[1].date, calendar: entry.calendarID)) {
           SimpleDay(day: entry.upcoming[1], names: names, label: tomorrow)
         }
       }
     } else {
       SimpleDay(day: entry.today, names: names)
-        .widgetURL(dayLink(entry.today.date))
+        .widgetURL(dayLink(entry.today.date, calendar: entry.calendarID))
     }
   }
 

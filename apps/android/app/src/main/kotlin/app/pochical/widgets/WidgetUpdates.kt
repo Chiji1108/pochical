@@ -14,7 +14,13 @@ import app.pochical.BuildConfig
 import app.pochical.PochicalApplication
 import app.pochical.kit.AppDatabase
 import app.pochical.kit.DeviceSettings
+import app.pochical.kit.KeptCalendar
 import app.pochical.kit.OwnCalendar
+import app.pochical.kit.calendarPicked
+import app.pochical.kit.ownCalendar
+import app.pochical.kit.ownedCalendars
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flatMapLatest
 import app.pochical.kit.SyncedSettings
 import java.time.Duration
 import java.time.LocalDate
@@ -47,13 +53,27 @@ import kotlinx.coroutines.withContext
  * What every widget draws from, read from the kit's database and the device's settings, again as
  * they change: shared by the widgets drawn at once, read while any is.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class WidgetSources(
-  database: AppDatabase,
-  /** The person's own calendar (PochicalKit.ownCalendar). */
-  val calendar: Flow<OwnCalendar>,
+  private val database: AppDatabase,
+  /** The person's calendars in their order (PochicalKit.calendars). */
+  val calendars: Flow<List<KeptCalendar>>,
   settings: SyncedSettings,
 ) {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+  /**
+   * The calendar a widget reads, its [picked] one while it is kept, else the first of the order
+   * (spec/widgets.md, カレンダー; spec/vectors/calendars.json, widget).
+   */
+  fun calendar(picked: String?): Flow<PickedCalendar> =
+    calendars
+      .map { kept -> calendarPicked(picked, kept.map { it.id }) }
+      .distinctUntilChanged()
+      .flatMapLatest { id -> database.ownCalendar(id).map { PickedCalendar(id, it) } }
+
+  /** Every calendar of the person's, which the widgets' turns are worked out from. */
+  val everyCalendar: Flow<Collection<OwnCalendar>> = database.ownedCalendars { true }.map { (_, calendars) -> calendars.values }
 
   /** What the database holds, for who a widget is set to. */
   val values = database.values()
@@ -65,6 +85,9 @@ class WidgetSources(
   /** The settings the widgets are drawn in. */
   val settings: Flow<DeviceSettings> = settings.settings.shareIn(scope, whileDrawn, replay = 1)
 }
+
+/** The calendar a widget reads: its [id], which its links name, and its [days]. */
+data class PickedCalendar(val id: String, val days: OwnCalendar)
 
 /** The moment it is, and again at each [turn] after it, for a widget drawn across its turns. */
 fun moments(turn: (ZonedDateTime) -> ZonedDateTime): Flow<ZonedDateTime> = flow {
@@ -132,6 +155,7 @@ private val WIDGET_TABLES =
     "patternOrder",
     "repeatOrders",
     "calendars",
+    "calendarOrder",
     "groups",
     "groupMembers",
     "memberDays",
@@ -170,7 +194,7 @@ class WidgetDayReceiver : BroadcastReceiver() {
     val pending = goAsync()
     CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
       try {
-        schedule(context, (context.applicationContext as PochicalApplication).widgetSources.calendar.first())
+        schedule(context, (context.applicationContext as PochicalApplication).widgetSources.everyCalendar.first())
         val due = intent.getStringArrayListExtra(DUE)
         if (intent.action == TURNED && due != null) {
           for (widget in kinds) if (widget.javaClass.name in due) widget.updateAll(context)
@@ -189,14 +213,18 @@ class WidgetDayReceiver : BroadcastReceiver() {
     private val ACTIONS = setOf(TURNED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED)
 
     /**
-     * Asks for the widgets' next turn from [calendar], in place of any asked for before, with the
-     * kinds it is the turn of: every widget asks as its session starts and as the calendar changes
-     * while it runs, and each works out the same one. None placed, none.
+     * Asks for the widgets' next turn from [calendars], every one of the person's, in place of any
+     * asked for before, with the kinds it is the turn of: every widget asks as its session starts and
+     * as its calendar changes while it runs, and each works out the same one, the soonest any
+     * calendar a widget may read turns at. None placed, none.
      */
-    suspend fun schedule(context: Context, calendar: OwnCalendar) {
+    suspend fun schedule(context: Context, calendars: Collection<OwnCalendar>) {
       val at = ZonedDateTime.now()
       val manager = GlanceAppWidgetManager(context)
-      val turns = kinds.filter { manager.getGlanceIds(it.javaClass).isNotEmpty() }.associateWith { it.turn(calendar, at) }
+      val turns =
+        kinds
+          .filter { manager.getGlanceIds(it.javaClass).isNotEmpty() }
+          .associateWith { kind -> calendars.minOfOrNull { kind.turn(it, at) } ?: nextMidnight(at) }
       val next = turns.values.minOrNull() ?: return
       val due = ArrayList(turns.filterValues { it == next }.keys.map { it.javaClass.name })
       val turn = Intent(context, WidgetDayReceiver::class.java).setAction(TURNED).putStringArrayListExtra(DUE, due)

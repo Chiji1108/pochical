@@ -120,6 +120,32 @@ export const designVariantOptions = {
     ],
     label: "プロフィール",
   },
+  // Whom the shop's sample of a calendar's owner (#1314) is seen by.
+  shopViewer: {
+    choices: [
+      { label: "店長", value: "tencho" },
+      { label: "Aさん", value: "a" },
+      { label: "Bさん", value: "b" },
+    ],
+    label: "お店で見る人",
+  },
+  // The change of owner the shop's chat starts with.
+  handoverSample: {
+    choices: [
+      { label: "持ち主を変えようとしている", value: "offer" },
+      { label: "持ち主になりたい", value: "ask" },
+      { label: "なし", value: "none" },
+    ],
+    label: "お店の持ち主の変更",
+  },
+  // What the shop's table says of 店長's 「Aさん」 before she takes it.
+  rowLabel: {
+    choices: [
+      { label: "店長が編集", value: "by" },
+      { label: "Aさん（店長のカレンダー）", value: "of" },
+    ],
+    label: "人のために持つカレンダーの行",
+  },
   scheduleSample: {
     choices: [
       { label: "入力済み", value: "filled" },
@@ -138,6 +164,8 @@ export const designVariantOptions = {
 } as const;
 
 type VariantKey = keyof typeof designVariantOptions;
+
+export type RowLabel = DesignVariants["rowLabel"];
 
 export type DesignVariants = {
   [

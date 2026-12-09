@@ -12,7 +12,9 @@ public inline fun calendarOrder(block: app.pochical.v1.CalendarOrderKt.Dsl.() ->
   app.pochical.v1.CalendarOrderKt.Dsl._create(app.pochical.v1.CalendarOrder.newBuilder()).apply { block() }._build()
 /**
  * ```
- * The order the user's calendars are shown in: one last-writer-wins value.
+ * The order the user's calendars are shown in: one last-writer-wins value,
+ * calendar ids each once, syncLimits.calendars at most. One it does not
+ * name is shown after those it does (spec/vectors/calendars.json, shown).
  * ```
  *
  * Protobuf type `pochical.v1.CalendarOrder`

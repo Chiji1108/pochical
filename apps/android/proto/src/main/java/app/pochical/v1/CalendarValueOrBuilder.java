@@ -34,7 +34,8 @@ public interface CalendarValueOrBuilder extends
 
   /**
    * <pre>
-   * Unset: deleted, or passed on (moved_to_group, moved_to_user).
+   * Unset: deleted, or passed on (moved_to_group, moved_to_user); either
+   * is for good, its days, patterns and orders cleared with it.
    * </pre>
    *
    * <code>optional .pochical.v1.Calendar calendar = 2 [json_name = "calendar"];</code>
@@ -43,7 +44,8 @@ public interface CalendarValueOrBuilder extends
   boolean hasCalendar();
   /**
    * <pre>
-   * Unset: deleted, or passed on (moved_to_group, moved_to_user).
+   * Unset: deleted, or passed on (moved_to_group, moved_to_user); either
+   * is for good, its days, patterns and orders cleared with it.
    * </pre>
    *
    * <code>optional .pochical.v1.Calendar calendar = 2 [json_name = "calendar"];</code>

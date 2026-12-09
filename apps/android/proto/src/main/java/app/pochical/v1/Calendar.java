@@ -396,6 +396,168 @@ public  final class Calendar extends
 
   }
 
+  public static final int REMIND_FIELD_NUMBER = 5;
+  private boolean remind_;
+  /**
+   * <pre>
+   * Its shifts are reminded of (spec/calendar.md, Reminders), and kept in
+   * the device's calendar while 自動で反映 is on (Reflecting
+   * automatically). Unset: on, but for a calendar of blanks NONE, off
+   * (spec/vectors/calendars.json, switches).
+   * </pre>
+   *
+   * <code>optional bool remind = 5 [json_name = "remind"];</code>
+   * @return Whether the remind field is set.
+   */
+  @java.lang.Override
+  public boolean hasRemind() {
+    return ((bitField0_ & 0x00000002) != 0);
+  }
+  /**
+   * <pre>
+   * Its shifts are reminded of (spec/calendar.md, Reminders), and kept in
+   * the device's calendar while 自動で反映 is on (Reflecting
+   * automatically). Unset: on, but for a calendar of blanks NONE, off
+   * (spec/vectors/calendars.json, switches).
+   * </pre>
+   *
+   * <code>optional bool remind = 5 [json_name = "remind"];</code>
+   * @return The remind.
+   */
+  @java.lang.Override
+  public boolean getRemind() {
+    return remind_;
+  }
+  /**
+   * <pre>
+   * Its shifts are reminded of (spec/calendar.md, Reminders), and kept in
+   * the device's calendar while 自動で反映 is on (Reflecting
+   * automatically). Unset: on, but for a calendar of blanks NONE, off
+   * (spec/vectors/calendars.json, switches).
+   * </pre>
+   *
+   * <code>optional bool remind = 5 [json_name = "remind"];</code>
+   * @param value The remind to set.
+   */
+  private void setRemind(boolean value) {
+    bitField0_ |= 0x00000002;
+    remind_ = value;
+  }
+  /**
+   * <pre>
+   * Its shifts are reminded of (spec/calendar.md, Reminders), and kept in
+   * the device's calendar while 自動で反映 is on (Reflecting
+   * automatically). Unset: on, but for a calendar of blanks NONE, off
+   * (spec/vectors/calendars.json, switches).
+   * </pre>
+   *
+   * <code>optional bool remind = 5 [json_name = "remind"];</code>
+   */
+  private void clearRemind() {
+    bitField0_ = (bitField0_ & ~0x00000002);
+    remind_ = false;
+  }
+
+  public static final int ADD_TO_DEVICE_CALENDAR_FIELD_NUMBER = 6;
+  private boolean addToDeviceCalendar_;
+  /**
+   * <code>optional bool add_to_device_calendar = 6 [json_name = "addToDeviceCalendar"];</code>
+   * @return Whether the addToDeviceCalendar field is set.
+   */
+  @java.lang.Override
+  public boolean hasAddToDeviceCalendar() {
+    return ((bitField0_ & 0x00000004) != 0);
+  }
+  /**
+   * <code>optional bool add_to_device_calendar = 6 [json_name = "addToDeviceCalendar"];</code>
+   * @return The addToDeviceCalendar.
+   */
+  @java.lang.Override
+  public boolean getAddToDeviceCalendar() {
+    return addToDeviceCalendar_;
+  }
+  /**
+   * <code>optional bool add_to_device_calendar = 6 [json_name = "addToDeviceCalendar"];</code>
+   * @param value The addToDeviceCalendar to set.
+   */
+  private void setAddToDeviceCalendar(boolean value) {
+    bitField0_ |= 0x00000004;
+    addToDeviceCalendar_ = value;
+  }
+  /**
+   * <code>optional bool add_to_device_calendar = 6 [json_name = "addToDeviceCalendar"];</code>
+   */
+  private void clearAddToDeviceCalendar() {
+    bitField0_ = (bitField0_ & ~0x00000004);
+    addToDeviceCalendar_ = false;
+  }
+
+  public static final int PERIOD_START_DAY_FIELD_NUMBER = 7;
+  private int periodStartDay_;
+  /**
+   * <pre>
+   * シフトの期間 (spec/calendar.md, The shift period), a calendar of
+   * shifts' alone: the day of the month its pages start on, 1 for the
+   * month itself (1日〜末日), or 2 to 28. Unset: the account's period.v2
+   * (PeriodPreferenceV2), which every calendar had before calendars had
+   * their own (spec/vectors/calendars.json, period).
+   * </pre>
+   *
+   * <code>optional int32 period_start_day = 7 [json_name = "periodStartDay"];</code>
+   * @return Whether the periodStartDay field is set.
+   */
+  @java.lang.Override
+  public boolean hasPeriodStartDay() {
+    return ((bitField0_ & 0x00000008) != 0);
+  }
+  /**
+   * <pre>
+   * シフトの期間 (spec/calendar.md, The shift period), a calendar of
+   * shifts' alone: the day of the month its pages start on, 1 for the
+   * month itself (1日〜末日), or 2 to 28. Unset: the account's period.v2
+   * (PeriodPreferenceV2), which every calendar had before calendars had
+   * their own (spec/vectors/calendars.json, period).
+   * </pre>
+   *
+   * <code>optional int32 period_start_day = 7 [json_name = "periodStartDay"];</code>
+   * @return The periodStartDay.
+   */
+  @java.lang.Override
+  public int getPeriodStartDay() {
+    return periodStartDay_;
+  }
+  /**
+   * <pre>
+   * シフトの期間 (spec/calendar.md, The shift period), a calendar of
+   * shifts' alone: the day of the month its pages start on, 1 for the
+   * month itself (1日〜末日), or 2 to 28. Unset: the account's period.v2
+   * (PeriodPreferenceV2), which every calendar had before calendars had
+   * their own (spec/vectors/calendars.json, period).
+   * </pre>
+   *
+   * <code>optional int32 period_start_day = 7 [json_name = "periodStartDay"];</code>
+   * @param value The periodStartDay to set.
+   */
+  private void setPeriodStartDay(int value) {
+    bitField0_ |= 0x00000008;
+    periodStartDay_ = value;
+  }
+  /**
+   * <pre>
+   * シフトの期間 (spec/calendar.md, The shift period), a calendar of
+   * shifts' alone: the day of the month its pages start on, 1 for the
+   * month itself (1日〜末日), or 2 to 28. Unset: the account's period.v2
+   * (PeriodPreferenceV2), which every calendar had before calendars had
+   * their own (spec/vectors/calendars.json, period).
+   * </pre>
+   *
+   * <code>optional int32 period_start_day = 7 [json_name = "periodStartDay"];</code>
+   */
+  private void clearPeriodStartDay() {
+    bitField0_ = (bitField0_ & ~0x00000008);
+    periodStartDay_ = 0;
+  }
+
   public static app.pochical.v1.Calendar parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -750,6 +912,174 @@ public  final class Calendar extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Its shifts are reminded of (spec/calendar.md, Reminders), and kept in
+     * the device's calendar while 自動で反映 is on (Reflecting
+     * automatically). Unset: on, but for a calendar of blanks NONE, off
+     * (spec/vectors/calendars.json, switches).
+     * </pre>
+     *
+     * <code>optional bool remind = 5 [json_name = "remind"];</code>
+     * @return Whether the remind field is set.
+     */
+    @java.lang.Override
+    public boolean hasRemind() {
+      return instance.hasRemind();
+    }
+    /**
+     * <pre>
+     * Its shifts are reminded of (spec/calendar.md, Reminders), and kept in
+     * the device's calendar while 自動で反映 is on (Reflecting
+     * automatically). Unset: on, but for a calendar of blanks NONE, off
+     * (spec/vectors/calendars.json, switches).
+     * </pre>
+     *
+     * <code>optional bool remind = 5 [json_name = "remind"];</code>
+     * @return The remind.
+     */
+    @java.lang.Override
+    public boolean getRemind() {
+      return instance.getRemind();
+    }
+    /**
+     * <pre>
+     * Its shifts are reminded of (spec/calendar.md, Reminders), and kept in
+     * the device's calendar while 自動で反映 is on (Reflecting
+     * automatically). Unset: on, but for a calendar of blanks NONE, off
+     * (spec/vectors/calendars.json, switches).
+     * </pre>
+     *
+     * <code>optional bool remind = 5 [json_name = "remind"];</code>
+     * @param value The remind to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRemind(boolean value) {
+      copyOnWrite();
+      instance.setRemind(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Its shifts are reminded of (spec/calendar.md, Reminders), and kept in
+     * the device's calendar while 自動で反映 is on (Reflecting
+     * automatically). Unset: on, but for a calendar of blanks NONE, off
+     * (spec/vectors/calendars.json, switches).
+     * </pre>
+     *
+     * <code>optional bool remind = 5 [json_name = "remind"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRemind() {
+      copyOnWrite();
+      instance.clearRemind();
+      return this;
+    }
+
+    /**
+     * <code>optional bool add_to_device_calendar = 6 [json_name = "addToDeviceCalendar"];</code>
+     * @return Whether the addToDeviceCalendar field is set.
+     */
+    @java.lang.Override
+    public boolean hasAddToDeviceCalendar() {
+      return instance.hasAddToDeviceCalendar();
+    }
+    /**
+     * <code>optional bool add_to_device_calendar = 6 [json_name = "addToDeviceCalendar"];</code>
+     * @return The addToDeviceCalendar.
+     */
+    @java.lang.Override
+    public boolean getAddToDeviceCalendar() {
+      return instance.getAddToDeviceCalendar();
+    }
+    /**
+     * <code>optional bool add_to_device_calendar = 6 [json_name = "addToDeviceCalendar"];</code>
+     * @param value The addToDeviceCalendar to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAddToDeviceCalendar(boolean value) {
+      copyOnWrite();
+      instance.setAddToDeviceCalendar(value);
+      return this;
+    }
+    /**
+     * <code>optional bool add_to_device_calendar = 6 [json_name = "addToDeviceCalendar"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAddToDeviceCalendar() {
+      copyOnWrite();
+      instance.clearAddToDeviceCalendar();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * シフトの期間 (spec/calendar.md, The shift period), a calendar of
+     * shifts' alone: the day of the month its pages start on, 1 for the
+     * month itself (1日〜末日), or 2 to 28. Unset: the account's period.v2
+     * (PeriodPreferenceV2), which every calendar had before calendars had
+     * their own (spec/vectors/calendars.json, period).
+     * </pre>
+     *
+     * <code>optional int32 period_start_day = 7 [json_name = "periodStartDay"];</code>
+     * @return Whether the periodStartDay field is set.
+     */
+    @java.lang.Override
+    public boolean hasPeriodStartDay() {
+      return instance.hasPeriodStartDay();
+    }
+    /**
+     * <pre>
+     * シフトの期間 (spec/calendar.md, The shift period), a calendar of
+     * shifts' alone: the day of the month its pages start on, 1 for the
+     * month itself (1日〜末日), or 2 to 28. Unset: the account's period.v2
+     * (PeriodPreferenceV2), which every calendar had before calendars had
+     * their own (spec/vectors/calendars.json, period).
+     * </pre>
+     *
+     * <code>optional int32 period_start_day = 7 [json_name = "periodStartDay"];</code>
+     * @return The periodStartDay.
+     */
+    @java.lang.Override
+    public int getPeriodStartDay() {
+      return instance.getPeriodStartDay();
+    }
+    /**
+     * <pre>
+     * シフトの期間 (spec/calendar.md, The shift period), a calendar of
+     * shifts' alone: the day of the month its pages start on, 1 for the
+     * month itself (1日〜末日), or 2 to 28. Unset: the account's period.v2
+     * (PeriodPreferenceV2), which every calendar had before calendars had
+     * their own (spec/vectors/calendars.json, period).
+     * </pre>
+     *
+     * <code>optional int32 period_start_day = 7 [json_name = "periodStartDay"];</code>
+     * @param value The periodStartDay to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPeriodStartDay(int value) {
+      copyOnWrite();
+      instance.setPeriodStartDay(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * シフトの期間 (spec/calendar.md, The shift period), a calendar of
+     * shifts' alone: the day of the month its pages start on, 1 for the
+     * month itself (1日〜末日), or 2 to 28. Unset: the account's period.v2
+     * (PeriodPreferenceV2), which every calendar had before calendars had
+     * their own (spec/vectors/calendars.json, period).
+     * </pre>
+     *
+     * <code>optional int32 period_start_day = 7 [json_name = "periodStartDay"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPeriodStartDay() {
+      copyOnWrite();
+      instance.clearPeriodStartDay();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:pochical.v1.Calendar)
   }
   @java.lang.Override
@@ -771,10 +1101,14 @@ public  final class Calendar extends
             "blanks_",
             "notifyChanges_",
             "planSet_",
+            "remind_",
+            "addToDeviceCalendar_",
+            "periodStartDay_",
           };
           java.lang.String info =
-              "\u0000\u0004\u0000\u0001\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u0208\u0002\f" +
-              "\u0003\u1007\u0000\u0004\u0208";
+              "\u0000\u0007\u0000\u0001\u0001\u0007\u0007\u0000\u0000\u0000\u0001\u0208\u0002\f" +
+              "\u0003\u1007\u0000\u0004\u0208\u0005\u1007\u0001\u0006\u1007\u0002\u0007\u1004\u0003" +
+              "";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

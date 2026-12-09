@@ -4,6 +4,7 @@ import { syncLimits } from "@pochical/design/limits";
 import { characterCount, fitsText, isEmoji } from "@pochical/design/text";
 import {
   fitsCalendarName,
+  fitsCalendarOrder,
   fitsCoworkerName,
   fitsGroupName,
   fitsPatternOrder,
@@ -269,6 +270,10 @@ describe("spec/vectors/fits.json", () => {
       expect(fitsCalendarName(written)).toBe(expected);
     }
   );
+
+  it.each(fits.calendarOrder)("calendarOrder: $name", ({ ids, expected }) => {
+    expect(fitsCalendarOrder(ids)).toBe(expected);
+  });
 
   it.each(fits.groupMark)("groupMark: $name", ({ mark, expected }) => {
     expect(takesMark(create(GroupMarkSchema, mark))).toBe(expected);

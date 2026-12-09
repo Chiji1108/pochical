@@ -1,5 +1,6 @@
 package app.pochical.calendar
 
+import app.pochical.kit.ORIGINAL_CALENDAR
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -28,15 +29,21 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
+import app.pochical.DayOpening
 import app.pochical.DeviceSettingsState
 import app.pochical.LocalDeviceSettings
 import app.pochical.PochicalTheme
 import app.pochical.RootPage
+import app.pochical.design.ReadyPatterns
 import app.pochical.kit.Blanks
+import app.pochical.kit.ChosenPeriod
 import app.pochical.kit.DeviceSettings
+import app.pochical.kit.ShiftPeriod
+import app.pochical.kit.pageHolding
 import app.pochical.notifications.LocalNotificationAsking
 import app.pochical.notifications.NotificationAsking
 import app.pochical.v1.pattern
+import androidx.compose.ui.test.hasClickAction
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.runBlocking
@@ -67,15 +74,19 @@ class CalendarScreenTest {
   /** The question whether the app may notify, which the calendar may not put here. */
   private val asking = NotificationAsking(mutableStateOf(NotificationAsking.Asked(mayAsk = false, asked = false))) {}
 
-  private fun show() {
-    val settings = DeviceSettings()
+  /** The day a link asks to open, as the navigator holds it. */
+  private var opening by mutableStateOf<DayOpening?>(null)
+
+  private fun show(settings: DeviceSettings = DeviceSettings()) {
     compose.setContent {
       CompositionLocalProvider(
         LocalDeviceSettings provides DeviceSettingsState(settings) {},
         LocalOwnDays provides days,
         LocalNotificationAsking provides asking,
       ) {
-        PochicalTheme(settings) { CalendarScreen(open = { opened += it }, hidesTabBar = { tabBarHidden = it }, closePane = {}) }
+        PochicalTheme(settings) {
+          CalendarScreen(open = { opened += it }, hidesTabBar = { tabBarHidden = it }, closePane = {}, opening = opening, onOpening = { opening = null })
+        }
       }
     }
   }
@@ -86,7 +97,6 @@ class CalendarScreenTest {
   fun aLinkedDayOpensOverADayRestoredOpen() {
     val settings = DeviceSettings()
     val restoration = StateRestorationTester(compose)
-    var opening by mutableStateOf<LocalDate?>(null)
     restoration.setContent {
       CompositionLocalProvider(
         LocalDeviceSettings provides DeviceSettingsState(settings) {},
@@ -102,7 +112,7 @@ class CalendarScreenTest {
     // Made again with the day open: its week shows, and the month's pages are not laid out.
     restoration.emulateSavedInstanceStateRestore()
     val linked = today.plusMonths(2).withDayOfMonth(3)
-    opening = linked
+    opening = DayOpening(linked, ORIGINAL_CALENDAR)
     compose.waitForIdle()
     assertNull("the link is taken", opening)
     compose.onNodeWithText(linked.fullText).assertIsDisplayed()
@@ -201,11 +211,68 @@ class CalendarScreenTest {
     // Not on each letter: only as the day closes. Edits land in the order they are made, so a memo
     // shown on another day after it shows that nothing was written before.
     val other = today.withDayOfMonth(1).minusMonths(1)
-    days.setNote(other, "先月")
+    days.setNote(ORIGINAL_CALENDAR, other, "先月")
     assertNull(test.awaitCalendar(compose) { it.note(other) != null }.note(day))
     compose.onNodeWithContentDescription("閉じる").performClick()
     compose.waitForIdle()
     assertEquals("早めに出る", test.awaitCalendar(compose) { it.note(day) != null }.note(day))
+  }
+
+  /**
+   * spec/calendar.md, The shift period: each calendar pages by its own シフトの期間 over the
+   * account's of before, and a calendar of plans by the month.
+   */
+  @Test
+  fun eachCalendarPagesByItsOwnPeriod() {
+    runBlocking { test.edits.setPeriod(ORIGINAL_CALENDAR, ShiftPeriod(20)) }
+    val other = checkNotNull(runBlocking { test.edits.makeCalendar("推し活", ReadyPatterns.planSets.first()) })
+    test.awaitCalendar(compose) { it.period(ShiftPeriod()) == ShiftPeriod(20) }
+    show(DeviceSettings(chosenPeriod = ChosenPeriod(15)))
+    compose.onNodeWithContentDescription(ShiftPeriod(20).pageHolding(today).title(english = false)).assertIsDisplayed()
+
+    // The month the page shown is named by, the switch keeping it.
+    days.show(other)
+    test.awaitCalendar(compose) { it.id == other }
+    compose.waitForIdle()
+    compose.onNodeWithContentDescription(heading(ShiftPeriod(20).pageHolding(today).month)).assertIsDisplayed()
+  }
+
+  /** spec/calendar.md, The shift period: another calendar shown, of another period, keeps the month shown. */
+  @Test
+  fun anotherCalendarOfAnotherPeriodKeepsTheMonthShown() {
+    runBlocking { test.edits.setPeriod(ORIGINAL_CALENDAR, ShiftPeriod(20)) }
+    val other = checkNotNull(runBlocking { test.edits.makeCalendar("推し活", ReadyPatterns.planSets.first()) })
+    test.awaitCalendar(compose) { it.period(ShiftPeriod()) == ShiftPeriod(20) }
+    show()
+    // Two pages on from the month the screen opened on.
+    compose.onNode(hasScrollToIndexAction()).performScrollToIndex(122)
+    compose.waitForIdle()
+
+    days.show(other)
+    test.awaitCalendar(compose) { it.id == other }
+    compose.waitForIdle()
+    compose.onNodeWithContentDescription(heading(YearMonth.from(today).plusMonths(2))).assertIsDisplayed()
+  }
+
+  /**
+   * spec/calendar.md, Calendars: the day open is of the calendar it opened on; another shown in its
+   * place closes it, a dialog of it with it, and nothing is written in the other.
+   */
+  @Test
+  fun anotherCalendarShownClosesTheDayOpenAndItsDialog() {
+    val other = checkNotNull(runBlocking { test.edits.makeCalendar("推し活", ReadyPatterns.planSets.first()) })
+    show()
+    val day = today.withDayOfMonth(8)
+    tap(day)
+    compose.onAllNodes(hasText(":", substring = true) and hasClickAction()).onFirst().performClick()
+    compose.onNodeWithText("OK").assertIsDisplayed()
+
+    days.show(other)
+    test.awaitCalendar(compose) { it.id == other }
+    compose.waitForIdle()
+    compose.onNodeWithText("OK").assertDoesNotExist()
+    compose.onNodeWithText(day.fullText).assertDoesNotExist()
+    assertTrue(days.calendar.value.shown(day, day).isEmpty())
   }
 
   @Test
@@ -244,7 +311,7 @@ class CalendarScreenTest {
     val day = today.withDayOfMonth(8)
     tap(day)
     compose.onNodeWithText("シフト").performClick()
-    assertEquals(listOf<RootPage>(RootPage.ShiftChoice(day.toString())), opened)
+    assertEquals(listOf<RootPage>(RootPage.ShiftChoice(ORIGINAL_CALENDAR, day.toString())), opened)
   }
 
   private fun startEntering() {
@@ -277,7 +344,7 @@ class CalendarScreenTest {
     // Seven more than the sample's four: a second page of keys.
     runBlocking {
       for (number in 1..7) {
-        test.edits.savePattern("extra$number", pattern {
+        test.edits.savePattern(ORIGINAL_CALENDAR, "extra$number", pattern {
           name = "追加$number"
           emoji = "⭐️"
           symbol = "追"
@@ -300,6 +367,40 @@ class CalendarScreenTest {
     }
     compose.onNodeWithText("追加7").assertIsDisplayed()
     traySays("${day.plusDays(2).monthDayText}、追加7を入力しました。${day.plusDays(3).dayText}を選択中")
+  }
+
+  /** spec/calendar.md, Calendars: ポチポチ入力 offers no other calendar while it is entering. */
+  @Test
+  fun enteringOffersNoOtherCalendar() {
+    show()
+    val button = hasContentDescription("カレンダー:", substring = true)
+    compose.onNode(button).assertIsDisplayed()
+    startEntering()
+    compose.onNode(button).assertDoesNotExist()
+    back()
+    compose.onNode(button).assertIsDisplayed()
+  }
+
+  /**
+   * spec/widgets.md, Opening the app: a link to a day of another calendar while entering waits for
+   * that calendar to show, which ends entering first, then opens the day.
+   */
+  @Test
+  fun aLinkToAnotherCalendarEndsEnteringAndOpensItsDay() {
+    val other = checkNotNull(runBlocking { test.edits.makeCalendar("推し活", ReadyPatterns.planSets.first()) })
+    show()
+    startEntering()
+    val linked = today.withDayOfMonth(12)
+    opening = DayOpening(linked, other)
+    compose.waitForIdle()
+    assertEquals("waits for its calendar", DayOpening(linked, other), opening)
+    assertTrue(tabBarHidden)
+
+    days.show(other)
+    compose.waitUntil(5_000) { opening == null }
+    compose.onNodeWithText(linked.fullText).assertIsDisplayed()
+    back()
+    compose.onNodeWithText("ポチポチ入力").assertIsDisplayed()
   }
 
   @Test

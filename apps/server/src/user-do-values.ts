@@ -1,6 +1,7 @@
 import { create, fromJsonString, toJsonString } from "@bufbuild/protobuf";
 
 import {
+  CalendarOrderSchema,
   CalendarSchema,
   CalendarValueSchema,
   ChangeSchema,
@@ -26,6 +27,7 @@ import { compareClocks } from "./hlc";
 import type { Clock } from "./hlc";
 import type {
   blocks,
+  calendarOrder,
   calendars,
   chatMutes,
   chatSettings,
@@ -46,6 +48,7 @@ import type {
 // clocks they were written with.
 
 export type CalendarRow = typeof calendars.$inferSelect;
+export type CalendarOrderRow = typeof calendarOrder.$inferSelect;
 export type DayRow = typeof dayFields.$inferSelect;
 export type PatternRow = typeof patterns.$inferSelect;
 export type OrderRow = typeof patternOrder.$inferSelect;
@@ -54,7 +57,11 @@ export type CoworkerRow = typeof coworkers.$inferSelect;
 export type CoworkerOrderRow = typeof coworkerOrder.$inferSelect;
 export type PreferenceRow = typeof preferences.$inferSelect;
 
-type ClockColumns = { hlcMs: number; hlcCounter: number; hlcDevice: string };
+export type ClockColumns = {
+  hlcMs: number;
+  hlcCounter: number;
+  hlcDevice: string;
+};
 
 export const clockOfRow = (row: ClockColumns): Clock => ({
   counter: row.hlcCounter,
@@ -185,6 +192,18 @@ export const calendarChange = (row: CalendarRow): Change =>
         hlc: hlcOf(row),
         id: row.id,
         movedToGroup: row.movedToGroup ?? "",
+      }),
+    },
+  });
+
+export const calendarOrderChange = (row: CalendarOrderRow): Change =>
+  create(ChangeSchema, {
+    cursor: BigInt(row.cursor),
+    kind: {
+      case: "calendarOrder",
+      value: create(CalendarOrderSchema, {
+        hlc: hlcOf(row),
+        ids: parseIds(row.ids),
       }),
     },
   });

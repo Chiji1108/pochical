@@ -1,14 +1,13 @@
 import { createContext, useContext } from "react";
 
-import { dateKey } from "./design-days";
+import { dateKey, periodStarts } from "./design-days";
 import type { OwnDays } from "./design-days";
 import { presetList } from "./design-patterns";
 import type { Pattern } from "./design-patterns";
 import { createUserStore } from "./design-user-store";
 import type { UserStore } from "./design-user-store";
 
-// Trying several calendars (#1314): the person's own shifts stay the
-// calendar the groups, widgets and the device calendar read, and each
+// Trying several calendars (#1314): beside the person's own shifts, each
 // calendar they add is one more of the same kind, a pattern a day, kept
 // apart: plans of their own, as 推し活, or someone else's shifts. Each
 // added calendar holds its days and patterns in a store of its own, so
@@ -33,18 +32,26 @@ export const useBlanks = () => useContext(BlanksContext);
 export const blanksOfKind = (kind: CalendarKind): Blanks =>
   kind === "plans" ? "none" : "unentered";
 
+// The day a calendar's pages start (spec/vectors/calendars.json,
+// period): its own シフトの期間, else the account's, chosen before
+// calendars had their own, else the month. One no month is sure to have
+// is read as none. Plans always go by the month.
+export const periodStartOf = (
+  blanks: Blanks,
+  own: number | undefined,
+  account: number
+) => {
+  if (blanks === "none") {
+    return 1;
+  }
+  return own !== undefined && periodStarts.includes(own) ? own : account;
+};
+
 export const blankWordOf = (blanks: Blanks) => {
   if (blanks === "off") {
     return "休み";
   }
   return blanks === "none" ? "" : undefined;
-};
-
-// A calendar set beside the month's days (添えて見る): its name, and its
-// pattern on a day, if any.
-export type Companion = {
-  name: string;
-  on: (date: Date) => Pattern | undefined;
 };
 
 export type AddedCalendar = {

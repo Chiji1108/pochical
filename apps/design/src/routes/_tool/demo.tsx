@@ -7,12 +7,19 @@ import {
 } from "@pochical/prototype/components/design-providers";
 import { pageStyle } from "@pochical/prototype/components/design-theme";
 import {
+  ownerChats,
+  ownerGroups,
+} from "@pochical/prototype/lib/design-calendar-owners";
+import {
   initialDesignSchedule,
   patternSets,
 } from "@pochical/prototype/lib/design-days";
 import type { RepeatRule } from "@pochical/prototype/lib/design-days";
 import { useDevice } from "@pochical/prototype/lib/design-device";
-import { sampleGroups } from "@pochical/prototype/lib/design-group-samples";
+import {
+  sampleChats,
+  sampleGroups,
+} from "@pochical/prototype/lib/design-group-samples";
 import { presetList } from "@pochical/prototype/lib/design-patterns";
 import { supportChatOf } from "@pochical/prototype/lib/design-support";
 import {
@@ -70,6 +77,15 @@ function sampleRules(sample: DesignVariants["repeatSample"]): RepeatRule[] {
   ];
 }
 
+// The sample groups, with the shop and the couple of the calendars'
+// owners (#1314), the shop's seen by whom the choices pick.
+function groupsOf(
+  sample: DesignVariants["groupSample"],
+  viewer: DesignVariants["shopViewer"]
+) {
+  return sample === "some" ? [...ownerGroups(viewer), ...sampleGroups()] : [];
+}
+
 // Someone with no usual name or photo yet.
 const noProfile = { name: "" };
 
@@ -82,12 +98,15 @@ function makePerson(
     patternSample,
     repeatSample,
     supportSample,
+    shopViewer,
+    handoverSample,
   }: DesignVariants,
   sample: DesignVariants["scheduleSample"]
 ) {
   return createUserStore({
     coworkers: memberSample === "some" ? sampleCoworkers : [],
-    groups: groupSample === "some" ? sampleGroups() : [],
+    chats: { ...sampleChats, ...ownerChats(handoverSample) },
+    groups: groupsOf(groupSample, shopViewer),
     patterns: samplePatterns(patternSample),
     ...(profileSample === "none" ? { profile: noProfile } : {}),
     rules: sampleRules(repeatSample),
@@ -240,10 +259,22 @@ function DemoPage() {
                 startOver(value as DesignVariants["scheduleSample"]);
               }
               // The グループ sample switch puts the sample groups back, or
-              // leaves you in none.
-              if (key === "groupSample") {
+              // leaves you in none; お店で見る人 puts them back as seen by
+              // whom it picks.
+              if (key === "groupSample" || key === "shopViewer") {
+                const next = parseDesignVariants({ ...variants, [key]: value });
                 person.setState({
-                  groups: value === "some" ? sampleGroups() : [],
+                  groups: groupsOf(next.groupSample, next.shopViewer),
+                });
+              }
+              // お店の持ち主の変更 puts the shop's chat back with its card.
+              if (key === "handoverSample") {
+                const next = parseDesignVariants({ ...variants, [key]: value });
+                person.setState({
+                  chats: {
+                    ...sampleChats,
+                    ...ownerChats(next.handoverSample),
+                  },
                 });
               }
               if (key === "patternSample") {

@@ -8,6 +8,7 @@ import app.pochical.v1.Pattern
 import app.pochical.v1.RepeatOrder
 import app.pochical.v1.change
 import app.pochical.v1.pattern
+import app.pochical.v1.calendarOrder
 import app.pochical.v1.coworkerOrder
 import app.pochical.v1.patternOrder
 import app.pochical.v1.repeatOrders
@@ -25,16 +26,17 @@ import app.pochical.v1.repeatOrders
  */
 internal suspend fun SyncDao.edit(change: Change, opId: String, clearFrom: String? = null) {
   val key = change.valueKey ?: return
-  insert(OutboxEdit(opId = opId, key = key, change = change.toByteArray(), clearFrom = clearFrom))
+  val edit = OutboxEdit(opId = opId, key = key, change = change.toByteArray(), clearFrom = clearFrom)
+  insert(edit)
   show(change, waitingFloors())
-  if (clearFrom != null) showDays(listOf(clearFrom))
+  showDays(listOf(edit))
 }
 
 /**
  * A change from the server: the value's from now on, shown unless an edit of it still waits.
  * [floors] are the waiting orders', read once for a frame's changes, which leave the outbox alone.
  */
-internal suspend fun SyncDao.takeOwn(change: Change, floors: List<OrderFloor>? = null) {
+internal suspend fun SyncDao.takeOwn(change: Change, floors: Floors? = null) {
   val key = change.valueKey ?: return
   upsert(ServerValue(key, change.toByteArray()))
   if (!isWaiting(key)) show(change, floors ?: waitingFloors())
@@ -55,7 +57,7 @@ internal suspend fun SyncDao.acknowledge(opIds: List<String>) {
     val server = serverValue(edit.key)
     show(server?.let { Change.parseFrom(it.change) } ?: Change.parseFrom(edit.change).cleared(), floors)
   }
-  showDays(acked.mapNotNull { it.clearFrom })
+  showDays(acked)
 }
 
 /** A Reset: the server's values go, and the outbox stays and shows. */
@@ -76,42 +78,53 @@ internal suspend fun SyncDao.resetOwn() {
 }
 
 /**
- * Shows again each day value from the earliest of [starts], the latest waiting edit's, else the
- * server's: what a new job's order waiting takes back changes there as it starts or stops waiting,
- * or as its clock moves (restamp).
+ * Shows again each day value of the calendars of [orders], the new jobs' orders among them, from
+ * the earliest of their starts in each, the latest waiting edit's, else the server's: what a new
+ * job's order waiting takes back changes there as it starts or stops waiting, or as its clock moves
+ * (restamp).
  */
-internal suspend fun SyncDao.showDays(starts: List<String>) {
-  val from = starts.minOrNull() ?: return
+internal suspend fun SyncDao.showDays(orders: List<OutboxEdit>) {
+  val starts =
+    orders
+      .mapNotNull { edit -> edit.clearFrom?.let { Change.parseFrom(edit.change).repeatOrders.calendarId to it } }
+      .groupBy({ it.first }, { it.second })
+  if (starts.isEmpty()) return
   val floors = waitingFloors()
-  val first = "day/$from"
-  val shown = LinkedHashMap<String, ByteArray>()
-  for (value in serverDayValues(first)) shown[value.key] = value.change
-  for (edit in waitingDayEdits(first)) shown[edit.key] = edit.change
-  for (data in shown.values) show(Change.parseFrom(data), floors)
+  for ((calendarId, from) in starts) {
+    val first = inCalendar(calendarId, "day/${from.min()}")
+    val end = inCalendar(calendarId, "day0")
+    val shown = LinkedHashMap<String, ByteArray>()
+    for (value in serverDayValues(first, end)) shown[value.key] = value.change
+    for (edit in waitingDayEdits(first, end)) shown[edit.key] = edit.change
+    for (data in shown.values) show(Change.parseFrom(data), floors)
+  }
 }
 
-/** The new job's orders waiting in the outbox, each taking back the days from its start set before it. */
-internal suspend fun SyncDao.waitingFloors(): List<OrderFloor> =
-  waitingOrders().mapNotNull { edit ->
-    val hlc = Change.parseFrom(edit.change).hlc ?: return@mapNotNull null
-    OrderFloor(edit.clearFrom ?: return@mapNotNull null, Clock.of(hlc))
-  }
+/** The new jobs' orders waiting in the outbox, by the calendar each is of. */
+internal typealias Floors = Map<String, List<OrderFloor>>
 
-/** The base calendar's day [date], as the person's own days read it. */
-internal suspend fun SyncDao.day(date: String): DayRow? = day(BASE_CALENDAR, date)
+/** The new job's orders waiting in the outbox, each taking back its calendar's days from its start set before it. */
+internal suspend fun SyncDao.waitingFloors(): Floors =
+  waitingOrders()
+    .mapNotNull { edit ->
+      val change = Change.parseFrom(edit.change)
+      val hlc = change.hlc ?: return@mapNotNull null
+      change.repeatOrders.calendarId to OrderFloor(edit.clearFrom ?: return@mapNotNull null, Clock.of(hlc))
+    }
+    .groupBy({ it.first }, { it.second })
 
 /**
  * Writes a value into the tables that show it, in the calendar it is of; a day's shift or time
- * that gives way to one of [floors], the base calendar's waiting orders, shows cleared until the
- * server settles it.
+ * that gives way to one of [floors], its calendar's waiting orders, shows cleared until the server
+ * settles it.
  */
-private suspend fun SyncDao.show(change: Change, floors: List<OrderFloor>) {
+private suspend fun SyncDao.show(change: Change, floors: Floors) {
   when (change.kindCase) {
     KindCase.DAY -> {
       val value = change.day
       val calendarId = value.calendarId
       val takenBack =
-        calendarId == BASE_CALENDAR && value.hasHlc() && floors.any { givesWay(value.date, value.field, Clock.of(value.hlc), it) }
+        value.hasHlc() && floors[calendarId].orEmpty().any { givesWay(value.date, value.field, Clock.of(value.hlc), it) }
       val field = if (value.hasValue() && !takenBack) value.value else null
       val empty = DayRow(value.date, calendarId = calendarId)
       val row = day(calendarId, value.date) ?: empty
@@ -179,9 +192,9 @@ internal const val ENTRY_FINISHED = "entryFinished"
 /**
  * Which of the user's own values the change is of: one a day's field, a pattern, a coworker, a
  * preference, a calendar or a group's share of them, and one each for the orders. Null for what is
- * not the user's own. The base calendar's day values' keys run "day/YYYY-MM-DD/field", so a day's
+ * not the user's own. The "" calendar's day values' keys run "day/YYYY-MM-DD/field", so a day's
  * range is a range of keys; another calendar's days, patterns and orders are kept under
- * "calendar/{id}/" before the same.
+ * "calendar/{id}/" before the same, as they were before calendars were made.
  */
 internal val Change.valueKey: String?
   get() =
@@ -205,8 +218,8 @@ internal val Change.valueKey: String?
       else -> null
     }
 
-/** The key of a value of [calendarId], [key] as the base calendar's keeps it. */
-private fun inCalendar(calendarId: String, key: String) = if (calendarId == BASE_CALENDAR) key else "calendar/$calendarId/$key"
+/** The key of a value of [calendarId], [key] as the "" calendar's keeps it. */
+private fun inCalendar(calendarId: String, key: String) = if (calendarId == ORIGINAL_CALENDAR) key else "calendar/$calendarId/$key"
 
 /** The clock of the user's own value the change carries. */
 internal val Change.hlc: Hlc?
@@ -238,6 +251,7 @@ internal fun Change.withHlc(hlc: Hlc): Change =
         KindCase.COWORKER_ORDER -> setCoworkerOrder(coworkerOrder.toBuilder().setHlc(hlc))
         KindCase.PREFERENCE -> setPreference(preference.toBuilder().setHlc(hlc))
         KindCase.CALENDAR -> setCalendar(calendar.toBuilder().setHlc(hlc))
+        KindCase.CALENDAR_ORDER -> setCalendarOrder(calendarOrder.toBuilder().setHlc(hlc))
         else -> {}
       }
     }
@@ -254,10 +268,11 @@ private fun Change.cleared(): Change =
     KindCase.COWORKER_ORDER -> change { coworkerOrder = coworkerOrder {} }
     KindCase.PREFERENCE -> change { preference = this@cleared.preference.toBuilder().clearMessage().build() }
     KindCase.CALENDAR -> change { calendar = this@cleared.calendar.toBuilder().clearCalendar().build() }
+    KindCase.CALENDAR_ORDER -> change { calendarOrder = calendarOrder {} }
     else -> this
   }
 
-internal fun Pattern.row(id: String, calendarId: String = BASE_CALENDAR) =
+internal fun Pattern.row(id: String, calendarId: String) =
   PatternRow(
     id = id,
     name = name,
@@ -289,7 +304,7 @@ internal val PatternRow.wire: Pattern
       archived = this@wire.archived
     }
 
-internal fun RepeatOrder.row(position: Int, calendarId: String = BASE_CALENDAR) =
+internal fun RepeatOrder.row(position: Int, calendarId: String) =
   RepeatOrderRow(
     position = position,
     start = start,

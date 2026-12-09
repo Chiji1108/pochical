@@ -20,6 +20,7 @@ import {
 } from "../lib/chat-text";
 import type { Member, Message } from "../lib/design-group-data";
 import type { ShiftChange } from "../lib/design-shift-notice";
+import { HandoverLine } from "./design-calendar-owners";
 import {
   linkElementAt,
   mentionAt,
@@ -122,7 +123,9 @@ const nothing = () => undefined;
 // A line said in the middle rather than by a writer: the app's own, or one
 // taken back.
 const isAside = (message: Message) =>
-  message.content.kind === "notice" || message.content.kind === "unsent";
+  message.content.kind === "notice" ||
+  message.content.kind === "unsent" ||
+  message.content.kind === "handover";
 
 // Whether a line starts its writer's run rather than going on the one
 // above it.
@@ -254,6 +257,13 @@ export function MessageLine({
         <p className={chatStyle.notice}>
           {content.kind === "notice" ? content.text : unsentLine(member)}
         </p>
+      </ChatItem>
+    );
+  }
+  if (content.kind === "handover") {
+    return (
+      <ChatItem day={day} id={`message-${message.id}`}>
+        <HandoverLine id={content.id} />
       </ChatItem>
     );
   }

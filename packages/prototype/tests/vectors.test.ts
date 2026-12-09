@@ -2,6 +2,7 @@ import { iconSections } from "@pochical/design/mark-icon-names";
 import type { IconSection } from "@pochical/design/mark-icon-names";
 import { characterCount, isEmoji } from "@pochical/design/text";
 import {
+  fitsCalendarOrder,
   fitsCoworkerName,
   fitsDayPeople,
   fitsGroupName,
@@ -13,6 +14,7 @@ import { widgetRules } from "@pochical/design/widgets";
 import { rgbaToThumbHash, thumbHashToRGBA } from "thumbhash";
 import { describe, expect, test } from "vitest";
 
+import calendarVectors from "../../../spec/vectors/calendars.json";
 // The cases every platform checks its own code against (spec/vectors);
 // the native apps' tests read the same files.
 import chatText from "../../../spec/vectors/chat-text.json";
@@ -101,6 +103,7 @@ import {
   textParts,
   withMentions,
 } from "../src/lib/chat-text";
+import { periodStartOf } from "../src/lib/design-calendars";
 import {
   addDays,
   dateKey,
@@ -541,6 +544,11 @@ describe("spec/vectors/fits.json", () => {
   }
   // Ids separated by single spaces, "" for none.
   const idsOf = (spaced: string) => (spaced === "" ? [] : spaced.split(" "));
+  for (const { name, ids, expected } of fits.calendarOrder) {
+    test(`calendarOrder: ${name}`, () => {
+      expect(fitsCalendarOrder(ids)).toBe(expected);
+    });
+  }
   for (const { name, ids, expected } of fits.patternOrder) {
     test(`patternOrder: ${name}`, () => {
       expect(fitsPatternOrder(idsOf(ids))).toBe(expected);
@@ -672,6 +680,20 @@ const periodOfVector = ([first, last]: readonly string[]): Period => ({
   last: dayOf(last ?? ""),
 });
 const keysOf = ({ first, last }: Period) => [dateKey(first), dateKey(last)];
+
+describe("spec/vectors/calendars.json", () => {
+  test.each(calendarVectors.period)(
+    "period: $name",
+    ({ blanks, periodStartDay, account, expected }) => {
+      const kind = (["unentered", "off", "none"] as const).find(
+        (one) => one === blanks
+      );
+      expect(
+        kind && periodStartOf(kind, periodStartDay ?? undefined, account ?? 1)
+      ).toBe(expected);
+    }
+  );
+});
 
 describe("spec/vectors/periods.json", () => {
   for (const { name, start, day, expected } of periods.containing) {

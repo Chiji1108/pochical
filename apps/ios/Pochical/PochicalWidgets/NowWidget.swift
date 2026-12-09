@@ -10,7 +10,9 @@ import WidgetKit
 /// ProgressView(timerInterval:)), the entry made again at its turns.
 struct NowWidget: Widget {
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: "now", provider: DayTimeline()) { moment in
+    AppIntentConfiguration(
+      kind: "now", intent: CalendarIntent.self, provider: ChosenTimeline<CalendarIntent>()
+    ) { moment in
       WidgetLook(settings: moment.settings) {
         NowView(entry: moment.entry)
       }
@@ -136,7 +138,7 @@ private struct NowView: View {
       }
     }
     // The shift's day, on or next; with none, today.
-    .widgetURL(dayLink(state.span?.day.date ?? entry.date))
+    .widgetURL(dayLink(state.span?.day.date ?? entry.date, calendar: entry.calendarID))
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(words.spoken(state))
   }

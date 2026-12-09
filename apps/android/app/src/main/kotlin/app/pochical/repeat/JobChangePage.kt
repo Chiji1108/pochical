@@ -44,7 +44,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pochical.ConfirmAction
 import app.pochical.Footnote
 import app.pochical.LocalDeviceSettings
@@ -59,6 +58,7 @@ import app.pochical.SettingsPage
 import app.pochical.SettingsRow
 import app.pochical.SettingsSection
 import app.pochical.calendar.LocalOwnDays
+import app.pochical.calendar.boundCalendar
 import app.pochical.calendar.pattern
 import app.pochical.calendar.rememberReducedMotion
 import app.pochical.calendar.slashText
@@ -66,7 +66,6 @@ import app.pochical.design.JobTemplate
 import app.pochical.design.Metrics
 import app.pochical.design.ReadyPatterns
 import app.pochical.design.SyncLimits
-import app.pochical.kit.ChosenPeriod
 import app.pochical.kit.ShiftPeriod
 import app.pochical.kit.firstPick
 import app.pochical.kit.readyCopies
@@ -117,17 +116,17 @@ internal val readyById = readyCopies(ReadyPatterns.all.map { it.id }).associate 
  * taking over and its order from that day, or for a roster's work, its period as the calendar's page.
  */
 @Composable
-fun JobChangePage(navigation: PageNavigation) {
+fun JobChangePage(calendarId: String, navigation: PageNavigation) {
   val days = LocalOwnDays.current
   val settings = LocalDeviceSettings.current
-  val calendar by days.calendar.collectAsStateWithLifecycle()
+  val calendar = boundCalendar(calendarId) ?: return
   var start by rememberSaveable { mutableStateOf(nextMonthStart().toString()) }
   val first = LocalDate.parse(start)
   var steps by rememberSerializable { mutableStateOf(listOf<JobStep>(JobStep.Day)) }
   var picked by rememberSerializable { mutableStateOf(emptySet<String>()) }
   var typing by rememberSaveable(stateSaver = OrderTyping.saver) { mutableStateOf(OrderTyping(emptyList(), first)) }
   var pickingDay by rememberSaveable { mutableStateOf(false) }
-  var periodStart by rememberSaveable { mutableIntStateOf(settings.device.period.firstPick) }
+  var periodStart by rememberSaveable { mutableIntStateOf(calendar.period(settings.device.accountPeriod).firstPick) }
   // While the new job is kept, once: a second tap waits.
   var finishing by remember { mutableStateOf(false) }
   var confirming by rememberSaveable { mutableStateOf(false) }
@@ -161,13 +160,12 @@ fun JobChangePage(navigation: PageNavigation) {
     if (finishing) return
     finishing = true
     scope.launch {
-      if (!days.changeJob(ids, sequence, first, anchor)) {
+      // A roster's pages become the period its shifts come for, kept with its patterns.
+      if (!days.changeJob(calendarId, ids, sequence, first, anchor, period)) {
         finishing = false
         tooMany = true
         return@launch
       }
-      // A roster's pages become the period its shifts come for, once its patterns are kept.
-      period?.let { picked -> settings.change { it.copy(chosenPeriod = ChosenPeriod(picked.start)) } }
       // The order fills the days without ポチポチ入力: the calendar offers the reminders as it shows.
       if (sequence.isNotEmpty()) settings.change { it.copy(reminderOfferWaiting = true) }
       navigation.back()

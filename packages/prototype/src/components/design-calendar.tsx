@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
 import { useBlanks } from "../lib/design-calendars";
-import type { Companion } from "../lib/design-calendars";
 import {
   addDays,
   dateKey,
@@ -87,19 +86,17 @@ export function DesignCalendar({
   covered,
   onTab,
   calendarAccess = "granted",
-  switcher,
-  companion,
+  calendarMenu,
+  calendarLabel,
   ownShifts = true,
 }: {
   // The person's own shifts, which the reminders are for; an added
   // calendar is not (#1314).
   ownShifts?: boolean;
-  // Which calendars are shown, the bar's leading item, where there are
-  // several (#1314).
-  switcher?: ReactNode;
-  // Another calendar set beside the month's days (添えて見る, #1314): what
-  // it holds on a day, drawn small in the day's corner.
-  companion?: Companion;
+  // The calendars' 📅 at the end of the corner's glass, and the chips
+  // under the heading that switch between them (#1314).
+  calendarMenu?: ReactNode;
+  calendarLabel?: ReactNode;
   // How 端末カレンダーに追加 goes, as the demo picks.
   calendarAccess?: CalendarAccess;
   // Entering told from outside; without it, the person's own.
@@ -156,10 +153,10 @@ export function DesignCalendar({
   const setOwn = useUser((state) => state.setSchedule);
   // 一緒に働く人 stays unfolded from one opened day to the next.
   const [membersOpen, setMembersOpen] = useState(false);
-  const surprise = useSurprise();
   // A change keeps only what differs from the repeating orders as the
   // person's own.
   const onChange = useChangeDays(month);
+  const surprise = useSurprise();
   // How far the pages are dragged, -1 to 1 toward the next, which the
   // month's name follows; and the month a swipe last landed on, whose name
   // the drag has already brought in.
@@ -390,10 +387,9 @@ export function DesignCalendar({
       >
         {surprise.layer}
         <div className={heading.bar}>
-          {switcher && headingMode === "view" && switcher}
           <MonthHeading
             beside={besideMonths}
-            inline={switcher !== undefined}
+            calendar={calendarLabel}
             mode={headingMode}
             month={month}
             onPick={goToMonth}
@@ -405,6 +401,7 @@ export function DesignCalendar({
             swiped={swipedTo === dateKey(month)}
           />
           <HeadingActions
+            calendarMenu={calendarMenu}
             closeLabel={
               shown.person === undefined
                 ? undefined
@@ -467,7 +464,6 @@ export function DesignCalendar({
                           : openDate !== undefined &&
                             dateKey(date) === dateKey(openDate))
                       }
-                      companion={companion?.on(date)}
                       date={date}
                       editing={editing}
                       entry={schedule[dateKey(date)] ?? previewOf(date)}

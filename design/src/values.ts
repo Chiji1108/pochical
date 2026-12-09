@@ -77,6 +77,16 @@ export const fitsPersonName = (name: string): boolean =>
 export const fitsCalendarName = (name: string): boolean =>
   name === "" || fitsText(name, textLimits.calendarName);
 
+/**
+ * The order the calendars are shown in: calendar ids, each once, `""` (the
+ * calendar there was before calendars) or an id, and syncLimits.calendars
+ * at most (spec/sync-protocol.md, Calendars).
+ */
+export const fitsCalendarOrder = (ids: readonly string[]): boolean =>
+  ids.length <= syncLimits.calendars &&
+  new Set(ids).size === ids.length &&
+  ids.every((id) => id === "" || isId(id));
+
 /** A group's name: 1 to textLimits.groupName characters, not only spaces. */
 export const fitsGroupName = (name: string): boolean =>
   fitsText(name, textLimits.groupName);

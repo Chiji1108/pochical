@@ -1,6 +1,8 @@
 import { css, cva, cx } from "@pochical/styled-system/css";
+import { useContext } from "react";
 import type { ReactNode } from "react";
 
+import { EnterDayContext } from "../lib/design-calendar-owners";
 import { dateKey, formatDay } from "../lib/design-days";
 import { everyoneOff, patternOn, sameMonth } from "../lib/design-group-data";
 import type { Group, Member } from "../lib/design-group-data";
@@ -298,6 +300,7 @@ function WeekCell({
   onPick?: (date: Date) => void;
 }) {
   const item = patternOn(member, date);
+  const enter = useContext(EnterDayContext);
   const look = {
     compact,
     kind: "cell",
@@ -309,6 +312,20 @@ function WeekCell({
   } as const;
   const className = weekCell(look);
   const label = `${formatDay(date)} ${member.name}：${item?.name ?? "未入力"}`;
+  if (enter && member.enters && !compact) {
+    return (
+      <button
+        aria-label={`${label}。押すと入力`}
+        className={weekCell({ ...look, button: true })}
+        onClick={() => {
+          enter(member.id, date);
+        }}
+        type="button"
+      >
+        <Mark date={date} member={member} size={18} />
+      </button>
+    );
+  }
   if (!onPick) {
     return (
       <span aria-label={label} className={className} role="img">

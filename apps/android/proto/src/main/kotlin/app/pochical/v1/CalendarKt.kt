@@ -151,6 +151,123 @@ public object CalendarKt {
     public fun clearPlanSet() {
       _builder.clearPlanSet()
     }
+
+    /**
+     * ```
+     * Its shifts are reminded of (spec/calendar.md, Reminders), and kept in
+     * the device's calendar while 自動で反映 is on (Reflecting
+     * automatically). Unset: on, but for a calendar of blanks NONE, off
+     * (spec/vectors/calendars.json, switches).
+     * ```
+     *
+     * `optional bool remind = 5 [json_name = "remind"];`
+     */
+    public var remind: kotlin.Boolean
+      @kotlin.jvm.JvmName("getRemind")
+        get() = _builder.remind
+      @kotlin.jvm.JvmName("setRemind")
+        set(value) {
+        _builder.remind = value
+      }
+    /**
+     * ```
+     * Its shifts are reminded of (spec/calendar.md, Reminders), and kept in
+     * the device's calendar while 自動で反映 is on (Reflecting
+     * automatically). Unset: on, but for a calendar of blanks NONE, off
+     * (spec/vectors/calendars.json, switches).
+     * ```
+     *
+     * `optional bool remind = 5 [json_name = "remind"];`
+     */
+    public fun clearRemind() {
+      _builder.clearRemind()
+    }
+    /**
+     * ```
+     * Its shifts are reminded of (spec/calendar.md, Reminders), and kept in
+     * the device's calendar while 自動で反映 is on (Reflecting
+     * automatically). Unset: on, but for a calendar of blanks NONE, off
+     * (spec/vectors/calendars.json, switches).
+     * ```
+     *
+     * `optional bool remind = 5 [json_name = "remind"];`
+     * @return Whether the remind field is set.
+     */
+    public fun hasRemind(): kotlin.Boolean {
+      return _builder.hasRemind()
+    }
+
+    /**
+     * `optional bool add_to_device_calendar = 6 [json_name = "addToDeviceCalendar"];`
+     */
+    public var addToDeviceCalendar: kotlin.Boolean
+      @kotlin.jvm.JvmName("getAddToDeviceCalendar")
+        get() = _builder.addToDeviceCalendar
+      @kotlin.jvm.JvmName("setAddToDeviceCalendar")
+        set(value) {
+        _builder.addToDeviceCalendar = value
+      }
+    /**
+     * `optional bool add_to_device_calendar = 6 [json_name = "addToDeviceCalendar"];`
+     */
+    public fun clearAddToDeviceCalendar() {
+      _builder.clearAddToDeviceCalendar()
+    }
+    /**
+     * `optional bool add_to_device_calendar = 6 [json_name = "addToDeviceCalendar"];`
+     * @return Whether the addToDeviceCalendar field is set.
+     */
+    public fun hasAddToDeviceCalendar(): kotlin.Boolean {
+      return _builder.hasAddToDeviceCalendar()
+    }
+
+    /**
+     * ```
+     * シフトの期間 (spec/calendar.md, The shift period), a calendar of
+     * shifts' alone: the day of the month its pages start on, 1 for the
+     * month itself (1日〜末日), or 2 to 28. Unset: the account's period.v2
+     * (PeriodPreferenceV2), which every calendar had before calendars had
+     * their own (spec/vectors/calendars.json, period).
+     * ```
+     *
+     * `optional int32 period_start_day = 7 [json_name = "periodStartDay"];`
+     */
+    public var periodStartDay: kotlin.Int
+      @kotlin.jvm.JvmName("getPeriodStartDay")
+        get() = _builder.periodStartDay
+      @kotlin.jvm.JvmName("setPeriodStartDay")
+        set(value) {
+        _builder.periodStartDay = value
+      }
+    /**
+     * ```
+     * シフトの期間 (spec/calendar.md, The shift period), a calendar of
+     * shifts' alone: the day of the month its pages start on, 1 for the
+     * month itself (1日〜末日), or 2 to 28. Unset: the account's period.v2
+     * (PeriodPreferenceV2), which every calendar had before calendars had
+     * their own (spec/vectors/calendars.json, period).
+     * ```
+     *
+     * `optional int32 period_start_day = 7 [json_name = "periodStartDay"];`
+     */
+    public fun clearPeriodStartDay() {
+      _builder.clearPeriodStartDay()
+    }
+    /**
+     * ```
+     * シフトの期間 (spec/calendar.md, The shift period), a calendar of
+     * shifts' alone: the day of the month its pages start on, 1 for the
+     * month itself (1日〜末日), or 2 to 28. Unset: the account's period.v2
+     * (PeriodPreferenceV2), which every calendar had before calendars had
+     * their own (spec/vectors/calendars.json, period).
+     * ```
+     *
+     * `optional int32 period_start_day = 7 [json_name = "periodStartDay"];`
+     * @return Whether the periodStartDay field is set.
+     */
+    public fun hasPeriodStartDay(): kotlin.Boolean {
+      return _builder.hasPeriodStartDay()
+    }
   }
 }
 public inline fun app.pochical.v1.Calendar.copy(block: `app.pochical.v1`.CalendarKt.Dsl.() -> kotlin.Unit): app.pochical.v1.Calendar =

@@ -34,7 +34,7 @@ import {
   TodayCorner,
   useTurn,
 } from "./design-rolling";
-import { IconButton, srOnly } from "./design-ui";
+import { BarGroup, IconButton, srOnly } from "./design-ui";
 import { useWeek } from "./design-week";
 
 // The month at the top: the year over its number, "‹ 今月 ›" in the middle
@@ -182,11 +182,11 @@ export function MonthHeading({
   progress,
   swiped,
   beside,
-  inline = false,
+  calendar,
 }: {
-  // On one line, as a navigation bar's title (#1314).
-  inline?: boolean;
   month: Date;
+  // Which calendar the month is of, beside the year (#1314).
+  calendar?: ReactNode;
   // A シフトの期間's page, named by its days rather than its month.
   period?: Period;
   mode: "view" | "edit" | "week";
@@ -202,7 +202,7 @@ export function MonthHeading({
   const name = (
     <MonthName
       beside={beside}
-      inline={inline}
+      calendar={calendar}
       month={month}
       period={period}
       progress={progress}
@@ -246,6 +246,7 @@ export function MonthHeading({
 // screen readers, as a native calendar's accessibility actions, showing
 // only while the keyboard is on them.
 export function HeadingActions({
+  calendarMenu,
   mode,
   month,
   detailDate,
@@ -259,6 +260,9 @@ export function HeadingActions({
   progress,
   swiped,
 }: {
+  // The calendars' 📅 (#1314): on the month it joins 今月 and the save
+  // menu in one piece of glass, 今月 there only while away.
+  calendarMenu?: ReactNode;
   mode: "view" | "edit" | "week";
   month: Date;
   detailDate: Date | undefined;
@@ -344,9 +348,11 @@ export function HeadingActions({
           {back}
         </TodayCorner>
       }
+      calendarMenu={calendarMenu}
       closeLabel={closeLabel}
       mode={mode}
       next={next}
+      today={atToday ? undefined : back}
       saveLabel={
         pages.byPeriod ? "この期間のシフトを保存" : "この月のシフトを保存"
       }
@@ -366,6 +372,8 @@ export function HeadingActions({
 // the eye to leaving rather than to the day. The month showing someone's
 // days has × too, as it is a view to leave, not a month to save.
 function SwipeCorner({
+  calendarMenu,
+  today,
   saveLabel,
   closeLabel,
   mode,
@@ -376,6 +384,9 @@ function SwipeCorner({
   onCalendar,
   onDone,
 }: {
+  calendarMenu?: ReactNode;
+  // 今月 while away from this month, for the glass it shares.
+  today?: ReactNode;
   saveLabel: string;
   closeLabel?: string;
   mode: "view" | "edit" | "week";
@@ -387,6 +398,31 @@ function SwipeCorner({
   onDone: () => void;
 }) {
   const saves = useAppFeatures().has("save");
+  const saveMenu = (
+    <IconMenu
+      icon={<Download aria-hidden="true" size={21} />}
+      label={saveLabel}
+    >
+      <MenuItem
+        icon={<ImageIcon aria-hidden="true" size={18} />}
+        onSelect={onImage}
+        value="image"
+      >
+        画像で保存
+      </MenuItem>
+      <MenuItem
+        icon={<CalendarPlus aria-hidden="true" size={18} />}
+        onSelect={onCalendar}
+        value="calendar"
+      >
+        端末カレンダーに追加
+      </MenuItem>
+    </IconMenu>
+  );
+  // With the calendars' 📅, the month's corner is one piece of glass:
+  // 〔今月〕〔⤓〕〔📅〕, 今月 taking no room while at this month.
+  const grouped =
+    calendarMenu !== undefined && mode === "view" && closeLabel === undefined;
   return (
     <div className={heading.corner}>
       {mode !== "edit" && (
@@ -395,28 +431,17 @@ function SwipeCorner({
           {next}
         </div>
       )}
-      {mode !== "edit" && back}
-      {mode === "view" && closeLabel === undefined && saves ? (
-        <IconMenu
-          icon={<Download aria-hidden="true" size={21} />}
-          label={saveLabel}
-        >
-          <MenuItem
-            icon={<ImageIcon aria-hidden="true" size={18} />}
-            onSelect={onImage}
-            value="image"
-          >
-            画像で保存
-          </MenuItem>
-          <MenuItem
-            icon={<CalendarPlus aria-hidden="true" size={18} />}
-            onSelect={onCalendar}
-            value="calendar"
-          >
-            端末カレンダーに追加
-          </MenuItem>
-        </IconMenu>
+      {mode !== "edit" && !grouped && back}
+      {grouped ? (
+        <BarGroup>
+          {today}
+          {saves && saveMenu}
+          {calendarMenu}
+        </BarGroup>
       ) : null}
+      {!grouped && mode === "view" && closeLabel === undefined && saves
+        ? saveMenu
+        : null}
       {mode === "edit" && <DoneButton onClick={onDone} />}
       {mode === "week" && (
         <IconButton label="閉じる" onClick={onDone}>

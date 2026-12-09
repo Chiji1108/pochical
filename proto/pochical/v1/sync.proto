@@ -323,6 +323,18 @@ message Calendar {
   // The set of plans it was made with (推し活, 趣味, ...), by the apps'
   // own key, an id (syncLimits.idLength); empty for none.
   string plan_set = 4;
+  // Its shifts are reminded of (spec/calendar.md, Reminders), and kept in
+  // the device's calendar while 自動で反映 is on (Reflecting
+  // automatically). Unset: on, but for a calendar of blanks NONE, off
+  // (spec/vectors/calendars.json, switches).
+  optional bool remind = 5;
+  optional bool add_to_device_calendar = 6;
+  // シフトの期間 (spec/calendar.md, The shift period), a calendar of
+  // shifts' alone: the day of the month its pages start on, 1 for the
+  // month itself (1日〜末日), or 2 to 28. Unset: the account's period.v2
+  // (PeriodPreferenceV2), which every calendar had before calendars had
+  // their own (spec/vectors/calendars.json, period).
+  optional int32 period_start_day = 7;
 }
 
 // One of the user's calendars as a device set it, whole: one
@@ -332,7 +344,8 @@ message CalendarValue {
   // An id (syncLimits.idLength), or "" for the calendar there was before
   // calendars.
   string id = 1;
-  // Unset: deleted, or passed on (moved_to_group, moved_to_user).
+  // Unset: deleted, or passed on (moved_to_group, moved_to_user); either
+  // is for good, its days, patterns and orders cleared with it.
   optional Calendar calendar = 2;
   Hlc hlc = 3;
   // Set by the server alone, as it passes the calendar on
@@ -342,7 +355,9 @@ message CalendarValue {
   string moved_to_user = 5;
 }
 
-// The order the user's calendars are shown in: one last-writer-wins value.
+// The order the user's calendars are shown in: one last-writer-wins value,
+// calendar ids each once, syncLimits.calendars at most. One it does not
+// name is shown after those it does (spec/vectors/calendars.json, shown).
 message CalendarOrder {
   repeated string ids = 1;
   Hlc hlc = 2;

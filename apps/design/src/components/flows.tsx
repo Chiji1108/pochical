@@ -224,7 +224,7 @@ export function SettingsPages() {
       <CalendarFrame label="スタイル" page="mark" tab="settings" />
       <CalendarFrame label="外観" page="appearance" tab="settings" />
       <CalendarFrame label="アプリアイコン" page="appIcon" tab="settings" />
-      <CalendarFrame label="カレンダー" page="week" tab="settings" />
+      <CalendarFrame label="カレンダー" page="calendars" tab="settings" />
       <CalendarFrame label="リマインド" page="reminders" tab="settings" />
       <CalendarFrame
         label="チャットの通知"

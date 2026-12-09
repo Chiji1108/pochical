@@ -3,6 +3,7 @@ package app.pochical
 import androidx.compose.runtime.mutableStateOf
 import androidx.navigation3.runtime.NavBackStack
 import app.pochical.design.Chat
+import app.pochical.kit.ORIGINAL_CALENDAR
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -56,13 +57,28 @@ class RootNavigatorTest {
   @Test
   fun anotherTabComesWithoutThePagesOfTheOneLeft() {
     navigator.select(RootTab.Settings)
-    navigator.open(RootPage.Patterns)
+    navigator.open(RootPage.Patterns(ORIGINAL_CALENDAR))
     navigator.select(RootTab.Settings)
-    assertEquals(listOf(Tabs, RootPage.Patterns), navigator.routes)
+    assertEquals(listOf(Tabs, RootPage.Patterns(ORIGINAL_CALENDAR)), navigator.routes)
 
     navigator.select(RootTab.Groups)
     assertEquals(listOf(Tabs), navigator.routes)
     assertEquals(RootTab.Groups, navigator.tab)
+  }
+
+  /** spec/calendar.md, Calendars: a calendar's pages go with it, and only its. */
+  @Test
+  fun aCalendarDeletedTakesItsPagesAlone() {
+    navigator.select(RootTab.Settings)
+    navigator.open(RootPage.Patterns("kenta"))
+    navigator.open(RootPage.PatternEditor("kenta", "day"))
+    navigator.open(RootPage.Appearance)
+    navigator.open(RootPage.Repeat(ORIGINAL_CALENDAR))
+    navigator.calendarsKept(listOf(ORIGINAL_CALENDAR, "kenta"))
+    assertEquals(5, navigator.routes.size)
+
+    navigator.calendarsKept(listOf(ORIGINAL_CALENDAR))
+    assertEquals(listOf(Tabs, RootPage.Appearance, RootPage.Repeat(ORIGINAL_CALENDAR)), navigator.routes)
   }
 
   @Test

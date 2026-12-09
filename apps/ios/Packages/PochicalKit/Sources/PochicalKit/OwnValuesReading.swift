@@ -1,10 +1,12 @@
 import SQLiteData
 
 extension OwnValues {
-  /// The person's own days from `from` through `through`, the base
-  /// calendar's, as the day logic reads them (DayEntry.swift).
-  public static func ownDays(from: Day, through: Day, in db: Database) throws -> [Day: OwnDay] {
-    let rows = try DayRow.base.where { $0.date >= from.key && $0.date <= through.key }
+  /// The calendar's own days from `from` through `through`, as the day
+  /// logic reads them (DayEntry.swift).
+  public static func ownDays(
+    from: Day, through: Day, of calendar: CalendarID, in db: Database
+  ) throws -> [Day: OwnDay] {
+    let rows = try DayRow.of(calendar).where { $0.date >= from.key && $0.date <= through.key }
       .fetchAll(db)
     var days: [Day: OwnDay] = [:]
     for row in rows {
@@ -15,10 +17,11 @@ extension OwnValues {
     return days
   }
 
-  /// The person's patterns in their order, the base calendar's. One the
-  /// order does not name yet comes after those it does.
-  public static func patterns(in db: Database) throws -> [Pattern] {
-    try ordered(PatternRow.base.fetchAll(db), by: PatternOrderRow.base.fetchAll(db))
+  /// The calendar's patterns in their order. One the order does not name
+  /// yet comes after those it does.
+  public static func patterns(of calendar: CalendarID, in db: Database) throws -> [Pattern] {
+    try ordered(
+      PatternRow.of(calendar).fetchAll(db), by: PatternOrderRow.of(calendar).fetchAll(db))
   }
 
   /// The person's coworkers in their order, as `ordered(_:by:)` has it.
@@ -26,10 +29,11 @@ extension OwnValues {
     try ordered(CoworkerRow.fetchAll(db), by: CoworkerOrderRow.fetchAll(db))
   }
 
-  /// The person's repeating orders, the base calendar's, in their
-  /// timeline's order.
-  public static func repeatOrders(in db: Database) throws -> [RepeatOrder] {
-    try RepeatOrderRow.base.order(by: \.position).fetchAll(db).compactMap(\.order)
+  /// The calendar's repeating orders, in their timeline's order.
+  public static func repeatOrders(of calendar: CalendarID, in db: Database) throws
+    -> [RepeatOrder]
+  {
+    try RepeatOrderRow.of(calendar).order(by: \.position).fetchAll(db).compactMap(\.order)
   }
 }
 

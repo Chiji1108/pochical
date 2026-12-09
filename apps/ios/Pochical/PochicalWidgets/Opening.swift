@@ -16,9 +16,9 @@ nonisolated func groupLink(_ groupID: String, day: Day? = nil) -> URL {
 
 nonisolated extension WidgetEntry {
   /// Where a day opens: the group's table set to someone, else the
-  /// calendar.
+  /// calendar, on the one the entry is of.
   func link(_ day: Day) -> URL {
-    with.map { groupLink($0.groupID, day: day) } ?? dayLink(day)
+    with.map { groupLink($0.groupID, day: day) } ?? dayLink(day, calendar: calendarID)
   }
 
   /// Where 次の休み opens: its day (`nextOffDay`); set to someone or a
@@ -66,7 +66,7 @@ struct OpenPlaceIntent: AppIntent {
   func perform() async throws -> some IntentResult {
     // Worked out from the days as the device holds them now, so it never
     // opens a day that has gone by.
-    let entry = currentWidgetEntry(choice: nil, DeviceSettings.kept())
+    let entry = currentWidgetEntry(DeviceSettings.kept())
     await opener.open(place.link(in: entry))
     return .result()
   }
