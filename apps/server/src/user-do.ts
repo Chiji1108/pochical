@@ -138,11 +138,10 @@ import {
 } from "./user-do-values";
 
 /**
- * A day of the own calendar with a shift entered: not one cleared, or with
+ * A day of any calendar with a shift entered: not one cleared, or with
  * only times or a memo.
  */
 const SHIFT_ENTERED = and(
-  eq(dayFields.calendarId, OWN_CALENDAR),
   eq(dayFields.field, DayField.PATTERN),
   isNotNull(dayFields.value),
   ne(dayFields.value, "")
@@ -812,7 +811,8 @@ export class UserDO extends DurableObject<Env> {
   /**
    * What the admin site's 数字 counts of the user (spec/admin.md, 数字):
    * the groups they are in now, the months a day of theirs has a shift
-   * entered in, and the days their repeating orders give shifts on.
+   * entered in, and the days their repeating orders give shifts on, of
+   * every calendar of theirs.
    */
   adminNumbers(): OwnNumbers {
     const groupIds = this.db
@@ -827,19 +827,21 @@ export class UserDO extends DurableObject<Env> {
       .where(SHIFT_ENTERED)
       .all()
       .map((row) => row.month);
-    const order = this.db
+    // Each calendar's orders: each runs up to the start of the one after
+    // it; one with an empty sequence ends the repeating, and gives no
+    // shifts.
+    const repeats = this.db
       .select()
       .from(repeatOrders)
-      .where(eq(repeatOrders.calendarId, OWN_CALENDAR))
-      .get();
-    const orders = order === undefined ? [] : ordersOfRow(order).orders;
-    // Each order runs up to the start of the one after it; one with an
-    // empty sequence ends the repeating, and gives no shifts.
-    const repeats = orders.flatMap(({ sequence, start }, index) =>
-      sequence.length === 0
-        ? []
-        : [{ before: orders[index + 1]?.start ?? null, from: start }]
-    );
+      .all()
+      .flatMap((row) => {
+        const { orders } = ordersOfRow(row);
+        return orders.flatMap(({ sequence, start }, index) =>
+          sequence.length === 0
+            ? []
+            : [{ before: orders[index + 1]?.start ?? null, from: start }]
+        );
+      });
     return { groupIds, months, repeats };
   }
 

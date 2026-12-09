@@ -135,6 +135,28 @@ describe("counting the numbers", () => {
         ],
       },
     });
+    // A calendar of their own counts as the one from before calendars.
+    sendFrame(phone.socket, {
+      case: "calendarEdits",
+      value: {
+        edits: [
+          {
+            kind: {
+              case: "calendar",
+              value: { calendar: { name: "推し活" }, hlc: clock(1000), id: "oshi" },
+            },
+            opId: "made",
+          },
+        ],
+      },
+    });
+    const oshi = edit("d", "2020-03-05", DayField.PATTERN, "live", 1000);
+    sendFrame(phone.socket, {
+      case: "dayEdits",
+      value: {
+        edits: [{ ...oshi, value: { ...oshi.value, calendarId: "oshi" } }],
+      },
+    });
     const other = await device(second);
     sendFrame(other.socket, {
       case: "repeatOrdersEdits",
@@ -175,7 +197,7 @@ describe("counting the numbers", () => {
       env.USERS.getByName(await userIdOf(first)).adminNumbers()
     ).resolves.toStrictEqual({
       groupIds: [groupId],
-      months: [month],
+      months: [month, "2020-03"],
       repeats: [],
     });
     await expect(

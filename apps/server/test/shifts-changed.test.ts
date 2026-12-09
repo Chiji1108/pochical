@@ -151,7 +151,44 @@ const entering = async () => {
     await untilAcked(phone.frames, opId);
     await pushed();
   };
-  return { ...group, enter, finish, forget, pushed, putPattern, repeat };
+  /**
+   * The maker makes another calendar and deletes the "" one, as the apps
+   * do, pushed.
+   */
+  const deleteOwn = async () => {
+    ms += 1;
+    sendFrame(phone.socket, {
+      case: "calendarEdits",
+      value: {
+        edits: [
+          {
+            kind: {
+              case: "calendar",
+              value: { calendar: { name: "推し活" }, hlc: clock(ms), id: "oshi" },
+            },
+            opId: `c${ms}`,
+          },
+          {
+            kind: { case: "calendar", value: { hlc: clock(ms + 1), id: "" } },
+            opId: `d${ms}`,
+          },
+        ],
+      },
+    });
+    await untilAcked(phone.frames, `d${ms}`);
+    ms += 1;
+    await pushed();
+  };
+  return {
+    ...group,
+    deleteOwn,
+    enter,
+    finish,
+    forget,
+    pushed,
+    putPattern,
+    repeat,
+  };
 };
 
 /** The group's lines of shifts changed, as the guest catches up on them. */
@@ -528,6 +565,21 @@ describe("a member's shifts changed", () => {
 
     await expect(shiftLines(groupId, guest)).resolves.toHaveLength(0);
     await expect(kept(groupId)).resolves.toBe(0);
+  });
+
+  it("are not said of a calendar deleted, whose days only go", async () => {
+    const { groupId, guest, deleteOwn, enter, finish } = await entering();
+    await enter([["2099-01-20", "day"]]);
+    await finish("2099-01-01");
+    await deleteOwn();
+    await expect(kept(groupId)).resolves.toBe(0);
+    await settled(env.GROUPS.getByName(groupId));
+    await membersTold(groupId);
+    // The line of the day entered, and none of its going.
+    const lines = await shiftLines(groupId, guest);
+    expect(lines.map((line) => daysOf(line))).toStrictEqual([
+      [{ after: "日勤", before: undefined, date: "2099-01-20" }],
+    ]);
   });
 
   it("are not kept for a member who left", async () => {
