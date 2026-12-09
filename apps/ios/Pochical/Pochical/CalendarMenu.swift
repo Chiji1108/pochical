@@ -192,8 +192,7 @@ struct CalendarAddSheet: View {
       }
       .navigationDestination(for: OnboardingStep.self) { step in
         JobQuestions(
-          path: $path, step: step, calendar: .new(named: trimmed), asksPeriod: false,
-          onBegun: show)
+          path: $path, step: step, calendar: .new(named: trimmed), onBegun: show)
         .readableWidth()
       }
     }

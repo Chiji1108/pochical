@@ -33,7 +33,6 @@ struct JobChangePage: View {
   @Environment(\.themeColors) private var colors
   @Environment(\.dismiss) private var dismiss
   @Environment(\.write) private var write
-  @Environment(Settings.self) private var settings
   let calendar: BoundCalendar
   @State private var start = Day.today.firstOfMonth.addingMonths(1)
   /// The day a period starting mid-month starts on, as picked.
@@ -193,7 +192,7 @@ struct JobChangePage: View {
       let month = PeriodQuestion.month
       let midMonth = PeriodQuestion.midMonth
       option(month.icon, month.title, month.note) {
-        finish(patterns, sequence: [], anchor: start, period: ShiftPeriod(start: 1))
+        finish(patterns, sequence: [], anchor: start, period: 1)
       }
       option(midMonth.icon, midMonth.title, midMonth.note) { go(.periodDay(patterns)) }
     }
@@ -210,7 +209,7 @@ struct JobChangePage: View {
     Section {
       Button {
         finish(
-          patterns, sequence: [], anchor: start, period: ShiftPeriod(start: periodStart))
+          patterns, sequence: [], anchor: start, period: periodStart)
       } label: {
         Text("完了").frame(maxWidth: .infinity)
       }
@@ -321,10 +320,11 @@ struct JobChangePage: View {
     }
   }
 
-  /// The new job takes over; a roster's work brings the period its
-  /// shifts come for, an order's leaves the one set.
+  /// The new job takes over; a roster's work sets the calendar's シフトの期間,
+  /// the day `period` its pages start on, in the same write, and an
+  /// order's leaves the one set.
   private func finish(
-    _ patternIDs: [PatternID], sequence: [PatternID], anchor: Day, period: ShiftPeriod? = nil
+    _ patternIDs: [PatternID], sequence: [PatternID], anchor: Day, period: Int? = nil
   ) {
     let incoming = readyPatterns(patternIDs)
     let now = Int64(Date.now.timeIntervalSince1970 * 1000)
@@ -333,10 +333,12 @@ struct JobChangePage: View {
         try OwnValues.changeJob(
           to: incoming, sequence: sequence, start: start, anchor: anchor,
           holidayCountry: HolidayCountry.current, of: calendar.id, now: now, in: $0)
+        if let period {
+          try OwnValues.setPeriod(period, of: calendar.id, now: now, in: $0)
+        }
       },
       refused: { (_: Unfit) in tooMany = true })
     guard kept else { return }
-    if let period { settings.device.period = period }
     ReminderOffer.setUpOrder(sequence)
     dismiss()
   }
