@@ -104,8 +104,8 @@ sealed interface RootPage : RootRoute, NavKey {
   /** A reminder `id` to change, or none to add one, from リマインド. */
   @Serializable data class ReminderEditor(val id: String?) : RootPage
 
-  /** 画像で保存 for `month` ("YYYY-MM"), from the calendar's heading. */
-  @Serializable data class MonthPicture(val month: String) : RootPage
+  /** 画像で保存 of [calendarId] for the page `month` ("YYYY-MM") names, from the calendar's heading. */
+  @Serializable data class MonthPicture(override val calendarId: String, val month: String) : RootPage
 
   /** 端末カレンダーに追加 of [calendarId] for the page `month` ("YYYY-MM") names, from the calendar's heading. */
   @Serializable data class DeviceCalendar(override val calendarId: String, val month: String) : RootPage

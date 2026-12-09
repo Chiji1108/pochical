@@ -203,7 +203,7 @@ fun CalendarScreen(
   val calendar by days.calendar.collectAsStateWithLifecycle()
   val week = LocalDeviceSettings.current.device.week
   // シフトの期間: each page the period starting in its month, named by that month (spec/calendar.md, The shift period).
-  val period = LocalDeviceSettings.current.device.period
+  val period = calendar.period(LocalDeviceSettings.current.device.accountPeriod)
   val today = rememberToday()
   val country = remember { holidayCountry() }
   val reduceMotion = rememberReducedMotion()
@@ -553,7 +553,7 @@ fun CalendarScreen(
       pages = if (opened != null && !wide) range.pageOf(folded).toFloat() else pager.currentPage + pager.currentPageOffsetFraction,
       range = range,
       todayPage = range.pageOf(period.monthHolding(today)),
-      byPeriod = period.byPeriod,
+      period = period,
       reduceMotion = reduceMotion,
       // On a wide window the month never folds, so its heading stays the month's.
       dayOpen = opened != null && !wide,
@@ -569,7 +569,7 @@ fun CalendarScreen(
       onThisWeek = { openDay(today) },
       onDone = ::finish,
       // The page the heading names, though the pages are still on their way to it.
-      onPicture = { open(RootPage.MonthPicture(range.monthAt(pager.currentPage).toString())) },
+      onPicture = { open(RootPage.MonthPicture(calendar.id, range.monthAt(pager.currentPage).toString())) },
       onDeviceCalendar = { open(RootPage.DeviceCalendar(calendar.id, range.monthAt(pager.currentPage).toString())) },
       onOpen = { open(it) },
     )
@@ -945,8 +945,8 @@ private fun Heading(
   pages: Float,
   range: CalendarRange,
   todayPage: Int,
-  /** The pages are シフトの期間's: 今月 is 今日, as no page is a month. */
-  byPeriod: Boolean,
+  /** The calendar's シフトの期間: by a period, 今月 is 今日, as no page is a month. */
+  period: ShiftPeriod,
   reduceMotion: Boolean,
   dayOpen: Boolean,
   entering: Boolean,
@@ -972,6 +972,7 @@ private fun Heading(
     MonthName(
       pages,
       range::monthAt,
+      period,
       reduceMotion,
       // Only the month on its own opens 月を選ぶ, or with おたのしみ drifts the sky to another;
       // entering and a day's week keep to the days around.
@@ -999,7 +1000,7 @@ private fun Heading(
           stringResource(
             when {
               dayOpen -> R.string.calendar_this_week
-              byPeriod -> R.string.calendar_today
+              period.byPeriod -> R.string.calendar_today
               else -> R.string.calendar_this_month
             }
           )
@@ -1011,7 +1012,7 @@ private fun Heading(
     if (!entering && !dayOpen) {
       Box {
         var saving by remember { mutableStateOf(false) }
-        val save = stringResource(if (byPeriod) R.string.calendar_save_period else R.string.calendar_save_month)
+        val save = stringResource(if (period.byPeriod) R.string.calendar_save_period else R.string.calendar_save_month)
         Tip(save) { IconButton(onClick = { saving = true }) { Icon(painterResource(R.drawable.ic_download), save, tint = colors.textPrimary) } }
         GroupedMenu(
           saving,

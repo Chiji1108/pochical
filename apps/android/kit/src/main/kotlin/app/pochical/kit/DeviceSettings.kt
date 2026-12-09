@@ -46,7 +46,10 @@ data class DeviceSettings(
   val appearance: Appearance = Appearance.System,
   @SerialName("look") val chosenLook: ChosenLook = ChosenLook(),
   @SerialName("week") val chosenWeek: ChosenWeek = ChosenWeek(),
-  /** シフトの期間: what each page of the calendar holds. */
+  /**
+   * シフトの期間 as the account kept it before each calendar had its own (period.v2): taken as the
+   * account holds it and never changed on the device, so never sent again ([accountPeriod]).
+   */
   @SerialName("period") val chosenPeriod: ChosenPeriod = ChosenPeriod(),
   @SerialName("heading") val chosenHeading: ChosenHeading = ChosenHeading(),
   /** How a month saved as a picture looks, apart from the app's own look. */
@@ -105,7 +108,11 @@ data class DeviceSettings(
   val week: Week
     get() = chosenWeek.resolved
 
-  val period: ShiftPeriod
+  /**
+   * The account's シフトの期間 of before, period.v2, which a calendar with none of its own pages by
+   * (KeptCalendar.period): read, never written.
+   */
+  val accountPeriod: ShiftPeriod
     get() = chosenPeriod.resolved
 
   val heading: Heading

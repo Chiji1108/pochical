@@ -153,7 +153,7 @@ class DeviceCalendars(private val context: Context) {
   }
 
   /**
-   * Puts [events], those of the days of [span] of each of the user's calendars by its id, in the
+   * Puts [events], each of the user's calendars' by its id, of the days of its own span, in the
    * device's [calendar], writing only what differs ([reflection]): of the events Pochical put in
    * for those days as [user]'s of each, from any calendar, one in [calendar] that says the same
    * stays and the others go, so days added again are never there twice, and another calendar's
@@ -162,10 +162,10 @@ class DeviceCalendars(private val context: Context) {
    * same events and both put theirs in. Without the calendar or its access ([NoCalendar]) nothing
    * is written.
    */
-  suspend fun put(events: Map<String, List<ShiftEvent>>, span: Period, user: String, calendar: Long) = write {
+  suspend fun put(events: Map<String, CalendarEvents>, user: String, calendar: Long) = write {
     if (!allowed || calendars().none { it.id == calendar }) throw NoCalendar()
     val operations = ArrayList<ContentProviderOperation>()
-    for ((of, wanted) in events) operations += putting(wanted, span, user, of, calendar)
+    for ((of, wanted) in events) operations += putting(wanted.events, wanted.span, user, of, calendar)
     if (operations.isNotEmpty()) resolver.applyBatch(CalendarContract.AUTHORITY, operations)
     Unit
   }
@@ -240,3 +240,9 @@ class DeviceCalendars(private val context: Context) {
     val PERMISSIONS = arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
   }
 }
+
+/**
+ * One of the person's calendars' events of the days of [span], its own pages' (spec/calendar.md,
+ * The shift period): what [DeviceCalendars.put] keeps of it.
+ */
+data class CalendarEvents(val span: Period, val events: List<ShiftEvent>)

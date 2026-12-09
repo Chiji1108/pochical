@@ -66,7 +66,6 @@ import app.pochical.design.JobTemplate
 import app.pochical.design.Metrics
 import app.pochical.design.ReadyPatterns
 import app.pochical.design.SyncLimits
-import app.pochical.kit.ChosenPeriod
 import app.pochical.kit.ShiftPeriod
 import app.pochical.kit.firstPick
 import app.pochical.kit.readyCopies
@@ -127,7 +126,7 @@ fun JobChangePage(calendarId: String, navigation: PageNavigation) {
   var picked by rememberSerializable { mutableStateOf(emptySet<String>()) }
   var typing by rememberSaveable(stateSaver = OrderTyping.saver) { mutableStateOf(OrderTyping(emptyList(), first)) }
   var pickingDay by rememberSaveable { mutableStateOf(false) }
-  var periodStart by rememberSaveable { mutableIntStateOf(settings.device.period.firstPick) }
+  var periodStart by rememberSaveable { mutableIntStateOf(calendar.period(settings.device.accountPeriod).firstPick) }
   // While the new job is kept, once: a second tap waits.
   var finishing by remember { mutableStateOf(false) }
   var confirming by rememberSaveable { mutableStateOf(false) }
@@ -161,13 +160,12 @@ fun JobChangePage(calendarId: String, navigation: PageNavigation) {
     if (finishing) return
     finishing = true
     scope.launch {
-      if (!days.changeJob(calendarId, ids, sequence, first, anchor)) {
+      // A roster's pages become the period its shifts come for, kept with its patterns.
+      if (!days.changeJob(calendarId, ids, sequence, first, anchor, period)) {
         finishing = false
         tooMany = true
         return@launch
       }
-      // A roster's pages become the period its shifts come for, once its patterns are kept.
-      period?.let { picked -> settings.change { it.copy(chosenPeriod = ChosenPeriod(picked.start)) } }
       // The order fills the days without ポチポチ入力: the calendar offers the reminders as it shows.
       if (sequence.isNotEmpty()) settings.change { it.copy(reminderOfferWaiting = true) }
       navigation.back()

@@ -57,6 +57,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import app.pochical.calendar.Adding
 import app.pochical.calendar.DeviceCalendar
 import app.pochical.calendar.DeviceCalendars
+import app.pochical.calendar.CalendarEvents
 import app.pochical.calendar.boundCalendar
 import app.pochical.calendar.OwnCalendar
 import app.pochical.calendar.Pattern
@@ -106,8 +107,10 @@ fun DeviceCalendarPage(calendarId: String, month: YearMonth, navigation: PageNav
   val calendars = remember(context) { DeviceCalendars(context.applicationContext) }
   val scope = rememberCoroutineScope()
   val snackbar = remember { SnackbarHostState() }
-  val page = device.period.page(month)
-  val name = pageName(page, device.period.byPeriod)
+  // The calendar's own pages, a month or its シフトの期間.
+  val period = calendar.period(device.accountPeriod)
+  val page = period.page(month)
+  val name = pageName(page, period.byPeriod)
 
   var allowed by remember { mutableStateOf(calendars.allowed) }
   // Asked once as the page opens; refused, whether Android would ask again.
@@ -186,7 +189,7 @@ fun DeviceCalendarPage(calendarId: String, month: YearMonth, navigation: PageNav
     writing = true
     scope.launch {
       try {
-        calendars.put(mapOf(shown to events), page, user, into.id)
+        calendars.put(mapOf(shown to CalendarEvents(page, events)), user, into.id)
         // Asked once, the first time a month goes in, unless it is on.
         val asks = !device.calendarReflects && !device.calendarReflectAsked
         settings.change { it.copy(deviceCalendar = into.id, calendarReflectAsked = true) }
@@ -334,7 +337,7 @@ fun DeviceCalendarPage(calendarId: String, month: YearMonth, navigation: PageNav
             }
             // Only while some are in, as from a calendar picked by mistake, so none is taken out one by one.
             // Not of the days 自動で反映 keeps, which would come back at once.
-            val kept = device.period.reflected(LocalDate.now())
+            val kept = period.reflected(LocalDate.now())
             if (put > 0 && !(reflects && page.first in kept && page.last in kept)) {
               item {
                 TextButton(
@@ -481,7 +484,7 @@ private fun CalendarPicker(calendars: List<DeviceCalendar>, picked: Long?, onPic
 fun DeviceCalendarPatternsPage(calendarId: String, month: YearMonth, onBack: () -> Unit) {
   val settings = LocalDeviceSettings.current
   val calendar = boundCalendar(calendarId) ?: return
-  val page = settings.device.period.page(month)
+  val page = calendar.period(settings.device.accountPeriod).page(month)
   val rows = calendar.patterns.map { it.row }
   // The picks of the page's calendar, as each calendar's patterns are its own.
   val shown = settings.device.calendarAdd.shown(calendar.id, rows)
