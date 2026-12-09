@@ -477,7 +477,9 @@ public nonisolated struct Pochical_V1_WeekPreferenceV2: Sendable {
   fileprivate var _holiday: Bool? = nil
 }
 
-/// "period.v2": シフトの期間, what each page of the calendar holds.
+/// "period.v2": シフトの期間, what each page of the calendar holds, as every
+/// calendar had it before each had its own (Calendar.period_start_day):
+/// read for a calendar with none set, and never written again.
 public nonisolated struct Pochical_V1_PeriodPreferenceV2: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for

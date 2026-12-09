@@ -492,6 +492,72 @@ public  final class Calendar extends
     addToDeviceCalendar_ = false;
   }
 
+  public static final int PERIOD_START_DAY_FIELD_NUMBER = 7;
+  private int periodStartDay_;
+  /**
+   * <pre>
+   * シフトの期間 (spec/calendar.md, The shift period), a calendar of
+   * shifts' alone: the day of the month its pages start on, 1 for the
+   * month itself (1日〜末日), or 2 to 28. Unset: the account's period.v2
+   * (PeriodPreferenceV2), which every calendar had before calendars had
+   * their own (spec/vectors/calendars.json, period).
+   * </pre>
+   *
+   * <code>optional int32 period_start_day = 7 [json_name = "periodStartDay"];</code>
+   * @return Whether the periodStartDay field is set.
+   */
+  @java.lang.Override
+  public boolean hasPeriodStartDay() {
+    return ((bitField0_ & 0x00000008) != 0);
+  }
+  /**
+   * <pre>
+   * シフトの期間 (spec/calendar.md, The shift period), a calendar of
+   * shifts' alone: the day of the month its pages start on, 1 for the
+   * month itself (1日〜末日), or 2 to 28. Unset: the account's period.v2
+   * (PeriodPreferenceV2), which every calendar had before calendars had
+   * their own (spec/vectors/calendars.json, period).
+   * </pre>
+   *
+   * <code>optional int32 period_start_day = 7 [json_name = "periodStartDay"];</code>
+   * @return The periodStartDay.
+   */
+  @java.lang.Override
+  public int getPeriodStartDay() {
+    return periodStartDay_;
+  }
+  /**
+   * <pre>
+   * シフトの期間 (spec/calendar.md, The shift period), a calendar of
+   * shifts' alone: the day of the month its pages start on, 1 for the
+   * month itself (1日〜末日), or 2 to 28. Unset: the account's period.v2
+   * (PeriodPreferenceV2), which every calendar had before calendars had
+   * their own (spec/vectors/calendars.json, period).
+   * </pre>
+   *
+   * <code>optional int32 period_start_day = 7 [json_name = "periodStartDay"];</code>
+   * @param value The periodStartDay to set.
+   */
+  private void setPeriodStartDay(int value) {
+    bitField0_ |= 0x00000008;
+    periodStartDay_ = value;
+  }
+  /**
+   * <pre>
+   * シフトの期間 (spec/calendar.md, The shift period), a calendar of
+   * shifts' alone: the day of the month its pages start on, 1 for the
+   * month itself (1日〜末日), or 2 to 28. Unset: the account's period.v2
+   * (PeriodPreferenceV2), which every calendar had before calendars had
+   * their own (spec/vectors/calendars.json, period).
+   * </pre>
+   *
+   * <code>optional int32 period_start_day = 7 [json_name = "periodStartDay"];</code>
+   */
+  private void clearPeriodStartDay() {
+    bitField0_ = (bitField0_ & ~0x00000008);
+    periodStartDay_ = 0;
+  }
+
   public static app.pochical.v1.Calendar parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -946,6 +1012,74 @@ public  final class Calendar extends
       return this;
     }
 
+    /**
+     * <pre>
+     * シフトの期間 (spec/calendar.md, The shift period), a calendar of
+     * shifts' alone: the day of the month its pages start on, 1 for the
+     * month itself (1日〜末日), or 2 to 28. Unset: the account's period.v2
+     * (PeriodPreferenceV2), which every calendar had before calendars had
+     * their own (spec/vectors/calendars.json, period).
+     * </pre>
+     *
+     * <code>optional int32 period_start_day = 7 [json_name = "periodStartDay"];</code>
+     * @return Whether the periodStartDay field is set.
+     */
+    @java.lang.Override
+    public boolean hasPeriodStartDay() {
+      return instance.hasPeriodStartDay();
+    }
+    /**
+     * <pre>
+     * シフトの期間 (spec/calendar.md, The shift period), a calendar of
+     * shifts' alone: the day of the month its pages start on, 1 for the
+     * month itself (1日〜末日), or 2 to 28. Unset: the account's period.v2
+     * (PeriodPreferenceV2), which every calendar had before calendars had
+     * their own (spec/vectors/calendars.json, period).
+     * </pre>
+     *
+     * <code>optional int32 period_start_day = 7 [json_name = "periodStartDay"];</code>
+     * @return The periodStartDay.
+     */
+    @java.lang.Override
+    public int getPeriodStartDay() {
+      return instance.getPeriodStartDay();
+    }
+    /**
+     * <pre>
+     * シフトの期間 (spec/calendar.md, The shift period), a calendar of
+     * shifts' alone: the day of the month its pages start on, 1 for the
+     * month itself (1日〜末日), or 2 to 28. Unset: the account's period.v2
+     * (PeriodPreferenceV2), which every calendar had before calendars had
+     * their own (spec/vectors/calendars.json, period).
+     * </pre>
+     *
+     * <code>optional int32 period_start_day = 7 [json_name = "periodStartDay"];</code>
+     * @param value The periodStartDay to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPeriodStartDay(int value) {
+      copyOnWrite();
+      instance.setPeriodStartDay(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * シフトの期間 (spec/calendar.md, The shift period), a calendar of
+     * shifts' alone: the day of the month its pages start on, 1 for the
+     * month itself (1日〜末日), or 2 to 28. Unset: the account's period.v2
+     * (PeriodPreferenceV2), which every calendar had before calendars had
+     * their own (spec/vectors/calendars.json, period).
+     * </pre>
+     *
+     * <code>optional int32 period_start_day = 7 [json_name = "periodStartDay"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPeriodStartDay() {
+      copyOnWrite();
+      instance.clearPeriodStartDay();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:pochical.v1.Calendar)
   }
   @java.lang.Override
@@ -969,10 +1103,12 @@ public  final class Calendar extends
             "planSet_",
             "remind_",
             "addToDeviceCalendar_",
+            "periodStartDay_",
           };
           java.lang.String info =
-              "\u0000\u0006\u0000\u0001\u0001\u0006\u0006\u0000\u0000\u0000\u0001\u0208\u0002\f" +
-              "\u0003\u1007\u0000\u0004\u0208\u0005\u1007\u0001\u0006\u1007\u0002";
+              "\u0000\u0007\u0000\u0001\u0001\u0007\u0007\u0000\u0000\u0000\u0001\u0208\u0002\f" +
+              "\u0003\u1007\u0000\u0004\u0208\u0005\u1007\u0001\u0006\u1007\u0002\u0007\u1004\u0003" +
+              "";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

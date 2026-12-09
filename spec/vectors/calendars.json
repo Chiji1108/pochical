@@ -1,5 +1,5 @@
 {
-  "about": "The person's own calendars as the apps list and read them (spec/sync-protocol.md, Calendars). `kept` are the calendars the device keeps, by id, \"\" the calendar there was before calendars, which is kept until deleted even with no value of it; `order` is the CalendarOrder as last set, which may name a calendar no longer kept or leave out one kept since. shown: the calendars in the order the apps list them (the calendar menu, the widgets' カレンダー), `expected`: those `order` names that are kept, each once, in its order, then the kept ones it does not name by id, \"\" first. widget: the calendar a widget reads, `picked` its own pick or null for none yet: the pick while it is kept, else the first of `shown`. fixed: the calendar what answers without a calendar picked reads (Siri's and the launcher's 今日のシフト and 次の休み, the controls; spec/shortcuts.md), `kept` the calendars kept with what their blank days mean (unentered, off or none, as blanks.json): the first of `shown` that is a calendar of shifts (not none), else the first of `shown`. switches: whether リマインド and 端末カレンダーに追加 are on for a calendar of `blanks` (unentered, off or none, as blanks.json) when `remind` and `deviceCalendar` are as kept (null unset): as set, else on, but for a calendar of plans (none) off.",
+  "about": "The person's own calendars as the apps list and read them (spec/sync-protocol.md, Calendars). `kept` are the calendars the device keeps, by id, \"\" the calendar there was before calendars, which is kept until deleted even with no value of it; `order` is the CalendarOrder as last set, which may name a calendar no longer kept or leave out one kept since. shown: the calendars in the order the apps list them (the calendar menu, the widgets' カレンダー), `expected`: those `order` names that are kept, each once, in its order, then the kept ones it does not name by id, \"\" first. widget: the calendar a widget reads, `picked` its own pick or null for none yet: the pick while it is kept, else the first of `shown`. fixed: the calendar what answers without a calendar picked reads (Siri's and the launcher's 今日のシフト and 次の休み, the controls; spec/shortcuts.md), `kept` the calendars kept with what their blank days mean (unentered, off or none, as blanks.json): the first of `shown` that is a calendar of shifts (not none), else the first of `shown`. switches: whether リマインド and 端末カレンダーに追加 are on for a calendar of `blanks` (unentered, off or none, as blanks.json) when `remind` and `deviceCalendar` are as kept (null unset): as set, else on, but for a calendar of plans (none) off. period: the シフトの期間 a calendar of `blanks` pages by, as the day its pages start on (1 for the month itself, as periods.json), when its own `periodStartDay` is as kept (null unset) and the account's period.v2 is `account` (null for nothing chosen): its own while it is 1 to 28, else the account's, else the month; a calendar of plans (none) pages by the month whatever is kept.",
   "shown": [
     {
       "name": "the one there was before calendars alone",
@@ -110,6 +110,64 @@
       "remind": false,
       "deviceCalendar": false,
       "expected": { "remind": false, "deviceCalendar": false }
+    }
+  ],
+  "period": [
+    {
+      "name": "nothing chosen anywhere",
+      "blanks": "unentered",
+      "periodStartDay": null,
+      "account": null,
+      "expected": 1
+    },
+    {
+      "name": "the account's, chosen before calendars had their own",
+      "blanks": "unentered",
+      "periodStartDay": null,
+      "account": 15,
+      "expected": 15
+    },
+    {
+      "name": "a part-timer's shifts follow the account's too",
+      "blanks": "off",
+      "periodStartDay": null,
+      "account": 21,
+      "expected": 21
+    },
+    {
+      "name": "its own over the account's",
+      "blanks": "unentered",
+      "periodStartDay": 20,
+      "account": 15,
+      "expected": 20
+    },
+    {
+      "name": "its own month over the account's period",
+      "blanks": "unentered",
+      "periodStartDay": 1,
+      "account": 15,
+      "expected": 1
+    },
+    {
+      "name": "a day no month is sure to have, kept by a newer app, read as none",
+      "blanks": "unentered",
+      "periodStartDay": 29,
+      "account": 15,
+      "expected": 15
+    },
+    {
+      "name": "a calendar of plans by the month",
+      "blanks": "none",
+      "periodStartDay": null,
+      "account": 15,
+      "expected": 1
+    },
+    {
+      "name": "a calendar of plans by the month, whatever it keeps",
+      "blanks": "none",
+      "periodStartDay": 20,
+      "account": null,
+      "expected": 1
     }
   ]
 }

@@ -17,7 +17,12 @@ class OwnCalendar(
   val orders: List<RepeatOrder>,
   val coworkers: List<CoworkerRow> = emptyList(),
   val blanks: Blanks = Blanks.Unentered,
+  /** Its own シフトの期間 as kept, the day its pages start on, null unset ([period]). */
+  val ownPeriod: Int? = null,
 ) {
+  /** The シフトの期間 it pages by, [account] the account's of before ([calendarPeriod]). */
+  fun period(account: ShiftPeriod): ShiftPeriod = calendarPeriod(blanks, ownPeriod, account)
+
   private val known = patterns.mapTo(HashSet()) { it.id }
 
   private val byId = patterns.associateBy { it.id }
@@ -69,6 +74,7 @@ class OwnCalendar(
         orders.map { it.order },
         coworkers,
         calendar?.blanks ?: Blanks.Unentered,
+        calendar?.value?.ownPeriod,
       )
   }
 }

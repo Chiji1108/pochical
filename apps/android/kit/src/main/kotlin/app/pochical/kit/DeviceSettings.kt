@@ -46,7 +46,10 @@ data class DeviceSettings(
   val appearance: Appearance = Appearance.System,
   @SerialName("look") val chosenLook: ChosenLook = ChosenLook(),
   @SerialName("week") val chosenWeek: ChosenWeek = ChosenWeek(),
-  /** シフトの期間: what each page of the calendar holds. */
+  /**
+   * シフトの期間 as the account kept it before each calendar had its own (period.v2): taken as the
+   * account holds it and never changed on the device, so never sent again ([accountPeriod]).
+   */
   @SerialName("period") val chosenPeriod: ChosenPeriod = ChosenPeriod(),
   @SerialName("heading") val chosenHeading: ChosenHeading = ChosenHeading(),
   /** How a month saved as a picture looks, apart from the app's own look. */
@@ -105,7 +108,11 @@ data class DeviceSettings(
   val week: Week
     get() = chosenWeek.resolved
 
-  val period: ShiftPeriod
+  /**
+   * The account's シフトの期間 of before, period.v2, which a calendar with none of its own pages by
+   * (KeptCalendar.period): read, never written.
+   */
+  val accountPeriod: ShiftPeriod
     get() = chosenPeriod.resolved
 
   val heading: Heading
@@ -238,9 +245,14 @@ enum class DayTone { Holiday, Saturday, Plain }
 
 /**
  * シフトの期間 (spec/calendar.md, The shift period), as it shows: the day of the month a page starts
- * on, 1 for the month itself, else 2 to [Days.periodLastStart].
+ * on, 1 for the month itself, else 2 to [Days.periodLastStart]. No other can be made, so none is
+ * ever kept or sent: a value read from elsewhere is checked against [STARTS] first.
  */
 data class ShiftPeriod(val start: Int = 1) {
+  init {
+    require(start in STARTS) { "A period starts on the ${start}th" }
+  }
+
   companion object {
     val STARTS = 1..Days.periodLastStart
   }
@@ -407,7 +419,7 @@ data class ChosenWeek(
 @Serializable
 data class ChosenPeriod(val start: Int? = null) {
   val resolved: ShiftPeriod
-    get() = ShiftPeriod().let { ShiftPeriod(start ?: it.start) }
+    get() = ShiftPeriod(start?.takeIf { it in ShiftPeriod.STARTS } ?: ShiftPeriod().start)
 
   internal fun fromV1() = ChosenPeriod(start.chosenOver(BeforeV17.PERIOD_START))
 }

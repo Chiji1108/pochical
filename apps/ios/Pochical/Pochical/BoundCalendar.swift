@@ -24,6 +24,13 @@ import SwiftUI
   var calendar: OwnCalendar { value.calendar }
   /// Deleted since the screen opened.
   var isGone: Bool { value.read && value.kept == nil }
+
+  /// Its シフトの期間, which its pages hold (`KeptCalendar.period`):
+  /// `account` is the account's of before, read for a calendar with none
+  /// of its own, and for one not read yet.
+  func period(account: ShiftPeriod) -> ShiftPeriod {
+    kept?.period(account: account) ?? account
+  }
 }
 
 /// Binds `content` to the calendar shown as it first draws

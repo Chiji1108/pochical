@@ -431,11 +431,19 @@ describe("calendars on the wire", () => {
       case: "calendarEdits",
       value: {
         edits: [
-          calendarEdit("named", "", { name: "シフト" }, 1000),
+          calendarEdit(
+            "named",
+            "",
+            { name: "シフト", periodStartDay: 15 },
+            1000
+          ),
           // The account's last calendar stays.
           calendarEdit("deleted", "", undefined, 2000),
           calendarEdit("long", "", { name: "あ".repeat(21) }, 3000),
           calendarEdit("blanks", "", { blanks: 9 }, 4000),
+          // A シフトの期間 some month has no day for, or none has.
+          calendarEdit("late", "", { periodStartDay: 29 }, 4100),
+          calendarEdit("zero", "", { periodStartDay: 0 }, 4200),
           {
             kind: {
               case: "calendar",
@@ -453,13 +461,18 @@ describe("calendars on the wire", () => {
     });
     const { changes } = await untilAckedWith(phone.frames);
     const corrected = {
-      calendar: { name: "シフト" },
+      calendar: { name: "シフト", periodStartDay: 15 },
       hlc: { deviceId: "server" },
       id: "",
       movedToGroup: "",
     };
     expect(changes.map(({ kind }) => kind.value)).toMatchObject([
-      { calendar: { name: "シフト" }, hlc: { deviceId: "phone" } },
+      {
+        calendar: { name: "シフト", periodStartDay: 15 },
+        hlc: { deviceId: "phone" },
+      },
+      corrected,
+      corrected,
       corrected,
       corrected,
       corrected,

@@ -29,6 +29,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -284,6 +285,42 @@ class CalendarsTest {
   }
 
   @Test
+  fun aCalendarMadeWithNoPeriodAskedKeepsTheMonth() = runTest {
+    val order = FirstJob(readyCopies(listOf("day", "off")), listOf("day", "off"), october, october, "JP")
+    for (id in listOf(edits.makeCalendar("推し活", ReadyPatterns.planSets.first()), edits.makeCalendar("けんた", job = order), edits.makeCalendar("あや"))) {
+      val value = database.calendars().first().single { it.id == id }.value
+      // In the value it is made with, so the account's of before is never read for it.
+      assertTrue(value.hasPeriodStartDay())
+      assertEquals(1, value.periodStartDay)
+    }
+    val sent = database.write { frames(after = 0) }.first.flatMap { it.calendarEdits.editsList }.filter { it.hasCalendar() }
+    assertTrue(sent.all { it.calendar.calendar.periodStartDay == 1 })
+  }
+
+  @Test
+  fun aCalendarsPeriodIsItsValueSentWholeAndItsJobSetsIt() = runTest {
+    database.write {
+      takeOwn(change { calendar = calendarValue { id = ORIGINAL_CALENDAR; calendar = Calendar.newBuilder().setName("シフト").setRemind(false).build() } })
+    }
+    edits.setPeriod(ORIGINAL_CALENDAR, ShiftPeriod(15))
+    // A day no month has is no period at all.
+    assertThrows(IllegalArgumentException::class.java) { ShiftPeriod(29) }
+    assertThrows(IllegalArgumentException::class.java) { ShiftPeriod(0) }
+    assertEquals(ShiftPeriod(15), database.calendars().first().single().period(ShiftPeriod(21)))
+    val sent = database.write { frames(after = 0) }.first.single().calendarEdits.editsList.last().calendar.calendar
+    assertEquals(15, sent.periodStartDay)
+    assertEquals("シフト", sent.name)
+    assertEquals(false, sent.remind)
+    // はじめの設定, カレンダーを追加 and 新しい仕事にする set the period of the calendar they set up alone.
+    val roster = FirstJob(readyCopies(listOf("day", "off")), emptyList(), october, october, "JP", ShiftPeriod(20))
+    val other = checkNotNull(edits.makeCalendar("けんた", job = roster))
+    assertEquals(ShiftPeriod(20), database.ownCalendar(other).first().period(ShiftPeriod()))
+    edits.changeJob(other, readyCopies(listOf("day", "off")), emptyList(), october, october, "JP", ShiftPeriod(1))
+    edits.begin(ORIGINAL_CALENDAR, readyCopies(listOf("day", "off")), emptyList(), october, october, "JP", ShiftPeriod(25))
+    assertEquals(listOf(ShiftPeriod(25), ShiftPeriod(1)), database.calendars().first().map { it.period(ShiftPeriod(21)) })
+  }
+
+  @Test
   fun theCalendarsAreOrdered() = runTest {
     val other = checkNotNull(edits.makeCalendar("推し活"))
     edits.orderCalendars(listOf(other, ORIGINAL_CALENDAR))
@@ -307,7 +344,13 @@ class CalendarsTest {
 }
 
 @Serializable
-private data class CalendarVectors(val shown: List<Shown>, val widget: List<Widget>, val fixed: List<Fixed>, val switches: List<Switches>) {
+private data class CalendarVectors(
+  val shown: List<Shown>,
+  val widget: List<Widget>,
+  val fixed: List<Fixed>,
+  val switches: List<Switches>,
+  val period: List<PeriodCase>,
+) {
   @Serializable
   data class Shown(override val name: String, val kept: List<String>, val order: List<String>, val expected: List<String>) : VectorCase
 
@@ -323,6 +366,9 @@ private data class CalendarVectors(val shown: List<Shown>, val widget: List<Widg
   @Serializable
   data class Switches(override val name: String, val blanks: String, val remind: Boolean?, val deviceCalendar: Boolean?, val expected: On) :
     VectorCase
+
+  @Serializable
+  data class PeriodCase(override val name: String, val blanks: String, val periodStartDay: Int?, val account: Int?, val expected: Int) : VectorCase
 }
 
 // spec/vectors/calendars.json: how the apps list the person's calendars and pick one.
@@ -345,6 +391,13 @@ class CalendarVectorsTest {
     cases.switches.checkEach({ it.expected }) { case ->
       val blanks = blanksOf(case.blanks)
       CalendarVectors.On(switchOn(blanks, case.remind), switchOn(blanks, case.deviceCalendar))
+    }
+
+  @Test
+  fun period() =
+    cases.period.checkEach({ it.expected }) { case ->
+      val value = Calendar.newBuilder().setBlanks(blanksOf(case.blanks).wire).apply { case.periodStartDay?.let { periodStartDay = it } }.build()
+      KeptCalendar("c", value).period(ChosenPeriod(case.account).resolved).start
     }
 
   /** Blanks as blanks.json names them. */

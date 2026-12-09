@@ -51,9 +51,9 @@ public struct Period: Hashable, Sendable {
   }
 }
 
-/// シフトの期間 (設定 > カレンダー, kept with the account): the day of the
-/// month each page starts on, 1 for the month itself, else 2 to 28, so
-/// every month has the day.
+/// シフトの期間 (a calendar of shifts', in its カレンダーの設定): the day of
+/// the month each page starts on, 1 for the month itself, else 2 to 28,
+/// so every month has the day.
 public struct ShiftPeriod: Codable, Equatable, Sendable {
   public static let starts = Array(1...Days.periodLastStart)
 
@@ -96,9 +96,6 @@ public struct ShiftPeriod: Codable, Equatable, Sendable {
   public func month(holding day: Day) -> Day {
     Period(holding: day, start: start).month
   }
-
-  /// 15日〜, as 設定's row says it after the week's start and the month.
-  public var shortName: String { "\(start)日〜" }
 
   /// 1日〜末日, or 15日〜翌月14日, as 設定 names it.
   public var name: String { Self.name(of: start) }

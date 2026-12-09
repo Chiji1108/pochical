@@ -20,6 +20,7 @@ import app.pochical.kit.PatternRow
 import app.pochical.kit.Reminder
 import app.pochical.kit.ReminderFiring
 import app.pochical.kit.RepeatOrder
+import app.pochical.kit.ShiftPeriod
 import app.pochical.kit.ShownDay
 import app.pochical.kit.daysShowing
 import app.pochical.kit.newId
@@ -167,8 +168,8 @@ class SyncedDays(
 
   override suspend fun addCalendar(name: String, planSet: PlanSet): Boolean = made(inTurn { edits.makeCalendar(name, planSet) })
 
-  override suspend fun addCalendar(name: String, ids: List<String>, sequence: List<String>, anchor: LocalDate): Boolean =
-    made(inTurn { edits.makeCalendar(name, job = FirstJob(readyCopies(ids), sequence, anchor, LocalDate.now(), holidayCountry())) })
+  override suspend fun addCalendar(name: String, ids: List<String>, sequence: List<String>, anchor: LocalDate, period: ShiftPeriod?): Boolean =
+    made(inTurn { edits.makeCalendar(name, job = FirstJob(readyCopies(ids), sequence, anchor, LocalDate.now(), holidayCountry(), period)) })
 
   /** Shows the calendar just made, if one was. */
   private fun made(id: String?): Boolean {
@@ -186,6 +187,10 @@ class SyncedDays(
 
   override fun setAddsToDeviceCalendar(id: String, on: Boolean) {
     writes.trySend { edits.setAddsToDeviceCalendar(id, on) }
+  }
+
+  override fun setPeriod(id: String, period: ShiftPeriod) {
+    writes.trySend { edits.setPeriod(id, period) }
   }
 
   override fun orderCalendars(ids: List<String>) {
@@ -229,13 +234,12 @@ class SyncedDays(
   override suspend fun setHolidaysOff(calendar: String, on: Boolean, picked: String?, start: LocalDate) =
     inTurn { edits.setHolidaysOff(calendar, on, picked, start) }
 
-  override suspend fun begin(calendar: String, ids: List<String>, sequence: List<String>, anchor: LocalDate) = inTurn {
-    edits.begin(calendar, readyCopies(ids), sequence, anchor, LocalDate.now(), holidayCountry())
+  override suspend fun begin(calendar: String, ids: List<String>, sequence: List<String>, anchor: LocalDate, period: ShiftPeriod?) = inTurn {
+    edits.begin(calendar, readyCopies(ids), sequence, anchor, LocalDate.now(), holidayCountry(), period)
   }
 
-  override suspend fun changeJob(calendar: String, ids: List<String>, sequence: List<String>, start: LocalDate, anchor: LocalDate): Boolean = inTurn {
-    edits.changeJob(calendar, readyCopies(ids), sequence, start, anchor, holidayCountry())
-  }
+  override suspend fun changeJob(calendar: String, ids: List<String>, sequence: List<String>, start: LocalDate, anchor: LocalDate, period: ShiftPeriod?): Boolean =
+    inTurn { edits.changeJob(calendar, readyCopies(ids), sequence, start, anchor, holidayCountry(), period) }
 
   /** What [work] gives once every write before it is done, in the writes' turn. */
   private suspend fun <T> inTurn(work: suspend () -> T): T {
@@ -286,6 +290,8 @@ class SyncedDays(
 
     override val blanks: Blanks
       get() = own.blanks
+
+    override fun period(account: ShiftPeriod): ShiftPeriod = own.period(account)
 
     override fun blank(day: LocalDate): Blanks = own.blank(day)
 

@@ -304,8 +304,8 @@ private func calendarChanges(_ calendarID: String, shift: String, cursor: UInt64
 }
 
 /// spec/vectors/calendars.json: the calendars in the order the apps list
-/// them, the one a widget reads, the one the shortcuts read, and the
-/// switches' defaults.
+/// them, the one a widget reads, the one the shortcuts read, the
+/// switches' defaults, and the シフトの期間 each pages by.
 struct CalendarsVectors: Decodable, Sendable {
   struct ShownCase: VectorCase {
     let name: String
@@ -343,10 +343,20 @@ struct CalendarsVectors: Decodable, Sendable {
     let expected: Switches
   }
 
+  struct PeriodCase: VectorCase {
+    let name: String
+    let blanks: String
+    let periodStartDay: Int?
+    /// The account's period.v2, null for none.
+    let account: Int?
+    let expected: Int
+  }
+
   let shown: [ShownCase]
   let widget: [WidgetCase]
   let fixed: [FixedCase]
   let switches: [SwitchesCase]
+  let period: [PeriodCase]
 }
 
 @Test(arguments: try vectors("calendars", as: CalendarsVectors.self).shown)
@@ -385,6 +395,39 @@ func calendarSwitchesOn(_ vector: CalendarsVectors.SwitchesCase) throws {
     == vector.expected)
 }
 
+@Test(arguments: try vectors("calendars", as: CalendarsVectors.self).period)
+func aCalendarsPeriod(_ vector: CalendarsVectors.PeriodCase) {
+  let account = vector.account.map(ShiftPeriod.init(start:)) ?? ShiftPeriod()
+  let kept = KeptCalendar(
+    id: "",
+    .with {
+      $0.blanks = blank(vector.blanks).wire
+      if let start = vector.periodStartDay { $0.periodStartDay = Int32(start) }
+    })
+  #expect(kept.period(account: account).start == vector.expected)
+}
+
+/// A calendar's シフトの期間 goes back as its whole value, the rest as
+/// kept; one no month has is not kept.
+@Test func aCalendarsPeriodGoesBackWhole() throws {
+  let database = try appDatabase()
+  try database.write { db in
+    try OwnValues.renameCalendar("", to: "病院", now: 1_000, in: db)
+    try OwnValues.setPeriod(15, of: "", now: 2_000, in: db)
+    let calendar = try #require(try OwnValues.calendars(in: db).first)
+    #expect(calendar.periodStart == 15)
+    #expect(calendar.period(account: ShiftPeriod(start: 20)).start == 15)
+    let (frames, _) = try Sync.frames(after: 0, in: db)
+    let last = try #require(frames.last?.calendarEdits.edits.last?.calendar.calendar)
+    #expect(last.periodStartDay == 15)
+    #expect(last.name == "病院")
+    #expect(throws: Unfit.self) {
+      try OwnValues.setPeriod(29, of: "", now: 3_000, in: db)
+    }
+    #expect(try OwnValues.calendars(in: db).first?.periodStart == 15)
+  }
+}
+
 /// A calendar of plans is made with its set's patterns and their order,
 /// its value going out before them, and last in the calendars' order; one
 /// of shifts with none, its blank days not entered yet. Each is listed
@@ -394,8 +437,8 @@ func calendarSwitchesOn(_ vector: CalendarsVectors.SwitchesCase) throws {
   try database.write { db in
     #expect(try OwnValues.calendars(in: db).map(\.id) == [""])
     let oshi = try #require(ReadyPatterns.planSets.first)
-    let plans = try OwnValues.makeCalendar(named: "推し活", plans: oshi, now: 1_000, in: db)
-    let shifts = try OwnValues.makeCalendar(named: "", plans: nil, now: 2_000, in: db)
+    let plans = try OwnValues.makeCalendar(named: "推し活", plans: oshi, periodStart: 1, now: 1_000, in: db)
+    let shifts = try OwnValues.makeCalendar(named: "", plans: nil, periodStart: 1, now: 2_000, in: db)
     #expect(plans == plans.lowercased())
     #expect(UUID(uuidString: plans) != nil)
 
@@ -428,9 +471,32 @@ func calendarSwitchesOn(_ vector: CalendarsVectors.SwitchesCase) throws {
 
     // A name the server would refuse makes none.
     #expect(throws: Unfit.self) {
-      try OwnValues.makeCalendar(named: "  ", plans: nil, now: 3_000, in: db)
+      try OwnValues.makeCalendar(named: "  ", plans: nil, periodStart: 1, now: 3_000, in: db)
     }
     #expect(try OwnValues.calendars(in: db).count == 3)
+  }
+}
+
+/// A calendar is made with a シフトの期間 of its own in its one value: the
+/// month where none is asked, so it never takes the account's of before,
+/// else the answer; one no month has makes none.
+@Test func aCalendarIsMadeWithItsOwnPeriod() throws {
+  let database = try appDatabase()
+  try database.write { db in
+    let unasked = try OwnValues.makeCalendar(named: "副業", plans: nil, periodStart: 1, now: 1_000, in: db)
+    let answered = try OwnValues.makeCalendar(named: "病院", plans: nil, periodStart: 20, now: 2_000, in: db)
+    let listed = try OwnValues.calendars(in: db)
+    let account = ShiftPeriod(start: 15)
+    #expect(listed.first { $0.id == unasked }?.periodStart == 1)
+    #expect(listed.first { $0.id == unasked }?.period(account: account).start == 1)
+    #expect(listed.first { $0.id == answered }?.period(account: account).start == 20)
+    let made = try Sync.frames(after: 0, in: db).0.flatMap(\.calendarEdits.edits)
+      .filter { $0.calendar.id == unasked }
+    #expect(made.count == 1)
+    #expect(made.first?.calendar.calendar.periodStartDay == 1)
+    #expect(throws: Unfit.self) {
+      try OwnValues.makeCalendar(named: "more", plans: nil, periodStart: 29, now: 3_000, in: db)
+    }
   }
 }
 
@@ -439,11 +505,11 @@ func calendarSwitchesOn(_ vector: CalendarsVectors.SwitchesCase) throws {
   let database = try appDatabase()
   try database.write { db in
     for index in 1..<SyncLimits.calendars {
-      _ = try OwnValues.makeCalendar(named: "\(index)", plans: nil, now: Int64(index), in: db)
+      _ = try OwnValues.makeCalendar(named: "\(index)", plans: nil, periodStart: 1, now: Int64(index), in: db)
     }
     #expect(try OwnValues.calendars(in: db).count == SyncLimits.calendars)
     #expect(throws: Unfit.self) {
-      try OwnValues.makeCalendar(named: "more", plans: nil, now: 100, in: db)
+      try OwnValues.makeCalendar(named: "more", plans: nil, periodStart: 1, now: 100, in: db)
     }
   }
 }
@@ -453,7 +519,7 @@ func calendarSwitchesOn(_ vector: CalendarsVectors.SwitchesCase) throws {
 @Test func aCalendarDeletedGoesAndTheLastStays() throws {
   let database = try appDatabase()
   try database.write { db in
-    let other = try OwnValues.makeCalendar(named: "けんた", plans: nil, now: 1_000, in: db)
+    let other = try OwnValues.makeCalendar(named: "けんた", plans: nil, periodStart: 1, now: 1_000, in: db)
     try OwnValues.deleteCalendar("", now: 2_000, in: db)
     #expect(try OwnValues.calendars(in: db).map(\.id) == [other])
     #expect(throws: LastCalendar.self) {
@@ -505,7 +571,7 @@ func calendarSwitchesOn(_ vector: CalendarsVectors.SwitchesCase) throws {
 @Test func theCalendarsAreReordered() throws {
   let database = try appDatabase()
   try database.write { db in
-    let other = try OwnValues.makeCalendar(named: "けんた", plans: nil, now: 1_000, in: db)
+    let other = try OwnValues.makeCalendar(named: "けんた", plans: nil, periodStart: 1, now: 1_000, in: db)
     try OwnValues.orderCalendars([other, ""], now: 2_000, in: db)
     #expect(try OwnValues.calendars(in: db).map(\.id) == [other, ""])
     try OwnValues.orderCalendars([other], now: 3_000, in: db)
@@ -538,8 +604,8 @@ func calendarSwitchesOn(_ vector: CalendarsVectors.SwitchesCase) throws {
 @Test func theSwitchedCalendarsAreReadForEachSwitch() throws {
   let database = try appDatabase()
   try database.write { db in
-    _ = try OwnValues.makeCalendar(named: "推し活", plans: ReadyPatterns.planSets[0], now: 1_000, in: db)
-    let shifts = try OwnValues.makeCalendar(named: "副業", plans: nil, now: 2_000, in: db)
+    _ = try OwnValues.makeCalendar(named: "推し活", plans: ReadyPatterns.planSets[0], periodStart: 1, now: 1_000, in: db)
+    let shifts = try OwnValues.makeCalendar(named: "副業", plans: nil, periodStart: 1, now: 2_000, in: db)
     try OwnValues.setAddsToDeviceCalendar(false, of: shifts, now: 3_000, in: db)
   }
   try database.read { db in
@@ -556,7 +622,7 @@ func calendarSwitchesOn(_ vector: CalendarsVectors.SwitchesCase) throws {
 @Test func theCalendarShownIsOneListed() throws {
   let database = try appDatabase()
   let other = try database.write { db in
-    try OwnValues.makeCalendar(named: "推し活", plans: ReadyPatterns.planSets[0], now: 1_000, in: db)
+    try OwnValues.makeCalendar(named: "推し活", plans: ReadyPatterns.planSets[0], periodStart: 1, now: 1_000, in: db)
   }
   try database.read { db in
     let listed = try CalendarsRequest().fetch(db).map(\.id)
@@ -578,8 +644,8 @@ func calendarSwitchesOn(_ vector: CalendarsVectors.SwitchesCase) throws {
     try Sync.take(calendarChanges("", shift: "off", cursor: 1), in: db)
     try Sync.take(calendarChanges("side", shift: "off", cursor: 10), in: db)
     return RemindedDays([
-      IdentifiedCalendar(id: "", name: "シフト", calendar: try OwnCalendar(db, of: "")),
-      IdentifiedCalendar(id: "side", name: "シフト", calendar: try OwnCalendar(db, of: "side")),
+      IdentifiedCalendar(KeptCalendar(id: "", .init()), calendar: try OwnCalendar(db, of: "")),
+      IdentifiedCalendar(KeptCalendar(id: "side", .init()), calendar: try OwnCalendar(db, of: "side")),
     ])
   }
   #expect(days.remindable(by: Reminder.defaults[0]).map { $0.patterns.map(\.id) } == [["off"], ["off"]])
@@ -595,8 +661,8 @@ func calendarSwitchesOn(_ vector: CalendarsVectors.SwitchesCase) throws {
 @Test func aWriteToACalendarGoneKeepsNothing() throws {
   let database = try appDatabase()
   try database.write { db in
-    let here = try OwnValues.makeCalendar(named: "推し活", plans: nil, now: 1_000, in: db)
-    let there = try OwnValues.makeCalendar(named: "けんた", plans: nil, now: 1_100, in: db)
+    let here = try OwnValues.makeCalendar(named: "推し活", plans: nil, periodStart: 1, now: 1_000, in: db)
+    let there = try OwnValues.makeCalendar(named: "けんた", plans: nil, periodStart: 1, now: 1_100, in: db)
     // The server has them.
     let made = try OutboxEdit.order(by: \.id).fetchAll(db)
     var changes = try made.map { try Pochical_V1_Change(serializedBytes: $0.change) }

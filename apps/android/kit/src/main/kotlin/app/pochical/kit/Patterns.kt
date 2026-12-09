@@ -84,7 +84,8 @@ fun readyCopies(ids: List<String>, keeping: Set<String> = ids.toSet()): List<Pat
 
 /**
  * A job as はじめの設定 takes it (spec/shift-patterns.md, The first run): [incoming] become the
- * calendar's patterns, and [sequence], when there is one, repeats counted from [anchor].
+ * calendar's patterns, and [sequence], when there is one, repeats counted from [anchor]; a
+ * roster's [period], when asked, becomes the calendar's シフトの期間 (spec/calendar.md, The shift period).
  */
 data class FirstJob(
   val incoming: List<PatternRow>,
@@ -92,6 +93,7 @@ data class FirstJob(
   val anchor: LocalDate,
   val today: LocalDate,
   val holidayCountry: String,
+  val period: ShiftPeriod? = null,
 )
 
 /** The patterns and order a new job brings, once its patterns take over the person's. */

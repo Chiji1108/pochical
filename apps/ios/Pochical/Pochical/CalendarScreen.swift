@@ -159,8 +159,10 @@ struct CalendarScreen: View {
   private static let unfoldFlick: CGFloat = 400
   private static let screenEdge: CGFloat = 16
   private var weekStart: Int { settings.device.week.start }
-  /// シフトの期間, which each page holds.
-  private var period: ShiftPeriod { settings.device.period }
+  /// The calendar shown's シフトの期間, which each page holds.
+  private var period: ShiftPeriod { calendars.bound.period(account: settings.device.period) }
+  /// The シフトの期間 of the calendar entered, whose page entering keeps to.
+  private var workingPeriod: ShiftPeriod { working.period(account: settings.device.period) }
 
   var body: some View {
     VStack(spacing: 0) {
@@ -242,9 +244,11 @@ struct CalendarScreen: View {
         entering = firstBlankDay(in: page, days: pageDays(page, calendar))
       }
     }
-    // A シフトの期間 changed, here or on another device, turns to the page
-    // holding today, and entering goes on from that page's first blank day.
-    .onChange(of: period) {
+    // The calendar's シフトの期間 changed, here or on another device, turns
+    // to the page holding today, and entering goes on from that page's
+    // first blank day. Another calendar shown keeps the month named.
+    .onChange(of: PagedBy(calendar: calendars.id, period: period)) { old, new in
+      guard old.calendar == new.calendar else { return }
       shownMonth = nil
       if entering != nil {
         let page = period.page(thisMonth)
@@ -336,9 +340,7 @@ struct CalendarScreen: View {
         page: period.page(month), byPeriod: period.byPeriod, calendar: calendar)
     }
     .sheet(item: $addingToCalendar, id: \.self) { month in
-      CalendarBound(calendars.bound) {
-        DeviceCalendarSheet(page: period.page(month), byPeriod: period.byPeriod, own: $0)
-      }
+      CalendarBound(calendars.bound) { DeviceCalendarSheet(month: month, own: $0) }
     }
     .modifier(WorkingCalendar(place: place))
     // 完了's question is of the page entered, of the calendar shown then.
@@ -731,7 +733,7 @@ struct CalendarScreen: View {
   private func tray(_ calendar: OwnCalendar, entering day: Day) -> some View {
     let shown = calendar.shown(from: day, through: day)
     // Entering stays on the page of the day entered, to its last day.
-    let last = Period(holding: day, start: period.start).last
+    let last = Period(holding: day, start: workingPeriod.start).last
     let id = working.id
     return EntryTray(
       day: day, week: settings.device.week, patterns: calendar.patterns.inUse,
@@ -821,7 +823,7 @@ struct CalendarScreen: View {
       openLastEntered()
       return
     }
-    let page = Period(holding: day, start: period.start)
+    let page = Period(holding: day, start: workingPeriod.start)
     gapsPageFirst = page.first
     gapsOf = calendars.id
     gaps = gapDays(in: page, days: pageDays(page, calendar), blanks: calendar.blanks.blanks)
@@ -896,7 +898,7 @@ struct CalendarScreen: View {
   /// Says what entering did and where it goes on, for VoiceOver, as
   /// /design's live region: the page's last day stays until 完了.
   private func announce(_ done: String, on day: Day, next: Day) {
-    let end = period.byPeriod ? "期間の最後の日です" : "月末です"
+    let end = workingPeriod.byPeriod ? "期間の最後の日です" : "月末です"
     // The next day by its date alone, in the month of the day entered.
     let nextName = next.month == day.month ? "\(next.day)日" : next.monthDayText
     let after = next == day ? "\(end)。入力が終わったら完了を押してください" : "\(nextName)を選択中"
@@ -1089,6 +1091,12 @@ private struct WorkingCalendar: ViewModifier {
     guard let working = place.working else { return false }
     return working.isGone || working.id != calendars.id
   }
+}
+
+/// The calendar shown with the シフトの期間 its pages hold.
+private struct PagedBy: Equatable {
+  let calendar: CalendarID
+  let period: ShiftPeriod
 }
 
 /// A day shown in the pane, the time it was shown.

@@ -107,8 +107,11 @@ public struct DeviceSettings: Codable, Equatable, Sendable {
   }
 
   public var week = Week()
-  /// シフトの期間: what each page of the calendar holds.
-  public var period = ShiftPeriod()
+  /// The シフトの期間 every calendar had before each kept its own
+  /// (period.v2): read for a calendar with none of its own
+  /// (`KeptCalendar.period(account:)`), as the account keeps it, and never
+  /// written again (spec/calendar.md, The shift period).
+  public internal(set) var period = ShiftPeriod()
   public var heading = Heading()
   public var look = Look()
   /// The テーマ's id chosen, as /design's preset; kept as it is even when

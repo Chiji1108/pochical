@@ -150,7 +150,7 @@ struct Onboarding: View {
             }
           } else {
             // The account's first calendar, the device's pages with it.
-            JobQuestions(path: $path, step: step, calendar: .first, asksPeriod: true)
+            JobQuestions(path: $path, step: step, calendar: .first)
           }
         }
         .readableWidth()
@@ -168,17 +168,17 @@ enum JobCalendar: Hashable {
 }
 
 /// はじめの設定's questions from 仕事の種類 on, the page of `step` in a
-/// stack `path` holds: the job they set up begins in `calendar`. A
-/// roster's work asks the period its shifts come for only with
-/// `asksPeriod`, as the period is the device's pages', set once in
-/// はじめの設定 and after in 設定 › カレンダー.
+/// stack `path` holds: the job they set up begins in `calendar`, and a
+/// roster's work sets the period its shifts come for as that calendar's,
+/// changed after in its カレンダーの設定.
 struct JobQuestions: View {
   @Environment(\.write) private var write
   @Environment(Settings.self) private var settings
+  /// The person's calendars, the first of which はじめの設定 sets up.
+  @Fetch(CalendarsRequest()) private var listed: [KeptCalendar] = []
   @Binding var path: [OnboardingStep]
   let step: OnboardingStep
   let calendar: JobCalendar
-  let asksPeriod: Bool
   /// Said once the job is kept, with the calendar it is in.
   var onBegun: (CalendarID) -> Void = { _ in }
 
@@ -204,20 +204,31 @@ struct JobQuestions: View {
       }
     case .period(let patterns):
       PeriodStep {
-        start(patterns, sequence: [], anchor: .today, period: ShiftPeriod(start: 1))
+        start(patterns, sequence: [], anchor: .today, period: 1)
       } onMidMonth: {
         path.append(.periodDay(patterns))
       }
     case .periodDay(let patterns):
-      PeriodDayStep(action: "はじめる") { day in
-        start(patterns, sequence: [], anchor: .today, period: ShiftPeriod(start: day))
+      PeriodDayStep(action: "はじめる", initial: firstPick) { day in
+        start(patterns, sequence: [], anchor: .today, period: day)
       }
     }
   }
 
+  /// The day a period starting mid-month is first picked as: the first
+  /// calendar's own while it starts mid-month, else
+  /// `PeriodQuestion.firstPick`, as a calendar just added starts.
+  private var firstPick: Int {
+    switch calendar {
+    case .first:
+      listed.first.map { $0.period(account: settings.device.period) }
+        .flatMap { $0.byPeriod ? $0.start : nil } ?? PeriodQuestion.firstPick
+    case .new: PeriodQuestion.firstPick
+    }
+  }
+
   /// The patterns chosen: a weekly order ends the questions, an order
-  /// goes on to its first day, and a roster's work to its period, or
-  /// begins where the period is not asked.
+  /// goes on to its first day, and a roster's work to its period.
   private func choose(_ template: JobTemplate, patterns: [PatternID]) {
     if let sequence = template.sequence, template.weekly {
       // A week starts on Sunday: its order lines up with the weekdays.
@@ -225,37 +236,41 @@ struct JobQuestions: View {
       start(patterns, sequence: sequence, anchor: month.adding(days: -month.weekday))
     } else if template.sequence != nil {
       path.append(.order(template, patterns))
-    } else if asksPeriod {
-      path.append(.period(patterns))
     } else {
-      start(patterns, sequence: [], anchor: .today)
+      path.append(.period(patterns))
     }
   }
 
   /// The patterns chosen become the calendar's and the order repeats; a
-  /// roster's work brings the period its shifts come for once kept, as
-  /// 新しい仕事にする sets it.
+  /// roster's work sets the calendar's シフトの期間, the day `period` its
+  /// pages start on, in the same write, as 新しい仕事にする does.
   private func start(
-    _ patternIDs: [PatternID], sequence: [PatternID], anchor: Day, period: ShiftPeriod? = nil
+    _ patternIDs: [PatternID], sequence: [PatternID], anchor: Day, period: Int? = nil
   ) {
     let incoming = readyPatterns(patternIDs)
     let now = Int64(Date.now.timeIntervalSince1970 * 1000)
     var begun: CalendarID?
     let kept = write { db in
-      // A new account's one calendar, the first of the order; else one
-      // made now, together with its job.
-      let calendar =
-        switch calendar {
-        case .first: try OwnValues.calendars(in: db).first?.id ?? ""
-        case .new(let name): try OwnValues.makeCalendar(named: name, plans: nil, now: now, in: db)
+      // A new account's one calendar, the first of the order, its period
+      // set as answered; else one made now with its own, the answer or
+      // the month where none is asked, together with its job.
+      let calendar: CalendarID
+      switch self.calendar {
+      case .first:
+        calendar = try OwnValues.calendars(in: db).first?.id ?? ""
+        if let period {
+          try OwnValues.setPeriod(period, of: calendar, now: now, in: db)
         }
+      case .new(let name):
+        calendar = try OwnValues.makeCalendar(
+          named: name, plans: nil, periodStart: period ?? 1, now: now, in: db)
+      }
       try OwnValues.begin(
         with: incoming, sequence: sequence, anchor: anchor, today: .today,
         holidayCountry: HolidayCountry.current, of: calendar, now: now, in: db)
       begun = calendar
     }
     guard kept, let begun else { return }
-    if let period { settings.device.period = period }
     ReminderOffer.setUpOrder(sequence)
     onBegun(begun)
   }
@@ -491,7 +506,13 @@ private struct PeriodStep: View {
 private struct PeriodDayStep: View {
   let action: String
   let onStart: (Int) -> Void
-  @State private var start = PeriodQuestion.firstPick
+  @State private var start: Int
+
+  init(action: String, initial: Int, onStart: @escaping (Int) -> Void) {
+    self.action = action
+    self.onStart = onStart
+    _start = State(initialValue: initial)
+  }
 
   var body: some View {
     StepPage(title: PeriodQuestion.dayTitle, description: PeriodQuestion.dayDescription) {

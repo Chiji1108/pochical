@@ -329,6 +329,12 @@ message Calendar {
   // (spec/vectors/calendars.json, switches).
   optional bool remind = 5;
   optional bool add_to_device_calendar = 6;
+  // シフトの期間 (spec/calendar.md, The shift period), a calendar of
+  // shifts' alone: the day of the month its pages start on, 1 for the
+  // month itself (1日〜末日), or 2 to 28. Unset: the account's period.v2
+  // (PeriodPreferenceV2), which every calendar had before calendars had
+  // their own (spec/vectors/calendars.json, period).
+  optional int32 period_start_day = 7;
 }
 
 // One of the user's calendars as a device set it, whole: one

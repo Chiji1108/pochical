@@ -1146,6 +1146,20 @@ public nonisolated struct Pochical_V1_Calendar: Sendable {
   /// Clears the value of `addToDeviceCalendar`. Subsequent reads from it will return its default value.
   public mutating func clearAddToDeviceCalendar() {self._addToDeviceCalendar = nil}
 
+  /// シフトの期間 (spec/calendar.md, The shift period), a calendar of
+  /// shifts' alone: the day of the month its pages start on, 1 for the
+  /// month itself (1日〜末日), or 2 to 28. Unset: the account's period.v2
+  /// (PeriodPreferenceV2), which every calendar had before calendars had
+  /// their own (spec/vectors/calendars.json, period).
+  public var periodStartDay: Int32 {
+    get {_periodStartDay ?? 0}
+    set {_periodStartDay = newValue}
+  }
+  /// Returns true if `periodStartDay` has been explicitly set.
+  public var hasPeriodStartDay: Bool {self._periodStartDay != nil}
+  /// Clears the value of `periodStartDay`. Subsequent reads from it will return its default value.
+  public mutating func clearPeriodStartDay() {self._periodStartDay = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   /// What a day with nothing entered means.
@@ -1200,6 +1214,7 @@ public nonisolated struct Pochical_V1_Calendar: Sendable {
   fileprivate var _notifyChanges: Bool? = nil
   fileprivate var _remind: Bool? = nil
   fileprivate var _addToDeviceCalendar: Bool? = nil
+  fileprivate var _periodStartDay: Int32? = nil
 }
 
 /// One of the user's calendars as a device set it, whole: one
@@ -4927,7 +4942,7 @@ nonisolated extension Pochical_V1_Change: SwiftProtobuf.Message, SwiftProtobuf._
 
 nonisolated extension Pochical_V1_Calendar: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Calendar"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{1}blanks\0\u{3}notify_changes\0\u{3}plan_set\0\u{1}remind\0\u{3}add_to_device_calendar\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{1}blanks\0\u{3}notify_changes\0\u{3}plan_set\0\u{1}remind\0\u{3}add_to_device_calendar\0\u{3}period_start_day\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -4941,6 +4956,7 @@ nonisolated extension Pochical_V1_Calendar: SwiftProtobuf.Message, SwiftProtobuf
       case 4: try { try decoder.decodeSingularStringField(value: &self.planSet) }()
       case 5: try { try decoder.decodeSingularBoolField(value: &self._remind) }()
       case 6: try { try decoder.decodeSingularBoolField(value: &self._addToDeviceCalendar) }()
+      case 7: try { try decoder.decodeSingularInt32Field(value: &self._periodStartDay) }()
       default: break
       }
     }
@@ -4969,6 +4985,9 @@ nonisolated extension Pochical_V1_Calendar: SwiftProtobuf.Message, SwiftProtobuf
     try { if let v = self._addToDeviceCalendar {
       try visitor.visitSingularBoolField(value: v, fieldNumber: 6)
     } }()
+    try { if let v = self._periodStartDay {
+      try visitor.visitSingularInt32Field(value: v, fieldNumber: 7)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -4979,6 +4998,7 @@ nonisolated extension Pochical_V1_Calendar: SwiftProtobuf.Message, SwiftProtobuf
     if lhs.planSet != rhs.planSet {return false}
     if lhs._remind != rhs._remind {return false}
     if lhs._addToDeviceCalendar != rhs._addToDeviceCalendar {return false}
+    if lhs._periodStartDay != rhs._periodStartDay {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

@@ -11,6 +11,7 @@ import app.pochical.kit.PatternRefusal
 import app.pochical.kit.Reminder
 import app.pochical.kit.ReminderFiring
 import app.pochical.kit.RepeatOrder
+import app.pochical.kit.ShiftPeriod
 import app.pochical.kit.ShiftTime
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
@@ -75,6 +76,12 @@ interface OwnCalendar {
   /** What the calendar's blank days mean (spec/calendar.md, Days left blank). */
   val blanks: Blanks
 
+  /**
+   * The シフトの期間 its pages are (spec/calendar.md, The shift period): its own, else [account], the
+   * account's of before (DeviceSettings.accountPeriod); by the month for a calendar of plans.
+   */
+  fun period(account: ShiftPeriod): ShiftPeriod
+
   /** What `day` is when it shows no shift: not entered, a day off, or nothing. */
   fun blank(day: LocalDate): Blanks
 
@@ -138,10 +145,10 @@ interface OwnDays {
 
   /**
    * カレンダーを追加: makes a calendar of shifts named [name] with the job はじめの設定's questions
-   * gave (the ready-made patterns [ids], and [sequence] repeating counted from [anchor]), all at
-   * once, last in the order, and shows it. False when none is made.
+   * gave (the ready-made patterns [ids], and [sequence] repeating counted from [anchor], a roster's
+   * [period] its シフトの期間), all at once, last in the order, and shows it. False when none is made.
    */
-  suspend fun addCalendar(name: String, ids: List<String>, sequence: List<String>, anchor: LocalDate): Boolean
+  suspend fun addCalendar(name: String, ids: List<String>, sequence: List<String>, anchor: LocalDate, period: ShiftPeriod?): Boolean
 
   /** Whether any of the person's calendars has a pattern, null until read: はじめの設定 asks until one has. */
   val holdsPatterns: StateFlow<Boolean?>
@@ -157,6 +164,9 @@ interface OwnDays {
 
   /** Turns the calendar [id]'s 端末カレンダーに追加 on or off. */
   fun setAddsToDeviceCalendar(id: String, on: Boolean)
+
+  /** Sets the calendar [id]'s シフトの期間 (カレンダーの設定's シフトの期間). */
+  fun setPeriod(id: String, period: ShiftPeriod)
 
   /** Puts the calendars in this order. */
   fun orderCalendars(ids: List<String>)
@@ -233,16 +243,18 @@ interface OwnDays {
 
   /**
    * 新しい仕事にする: the ready-made patterns `ids` take over from `start`, and `sequence` repeats
-   * from there counted from `anchor`; an empty one ends repeating. False when nothing is kept: the
-   * new job's patterns, with those still on the days before it, are more than the server takes.
+   * from there counted from `anchor`; an empty one ends repeating, and a roster's `period`, when
+   * asked, becomes the calendar's シフトの期間. False when nothing is kept: the new job's patterns,
+   * with those still on the days before it, are more than the server takes.
    */
-  suspend fun changeJob(calendar: String, ids: List<String>, sequence: List<String>, start: LocalDate, anchor: LocalDate): Boolean
+  suspend fun changeJob(calendar: String, ids: List<String>, sequence: List<String>, start: LocalDate, anchor: LocalDate, period: ShiftPeriod?): Boolean
 
   /**
    * はじめの設定: the ready-made patterns `ids` become the person's, and `sequence`, when there is
-   * one, repeats counted from `anchor`, the days just past showing it too.
+   * one, repeats counted from `anchor`, the days just past showing it too; a roster's `period`,
+   * when asked, becomes the calendar's シフトの期間.
    */
-  suspend fun begin(calendar: String, ids: List<String>, sequence: List<String>, anchor: LocalDate)
+  suspend fun begin(calendar: String, ids: List<String>, sequence: List<String>, anchor: LocalDate, period: ShiftPeriod?)
 
   /** Keeps `note` as the day's memo; "" clears it, leaving the shift. */
   fun setNote(calendar: String, day: LocalDate, note: String)

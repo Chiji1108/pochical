@@ -54,13 +54,13 @@ import androidx.navigation3.ui.NavDisplay
 import app.pochical.calendar.LocalOwnDays
 import app.pochical.calendar.boundCalendar
 import app.pochical.calendar.OwnDays
+import app.pochical.design.Days
 import app.pochical.design.JobTemplate
 import app.pochical.design.Metrics
 import app.pochical.design.ReadyPatterns
 import app.pochical.kit.AccountState
 import app.pochical.kit.DeviceSettings
 import app.pochical.kit.FirstRun
-import app.pochical.kit.ChosenPeriod
 import app.pochical.kit.ShiftPeriod
 import app.pochical.kit.firstPick
 import app.pochical.patterns.ReadyPatternChips
@@ -132,39 +132,40 @@ fun Onboarding() {
   var id by rememberSaveable { mutableStateOf(shown.id) }
   val bound = boundCalendar(id)
   LaunchedEffect(bound == null, shown.id) { if (bound == null && days.calendars.value.isNotEmpty()) id = shown.id }
+  val firstPick = bound?.period(LocalDeviceSettings.current.device.accountPeriod)?.firstPick ?: Days.periodFirstPick
   key(id) {
-    JobQuestions(FirstRunStep.Welcome, asksPeriod = true, begin = { ids, sequence, anchor -> days.begin(id, ids, sequence, anchor) }, onLeave = {}, onBegun = {})
+    JobQuestions(FirstRunStep.Welcome, firstPick, begin = { ids, sequence, anchor, period -> days.begin(id, ids, sequence, anchor, period) }, onLeave = {}, onBegun = {})
   }
 }
 
 /**
  * カレンダーを追加's calendar of shifts asks for its patterns as はじめの設定 does, from the same
- * ready-made jobs (spec/calendar.md, Calendars), from whether shifts repeat; the calendar named
- * [name] is made with them as they are answered, shown at once, and the page closes. A back from
- * there closes it with nothing made. A roster's work is not asked its シフトの期間, the account's
- * own, which the calendars share, as iOS's does not.
+ * ready-made jobs (spec/calendar.md, Calendars), from whether shifts repeat, a roster's シフトの期間
+ * among them; the calendar named [name] is made with them as they are answered, shown at once, and
+ * the page closes. A back from there closes it with nothing made.
  */
 @Composable
 fun NewCalendarJob(name: String, onClose: () -> Unit) {
   val days = LocalOwnDays.current
   JobQuestions(
     FirstRunStep.Kind,
-    asksPeriod = false,
-    begin = { ids, sequence, anchor -> check(days.addCalendar(name, ids, sequence, anchor)) { "No calendar was made" } },
+    Days.periodFirstPick,
+    begin = { ids, sequence, anchor, period -> check(days.addCalendar(name, ids, sequence, anchor, period)) { "No calendar was made" } },
     onLeave = onClose,
     onBegun = onClose,
   )
 }
 
 /**
- * はじめの設定's questions from [first], a roster's シフトの期間 among them when [asksPeriod], their
- * answer kept by [begin]; a back from [first] goes to [onLeave], and the patterns kept to [onBegun].
+ * はじめの設定's questions from [first], a roster's シフトの期間 among them, picked from [firstPick]
+ * when it starts mid-month, their answer kept by [begin]; a back from [first] goes to [onLeave], and
+ * the patterns kept to [onBegun].
  */
 @Composable
 private fun JobQuestions(
   first: FirstRunStep,
-  asksPeriod: Boolean,
-  begin: suspend (ids: List<String>, sequence: List<String>, anchor: LocalDate) -> Unit,
+  firstPick: Int,
+  begin: suspend (ids: List<String>, sequence: List<String>, anchor: LocalDate, period: ShiftPeriod?) -> Unit,
   onLeave: () -> Unit,
   onBegun: () -> Unit,
 ) {
@@ -182,10 +183,9 @@ private fun JobQuestions(
   fun begin(ids: List<String>, sequence: List<String>, anchor: LocalDate, period: ShiftPeriod? = null) {
     if (beginning) return
     beginning = true
-    val before = settings.device.chosenPeriod
     scope.launch {
       try {
-        beginFirstRun(keep, settings.change, ids, sequence, anchor, period?.let { before to ChosenPeriod(it.start) })
+        beginFirstRun(keep, settings.change, ids, sequence, anchor, period)
         onBegun()
       } catch (e: CancellationException) {
         throw e
@@ -208,7 +208,7 @@ private fun JobQuestions(
       first(),
       onFinish = { patterns, sequence, anchor -> begin(patterns, sequence, anchor) },
       onOrder = { steps.add(FirstRunStep.Order(template.id, ids)) },
-      onPeriod = { if (asksPeriod) steps.add(FirstRunStep.Period(ids)) else begin(ids, emptyList(), first()) },
+      onPeriod = { steps.add(FirstRunStep.Period(ids)) },
     )
 
   // A roster's work begins, its pages the period its shifts come for.
@@ -277,7 +277,7 @@ private fun JobQuestions(
               onClick = { steps.add(FirstRunStep.PeriodDay(step.patterns)) },
             )
           }
-        is FirstRunStep.PeriodDay -> PeriodDayStep(back, waiting = beginning) { startRoster(step.patterns, ShiftPeriod(it)) }
+        is FirstRunStep.PeriodDay -> PeriodDayStep(firstPick, back, waiting = beginning) { startRoster(step.patterns, ShiftPeriod(it)) }
       }
     }
   }
@@ -411,11 +411,10 @@ private fun OrderStep(template: JobTemplate, ids: List<String>, onBack: () -> Un
   }
 }
 
-/** The day a period starting mid-month starts on, 2日 to 28日 (15日 at first), with はじめる at the foot. */
+/** The day a period starting mid-month starts on, 2日 to 28日 ([firstPick] at first), with はじめる at the foot. */
 @Composable
-private fun PeriodDayStep(onBack: () -> Unit, waiting: Boolean, onStart: (Int) -> Unit) {
-  val period = LocalDeviceSettings.current.device.period
-  var start by rememberSaveable { mutableIntStateOf(period.firstPick) }
+private fun PeriodDayStep(firstPick: Int, onBack: () -> Unit, waiting: Boolean, onStart: (Int) -> Unit) {
+  var start by rememberSaveable { mutableIntStateOf(firstPick) }
   StepPage(
     stringResource(R.string.period_question_day_title),
     stringResource(R.string.period_question_day_note),
@@ -505,30 +504,28 @@ private fun OptionCard(title: String, note: String, icon: String? = null, onClic
 }
 
 /**
- * はじめの設定 ends: the patterns chosen become the person's, and the order repeats, as [begin] keeps
- * them. Keeping them ends the page that asked, its scope with it, so all else is settled before: an
- * order fills the days without ポチポチ入力, so the calendar is to offer the reminders as it shows.
+ * はじめの設定 ends: the patterns chosen become the calendar's, the order repeats and a roster's
+ * [period] becomes its シフトの期間, as [begin] keeps them. Keeping them ends the page that asked,
+ * its scope with it, so all else is settled before: an order fills the days without ポチポチ入力, so
+ * the calendar is to offer the reminders as it shows.
  */
 internal suspend fun beginFirstRun(
-  begin: suspend (ids: List<String>, sequence: List<String>, anchor: LocalDate) -> Unit,
+  begin: suspend (ids: List<String>, sequence: List<String>, anchor: LocalDate, period: ShiftPeriod?) -> Unit,
   changeSettings: ((DeviceSettings) -> DeviceSettings) -> Unit,
   ids: List<String>,
   sequence: List<String>,
   anchor: LocalDate,
-  /** A roster's シフトの期間, the one it takes the place of first. */
-  period: Pair<ChosenPeriod, ChosenPeriod>? = null,
+  period: ShiftPeriod? = null,
 ) {
   if (sequence.isNotEmpty()) changeSettings { it.copy(reminderOfferWaiting = true) }
-  period?.let { (_, picked) -> changeSettings { it.copy(chosenPeriod = picked) } }
   try {
-    begin(ids, sequence, anchor)
+    begin(ids, sequence, anchor, period)
   } catch (e: CancellationException) {
     // The page going as the patterns land: kept all the same, so nothing is taken back.
     throw e
   } catch (e: Exception) {
-    // Not kept, so no order to offer the reminders for, and the period as it was.
+    // Not kept, so no order to offer the reminders for.
     if (sequence.isNotEmpty()) changeSettings { it.copy(reminderOfferWaiting = false) }
-    period?.let { (before, _) -> changeSettings { it.copy(chosenPeriod = before) } }
     throw e
   }
 }

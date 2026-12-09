@@ -12,7 +12,9 @@ public inline fun periodPreferenceV2(block: app.pochical.v1.PeriodPreferenceV2Kt
   app.pochical.v1.PeriodPreferenceV2Kt.Dsl._create(app.pochical.v1.PeriodPreferenceV2.newBuilder()).apply { block() }._build()
 /**
  * ```
- * "period.v2": シフトの期間, what each page of the calendar holds.
+ * "period.v2": シフトの期間, what each page of the calendar holds, as every
+ * calendar had it before each had its own (Calendar.period_start_day):
+ * read for a calendar with none set, and never written again.
  * ```
  *
  * Protobuf type `pochical.v1.PeriodPreferenceV2`

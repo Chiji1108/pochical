@@ -153,7 +153,9 @@ message WeekPreferenceV2 {
   optional bool holiday = 4;
 }
 
-// "period.v2": シフトの期間, what each page of the calendar holds.
+// "period.v2": シフトの期間, what each page of the calendar holds, as every
+// calendar had it before each had its own (Calendar.period_start_day):
+// read for a calendar with none set, and never written again.
 message PeriodPreferenceV2 {
   // The day of the month a period starts on: 1 for the month itself
   // (1日〜末日), or 2 to 28.

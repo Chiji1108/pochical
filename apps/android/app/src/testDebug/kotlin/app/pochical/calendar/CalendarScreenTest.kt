@@ -36,7 +36,10 @@ import app.pochical.PochicalTheme
 import app.pochical.RootPage
 import app.pochical.design.ReadyPatterns
 import app.pochical.kit.Blanks
+import app.pochical.kit.ChosenPeriod
 import app.pochical.kit.DeviceSettings
+import app.pochical.kit.ShiftPeriod
+import app.pochical.kit.pageHolding
 import app.pochical.notifications.LocalNotificationAsking
 import app.pochical.notifications.NotificationAsking
 import app.pochical.v1.pattern
@@ -74,8 +77,7 @@ class CalendarScreenTest {
   /** The day a link asks to open, as the navigator holds it. */
   private var opening by mutableStateOf<DayOpening?>(null)
 
-  private fun show() {
-    val settings = DeviceSettings()
+  private fun show(settings: DeviceSettings = DeviceSettings()) {
     compose.setContent {
       CompositionLocalProvider(
         LocalDeviceSettings provides DeviceSettingsState(settings) {},
@@ -214,6 +216,42 @@ class CalendarScreenTest {
     compose.onNodeWithContentDescription("閉じる").performClick()
     compose.waitForIdle()
     assertEquals("早めに出る", test.awaitCalendar(compose) { it.note(day) != null }.note(day))
+  }
+
+  /**
+   * spec/calendar.md, The shift period: each calendar pages by its own シフトの期間 over the
+   * account's of before, and a calendar of plans by the month.
+   */
+  @Test
+  fun eachCalendarPagesByItsOwnPeriod() {
+    runBlocking { test.edits.setPeriod(ORIGINAL_CALENDAR, ShiftPeriod(20)) }
+    val other = checkNotNull(runBlocking { test.edits.makeCalendar("推し活", ReadyPatterns.planSets.first()) })
+    test.awaitCalendar(compose) { it.period(ShiftPeriod()) == ShiftPeriod(20) }
+    show(DeviceSettings(chosenPeriod = ChosenPeriod(15)))
+    compose.onNodeWithContentDescription(ShiftPeriod(20).pageHolding(today).title(english = false)).assertIsDisplayed()
+
+    // The month the page shown is named by, the switch keeping it.
+    days.show(other)
+    test.awaitCalendar(compose) { it.id == other }
+    compose.waitForIdle()
+    compose.onNodeWithContentDescription(heading(ShiftPeriod(20).pageHolding(today).month)).assertIsDisplayed()
+  }
+
+  /** spec/calendar.md, The shift period: another calendar shown, of another period, keeps the month shown. */
+  @Test
+  fun anotherCalendarOfAnotherPeriodKeepsTheMonthShown() {
+    runBlocking { test.edits.setPeriod(ORIGINAL_CALENDAR, ShiftPeriod(20)) }
+    val other = checkNotNull(runBlocking { test.edits.makeCalendar("推し活", ReadyPatterns.planSets.first()) })
+    test.awaitCalendar(compose) { it.period(ShiftPeriod()) == ShiftPeriod(20) }
+    show()
+    // Two pages on from the month the screen opened on.
+    compose.onNode(hasScrollToIndexAction()).performScrollToIndex(122)
+    compose.waitForIdle()
+
+    days.show(other)
+    test.awaitCalendar(compose) { it.id == other }
+    compose.waitForIdle()
+    compose.onNodeWithContentDescription(heading(YearMonth.from(today).plusMonths(2))).assertIsDisplayed()
   }
 
   /**
