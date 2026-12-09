@@ -53,7 +53,7 @@ struct CalendarActions: View {
     }
     .sheet(isPresented: $setting) {
       NavigationStack {
-        CalendarSettingsPage()
+        CalendarSettingsPage(calendars.id)
       }
     }
   }
@@ -182,7 +182,7 @@ struct CalendarAddSheet: View {
           Button(ofShifts ? "次へ" : "追加", systemImage: "checkmark", role: .confirm) {
             add(named: trimmed)
           }
-          .disabled(!fitsCalendarName(trimmed))
+          .disabled(trimmed.isEmpty || !fitsCalendarName(trimmed))
         }
       }
       .navigationDestination(for: OnboardingStep.self) { step in
@@ -215,36 +215,49 @@ struct CalendarAddSheet: View {
   }
 }
 
-/// カレンダーの設定, for the calendar shown: its name, 入れていない日 for a
-/// calendar of shifts, its switches, the calendars' order while there are
-/// two or more, and deleting it, not offered for the account's last.
+/// カレンダーの設定, for the calendar shown as it opens: its name, 入れていない日
+/// for a calendar of shifts, its switches, the calendars' order while
+/// there are two or more, and deleting it, not offered for the account's
+/// last.
 struct CalendarSettingsPage: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.write) private var write
   @Environment(Settings.self) private var settings
   @Environment(ShownCalendars.self) private var calendars
+  /// The calendar the page opened on: another shown meanwhile does not
+  /// change what the page edits under the person's hands, and the page
+  /// goes once this one is gone, deleted on another device too.
+  @State private var id: CalendarID
   @State private var name = ""
   @State private var deleting = false
 
+  init(_ id: CalendarID) {
+    _id = State(initialValue: id)
+  }
+
+  /// The calendar the page edits, while it is kept.
+  private var calendar: KeptCalendar? {
+    calendars.all.first { $0.id == id }
+  }
+
   var body: some View {
-    let shown = calendars.shown
     List {
-      if let shown {
+      if let calendar {
         Section {
           LabeledContent("名前") {
             LimitedTextField(
-              placeholder: shown.ofShifts ? "シフト" : "予定", text: $name,
+              placeholder: calendar.ofShifts ? "シフト" : "予定", text: $name,
               limit: TextLimits.calendarName, onEndEditing: rename)
           }
         }
         .settingsRows()
         // A calendar of shifts' alone: a calendar of plans' 何もない is
         // chosen as it is made (spec/calendar.md, Days left blank).
-        if shown.ofShifts {
+        if calendar.ofShifts {
           Section {
             Picker(
               "入れていない日",
-              selection: Binding(get: { shown.blanks }, set: { set($0, of: shown.id) })
+              selection: Binding(get: { calendar.blanks }, set: { set($0, of: calendar.id) })
             ) {
               Text("未入力として扱う").tag(Blank.unentered)
               Text("休みとして扱う").tag(Blank.off)
@@ -263,15 +276,15 @@ struct CalendarSettingsPage: View {
           Toggle(
             "リマインド",
             isOn: Binding(
-              get: { shown.reminds },
-              set: { on in write { try OwnValues.setReminds(on, of: shown.id, now: nowMs(), in: $0) } }))
+              get: { calendar.reminds },
+              set: { on in write { try OwnValues.setReminds(on, of: calendar.id, now: nowMs(), in: $0) } }))
           Toggle(
             "端末カレンダーに追加",
             isOn: Binding(
-              get: { shown.addsToDeviceCalendar },
+              get: { calendar.addsToDeviceCalendar },
               set: { on in
                 write {
-                  try OwnValues.setAddsToDeviceCalendar(on, of: shown.id, now: nowMs(), in: $0)
+                  try OwnValues.setAddsToDeviceCalendar(on, of: calendar.id, now: nowMs(), in: $0)
                 }
               }))
         } footer: {
@@ -302,10 +315,14 @@ struct CalendarSettingsPage: View {
         Button("閉じる", systemImage: "xmark", role: .close) { dismiss() }
       }
     }
-    .onChange(of: shown?.id, initial: true) {
-      name = shown?.ownName ?? ""
+    .onChange(of: calendar == nil, initial: true) { _, gone in
+      if gone {
+        dismiss()
+      } else {
+        name = calendar?.ownName ?? ""
+      }
     }
-    .alert("「\(shown?.name ?? "")」を消しますか？", isPresented: $deleting) {
+    .alert("「\(calendar?.name ?? "")」を消しますか？", isPresented: $deleting) {
       Button("消す", role: .destructive) { delete() }
       Button("キャンセル", role: .cancel) {}
     } message: {
@@ -314,11 +331,11 @@ struct CalendarSettingsPage: View {
   }
 
   private func rename() {
-    guard let shown = calendars.shown else { return }
+    guard let calendar else { return }
     let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard trimmed != shown.ownName else { return }
-    if !write({ try OwnValues.renameCalendar(shown.id, to: trimmed, now: nowMs(), in: $0) }) {
-      name = shown.ownName
+    guard trimmed != calendar.ownName else { return }
+    if !write({ try OwnValues.renameCalendar(calendar.id, to: trimmed, now: nowMs(), in: $0) }) {
+      name = calendar.ownName
     }
   }
 
@@ -328,12 +345,12 @@ struct CalendarSettingsPage: View {
   }
 
   /// Gone from every device with what it held; the first of the order is
-  /// shown in its place.
+  /// calendar in its place while it was the one calendar, and the page goes as
+  /// it is gone.
   private func delete() {
-    guard let shown = calendars.shown else { return }
-    if write({ try OwnValues.deleteCalendar(shown.id, now: nowMs(), in: $0) }) {
+    guard write({ try OwnValues.deleteCalendar(id, now: nowMs(), in: $0) }) else { return }
+    if settings.device.shownCalendar == id {
       settings.device.shownCalendar = nil
-      dismiss()
     }
   }
 }
