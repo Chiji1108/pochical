@@ -174,8 +174,11 @@ message HeadingPreferenceV2 {
 
 // "calendarAdd.v2": what 端末カレンダーに追加 puts in besides the shifts.
 message CalendarAddPreferenceV2 {
-  reserved 1;
-  reserved "chosen";
+  // The picks as kept before calendars, of the calendar there was then
+  // (""), by pattern id. Accounts hold it from the test builds of 1.7.0
+  // (#1356), so it is read as the "" calendar's while `calendars` has no ""
+  // of its own, and is never written again.
+  map<string, bool> chosen = 1 [deprecated = true];
   // The patterns the person picked under 入れるシフト, of each calendar by
   // its id ("" the one there was before calendars; spec/sync-protocol.md,
   // Calendars), as each calendar has patterns of its own.

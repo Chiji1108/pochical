@@ -554,6 +554,14 @@ public nonisolated struct Pochical_V1_CalendarAddPreferenceV2: Sendable {
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
+  /// The picks as kept before calendars, of the calendar there was then
+  /// (""), by pattern id. Accounts hold it from the test builds of 1.7.0
+  /// (#1356), so it is read as the "" calendar's while `calendars` has no ""
+  /// of its own, and is never written again.
+  ///
+  /// NOTE: This field was marked as deprecated in the .proto file.
+  public var chosen: Dictionary<String,Bool> = [:]
+
   /// The patterns the person picked under 入れるシフト, of each calendar by
   /// its id ("" the one there was before calendars; spec/sync-protocol.md,
   /// Calendars), as each calendar has patterns of its own.
@@ -1163,7 +1171,7 @@ nonisolated extension Pochical_V1_HeadingPreferenceV2: SwiftProtobuf.Message, Sw
 
 nonisolated extension Pochical_V1_CalendarAddPreferenceV2: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".CalendarAddPreferenceV2"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\u{2}notes\0\u{1}people\0\u{1}calendars\0\u{b}chosen\0\u{c}\u{1}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}chosen\0\u{1}notes\0\u{1}people\0\u{1}calendars\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1171,6 +1179,7 @@ nonisolated extension Pochical_V1_CalendarAddPreferenceV2: SwiftProtobuf.Message
       // allocates stack space for every case branch when no optimizations are
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
+      case 1: try { try decoder.decodeMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufString,SwiftProtobuf.ProtobufBool>.self, value: &self.chosen) }()
       case 2: try { try decoder.decodeSingularBoolField(value: &self._notes) }()
       case 3: try { try decoder.decodeSingularBoolField(value: &self._people) }()
       case 4: try { try decoder.decodeMapField(fieldType: SwiftProtobuf._ProtobufMessageMap<SwiftProtobuf.ProtobufString,Pochical_V1_CalendarAddPicks>.self, value: &self.calendars) }()
@@ -1184,6 +1193,9 @@ nonisolated extension Pochical_V1_CalendarAddPreferenceV2: SwiftProtobuf.Message
     // allocates stack space for every if/case branch local when no optimizations
     // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
     // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.chosen.isEmpty {
+      try visitor.visitMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufString,SwiftProtobuf.ProtobufBool>.self, value: self.chosen, fieldNumber: 1)
+    }
     try { if let v = self._notes {
       try visitor.visitSingularBoolField(value: v, fieldNumber: 2)
     } }()
@@ -1197,6 +1209,7 @@ nonisolated extension Pochical_V1_CalendarAddPreferenceV2: SwiftProtobuf.Message
   }
 
   public static func ==(lhs: Pochical_V1_CalendarAddPreferenceV2, rhs: Pochical_V1_CalendarAddPreferenceV2) -> Bool {
+    if lhs.chosen != rhs.chosen {return false}
     if lhs.calendars != rhs.calendars {return false}
     if lhs._notes != rhs._notes {return false}
     if lhs._people != rhs._people {return false}

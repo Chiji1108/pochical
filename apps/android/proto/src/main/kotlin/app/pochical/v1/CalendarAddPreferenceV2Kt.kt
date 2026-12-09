@@ -38,6 +38,109 @@ public object CalendarAddPreferenceV2Kt {
      * generics.
      */
     @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
+    public class ChosenProxy private constructor() : com.google.protobuf.kotlin.DslProxy()
+    /**
+     * ```
+     * The picks as kept before calendars, of the calendar there was then
+     * (""), by pattern id. Accounts hold it from the test builds of 1.7.0
+     * (#1356), so it is read as the "" calendar's while `calendars` has no ""
+     * of its own, and is never written again.
+     * ```
+     *
+     * `map<string, bool> chosen = 1 [json_name = "chosen", deprecated = true];`
+     */
+    @kotlin.Deprecated(message = "Field chosen is deprecated")  public val chosen: com.google.protobuf.kotlin.DslMap<kotlin.String, kotlin.Boolean, ChosenProxy>
+      @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("getChosenMap")
+      get() = com.google.protobuf.kotlin.DslMap(
+        _builder.chosenMap
+      )
+    /**
+     * ```
+     * The picks as kept before calendars, of the calendar there was then
+     * (""), by pattern id. Accounts hold it from the test builds of 1.7.0
+     * (#1356), so it is read as the "" calendar's while `calendars` has no ""
+     * of its own, and is never written again.
+     * ```
+     *
+     * `map<string, bool> chosen = 1 [json_name = "chosen", deprecated = true];`
+     */
+    @kotlin.jvm.JvmName("putChosen")
+    public fun com.google.protobuf.kotlin.DslMap<kotlin.String, kotlin.Boolean, ChosenProxy>
+      .put(key: kotlin.String, value: kotlin.Boolean) {
+         _builder.putChosen(key, value)
+       }
+    /**
+     * ```
+     * The picks as kept before calendars, of the calendar there was then
+     * (""), by pattern id. Accounts hold it from the test builds of 1.7.0
+     * (#1356), so it is read as the "" calendar's while `calendars` has no ""
+     * of its own, and is never written again.
+     * ```
+     *
+     * `map<string, bool> chosen = 1 [json_name = "chosen", deprecated = true];`
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("setChosen")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslMap<kotlin.String, kotlin.Boolean, ChosenProxy>
+      .set(key: kotlin.String, value: kotlin.Boolean) {
+         put(key, value)
+       }
+    /**
+     * ```
+     * The picks as kept before calendars, of the calendar there was then
+     * (""), by pattern id. Accounts hold it from the test builds of 1.7.0
+     * (#1356), so it is read as the "" calendar's while `calendars` has no ""
+     * of its own, and is never written again.
+     * ```
+     *
+     * `map<string, bool> chosen = 1 [json_name = "chosen", deprecated = true];`
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("removeChosen")
+    public fun com.google.protobuf.kotlin.DslMap<kotlin.String, kotlin.Boolean, ChosenProxy>
+      .remove(key: kotlin.String) {
+         _builder.removeChosen(key)
+       }
+    /**
+     * ```
+     * The picks as kept before calendars, of the calendar there was then
+     * (""), by pattern id. Accounts hold it from the test builds of 1.7.0
+     * (#1356), so it is read as the "" calendar's while `calendars` has no ""
+     * of its own, and is never written again.
+     * ```
+     *
+     * `map<string, bool> chosen = 1 [json_name = "chosen", deprecated = true];`
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("putAllChosen")
+    public fun com.google.protobuf.kotlin.DslMap<kotlin.String, kotlin.Boolean, ChosenProxy>
+      .putAll(map: kotlin.collections.Map<kotlin.String, kotlin.Boolean>) {
+         _builder.putAllChosen(map)
+       }
+    /**
+     * ```
+     * The picks as kept before calendars, of the calendar there was then
+     * (""), by pattern id. Accounts hold it from the test builds of 1.7.0
+     * (#1356), so it is read as the "" calendar's while `calendars` has no ""
+     * of its own, and is never written again.
+     * ```
+     *
+     * `map<string, bool> chosen = 1 [json_name = "chosen", deprecated = true];`
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("clearChosen")
+    public fun com.google.protobuf.kotlin.DslMap<kotlin.String, kotlin.Boolean, ChosenProxy>
+      .clear() {
+         _builder.clearChosen()
+       }
+
+    /**
+     * An uninstantiable, behaviorless type to represent the field in
+     * generics.
+     */
+    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
     public class CalendarsProxy private constructor() : com.google.protobuf.kotlin.DslProxy()
     /**
      * ```

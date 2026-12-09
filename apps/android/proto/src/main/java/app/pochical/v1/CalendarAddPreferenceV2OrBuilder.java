@@ -12,6 +12,75 @@ public interface CalendarAddPreferenceV2OrBuilder extends
 
   /**
    * <pre>
+   * The picks as kept before calendars, of the calendar there was then
+   * (""), by pattern id. Accounts hold it from the test builds of 1.7.0
+   * (#1356), so it is read as the "" calendar's while `calendars` has no ""
+   * of its own, and is never written again.
+   * </pre>
+   *
+   * <code>map&lt;string, bool&gt; chosen = 1 [json_name = "chosen", deprecated = true];</code>
+   */
+  @java.lang.Deprecated int getChosenCount();
+  /**
+   * <pre>
+   * The picks as kept before calendars, of the calendar there was then
+   * (""), by pattern id. Accounts hold it from the test builds of 1.7.0
+   * (#1356), so it is read as the "" calendar's while `calendars` has no ""
+   * of its own, and is never written again.
+   * </pre>
+   *
+   * <code>map&lt;string, bool&gt; chosen = 1 [json_name = "chosen", deprecated = true];</code>
+   */
+  @java.lang.Deprecated boolean containsChosen(
+      java.lang.String key);
+  /**
+   * Use {@link #getChosenMap()} instead.
+   */
+  @java.lang.Deprecated
+  java.util.Map<java.lang.String, java.lang.Boolean>
+  getChosen();
+  /**
+   * <pre>
+   * The picks as kept before calendars, of the calendar there was then
+   * (""), by pattern id. Accounts hold it from the test builds of 1.7.0
+   * (#1356), so it is read as the "" calendar's while `calendars` has no ""
+   * of its own, and is never written again.
+   * </pre>
+   *
+   * <code>map&lt;string, bool&gt; chosen = 1 [json_name = "chosen", deprecated = true];</code>
+   */
+  @java.lang.Deprecated java.util.Map<java.lang.String, java.lang.Boolean>
+  getChosenMap();
+  /**
+   * <pre>
+   * The picks as kept before calendars, of the calendar there was then
+   * (""), by pattern id. Accounts hold it from the test builds of 1.7.0
+   * (#1356), so it is read as the "" calendar's while `calendars` has no ""
+   * of its own, and is never written again.
+   * </pre>
+   *
+   * <code>map&lt;string, bool&gt; chosen = 1 [json_name = "chosen", deprecated = true];</code>
+   */
+  @java.lang.Deprecated 
+  boolean getChosenOrDefault(
+      java.lang.String key,
+      boolean defaultValue);
+  /**
+   * <pre>
+   * The picks as kept before calendars, of the calendar there was then
+   * (""), by pattern id. Accounts hold it from the test builds of 1.7.0
+   * (#1356), so it is read as the "" calendar's while `calendars` has no ""
+   * of its own, and is never written again.
+   * </pre>
+   *
+   * <code>map&lt;string, bool&gt; chosen = 1 [json_name = "chosen", deprecated = true];</code>
+   */
+  @java.lang.Deprecated 
+  boolean getChosenOrThrow(
+      java.lang.String key);
+
+  /**
+   * <pre>
    * The patterns the person picked under 入れるシフト, of each calendar by
    * its id ("" the one there was before calendars; spec/sync-protocol.md,
    * Calendars), as each calendar has patterns of its own.

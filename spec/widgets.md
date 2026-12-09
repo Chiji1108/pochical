@@ -86,7 +86,7 @@ On the iPhone lock screen: circular いまのシフト (the shift on as a ring r
 
 ## Opening the app
 
-A tap opens the app on what the widget shows, so it can be checked there, as a notification opens on what it says (`/design/flows`). A day opens the calendar on its week with that day picked: `pochical://day/{yyyy-mm-dd}`, in the app's own scheme as `pochical://invite/{code}` is. Set to someone or a group, a day opens that group's table at the day instead, where whose days make it count can be seen: `pochical://group/{groupId}/day/{yyyy-mm-dd}`, the group someone was picked under. A widget asking for someone to be picked again opens the group it was set under, at its top (`pochical://group/{groupId}`), where who is in it now can be seen; once the person has left that group themselves, the グループ tab, on the first of their groups, or with none left on its way to start or join one. Picking again is the widget's own editing, which neither platform lets an app open, so the app shows why instead.
+A tap opens the app on what the widget shows, so it can be checked there, as a notification opens on what it says (`/design/flows`). A day opens the calendar on its week with that day picked, showing the calendar the widget reads: `pochical://day/{yyyy-mm-dd}`, in the app's own scheme as `pochical://invite/{code}` is, with `#calendar=<calendar id>` after it for any calendar but `""`, as a device calendar's mark names it (`spec/vectors/device-calendar.json`, calendarsOpened). The app shows that calendar when it keeps it, else stays on the one it shows; a mark's link opens its calendar the same way. Set to someone or a group, a day opens that group's table at the day instead, where whose days make it count can be seen: `pochical://group/{groupId}/day/{yyyy-mm-dd}`, the group someone was picked under. A widget asking for someone to be picked again opens the group it was set under, at its top (`pochical://group/{groupId}`), where who is in it now can be seen; once the person has left that group themselves, the グループ tab, on the first of their groups, or with none left on its way to start or join one. Picking again is the widget's own editing, which neither platform lets an app open, so the app shows why instead.
 
 | Widget | Opens |
 | --- | --- |
@@ -115,7 +115,7 @@ What a gallery shows of a kind before it is placed: on the iPhone the person's o
 
 ## Shortcuts and controls
 
-On the iPhone the same entry also answers the app's shortcuts and its controls (Control Center, the lock screen and the Action button): `spec/shortcuts.md`, iPhone.
+On the iPhone the same entry also answers the app's shortcuts and its controls (Control Center, the lock screen and the Action button), of the calendar they read, which no one picks: the first calendar of shifts, else the first (`spec/shortcuts.md`).
 
 ## Colors
 
