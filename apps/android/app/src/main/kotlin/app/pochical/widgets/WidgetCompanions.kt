@@ -17,15 +17,14 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.size
 import app.pochical.MARK_CORNER
 import app.pochical.cutPicture
-import app.pochical.design.Widgets
 import app.pochical.kit.GroupRow
 import app.pochical.kit.PhotoShelf
 import app.pochical.kit.Values
 import app.pochical.kit.groupMembers
+import app.pochical.kit.sharesDaysOff
 import app.pochical.kit.limitText
 import app.pochical.photoBitmap
 import coil3.SingletonImageLoader
-import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -69,13 +68,13 @@ sealed interface WidgetChoice {
   }
 }
 
-/** Who [choice] is now, with their days around [today]; null once the person or they have left that group. */
+/** Who [choice] is now, with their days; null once the person or they have left that group. */
 @OptIn(ExperimentalCoroutinesApi::class)
-fun Values.companion(choice: WidgetChoice, today: LocalDate): Flow<WidgetCompanion?> =
+fun Values.companion(choice: WidgetChoice): Flow<WidgetCompanion?> =
   groups().flatMapLatest { groups ->
     val group = groups.find { it.id == choice.groupId } ?: return@flatMapLatest flowOf(null)
     combine(
-      groupMembers(group.id, today.minusDays(1), today.plusDays(Widgets.offLookaheadDays.toLong())),
+      groupMembers(group.id),
       members(group.id),
       owner().distinctUntilChanged(),
     ) { all, rows, me ->
@@ -85,8 +84,13 @@ fun Values.companion(choice: WidgetChoice, today: LocalDate): Flow<WidgetCompani
       val mine = members.find { it.userId == me }
       val meShown = WidgetWith(WidgetWith.Kind.Person, mine?.name.orEmpty(), group.id, mine?.photoId.orEmpty())
       when (choice) {
+        // A member whose calendar is one of plans is left out, as the group leaves them out of みんな休み.
         is WidgetChoice.Group ->
-          WidgetCompanion(WidgetWith(WidgetWith.Kind.Group, group.name, group.id, mark = group.mark), members.filter { it.userId != me }, meShown)
+          WidgetCompanion(
+            WidgetWith(WidgetWith.Kind.Group, group.name, group.id, mark = group.mark),
+            members.filter { it.userId != me && it.calendar.sharesDaysOff },
+            meShown,
+          )
         is WidgetChoice.Member ->
           members.find { it.userId == choice.userId }?.let { them ->
             WidgetCompanion(WidgetWith(WidgetWith.Kind.Person, them.name, group.id, them.photoId), listOf(them), meShown)

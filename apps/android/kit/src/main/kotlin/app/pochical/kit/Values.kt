@@ -65,6 +65,10 @@ interface Values {
   @Query("SELECT * FROM memberOrders WHERE groupId = :groupId AND $BASE ORDER BY userId, position")
   fun memberOrders(groupId: String): Flow<List<MemberOrderRow>>
 
+  /** The calendar each member shows the group, what its blank days mean among it. */
+  @Query("SELECT * FROM memberCalendars WHERE groupId = :groupId AND $BASE")
+  fun memberCalendars(groupId: String): Flow<List<MemberCalendarRow>>
+
   /** Whom the user has blocked (spec/chat.md, Reporting and blocking). */
   @Query("SELECT * FROM blocks") fun blocks(): Flow<List<BlockRow>>
 

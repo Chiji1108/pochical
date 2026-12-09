@@ -57,6 +57,7 @@ import app.pochical.chat.dayOf
 import app.pochical.chat.dayWords
 import app.pochical.kit.ChatLine
 import app.pochical.kit.DayChanged
+import app.pochical.kit.Blanks
 import app.pochical.kit.GroupMember
 import app.pochical.kit.dayChanged
 import java.time.ZoneId
@@ -83,6 +84,7 @@ fun DaySheetContent(
   onShare: (LocalDate) -> Unit,
 ) {
   val colors = LocalThemeColors.current
+  val words = shiftWords()
   Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
     Box(Modifier.fillMaxWidth()) {
       Column(Modifier.fillMaxWidth().padding(horizontal = 56.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -104,7 +106,10 @@ fun DaySheetContent(
         trailingContent = {
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (shift != null) MemberMark(member, shift, 18.dp)
-            Text(shift?.pattern?.name ?: stringResource(R.string.day_unentered), color = if (shift == null) colors.textTertiary else colors.textSecondary)
+            // A blank day as their calendar means it: 未入力, 休み for a blank day off, nothing for one of plans.
+            (shift?.pattern?.name ?: words.blank(days.blank(index, day) ?: Blanks.Unentered))?.let {
+              Text(it, color = if (shift == null) colors.textTertiary else colors.textSecondary)
+            }
             shift?.let { hours(it) }?.let { Text(it, style = PochicalTextStyles.caption, color = colors.textTertiary) }
           }
         },

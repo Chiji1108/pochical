@@ -219,18 +219,17 @@ abstract class PochicalWidget(
     val calendar = sources.calendar.first()
     val settings = sources.settings.first()
     val firstChoice = choiceIn(getAppWidgetState(context, stateDefinition, id))
-    val firstRead = Companion(firstChoice, firstChoice?.let { sources.values.companion(it, LocalDate.now()).first() })
+    val firstRead = Companion(firstChoice, firstChoice?.let { sources.values.companion(it).first() })
     provideContent {
       val shownCalendar by sources.calendar.collectAsState(calendar)
       // The next turn, asked for again as the calendar changes while the session runs.
       LaunchedEffect(shownCalendar) { WidgetDayReceiver.schedule(context, shownCalendar) }
       val shownSettings by sources.settings.collectAsState(settings)
       val at by remember(shownCalendar) { moments { turn(shownCalendar, it) } }.collectAsState(ZonedDateTime.now())
-      val today = at.toLocalDate()
       val choice = choiceIn(currentState())
       val read by
-        remember(choice, today) {
-          choice?.let { picked -> sources.values.companion(picked, today).map { Companion(picked, it) } } ?: flowOf(Companion(null, null))
+        remember(choice) {
+          choice?.let { picked -> sources.values.companion(picked).map { Companion(picked, it) } } ?: flowOf(Companion(null, null))
         }
           .collectAsState(firstRead)
       // Read for another choice than the one now kept: the person's own days until it is.
@@ -435,16 +434,26 @@ class WidgetWords(val english: Boolean) {
 
   /** The whole day read aloud: its date, the shift and its hours (休み for a blank day off, nothing for one of plans), and a memo. */
   fun spoken(day: WidgetDay): String {
-    val shift =
-      day.pattern?.name
-        ?: when {
-          day.notEntered -> if (english) "No shift" else "予定なし"
-          day.off -> if (english) "Day off" else "休み"
-          else -> null
-        }
     val memo = if (day.noted) (if (english) "memo" else "メモあり") else null
-    return listOfNotNull(date(day.date), shift, day.time, memo).joinToString(if (english) ", " else "、")
+    return listOfNotNull(date(day.date), shift(day, if (english) "No shift" else "予定なし"), day.time, memo).joinToString(if (english) ", " else "、")
   }
+
+  /** Someone's day beside the person's read aloud: their name and its shift, as [shift] says it, 未入力 where they have not entered it. */
+  fun spokenTheirs(name: String, day: WidgetDay?): String {
+    val shift = if (day == null) notEntered else shift(day, notEntered)
+    return listOfNotNull(if (english) name else "${name}さん", shift).joinToString(if (english) ", " else "、")
+  }
+
+  private val notEntered = if (english) "not entered" else "未入力"
+
+  /** A day's shift in words: its pattern's name, 休み for a blank day off, nothing for one of plans, [unentered] where nothing is entered. */
+  private fun shift(day: WidgetDay, unentered: String): String? =
+    day.pattern?.name
+      ?: when {
+        day.notEntered -> unentered
+        day.off -> if (english) "Day off" else "休み"
+        else -> null
+      }
 
   val tomorrow = if (english) "Tomorrow" else "明日"
   val nothingYet = if (english) "Nothing yet" else "まだ入っていません"

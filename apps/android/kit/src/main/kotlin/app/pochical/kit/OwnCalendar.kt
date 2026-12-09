@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.map
  * The person's own calendar as the device holds it, as iOS's OwnCalendar: their patterns in their
  * order, their own days, their repeating orders and the coworkers their days note, in their order,
  * read from the tables that show them, and what its blank days mean ([blanks]). A member's, as a
- * group holds it, reads its blank days as not entered (spec/shift-patterns.md, Days everyone is off).
+ * group holds it, is one too, read by the same rules (spec/shift-patterns.md, What a blank day means).
  */
 class OwnCalendar(
   val patterns: List<PatternRow>,

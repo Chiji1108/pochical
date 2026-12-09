@@ -209,8 +209,7 @@ private fun PairColumns(drawn: Drawn, pair: WidgetPair, count: Int) {
         Column(GlanceModifier.fillMaxSize().padding(horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
           ColumnHead(mine, drawn, first = index == 0, onTile = false, compact = true)
           PairCell(mine, shown.together, drawn, drawn.look, size, count + 1, GlanceModifier.defaultWeight().spoken(mine, drawn.words))
-          val theirName = shown.theirs?.pattern?.name ?: if (drawn.english) "not entered" else "未入力"
-          val spoken = if (drawn.english) "${pair.with.name}, $theirName" else "${pair.with.name}さん、$theirName"
+          val spoken = drawn.words.spokenTheirs(pair.with.name, shown.theirs)
           PairCell(shown.theirs, shown.together, drawn, theirLook, size, count + 1, GlanceModifier.defaultWeight().semantics { contentDescription = spoken })
         }
       }
@@ -220,7 +219,7 @@ private fun PairColumns(drawn: Drawn, pair: WidgetPair, count: Int) {
 
 /**
  * A day's mark and its one line in the middle of its cell, on the group tables' tile when it is
- * off; a dash where not entered, nothing on the person's blank day that is off or of plans.
+ * off; a dash where not entered, nothing on a blank day that is off or of plans, the person's or theirs.
  */
 @Composable
 private fun PairCell(day: WidgetDay?, together: Boolean, drawn: Drawn, look: Look, size: Dp, columns: Int, modifier: GlanceModifier) {

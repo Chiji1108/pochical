@@ -78,9 +78,12 @@ import app.pochical.design.SHARED_DAYS_MAX
 import app.pochical.groups.MemberAvatar
 import app.pochical.groups.MemberMark
 import app.pochical.groups.MemberShift
+import app.pochical.groups.ShiftWords
 import app.pochical.groups.groupDays
 import app.pochical.groups.rememberGroupDays
 import app.pochical.groups.rememberGroupMembers
+import app.pochical.groups.shiftWords
+import app.pochical.kit.Blanks
 import app.pochical.kit.GroupMember
 import app.pochical.kit.PhotoShelf
 import app.pochical.kit.weekday
@@ -139,10 +142,18 @@ private class CardDays(val members: List<GroupMember>, val days: app.pochical.gr
 
   fun together(day: LocalDate): Boolean = day in days.together.days
 
+  /** What a person's day says: their shift's name, else their blank day as their calendar means it (未入力, 休み, or nothing). */
+  fun said(index: Int, day: LocalDate, words: ShiftWords): String? =
+    shift(index, day)?.pattern?.name ?: words.blank(days.blank(index, day) ?: Blanks.Unentered)
+
+  /** [who]'s day read aloud, [said] it as [said] gives it: who alone where it says nothing. */
+  @Composable
+  fun spoken(who: String, said: String?): String = said?.let { stringResource(R.string.chat_day_shift, who, it) } ?: who
+
   @Composable
   fun OneDay(day: LocalDate) {
     val colors = LocalThemeColors.current
-    val unentered = stringResource(R.string.day_unentered)
+    val words = shiftWords()
     Column(Modifier.widthIn(min = (ONE_DAY_INSIDE + 24f).cardDp).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(day.fullText, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
@@ -156,8 +167,8 @@ private class CardDays(val members: List<GroupMember>, val days: app.pochical.gr
           for (index in row) {
             val member = members[index]
             val shift = shift(index, day)
-            val name = shift?.pattern?.name ?: unentered
-            val said = stringResource(R.string.chat_day_shift, member.name, name)
+            val name = said(index, day, words)
+            val said = spoken(member.name, name)
             Column(
               Modifier.width(column).clearAndSetSemantics { contentDescription = said },
               horizontalAlignment = Alignment.CenterHorizontally,
@@ -165,7 +176,7 @@ private class CardDays(val members: List<GroupMember>, val days: app.pochical.gr
             ) {
               MemberAvatar(member.name, member.photoId, shelf, 24.cardDp)
               Mark(member, shift, 16.cardDp)
-              Text(name, fontSize = 9.sp, color = colors.textTertiary, maxLines = 1)
+              Text(name.orEmpty(), fontSize = 9.sp, color = colors.textTertiary, maxLines = 1)
             }
           }
         }
@@ -177,7 +188,7 @@ private class CardDays(val members: List<GroupMember>, val days: app.pochical.gr
   @Composable
   fun ByDay(shown: List<LocalDate>) {
     val dateWidth = dateColumn(shown)
-    val unentered = stringResource(R.string.day_unentered)
+    val words = shiftWords()
     Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.End) {
       Row(Modifier.heightIn(min = 30.cardDp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         Spacer(Modifier.width(dateWidth))
@@ -196,7 +207,7 @@ private class CardDays(val members: List<GroupMember>, val days: app.pochical.gr
           DateText(day, Modifier.width(dateWidth).padding(start = DATE_INSET))
           members.forEachIndexed { index, member ->
             val shift = shift(index, day)
-            val said = stringResource(R.string.chat_day_shift, member.name, shift?.pattern?.name ?: unentered)
+            val said = spoken(member.name, said(index, day, words))
             Cell(member, shift, Modifier.width(26.cardDp).clearAndSetSemantics { contentDescription = said })
           }
         }
@@ -209,7 +220,7 @@ private class CardDays(val members: List<GroupMember>, val days: app.pochical.gr
   fun ByPerson(shown: List<LocalDate>) {
     val colors = LocalThemeColors.current
     val english = LocalDeviceSettings.current.device.heading.english
-    val unentered = stringResource(R.string.day_unentered)
+    val words = shiftWords()
     Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.End) {
       Row(Modifier.heightIn(min = 30.cardDp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         // As in the shift table, the month once in the corner and the days by number, a new month's where it turns.
@@ -244,7 +255,7 @@ private class CardDays(val members: List<GroupMember>, val days: app.pochical.gr
           Box(Modifier.width(26.cardDp), contentAlignment = Alignment.Center) { MemberAvatar(member.name, member.photoId, shelf, 22.cardDp, Modifier.semantics { contentDescription = member.name }) }
           for (day in shown) {
             val shift = shift(index, day)
-            val said = stringResource(R.string.chat_day_shift, day.fullText, shift?.pattern?.name ?: unentered)
+            val said = spoken(day.fullText, said(index, day, words))
             Cell(member, shift, Modifier.width(28.cardDp).clearAndSetSemantics { contentDescription = said })
           }
         }
@@ -350,9 +361,7 @@ fun ShareDaysSheet(
   val shownMonth = YearMonth.parse(month)
   val from = minOf(shownMonth.atDay(1), today)
   val through = maxOf(today.plusDays(SUGGESTION_DAYS - 1), shownMonth.atEndOfMonth())
-  // Those last read stay while a month turned to is read, so the tints do not flash away.
-  var read by remember { mutableStateOf(emptyList<GroupMember>()) }
-  rememberGroupMembers(groupId, from, through)?.let { read = it }
+  val read = rememberGroupMembers(groupId).orEmpty()
   val members = remember(read, people) { read.filter { people == null || it.userId in people } }
   val together = remember(members, from, through) { groupDays(members, from, through).together.days.toSet() }
   val tooMany = stringResource(R.string.days_too_many, SHARED_DAYS_MAX)

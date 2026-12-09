@@ -6,8 +6,9 @@ import kotlinx.coroutines.flow.combine
 
 /**
  * Someone in a group with their calendar as the group sees it (spec/sync-protocol.md, Group
- * projection): their own days over their repeating orders, worked out as their own devices work
- * them out, so [calendar] is an [OwnCalendar] of theirs.
+ * projection): their own days over their repeating orders, and what its blank days mean, worked out
+ * as their own devices work them out, so [calendar] is an [OwnCalendar] of theirs, its stretch
+ * theirs (spec/shift-patterns.md, What a blank day means: Groups).
  */
 data class GroupMember(
   val userId: String,
@@ -24,19 +25,22 @@ data class GroupMember(
 
 /**
  * Everyone in the group [groupId] in the order they joined, those who left not among them, each with
- * what the group holds of their shifts, their own days read from [from] through [through]; again
- * whenever the group's socket changes them.
+ * what the group holds of their shifts; again whenever the group's socket changes them. Every day of
+ * theirs is read, as the person's own are, since what they have entered, from their first day that
+ * shows a shift to their last, says what their blank days are.
  */
-fun Values.groupMembers(groupId: String, from: LocalDate, through: LocalDate): Flow<List<GroupMember>> =
+fun Values.groupMembers(groupId: String): Flow<List<GroupMember>> =
   combine(
     members(groupId),
-    memberDays(groupId, from.toString(), through.toString()),
+    memberDays(groupId, "0000-01-01", "9999-12-31"),
     memberPatterns(groupId),
     memberOrders(groupId),
-  ) { members, days, patterns, orders ->
+    memberCalendars(groupId),
+  ) { members, days, patterns, orders, calendars ->
     val daysOf = days.groupBy { it.userId }
     val patternsOf = patterns.groupBy({ it.userId }, { it.pattern })
     val ordersOf = orders.groupBy({ it.userId }, { it.order })
+    val blanksOf = calendars.associate { it.userId to it.blanks }
     members
       .filterNot { it.left }
       .map { member ->
@@ -51,6 +55,7 @@ fun Values.groupMembers(groupId: String, from: LocalDate, through: LocalDate): F
               patternsOf[member.userId].orEmpty(),
               daysOf[member.userId].orEmpty().associate { LocalDate.parse(it.date) to OwnDay(it.pattern, it.start, it.end) },
               ordersOf[member.userId].orEmpty().map { it.order },
+              blanks = blanksOf[member.userId] ?: Blanks.Unentered,
             ),
         )
       }

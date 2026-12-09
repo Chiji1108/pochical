@@ -47,6 +47,7 @@ import app.pochical.calendar.PagerMonthName
 import app.pochical.calendar.yearMonthText
 import app.pochical.design.PochicalTextStyles
 import app.pochical.design.Radius
+import app.pochical.kit.Blanks
 import app.pochical.kit.GroupMember
 import app.pochical.kit.OffLook
 import app.pochical.kit.PhotoShelf
@@ -145,8 +146,8 @@ fun GroupPersonView(
       MonthGrid(weeks, DAY_FULL_HEIGHT, Modifier.padding(horizontal = 16.dp)) { _, day ->
         val outside = YearMonth.from(day) != shown
         val shift = if (outside) null else shiftOf(personIndex, day)
-        val bothOff =
-          !outside && person.userId != meId && meIndex >= 0 && shift?.pattern?.countsAsOff == true && shiftOf(meIndex, day)?.pattern?.countsAsOff == true
+        // Both off, a blank day off of either among them, as みんな休み counts it.
+        val bothOff = !outside && person.userId != meId && meIndex >= 0 && pageDays.off(personIndex, day) && pageDays.off(meIndex, day)
         Box(
           Modifier.weight(1f).semantics(mergeDescendants = true) { if (bothOff) stateDescription = bothOffWord },
         ) {
@@ -155,6 +156,7 @@ fun GroupPersonView(
               day = day,
               entry = shift?.let { DayEntry(it.pattern.id, it.start, it.end, emptyList()) },
               pattern = shift?.pattern,
+              blank = if (outside) Blanks.Unentered else pageDays.blank(personIndex, day) ?: Blanks.Unentered,
               note = null,
               holiday = day.holidayName(country),
               outside = outside,

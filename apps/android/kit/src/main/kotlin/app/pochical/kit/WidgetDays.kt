@@ -38,6 +38,13 @@ data class WidgetDay(
   val notEntered: Boolean
     get() = pattern == null && blank == Blanks.Unentered
 
+  /**
+   * Whether the day is off as days off are shared (spec/shift-patterns.md, Days everyone is off):
+   * off, a blank day off among them, or not; null where it is not entered.
+   */
+  val offIfEntered: Boolean?
+    get() = if (notEntered) null else off
+
   companion object {
     /**
      * A day as the calendar shows it, from what it holds and its pattern, and [blank], what it is
@@ -137,6 +144,16 @@ data class WidgetOffs(
 class WidgetPerson(val name: String, val offOn: (LocalDate) -> Boolean?)
 
 /**
+ * Someone of the name [name] whose calendar this is, as a widget set to them reads it from [from]
+ * through [through]: off on a day off of theirs, a blank day off among them, never off under
+ * [Blanks.None], and not entered where their day is not.
+ */
+fun OwnCalendar.widgetPerson(name: String, from: LocalDate, through: LocalDate): WidgetPerson {
+  val shown = shown(from, through)
+  return WidgetPerson(name) { offOn(it, shown) }
+}
+
+/**
  * 次の休み from [today], [dayAt] giving each day by how many days on it is, with [people] those the
  * widget is set to; [group] when it is set to a group, which with no one else in it shares no day
  * off, as the group's own screens show no みんな休み for one member.
@@ -144,9 +161,7 @@ class WidgetPerson(val name: String, val offOn: (LocalDate) -> Boolean?)
 fun widgetOffs(today: WidgetDay, people: List<WidgetPerson>, group: Boolean = false, dayAt: (Int) -> WidgetDay): WidgetOffs {
   if (group && people.isEmpty()) return WidgetOffs(today = false, next = null, none = NoOff.Alone)
   fun theirs(day: WidgetDay) = people.map { it.offOn(day.date) }
-  // The person's own blank day off is one alone; beside others it is not entered, as a group reads it.
-  fun mine(day: WidgetDay) = if (day.pattern != null || (day.off && people.isEmpty())) day.off else null
-  fun together(day: WidgetDay) = allOff(listOf(mine(day)) + theirs(day))
+  fun together(day: WidgetDay) = allOff(listOf(day.offIfEntered) + theirs(day))
   val looked = mutableListOf(today)
   var next: NextOff? = null
   for (inDays in 1..Widgets.offLookaheadDays) {
@@ -162,7 +177,7 @@ fun widgetOffs(today: WidgetDay, people: List<WidgetPerson>, group: Boolean = fa
   val waiting = LinkedHashSet<String>()
   for (day in looked) {
     val offs = theirs(day)
-    if (mine(day) != true || !mayAllBeOff(offs)) continue
+    if (!day.off || !mayAllBeOff(offs)) continue
     offs.forEachIndexed { index, off -> if (off == null) waiting += people[index].name }
   }
   val none =
@@ -185,6 +200,13 @@ fun OwnCalendar.widgetDay(date: LocalDate, shown: Map<LocalDate, ShownDay>, week
   val entry = shown[date]
   return WidgetDay.of(date, entry, entry?.let { pattern(it.shift) }, note(date) != null, week, holiday, blank(date))
 }
+
+/**
+ * Whether the calendar's [date] is off, of [shown], its days from [OwnCalendar.shown], as days off
+ * are shared ([WidgetDay.offIfEntered]): null where it is not entered.
+ */
+fun OwnCalendar.offOn(date: LocalDate, shown: Map<LocalDate, ShownDay>): Boolean? =
+  widgetDay(date, shown, Week(), holiday = false).offIfEntered
 
 /**
  * The day the launcher's 次の休み opens from [today] (spec/shortcuts.md): the one 次の休み not set to

@@ -137,6 +137,7 @@ private val WIDGET_TABLES =
     "memberDays",
     "memberPatterns",
     "memberOrders",
+    "memberCalendars",
   )
 
 /**

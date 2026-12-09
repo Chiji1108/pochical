@@ -222,6 +222,7 @@ private fun SampleDays(modifier: Modifier) {
           day,
           members,
           group.shifts.map { it[day] },
+          members.indices.map { group.blank(it, day) },
           together = day in group.together.days,
           picked = false,
           today = today,
@@ -402,7 +403,7 @@ private fun RailAction(icon: Int, label: String, onClick: () -> Unit) {
 @Composable
 private fun GroupHub(group: GroupRow, actions: GroupsActions) {
   val today = rememberToday()
-  val members = rememberGroupMembers(group.id, today, today.plusDays(NEXT_TOGETHER_DAYS - 1))
+  val members = rememberGroupMembers(group.id)
   val me = rememberMeId()
   val chats = me?.let { rememberChatList(group.id, it) }
   val notifications = rememberChatNotifications()

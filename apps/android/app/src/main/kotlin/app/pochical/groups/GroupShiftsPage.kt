@@ -178,8 +178,7 @@ private fun ShiftsPage(group: GroupRow, opening: LocalDate?, person: String?, ch
   val weekStart = LocalDeviceSettings.current.device.week.start
   val country = holidayCountry()
   val meId = rememberMeId()
-  val members =
-    rememberGroupMembers(group.id, thisMonth.minusMonths(MONTH_SPAN).atDay(1).minusDays(6), thisMonth.plusMonths(MONTH_SPAN).atEndOfMonth().plusDays(6))
+  val members = rememberGroupMembers(group.id)
   // What the person picked, kept as the activity is made anew.
   var pickedLayout by rememberSaveable { mutableStateOf<ShiftsLayout?>(null) }
   var pickedDay by rememberSaveable { mutableStateOf<String?>(null) }
@@ -297,13 +296,14 @@ private fun ShiftsPage(group: GroupRow, opening: LocalDate?, person: String?, ch
         items(places, key = { it.key }, contentType = { it::class }) { place ->
           when (place) {
             is Place.Heading ->
-              MonthHeading(place.month, thisMonth, layout, daysOf(place.month).together.takeIf { members.size > 1 }) { togetherOf = place.month.toString() }
+              MonthHeading(place.month, thisMonth, layout, daysOf(place.month).together.takeIf { members.shareDaysOff }) { togetherOf = place.month.toString() }
             is Place.Day -> {
               val days = daysOf(place.month)
               GroupDayRow(
                 place.day,
                 tableMembers,
                 tableColumns.map { column -> days.shifts[column][place.day] },
+                tableColumns.map { column -> days.blank(column, place.day) },
                 together = place.day in days.together.days,
                 picked = place.day == picked,
                 changed = tableMembers.map { place.day in changedOf(it) },

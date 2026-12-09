@@ -1,5 +1,6 @@
 package app.pochical.groups
 
+import app.pochical.kit.Blanks
 import app.pochical.kit.Look
 import app.pochical.kit.MarkStyle
 import app.pochical.kit.GroupMember
@@ -28,14 +29,14 @@ private val sunday = saturday.plusDays(1)
 private fun pattern(id: String, off: Boolean) =
   PatternRow(id, id, emoji = "", symbol = "", icon = "", color = 0, start = null, end = null, countsAsOff = off, nextDay = null, archived = false)
 
-private fun member(id: String, days: Map<LocalDate, String>, style: String = "", fill: Boolean = true) =
+private fun member(id: String, days: Map<LocalDate, String>, style: String = "", fill: Boolean = true, blanks: Blanks = Blanks.Unentered) =
   GroupMember(
     id,
     id,
     photoId = "",
     markStyle = style,
     markFill = fill,
-    calendar = OwnCalendar(listOf(pattern("off", off = true), pattern("day", off = false)), days.mapValues { OwnDay(it.value) }, emptyList()),
+    calendar = OwnCalendar(listOf(pattern("off", off = true), pattern("day", off = false)), days.mapValues { OwnDay(it.value) }, emptyList(), blanks = blanks),
   )
 
 class GroupDaysTest {
@@ -56,6 +57,39 @@ class GroupDaysTest {
   @Test
   fun onePersonsDaysOffAreNotShared() {
     assertEquals(Together(emptyList(), unsure = false), groupDays(listOf(member("a", mapOf(saturday to "off"))), saturday, saturday).together)
+  }
+
+  @Test
+  fun aMembersBlankDayOffIsOffAndSaidSo() {
+    val friday = saturday.minusDays(1)
+    val monday = sunday.plusDays(1)
+    // Off on blank days, between Friday's and Monday's 日勤.
+    val partTimer = member("a", mapOf(friday to "day", monday to "day"), blanks = Blanks.Off)
+    val days = groupDays(listOf(partTimer, member("b", mapOf(saturday to "off", sunday to "day"))), saturday, sunday)
+
+    assertEquals(Together(listOf(saturday), unsure = false), days.together)
+    assertEquals(Blanks.Off, days.blank(0, saturday))
+    assertEquals(null, days.blank(1, saturday))
+    assertEquals(true, days.off(0, saturday))
+    assertEquals("a：休み", spokenShift("a", null, null, words, Blanks.Off))
+  }
+
+  @Test
+  fun aMemberWhoseCalendarIsOfPlansIsLeftOutAndSaysNothing() {
+    val plans = member("a", mapOf(saturday to "day"), blanks = Blanks.None)
+    val days = groupDays(listOf(plans, member("b", mapOf(saturday to "off")), member("c", mapOf(saturday to "off", sunday to "off"))), saturday, sunday)
+
+    assertEquals(Together(listOf(saturday), unsure = true), days.together)
+    assertEquals(Blanks.None, days.blank(0, sunday))
+    assertEquals(false, days.off(0, sunday))
+    assertEquals("a", spokenShift("a", null, null, words, Blanks.None))
+  }
+
+  @Test
+  fun withOnlyOneMemberLeftInNoDayIsShared() {
+    val members = listOf(member("a", emptyMap(), blanks = Blanks.None), member("b", mapOf(saturday to "off")))
+
+    assertEquals(Together(emptyList(), unsure = false), groupDays(members, saturday, saturday).together)
   }
 
   @Test
@@ -87,7 +121,7 @@ class GroupDaysTest {
     )
   }
 
-  private val words = ShiftWords(unentered = "未入力", early = "早出", late = "残業", moved = "時間変更")
+  private val words = ShiftWords(unentered = "未入力", blankOff = "休み", early = "早出", late = "残業", moved = "時間変更")
 
   private fun spoken(shift: JsonObject): String {
     val change = shift["change"]?.takeUnless { it is JsonNull }?.jsonObject
