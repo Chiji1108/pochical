@@ -141,7 +141,7 @@ export const designVariantOptions = {
   // What the shop's table says of 店長's 「Aさん」 before she takes it.
   rowLabel: {
     choices: [
-      { label: "店長が入力", value: "by" },
+      { label: "店長が編集", value: "by" },
       { label: "Aさん（店長のカレンダー）", value: "of" },
     ],
     label: "人のために持つカレンダーの行",

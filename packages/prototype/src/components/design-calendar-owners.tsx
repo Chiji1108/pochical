@@ -51,7 +51,7 @@ import { ToastContext } from "./design-toast";
 import { Button, Note, Section } from "./design-ui";
 
 // Who a calendar is whose and who enters it (#1314), on the screens that
-// show it: a calendar's settings (持ち主 and 入力できる人 at the top, each
+// show it: a calendar's settings (持ち主 and 編集できる人 at the top, each
 // with its own way to change it, then each group it is shown to), 持ち主を
 // 変える, the cards in a group's chat that change its owner, 受け取る, a
 // group's rows of calendars, and leaving a group as the owner of a
@@ -174,12 +174,12 @@ export function CalendarOwners({
   // or its editors by name.
   const enteredBy = (calendar: OwnedCalendar, groupId: string) => {
     if (calendar.shares[groupId]?.editors === "everyone") {
-      return groupId === COUPLE ? "ふたりで入力" : "みんなで入力";
+      return groupId === COUPLE ? "ふたりで編集" : "みんなで編集";
     }
     const names = editorsIn(calendar, groupId, me).map((person) =>
       nameIn(person, groupId)
     );
-    return `${names.join("・")}が入力`;
+    return `${names.join("・")}が編集`;
   };
   // Who enters it in a group by name, its owner among them as （持ち主）.
   const enterers = (calendar: OwnedCalendar, groupId: string) =>
@@ -386,7 +386,7 @@ export function CalendarOwners({
               photoOf={photoOf}
               onQuit={() => {
                 change(calendar.id, (now) => withoutEditor(now, me, me));
-                toast(`「${calendar.name}」の入力をやめました`);
+                toast(`「${calendar.name}」の編集をやめました`);
                 close();
               }}
               onAsk={() => {
@@ -628,18 +628,18 @@ function CalendarSheet({
             onStep({ name: "main" });
           }}
           onClose={onClose}
-          title="入力をやめる"
+          title="編集をやめる"
         />
         <div className={styles.body}>
           <p className={sheetLead}>
             「{calendar.name}
-            」の入力をやめますか？見ることはこれまでどおりできます。
+            」の編集をやめますか？見ることはこれまでどおりできます。
           </p>
           <Note>
-            また入力するときは、持ち主の{ownerName}に入れてもらいます。
+            また編集するときは、持ち主の{ownerName}に入れてもらいます。
           </Note>
           <div className={styles.actions}>
-            <Button onClick={onQuit}>入力をやめる</Button>
+            <Button onClick={onQuit}>編集をやめる</Button>
             <Button
               onClick={() => {
                 onStep({ name: "main" });
@@ -771,10 +771,10 @@ function CalendarSheet({
           />
           <ActionRow
             action="変える"
-            actionLabel="入力できる人を変える"
+            actionLabel="編集できる人を変える"
             detail={enteringNames}
             disabled={!mine || shown.length === 0}
-            label="入力できる人"
+            label="編集できる人"
             onAction={() => {
               onStep({ back: step, groupIds: shown, name: "editors" });
             }}
@@ -782,7 +782,7 @@ function CalendarSheet({
           {entersHere && (
             <ListRow
               danger
-              label="入力をやめる"
+              label="編集をやめる"
               onClick={() => {
                 onStep({ name: "quit" });
               }}
@@ -819,7 +819,7 @@ function CalendarSheet({
 }
 
 // A row that says something with a button to change it beside it, as
-// the calendar's 持ち主 and 入力できる人 are: drawn by hand, as a row that
+// the calendar's 持ち主 and 編集できる人 are: drawn by hand, as a row that
 // holds a button is not one to press or a label.
 function ActionRow({
   label,
@@ -902,9 +902,9 @@ function ShareRows({
           />
           <ListRow
             disabled={disabled}
-            label="入力できる人"
+            label="編集できる人"
             onClick={disabled ? undefined : onEditors}
-            value={enteredBy(calendar, groupId).replace(/が入力$/u, "")}
+            value={enteredBy(calendar, groupId).replace(/が編集$/u, "")}
           />
         </>
       )}
@@ -912,7 +912,7 @@ function ShareRows({
   );
 }
 
-// 入力できる人 in one group: everyone in it, which follows who is in the
+// 編集できる人 in one group: everyone in it, which follows who is in the
 // group, or the people picked, besides its owner, who always enters it.
 function GroupEditors({
   calendar,
@@ -934,7 +934,7 @@ function GroupEditors({
   return (
     <>
       <ChoiceList
-        label="入力できる人"
+        label="編集できる人"
         onValueChange={(value) => {
           onChange(value === "everyone" ? "everyone" : []);
         }}
@@ -945,7 +945,7 @@ function GroupEditors({
       </ChoiceList>
       {editors === "everyone" ? (
         <Note>
-          あとからグループに入った人も入力できます。抜けた人は入力できなくなります。
+          あとからグループに入った人も編集できます。抜けた人は編集できなくなります。
         </Note>
       ) : (
         <Section title={`${nameIn(calendar.owner, groupId)}（持ち主）のほかに`}>
@@ -971,7 +971,7 @@ function GroupEditors({
   );
 }
 
-// 入力できる人, in each of the groups given: one group's from its rows,
+// 編集できる人, in each of the groups given: one group's from its rows,
 // every group's from the calendar's 〔変える〕.
 function EditorsStep({
   calendar,
@@ -1010,7 +1010,7 @@ function EditorsStep({
         }
         onBack={onBack}
         onClose={onClose}
-        title="入力できる人"
+        title="編集できる人"
       />
       <div className={styles.body}>
         {only
@@ -1095,7 +1095,7 @@ function EditorsAfterList({
   editors: { groupId: string; names: string }[];
 }) {
   return (
-    <Section title="入力できる人">
+    <Section title="編集できる人">
       <List>
         {editors.map(({ groupId, names }) => (
           <ListRow
@@ -1145,7 +1145,7 @@ function ChangeOwnerStep({
         <EditorsAfterList editors={editors} />
         <Note>
           {nameIn(calendar.owner, groupId)}
-          は入力できる人として残ります。入力をやめるときは、変えたあとにカレンダーの設定からできます。
+          は編集できる人として残ります。編集をやめるときは、変えたあとにカレンダーの設定からできます。
           {!asked &&
             "全体チャットにカードが出て、相手が受け取ると持ち主が変わります。"}
         </Note>
@@ -1196,7 +1196,7 @@ function ReceiveSheet({
         <div className={styles.body}>
           <p className={sheetLead}>「{calendar.name}」の持ち主になります。</p>
           <EditorsAfterList editors={editorsAfter(calendar, handover.to)} />
-          <Note>入力できる人は、持ち主になってから変えられます。</Note>
+          <Note>編集できる人は、持ち主になってから変えられます。</Note>
           <List>
             <SwitchRow
               checked={widgets}
@@ -1314,7 +1314,7 @@ function LeaveSheet({
             <p className={sheetLead}>
               {asks.map((one) => `「${one.name}」`).join("")}は
               {editors.map((person) => nameIn(person, groupId)).join("・")}
-              も入力しています。持ち主を変えますか？
+              も編集しています。持ち主を変えますか？
             </p>
             <div className={styles.actions}>
               {editors.map((person) => (
@@ -1431,10 +1431,10 @@ export function GroupCalendars({ groupId }: { groupId: string }) {
     }
     const who =
       share.editors === "everyone"
-        ? "みんなで入力"
+        ? "みんなで編集"
         : `${editorsIn(calendar, groupId, me)
             .map((person) => api.nameIn(person, groupId))
-            .join("・")}が入力`;
+            .join("・")}が編集`;
     return `${share.notify ? "変更を知らせる" : "知らせない"}・${who}`;
   };
   return (

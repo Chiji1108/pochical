@@ -15,7 +15,7 @@ import { drawings } from "./drawings";
 // by everyone in it (このグループのみんな, which follows who is in the
 // group); each group shown also says whether its changes are told there
 // (変更を知らせる). Hiding it from a group drops that group's editors.
-// 入力できる人を変える and 持ち主を変える are two things: changing its owner
+// 編集できる人を変える and 持ち主を変える are two things: changing its owner
 // leaves who enters it as it is, the old owner staying an ordinary
 // editor; the new owner takes it by a card in the group's chat, or asks
 // for it there and the owner changes it.
@@ -279,7 +279,7 @@ export function withShare(
 }
 
 // The calendar with someone who is not its owner no longer entering it,
-// as they choose themselves (入力をやめる): taken off every group's picked
+// as they choose themselves (編集をやめる): taken off every group's picked
 // people, and a group whose everyone entered it now has everyone else
 // picked, since 「みんな」 would take them in again.
 export function withoutEditor(
