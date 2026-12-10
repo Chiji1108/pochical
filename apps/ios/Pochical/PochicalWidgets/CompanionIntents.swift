@@ -102,9 +102,11 @@ nonisolated struct CalendarEntity: AppEntity {
   static let typeDisplayRepresentation: TypeDisplayRepresentation = "カレンダー"
   static let defaultQuery = CalendarQuery()
 
-  /// The calendar's id, "" for the account's first.
+  /// The calendar's id, one of the person's own.
   let id: String
   let name: String
+
+  var calendarID: CalendarID { CalendarID(id) }
 
   var displayRepresentation: DisplayRepresentation {
     DisplayRepresentation(title: "\(name)")
@@ -115,7 +117,7 @@ nonisolated struct CalendarEntity: AppEntity {
 nonisolated struct CalendarQuery: EntityQuery {
   private static func all() -> [CalendarEntity] {
     let kept = (try? readWidgetDatabase { try OwnValues.calendars(in: $0) }) ?? []
-    return kept.map { CalendarEntity(id: $0.id, name: $0.name) }
+    return kept.map { CalendarEntity(id: $0.id.id, name: $0.name) }
   }
 
   func entities(for identifiers: [String]) async throws -> [CalendarEntity] {

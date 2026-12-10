@@ -204,7 +204,7 @@ struct GroupDayHeader: View {
       .accessibilityLabel(column.spokenName)
     case .names(let onTap):
       Button {
-        onTap(column.calendar.id)
+        onTap(CalendarID(rawValue: column.calendar.id))
       } label: {
         Text(column.name)
           .font((density == .names ? Font.footnote : .caption2).weight(.semibold))

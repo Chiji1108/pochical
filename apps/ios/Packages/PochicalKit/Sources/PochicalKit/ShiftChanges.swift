@@ -11,14 +11,15 @@ import SQLiteData
 /// What a line of shifts changed holds: the days changed, in date order,
 /// and the calendar they are of.
 public struct ShiftChange: Hashable, Sendable, Codable {
-  public var calendarID: CalendarID
+  /// Its owner's id for it.
+  public var calendarID: String
   /// What the group's tables called the calendar when the line was
   /// written, empty where they say it as its owner's shifts
   /// (spec/shift-patterns.md, Calendars in a group).
   public var calendarName: String
   public var days: [ShiftChangeDay]
 
-  public init(calendarID: CalendarID, calendarName: String, days: [ShiftChangeDay]) {
+  public init(calendarID: String, calendarName: String, days: [ShiftChangeDay]) {
     self.calendarID = calendarID
     self.calendarName = calendarName
     self.days = days

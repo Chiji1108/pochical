@@ -11,7 +11,7 @@ import SwiftUI
 /// hosts too. Each shown is a `BoundCalendar`, so a screen that opens on
 /// one keeps that calendar (`CalendarBound`) as another is shown.
 @MainActor @Observable final class ShownCalendars {
-  @ObservationIgnored @Fetch(CalendarsRequest()) private var listed: [KeptCalendar] = []
+  @ObservationIgnored @Fetch(CalendarsRequest()) private var listed = ListedCalendars.unread
   /// The device's pick, nil for none.
   private var picked: [CalendarID]?
   /// Those last shown, each made again only as it comes back.
@@ -22,12 +22,12 @@ import SwiftUI
   }
 
   /// The person's calendars in their order.
-  var all: [KeptCalendar] { listed }
+  var all: [KeptCalendar] { listed.own }
 
   /// The calendars shown, in their order, never none: those picked that
   /// are listed, else the first of the order.
   var together: [BoundCalendar] {
-    let shown = togetherCalendars(picked, of: listed.map(\.id))
+    let shown = togetherCalendars(picked, of: all.map(\.id))
     let ids = shown.isEmpty ? [""] : shown
     if ids != last.map(\.id) {
       last = ids.map { id in last.first { $0.id == id } ?? BoundCalendar(id) }

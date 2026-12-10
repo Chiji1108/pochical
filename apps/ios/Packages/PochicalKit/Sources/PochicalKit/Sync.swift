@@ -35,12 +35,12 @@ public enum Sync {
   /// changed is of (`ChatShiftChange.calendar_id`, `calendar_name`).
   /// 18: a calendar's editors in a group (`CalendarShare.editors`,
   /// `Member.edited_calendars`, `MemberPatternOrder`) and the calendars
-  /// kept off home (`HiddenCalendars`), sent and not read yet (#1314), so
-  /// the app that reads them raises it again.
+  /// kept off home (`HiddenCalendars`) on the wire, not read yet. 19: those
+  /// read, with a member's archived patterns kept as archived (#1314).
   /// `mise run sync:check` fails when `Change`'s messages in proto/ change
   /// while this stays, and its `--write` records each raise in
   /// `sync-wire.json`.
-  static let schema = 18
+  static let schema = 19
 
   /// A device that took its values under an older schema moves every
   /// cursor back to the start, its User DO's and every place's, so its
@@ -246,7 +246,7 @@ extension Pochical_V1_ClientFrame {
       edit.opID = opID
       edit.finished = finished
       entryFinished = edit
-    case .calendar, .calendarOrder, .calendarShares:
+    case .calendar, .calendarOrder, .calendarShares, .hiddenCalendars:
       switch kind {
       case nil, .calendarEdits: break
       default: return false
@@ -256,11 +256,12 @@ extension Pochical_V1_ClientFrame {
       if case .calendar(let value) = change.kind { edit.calendar = value }
       if case .calendarOrder(let order) = change.kind { edit.order = order }
       if case .calendarShares(let shares) = change.kind { edit.shares = shares }
+      if case .hiddenCalendars(let hidden) = change.kind { edit.hidden = hidden }
       calendarEdits.edits.append(edit)
     case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
-      .chatLine, .readMark, .memberCalendar, .memberPatternOrder, .hiddenCalendars, nil:
+      .chatLine, .readMark, .memberCalendar, .memberPatternOrder, nil:
       return false
     }
     return true
@@ -295,10 +296,11 @@ extension Pochical_V1_Change {
     case .calendar(let value): value.hasHlc ? value.hlc : nil
     case .calendarOrder(let value): value.hasHlc ? value.hlc : nil
     case .calendarShares(let value): value.hasHlc ? value.hlc : nil
+    case .hiddenCalendars(let value): value.hasHlc ? value.hlc : nil
     case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
-      .chatLine, .readMark, .entryFinished, .memberCalendar, .memberPatternOrder, .hiddenCalendars, nil:
+      .chatLine, .readMark, .entryFinished, .memberCalendar, .memberPatternOrder, nil:
       nil
     }
   }
@@ -316,10 +318,11 @@ extension Pochical_V1_Change {
     case .calendar: calendar.hlc = hlc
     case .calendarOrder: calendarOrder.hlc = hlc
     case .calendarShares: calendarShares.hlc = hlc
+    case .hiddenCalendars: hiddenCalendars.hlc = hlc
     case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
-      .chatLine, .readMark, .entryFinished, .memberCalendar, .memberPatternOrder, .hiddenCalendars, nil:
+      .chatLine, .readMark, .entryFinished, .memberCalendar, .memberPatternOrder, nil:
       break
     }
   }

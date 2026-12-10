@@ -44,7 +44,7 @@ enum ReminderSchedule {
       let trigger = UNCalendarNotificationTrigger(
         dateMatching: firing.day.components(at: firing.minute, in: .current), repeats: false)
       // A day of two calendars is reminded of for each.
-      let id = "\(prefix)\(firing.reminderID).\(calendarID).\(firing.shiftDay.key)"
+      let id = "\(prefix)\(firing.reminderID).\(calendarID.rawValue).\(firing.shiftDay.key)"
       try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
     }
   }

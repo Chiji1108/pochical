@@ -313,7 +313,9 @@ extension DeviceSettings.Heading {
 extension CalendarAdd {
   init(_ message: Pochical_V1_CalendarAddPreferenceV2) {
     self.init()
-    calendars = message.calendars.mapValues(\.chosen)
+    // The person's own alone go into their device's calendar.
+    calendars = Dictionary(
+      uniqueKeysWithValues: message.calendars.map { (CalendarID($0.key), $0.value.chosen) })
     // The picks 1.7.0's test builds kept before calendars, never written
     // again: the "" calendar's while it has none of its own.
     if calendars[""] == nil, !message.chosen.isEmpty {
@@ -325,7 +327,8 @@ extension CalendarAdd {
 
   var message: Pochical_V1_CalendarAddPreferenceV2 {
     .with {
-      $0.calendars = calendars.mapValues { chosen in .with { $0.chosen = chosen } }
+      $0.calendars = Dictionary(
+        uniqueKeysWithValues: calendars.map { id, chosen in (id.id, .with { $0.chosen = chosen }) })
       if let chosenNotes { $0.notes = chosenNotes }
       if let chosenPeople { $0.people = chosenPeople }
     }

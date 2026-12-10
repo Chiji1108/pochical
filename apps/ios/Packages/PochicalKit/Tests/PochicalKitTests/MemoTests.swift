@@ -28,9 +28,9 @@ private func twoCalendars() throws -> DatabaseQueue {
   try twoCalendars().write { db in
     try OwnValues.setNote(day, to: "歯医者", now: 2, in: db)
     for id in ["", "oshi"] {
-      #expect(try OwnCalendar(db, of: id).note(on: day) == "歯医者")
-      #expect(try OwnCalendar(db, of: id, days: day...day).note(on: day) == "歯医者")
-      #expect(try OwnCalendar(db, of: id).shown(from: day, through: day).isEmpty)
+      #expect(try OwnCalendar(db, of: CalendarID(id)).note(on: day) == "歯医者")
+      #expect(try OwnCalendar(db, of: CalendarID(id), days: day...day).note(on: day) == "歯医者")
+      #expect(try OwnCalendar(db, of: CalendarID(id)).shown(from: day, through: day).isEmpty)
     }
   }
 }

@@ -26,7 +26,7 @@ public struct CalendarSharing: Hashable, Sendable {
   /// What the group is shown of the calendar.
   public func share(of calendar: KeptCalendar, with groupID: String) -> CalendarShare {
     let kept = shares[groupID] ?? .unset(for: groupID)
-    guard let share = kept.calendars.first(where: { $0.calendarID == calendar.id }) else {
+    guard let share = kept.calendars.first(where: { $0.calendarID == calendar.id.id }) else {
       return .hidden
     }
     return .shown(
@@ -63,9 +63,9 @@ extension OwnValues {
   ) throws {
     try changeShares(of: groupID, now: now, in: db) { shown in
       if !on {
-        shown.removeAll { $0.calendarID == calendar }
-      } else if !shown.contains(where: { $0.calendarID == calendar }) {
-        shown.append(.with { $0.calendarID = calendar })
+        shown.removeAll { $0.calendarID == calendar.id }
+      } else if !shown.contains(where: { $0.calendarID == calendar.id }) {
+        shown.append(.with { $0.calendarID = calendar.id })
       }
     }
   }
@@ -76,7 +76,7 @@ extension OwnValues {
     _ on: Bool, calendar: CalendarID, in groupID: String, now: Int64, in db: Database
   ) throws {
     try changeShares(of: groupID, now: now, in: db) { shown in
-      for index in shown.indices where shown[index].calendarID == calendar {
+      for index in shown.indices where shown[index].calendarID == calendar.id {
         shown[index].notifyChanges = on
       }
     }

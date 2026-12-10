@@ -78,12 +78,12 @@ extension OwnValues {
       throw Unfit()
     }
     var value = Pochical_V1_RepeatOrders()
-    value.calendarID = calendar
+    value.calendarID = calendar.id
     value.orders = orders.map(\.wire)
     value.hlc = try nextClock(now: now, in: db)
     var change = Pochical_V1_Change()
     change.repeatOrders = value
-    try edit(change, opID: UUID().uuidString.lowercased(), clearFrom: clearFrom, in: db)
+    try edit(change, of: calendar, clearFrom: clearFrom, in: db)
     // Saved whole, so entering ends with it (spec/chat.md, Shifts changed).
     try finishEntering(today: .today, in: db)
   }

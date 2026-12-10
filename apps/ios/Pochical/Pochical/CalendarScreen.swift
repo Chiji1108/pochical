@@ -627,12 +627,12 @@ struct CalendarScreen: View {
           // one more, counting those still listed as the day's list does.
           onAddCoworker: { name in
             keep { db, now in
-              let id = try OwnValues.addCoworker(named: name, now: now, in: db)
+              let added = try OwnValues.addCoworker(named: name, now: now, in: db)
               let listed = (entry?.people ?? []).filter { id in
                 calendar.coworkers.contains { $0.id == id }
               }
-              guard var entry, fitsDayPeople(listed + [id]) else { return false }
-              entry.people = listed + [id]
+              guard var entry, fitsDayPeople(listed + [added]) else { return false }
+              entry.people = listed + [added]
               return try OwnValues.set(day, to: entry, of: id, now: now, in: db)
             }
           },
