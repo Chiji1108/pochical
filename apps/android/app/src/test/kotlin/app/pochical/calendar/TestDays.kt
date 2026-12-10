@@ -52,22 +52,25 @@ class TestDays : ExternalResource(), Closeable {
     scope.launch { days.calendar.collect {} }
   }
 
-  /** さくら's "" calendar in the group "g", which the person edits with everyone there, listed once this ends. */
-  fun editsSakuras(): CalendarId.Others = runBlocking {
-    val sakuras = CalendarId.Others("g", "sakura", CalendarId.original.id)
+  /**
+   * さくら's "" calendar in the group [groupId], which the person edits with everyone there, listed once
+   * this ends: as the first group's it is asked for.
+   */
+  fun editsSakuras(groupId: String = "g"): CalendarId.Others = runBlocking {
+    val sakuras = CalendarId.Others(groupId, "sakura", CalendarId.original.id)
     // An edit first, as the row of the device's clock that names its user comes with one.
     edits.setNote("2026-01-01", "メモ")
     database.useWriterConnection { connection ->
       connection.executeSQL("UPDATE syncState SET owner = 'me'")
-      connection.executeSQL("INSERT INTO groups (id, name, joinedAtMs, emoji, icon, letter, color, photoId) VALUES ('g', '家族', 1, '🏠', '', '', 0, '')")
+      connection.executeSQL("INSERT INTO groups (id, name, joinedAtMs, emoji, icon, letter, color, photoId) VALUES ('$groupId', '家族', (SELECT count(*) FROM groups), '🏠', '', '', 0, '')")
       for ((id, edited) in listOf("me" to "NULL", "sakura" to "'{\"\":{\"everyone\":true}}'")) {
         connection.executeSQL(
           "INSERT INTO groupMembers (groupId, userId, displayName, joinedAtMs, left, deleted, ownName, photoId, ownPhoto, markStyle, markFill, editedCalendars) " +
-            "VALUES ('g', '$id', '${if (id == "me") "まい" else "さくら"}', 1, 0, 0, 0, '', 0, '', 1, $edited)"
+            "VALUES ('$groupId', '$id', '${if (id == "me") "まい" else "さくら"}', 1, 0, 0, 0, '', 0, '', 1, $edited)"
         )
       }
     }
-    withTimeout(5_000) { days.calendars.first { kept -> kept.any { it.id == sakuras } } }
+    withTimeout(5_000) { days.calendars.first { kept -> kept.any { (it.id as? CalendarId.Others)?.ownerId == "sakura" } } }
     sakuras
   }
 

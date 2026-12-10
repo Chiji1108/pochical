@@ -84,6 +84,7 @@ fun GroupCalendarPage(groupId: String, calendarId: CalendarId, titledByGroup: Bo
   val days = LocalOwnDays.current
   val calendars by days.calendars.collectAsStateWithLifecycle()
   val calendar = calendars.find { it.id == calendarId } ?: return
+  // Holds the group's socket, for the members its editors are named from.
   val group = pageGroup(groupId)
   val shares = rememberShares(groupId)
   SettingsPage(if (titledByGroup) group?.name.orEmpty() else calendarName(calendar), onBack) { padding ->
@@ -112,10 +113,12 @@ fun GroupCalendarPage(groupId: String, calendarId: CalendarId, titledByGroup: Bo
   }
 }
 
-/** みんな, the names of those in the group who are picked, or 自分だけ. */
+/** みんな, the names of those in the group who are picked, or 自分だけ; null while who is in the group has not come. */
 @Composable
-private fun editorsWords(groupId: String, editors: Editors): String {
+private fun editorsWords(groupId: String, editors: Editors): String? {
   if (editors.everyone) return stringResource(R.string.calendar_editors_all)
+  // The person is one of them, so none is a group whose socket has not brought them yet.
+  if (members(groupId).isEmpty()) return null
   val names = groupOthers(groupId).filter { mayEdit(editors, it.userId, it.joinedAtMs) }.map { it.shownName() }
   return if (names.isEmpty()) stringResource(R.string.calendar_editors_none) else names.joinToString("、")
 }

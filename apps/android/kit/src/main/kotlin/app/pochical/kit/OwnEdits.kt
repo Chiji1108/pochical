@@ -135,9 +135,12 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
     val edited = editedOwnDays(own.own, own.planned(edits.keys.min(), edits.keys.max()), edits)
     val changes = edits.keys.sorted().flatMap { day -> changedFields(own.own[day], edited[day]).map { (field, value) -> Triple(day, field, value) } }
     if (!changes.all { (_, field, value) -> fitsDayField(field, value) }) return
+    val me = state().owner
+    // The groups' tables show the person's own days at once too, rather than once each group sends them back.
+    val groups = if (calendar is CalendarId.Own) groupsShown(calendar.id, me) else emptyList()
     for ((day, field, value) in changes) {
       val clock = nextClock(now())
-      edit(calendar, change {
+      val change = change {
         this.day = dayValue {
           calendarId = calendar.id
           date = day.toString()
@@ -145,7 +148,9 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
           if (value != null) this.value = value
           hlc = clock
         }
-      })
+      }
+      edit(calendar, change)
+      for (groupId in groups) showMember(groupId, MemberValue(me, change))
     }
   }
 

@@ -1,5 +1,6 @@
 package app.pochical
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
@@ -19,11 +20,13 @@ import androidx.compose.ui.Modifier
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Tip(label: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-  TooltipBox(
-    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-    tooltip = { PlainTooltip { Text(label) } },
-    state = rememberTooltipState(),
-    modifier = modifier,
-    content = content,
-  )
+  // Material's box gives its modifier to the button inside it, where a place in what holds the tip (an align) is lost.
+  Box(modifier, propagateMinConstraints = true) {
+    TooltipBox(
+      positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+      tooltip = { PlainTooltip { Text(label) } },
+      state = rememberTooltipState(),
+      content = content,
+    )
+  }
 }

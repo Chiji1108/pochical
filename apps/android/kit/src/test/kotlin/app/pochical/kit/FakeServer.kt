@@ -511,7 +511,17 @@ class FakeServer : AutoCloseable {
     this.holdingCatchUp = holdingCatchUp
   }
 
-  /** Sends what [restoreOlder] held back: everything the DO holds, and the Pongs asked for meanwhile. */
+  /**
+   * The groups' catch-ups from now on one change a frame, as the server's of more than
+   * SyncLimits.changesPerFrame are split, the last and the Pong after it waiting for [releaseCatchUp].
+   */
+  @Synchronized
+  fun splitGroupCatchUps() {
+    splitting = true
+    holdingCatchUp = true
+  }
+
+  /** Sends what [restoreOlder] or [splitGroupCatchUps] held back: everything the DO holds, and the Pongs asked for meanwhile. */
   @Synchronized
   fun releaseCatchUp() {
     holdingCatchUp = false
@@ -521,6 +531,7 @@ class FakeServer : AutoCloseable {
 
   private val restored = HashSet<String>()
   private var holdingCatchUp = false
+  private var splitting = false
   private val heldCatchUps = mutableListOf<() -> Unit>()
 
   /** Sends now, or once [releaseCatchUp] says, in the order asked. */
@@ -603,10 +614,13 @@ class FakeServer : AutoCloseable {
             .filter { it.cursor > frame.hello.cursor }
             .filter { !it.hasChatLine() || it.chatLine.seq > latest.getValue(it.chatLine.threadId) - Chat.pageSize }
             .sortedBy { it.cursor }
-        if (after.isNotEmpty()) socket.send(serverFrame { changes = changes { changes += after } })
+        for (part in after.chunked(if (splitting) 1 else SyncLimits.changesPerFrame)) {
+          val send = { socket.send(serverFrame { changes = changes { changes += part } }); Unit }
+          if (part.last() == after.last()) afterCatchUpHeld(send) else send()
+        }
         groupSocketsOf(groupId) += socket
       }
-      ClientFrame.KindCase.PING -> socket.send(serverFrame { pong = pong { nonce = frame.ping.nonce } })
+      ClientFrame.KindCase.PING -> afterCatchUpHeld { socket.send(serverFrame { pong = pong { nonce = frame.ping.nonce } }) }
       ClientFrame.KindCase.CHAT_PAGE_REQUEST -> {
         val request = frame.chatPageRequest
         val lines = lines(groupId, request.threadId).filter { request.beforeSeq == 0L || it.seq < request.beforeSeq }.takeLast(Chat.pageSize)

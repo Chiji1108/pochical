@@ -28,6 +28,7 @@ import app.pochical.kit.Blanks
 import app.pochical.kit.CalendarId
 import app.pochical.kit.DeviceSettings
 import app.pochical.kit.GroupMember
+import app.pochical.kit.KeptCalendar
 import app.pochical.kit.ORIGINAL_CALENDAR
 import app.pochical.kit.PochicalKit
 import java.time.LocalDate
@@ -116,6 +117,20 @@ class GroupTablesTest {
     compose.onNodeWithText("なし").assertExists()
     compose.onNodeWithText("⭐️ off").performClick()
     test.awaitCalendar(compose) { it.shown(saturday, saturday)[saturday]?.shift == "off" }
+  }
+
+  /** The calendar is listed once, as the first group's; the second's row has its shifts all the same. */
+  @Test
+  fun aRowOfACalendarEnteredInTwoGroupsHasItsShiftsInEach() {
+    test.editsSakuras()
+    val second = test.editsSakuras("h")
+    runBlocking { test.edits.savePattern(second, "day", markedPattern("day")) }
+    val row = shown(emptyMap()).copy(kept = KeptCalendar(second, KeptCalendar.original.value), mayEnter = true)
+    val members = listOf(member("sakura", row))
+    show { DaySheetContent(saturday, members.rows, groupDays(members, saturday, saturday), "h", "me", emptyList(), onShare = {}) }
+
+    compose.onNode(hasContentDescription("シフトを変える")).performClick()
+    compose.waitUntil(5_000) { compose.onAllNodesWithText("⭐️ day").fetchSemanticsNodes().isNotEmpty() }
   }
 
   @Test

@@ -33,6 +33,10 @@ val CalendarRow.blanks: Blanks
 internal val GroupMemberRow.calendarsShown: List<String>
   get() = shownCalendars?.let { Json.decodeFromString(idsSerializer, it) } ?: listOf(ORIGINAL_CALENDAR)
 
+/** The groups the device holds [userId] in as showing the calendar [calendarId] of theirs. */
+internal suspend fun SyncDao.groupsShown(calendarId: String, userId: String): List<String> =
+  groupIds().filter { groupId -> groupMembers(groupId).any { it.userId == userId && !it.left && calendarId in it.calendarsShown } }
+
 /** The member shows the group none of their calendars: they only look (見るだけ). */
 val GroupMemberRow.onlyLooks: Boolean
   get() = calendarsShown.isEmpty()

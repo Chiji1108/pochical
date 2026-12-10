@@ -57,12 +57,6 @@ internal suspend fun SyncDao.take(page: ChatShifts, groupId: String) {
   for (line in page.linesList) take(line, groupId)
 }
 
-/** A Reset of the group: its lines and read marks come again; the outbox and drafts stay. */
-internal suspend fun SyncDao.resetChats(groupId: String) {
-  deleteChatLines(groupId)
-  deleteReadMarks(groupId)
-}
-
 /** A group left takes the member's waiting edits, drafts and counts with it, so none is sent should they join again. */
 internal suspend fun SyncDao.dropChats(groupId: String) {
   deleteChatOutbox(groupId)
@@ -191,20 +185,22 @@ internal suspend fun SyncDao.sendOnceUp(opId: String, now: Long): Boolean {
 /**
  * The photos of the lines [changes] take back, as the device held them before: let go of from the
  * device as the group takes the line back (spec/chat.md, Photos). Read in the transaction the
- * changes are taken in, before them.
+ * changes are taken in, before them. Changes from the start replace every line held, those taken
+ * back while away coming only as taken back: all their photos go.
  */
-internal suspend fun SyncDao.photosLetGo(changes: List<Change>, groupId: String): List<String> =
-  changes
+internal suspend fun SyncDao.photosLetGo(changes: List<Change>, groupId: String): List<String> {
+  if (cursorOf(groupId) == 0L) return photosHeld(groupId)
+  return changes
     .filter { it.kindCase == KindCase.CHAT_LINE && it.chatLine.content.kindCase == ChatContent.KindCase.UNSENT }
     .flatMap { change ->
       val held = line(groupId, change.chatLine.threadId, change.chatLine.seq) ?: return@flatMap emptyList()
       WireLine.parseFrom(held.line).content.photoIds
     }
+}
 
 /**
- * The photos of the group's lines the device holds, let go of with them as they are reset (the
- * lines taken back while away come again only as lines taken back) or the group is left
- * (spec/chat.md, Photos). Read in the transaction that lets go of the lines, before it does.
+ * The photos of the group's lines the device holds, let go of with them as they come again from the
+ * start or the group is left (spec/chat.md, Photos). Read in the transaction that lets go of the lines, before it does.
  */
 internal suspend fun SyncDao.photosHeld(groupId: String): List<String> =
   listOf(LineKind.Photos, LineKind.Sticker).flatMap { kind -> linesOf(groupId, kind.key).flatMap { WireLine.parseFrom(it).content.photoIds } }

@@ -42,7 +42,8 @@ internal suspend fun SyncDao.takeMembership(change: Change) {
 internal suspend fun SyncDao.leaveGroup(groupId: String) {
   deleteGroup(groupId)
   deleteEditorOutbox(groupId)
-  resetGroup(groupId)
+  deleteGroupValues(groupId)
+  deleteGroupCursor(groupId)
   dropChats(groupId)
 }
 
@@ -92,13 +93,18 @@ internal suspend fun SyncDao.intoGroup(groupId: String, block: suspend SyncDao.(
 /**
  * Changes of a group, in cursor order: each the group's value from now on, but a member's that a
  * waiting edit of the user's is newer than (Editors). The device's clock goes past the members'
- * values, so its next edit of one orders after it.
+ * values, so its next edit of one orders after it. From the start (the cursor at 0, as a Reset or a
+ * refused edit puts it) they replace what is held, which shows until then.
  */
 internal suspend fun SyncDao.take(changes: List<Change>, groupId: String) {
   val state = state()
   var last = state.last
   var cursor = cursorOf(groupId)
   val waiting = waitingValues(groupId)
+  if (cursor == 0L) {
+    deleteGroupValues(groupId)
+    showEditorEdits(groupId)
+  }
   for (change in changes) {
     val value = change.memberValue
     if (value == null) {
@@ -113,18 +119,17 @@ internal suspend fun SyncDao.take(changes: List<Change>, groupId: String) {
   upsert(GroupCursorRow(groupId, cursor))
 }
 
-/** A Reset of a group: its values go, the user's edits of them stay and show, and its cursor goes back for what follows. */
-internal suspend fun SyncDao.resetGroup(groupId: String) {
+/** What the group's socket brought goes, its chats' lines and read marks too; what the user has waiting for it stays. */
+private suspend fun SyncDao.deleteGroupValues(groupId: String) {
   deleteGroupMembers(groupId)
   deleteGroupDays(groupId)
   deleteGroupPatterns(groupId)
   deleteGroupPatternOrders(groupId)
   deleteGroupOrders(groupId)
   deleteGroupCalendars(groupId)
-  deleteGroupCursor(groupId)
   deleteGroupEnd(groupId)
-  resetChats(groupId)
-  showEditorEdits(groupId)
+  deleteChatLines(groupId)
+  deleteReadMarks(groupId)
 }
 
 private suspend fun SyncDao.take(change: Change, groupId: String) {
