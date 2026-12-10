@@ -365,6 +365,20 @@
       "when": 1796876417461,
       "tag": "0051_shown-cursor",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "6",
+      "when": 1796885273788,
+      "tag": "0052_shifts-changed-calendars",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "6",
+      "when": 1796885274022,
+      "tag": "0053_shifts-changed-calendar-keys",
+      "breakpoints": true
     }
   ]
 }
