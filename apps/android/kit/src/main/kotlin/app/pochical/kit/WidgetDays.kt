@@ -145,18 +145,18 @@ data class WidgetOffs(
 
 /**
  * Someone a widget is set to, by name, with whether they are off on a day, null where they have not
- * entered it; [sharesDaysOff] false for a calendar of plans, which a group's みんな休み leaves out.
+ * entered it; [sharesDaysOff] false for one who shows no calendar of shifts, whom a group's みんな休み leaves out.
  */
 class WidgetPerson(val name: String, val sharesDaysOff: Boolean = true, val offOn: (LocalDate) -> Boolean?)
 
 /**
- * Someone of the name [name] whose calendar this is, as a widget set to them reads it from [from]
- * through [through]: off on a day off of theirs, a blank day off among them, never off under
- * [Blanks.None], and not entered where their day is not.
+ * Someone of the name [name] who shows [calendars], as a widget set to them reads them from [from]
+ * through [through]: off on a day every one of shifts is ([offInAll]), a blank day off among them, and
+ * never off with none of shifts.
  */
-fun OwnCalendar.widgetPerson(name: String, from: LocalDate, through: LocalDate): WidgetPerson {
-  val shown = shown(from, through)
-  return WidgetPerson(name, sharesDaysOff) { offOn(it, shown) }
+fun widgetPerson(name: String, calendars: List<OwnCalendar>, from: LocalDate, through: LocalDate): WidgetPerson {
+  val shifts = calendars.filter { it.sharesDaysOff }.map { it to it.shown(from, through) }
+  return WidgetPerson(name, shifts.isNotEmpty()) { day -> offInAll(shifts.map { (calendar, shown) -> calendar.offOn(day, shown) }) }
 }
 
 /**

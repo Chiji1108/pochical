@@ -318,10 +318,10 @@ class CalendarScreenTest {
     check("推し活")
     compose.onNodeWithContentDescription("カレンダー: シフト、推し活").assertIsDisplayed()
     compose.onNodeWithContentDescription(heading(month)).assertIsDisplayed()
-    // A day's row as a group's is read: each calendar's shift, a blank day as it means there.
+    // A day's row as a group's is read: each calendar's shift, a blank day as it means there, one of plans left out.
     fun row(day: Int) = compose.onNodeWithContentDescription("${month.atDay(day).spokenText(null, month.atDay(day).holidayName(holidayCountry()))}、", substring = true)
-    compose.waitUntil(5_000) { runCatching { row(2).assertContentDescriptionContains("、シフト：日勤、推し活", substring = true) }.isSuccess }
-    row(3).assertContentDescriptionContains("、シフト：未入力、推し活", substring = true).assertHasNoClickAction()
+    compose.waitUntil(5_000) { runCatching { row(2).assertContentDescriptionContains("、シフト：日勤", substring = true) }.isSuccess }
+    row(3).assertContentDescriptionContains("、シフト：未入力", substring = true).assert(hasContentDescription("推し活", substring = true).not()).assertHasNoClickAction()
     // To look over: nothing entered, counted or saved from it.
     for (gone in listOf("ポチポチ入力", "お休み")) compose.onNode(hasText(gone, substring = true)).assertDoesNotExist()
     compose.onNodeWithContentDescription("この月のシフトを保存").assertDoesNotExist()

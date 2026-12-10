@@ -3,6 +3,7 @@ package app.pochical.kit
 import app.pochical.design.Widgets
 import java.time.LocalDate
 import kotlinx.serialization.Serializable
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 @Serializable
@@ -117,12 +118,27 @@ class BlanksTest {
       val shown = calendar.shown(today, through)
       fun day(inDays: Int) = calendar.widgetDay(today.plusDays(inDays.toLong()), shown, Week(), holiday = false)
       // Set to someone, as the app's widgets read a member: their calendar as a person beside the person's.
-      val people = case.with.map { calendar(it.shown, it.blanks).widgetPerson(it.name, today, through) }
+      val people = case.with.map { widgetPerson(it.name, listOf(calendar(it.shown, it.blanks)), today, through) }
       val offs = widgetOffs(day(0), people, case.group, ::day)
       // Why nothing counts, where a case says.
       val none = if (case.expected.none == null) null else (offs.none as? NoOff.Uncounted)?.let { "uncounted" }
       BlanksVectors.Offs(offs.today, offs.next?.day?.date?.toString(), none)
     }
+
+  /** Someone with two jobs is off on a day both of them are, and plans beside them have no say. */
+  @Test
+  fun someoneWithTwoJobsIsOffWhenBothAre() {
+    val today = LocalDate.parse("2026-10-15")
+    val patterns = listOf(patternRow("off").copy(countsAsOff = true), patternRow("day"))
+    fun calendar(vararg days: String, blanks: Blanks = Blanks.Unentered) =
+      OwnCalendar(patterns, days.withIndex().associate { (index, shift) -> today.plusDays(index.toLong()) to OwnDay(shift) }, emptyList(), blanks = blanks)
+    fun offs(vararg calendars: OwnCalendar) = widgetPerson("あや", calendars.toList(), today, today.plusDays(9)).let { person -> (0L..2L).map { person.offOn(today.plusDays(it)) } }
+
+    assertEquals(listOf(true, false, null), offs(calendar("off", "off", "off"), calendar("off", "day"), calendar("day", "day", "day", blanks = Blanks.None)))
+    assertEquals(listOf(false, false, false), offs(calendar("off", blanks = Blanks.None)))
+    assertEquals(false, widgetPerson("あや", listOf(calendar(blanks = Blanks.None)), today, today).sharesDaysOff)
+    assertEquals(false, widgetPerson("あや", emptyList(), today, today).sharesDaysOff)
+  }
 
   @Test
   fun gaps() =

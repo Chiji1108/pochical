@@ -2,10 +2,12 @@ package app.pochical.kit
 
 import app.pochical.design.PlanSet
 import app.pochical.v1.Calendar
+import app.pochical.v1.CalendarShare
 import app.pochical.v1.Change
 import app.pochical.v1.DayField
 import app.pochical.v1.Pattern
 import app.pochical.v1.calendarOrder
+import app.pochical.v1.calendarShare
 import app.pochical.v1.calendarValue
 import app.pochical.v1.change
 import app.pochical.v1.coworkerOrder
@@ -437,6 +439,36 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
       }
     })
     true
+  }
+
+  /**
+   * Shows the group [group] the calendar [calendar], or shows it no more (spec/calendar.md,
+   * グループに見せる): shown again, with nothing set for the two, as one newly shown.
+   */
+  suspend fun setShown(group: String, calendar: String, on: Boolean) =
+    editShares(group, calendar) { shares ->
+      when {
+        !on -> shares.filter { it.calendarId != calendar }
+        shares.any { it.calendarId == calendar } -> shares
+        else -> shares + calendarShare { calendarId = calendar }
+      }
+    }
+
+  /** Turns 変更を知らせる on or off for the calendar [calendar] in the group [group], while it is shown there. */
+  suspend fun setTells(group: String, calendar: String, on: Boolean) =
+    editShares(group, calendar) { shares -> shares.map { if (it.calendarId == calendar) it.toBuilder().setNotifyChanges(on).build() else it } }
+
+  /**
+   * Edits which calendars the group [group] is shown by [work], one value sent whole with the rest as
+   * kept; nothing for a group the person is not in, nor when it says that already.
+   */
+  private suspend fun editShares(group: String, calendar: String, work: (List<CalendarShare>) -> List<CalendarShare>) = writeIn(calendar) {
+    if (!isListed(group)) return@writeIn
+    val kept = calendarShares(group).shares(group)
+    val edited = work(kept.calendarsList)
+    if (edited == kept.calendarsList) return@writeIn
+    val clock = nextClock(now())
+    edit(change { calendarShares = kept.toBuilder().clearCalendars().addAllCalendars(edited).setHlc(clock).build() })
   }
 
   /** Lists the calendars in this order; nothing for one the server would refuse. */

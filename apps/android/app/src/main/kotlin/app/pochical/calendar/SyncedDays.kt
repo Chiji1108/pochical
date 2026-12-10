@@ -203,6 +203,14 @@ class SyncedDays(
     writes.trySend { edits.setPeriod(id, period) }
   }
 
+  override fun setShown(group: String, id: String, on: Boolean) {
+    writes.trySend { edits.setShown(group, id, on) }
+  }
+
+  override fun setTells(group: String, id: String, on: Boolean) {
+    writes.trySend { edits.setTells(group, id, on) }
+  }
+
   override fun orderCalendars(ids: List<String>) {
     writes.trySend { edits.orderCalendars(ids) }
   }
