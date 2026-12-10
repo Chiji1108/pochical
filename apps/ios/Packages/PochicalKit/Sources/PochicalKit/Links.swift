@@ -11,7 +11,7 @@ let siteDayLinks = "https://\(siteHost)/day/"
 /// that day picked, showing `calendar`, named after the day, `""` as an
 /// empty value (spec/widgets.md, Opening the app).
 public func dayLink(_ day: Day, calendar: CalendarID) -> URL {
-  URL(string: "pochical://day/\(day.key)#calendar=\(calendar)")!
+  URL(string: "pochical://day/\(day.key)#calendar=\(calendar.rawValue)")!
 }
 
 /// The site's link to a day, which opens the app on it as `dayLink` does,
@@ -47,5 +47,5 @@ public func openedCalendar(of url: URL) -> CalendarID? {
   guard openedDay(of: url) != nil else { return nil }
   return url.fragment()?.split(separator: "&").lazy
     .compactMap { $0.wholeMatch(of: /calendar=(.*)/)?.1.removingPercentEncoding }
-    .first
+    .first.map(CalendarID.init(rawValue:))
 }

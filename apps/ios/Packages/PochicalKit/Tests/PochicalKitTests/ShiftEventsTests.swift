@@ -197,7 +197,7 @@ func patternsPicked(_ vector: DeviceCalendarVectors.PickCase) {
 @Test(arguments: try vectors("device-calendar", as: DeviceCalendarVectors.self).marks)
 func eventsMarked(_ vector: DeviceCalendarVectors.MarkCase) throws {
   let mark = EventMark(
-    day: try #require(Day(vector.day)), user: vector.user, calendar: vector.calendar ?? "")
+    day: try #require(Day(vector.day)), user: vector.user, calendar: CalendarID(vector.calendar ?? ""))
   #expect(mark.appended(to: vector.notes) == vector.expected)
 }
 
@@ -206,7 +206,7 @@ func marksRead(_ vector: DeviceCalendarVectors.ReadCase) {
   let mark = EventMark(notes: vector.notes)
   #expect(
     mark.map {
-      .init(day: $0.day.key, user: $0.user, calendar: $0.calendar.isEmpty ? nil : $0.calendar)
+      .init(day: $0.day.key, user: $0.user, calendar: $0.calendar == "" ? nil : $0.calendar.id)
     } == vector.expected)
 }
 
@@ -217,7 +217,7 @@ func daysOpened(_ vector: DeviceCalendarVectors.OpenCase) throws {
 
 @Test(arguments: try vectors("device-calendar", as: DeviceCalendarVectors.self).calendarsOpened)
 func calendarsOpened(_ vector: DeviceCalendarVectors.OpenCase) throws {
-  #expect(openedCalendar(of: try #require(URL(string: vector.url))) == vector.expected)
+  #expect(openedCalendar(of: try #require(URL(string: vector.url)))?.rawValue == vector.expected)
 }
 
 @Test(arguments: try vectors("device-calendar", as: DeviceCalendarVectors.self).reflected)
@@ -265,10 +265,11 @@ func eventsReflected(_ vector: DeviceCalendarVectors.ReflectionCase) throws {
   #expect(openedDay(of: try #require(URL(string: EventMark(day: day, user: "u7Hk2Qx", calendar: "oshi").link))) == day)
 }
 
-/// A widget's link opens its day in its calendar, the `""` one too.
+/// A link opens its day in its calendar, the `""` one and someone else's
+/// too.
 @Test func aWidgetsLinkOpensItsDayInItsCalendar() throws {
   let day = try #require(Day("2026-09-24"))
-  for calendar in ["", "oshi"] {
+  for calendar in ["", "oshi", ayas] {
     let link = dayLink(day, calendar: calendar)
     #expect(openedDay(of: link) == day)
     #expect(openedCalendar(of: link) == calendar)

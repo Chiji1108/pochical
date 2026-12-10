@@ -186,11 +186,12 @@ func aDaysSheetSaysWhenItLastChangedAsTheVectorsSay(_ vector: ShiftChangeVectors
 func aLineOfShiftsChangedSaysWhatTheVectorsSay(_ vector: ShiftChangeVectors.Said) throws {
   let ofLine = ShiftChangeWords(
     ShiftChange(
-      calendarID: "", calendarName: vector.calendar ?? "", days: changeDays(vector.days)))
+      calendarID: "", calendarName: vector.calendar ?? "", days: changeDays(vector.days)),
+    me: nil, nameOf: { $0 })
   #expect(ofLine.what == vector.what)
   #expect(ofLine.lines == vector.lines)
   // As its notification says it, from the server's arguments.
-  let pushed = try #require(ShiftChangeWords(pushed: vector.args, calendar: vector.calendar))
+  let pushed = try #require(ShiftChangeWords(pushed: vector.args, calendar: vector.calendar, owner: nil))
   #expect(pushed == ofLine)
 }
 
@@ -201,7 +202,7 @@ func aLineOfShiftsChangedSaysWhatTheVectorsSay(_ vector: ShiftChangeVectors.Said
       days: [
         ShiftChangeDay(
           day: day("2026-09-26"), before: LinePattern(name: "出勤"), after: LinePattern(name: "休み"))
-      ]))
+      ]), me: nil, nameOf: { $0 })
   #expect(changed.body(by: "ゆうき") == "ゆうきがシフトを変更しました\n9月26日(土) 出勤→休み")
   #expect(
     ShiftChangeParts(
@@ -292,7 +293,7 @@ func aLineOfShiftsChangedSaysWhatTheVectorsSay(_ vector: ShiftChangeVectors.Said
     #expect(try OwnValues.enter("night", on: day("2026-10-05"), of: "", now: 1_000, in: db))
     // The same again changes nothing.
     #expect(try !OwnValues.enter("night", on: day("2026-10-05"), of: "", now: 2_000, in: db))
-    try OwnValues.finishEntering(today: day("2026-10-04"), in: db)
+    try OwnValues.finishEntering(today: day("2026-10-04"), of: "", in: db)
     let (frames, last) = try Sync.frames(after: 0, in: db)
     #expect(frames.count == 2)
     #expect(frames[0].dayEdits.edits.count == 2)
@@ -341,4 +342,51 @@ func shiftChangesPageBackAsTheVectorsSay(_ vector: ShiftChangeVectors.Pages) {
     #expect(try ShiftChangeLinesRequest(groupID: "g").fetch(db).map(\.seq) == [90, 3])
     #expect(ShiftChangesPage(page) == ShiftChangesPage(before: 0, first: 3, atStart: true))
   }
+}
+
+/// A line by an editor of someone else's calendar says whose shifts they
+/// are, to its owner as theirs, in the chat and its notification alike,
+/// but a calendar of its own name by it; its days are of the owner's row.
+@Test func aLineByAnEditorSaysWhoseShiftsTheyAre() throws {
+  let changed = [
+    ShiftChangeDay(
+      day: day("2026-09-26"), before: LinePattern(name: "出勤"), after: LinePattern(name: "休み"))
+  ]
+  let filled = [ShiftChangeDay(day: day("2026-09-26"), after: LinePattern(name: "出勤"))]
+  let said = { (days: [ShiftChangeDay], calendar: String, me: String) in
+    let change = ShiftChange(calendarID: "", calendarName: calendar, days: days, ownerID: "aya")
+    let words = ShiftChangeWords(change, me: me) { _ in "あや" }
+    let args = days[0].before == nil ? ["2026-09"] : ["2026-09-26", "出勤", "休み", "0"]
+    let pushed = ShiftChangeWords(
+      pushed: args, calendar: calendar, owner: shiftsOwner("aya", name: "あや", me: me))
+    #expect(pushed == words)
+    return words.what
+  }
+  #expect(said(changed, "", "mai") == "あやさんのシフトを変更しました")
+  #expect(said(changed, "", "aya") == "あなたのシフトを変更しました")
+  #expect(said(filled, "", "mai") == "あやさんの9月のシフトを入力しました")
+  #expect(said(filled, "", "aya") == "あなたの9月のシフトを入力しました")
+  #expect(said(changed, "推し活", "aya") == "「推し活」を変更しました")
+  #expect(said(filled, "推し活", "mai") == "「推し活」に9月分を入力しました")
+  #expect(
+    PushWords(
+      key: "CHAT_GROUP_SHIFTS", args: ["さくら", "2026-09-26", "出勤", "休み", "0"], owner: "あなた"
+    ).shifts == "さくらがあなたのシフトを変更しました\n9月26日(土) 出勤→休み")
+
+  let line = ChatLineRow(
+    groupID: "g", threadID: groupThread, seq: 1, authorID: "mai", sentAtMs: 1, opID: "op",
+    content: .shifts(
+      ShiftChange(calendarID: "", calendarName: "", days: changed, ownerID: "aya")))
+  let latest = { (user: String) in
+    latestChange(
+      of: MemberRow.ID(userID: user, calendarID: ""), on: day("2026-09-26"), in: [line])
+  }
+  #expect(latest("aya") != nil)
+  #expect(latest("mai") == nil)
+}
+
+/// A line kept before lines had an owner reads as its writer's own.
+@Test func aLineKeptBeforeEditorsIsItsWritersOwn() throws {
+  let kept = Data(#"{"calendarID":"","calendarName":"","days":[]}"#.utf8)
+  #expect(try JSONDecoder().decode(ShiftChange.self, from: kept).ownerID == nil)
 }

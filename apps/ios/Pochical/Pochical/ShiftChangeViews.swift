@@ -10,8 +10,8 @@ import SwiftUI
 
 /// A line of shifts changed in a line of words (a quote, the pin bar, the
 /// chat list): 🗓️ and what was done.
-func shiftsSummary(_ change: ShiftChange) -> String {
-  "🗓️ \(ShiftChangeWords(change).what)"
+func shiftsSummary(_ change: ShiftChange, me: String?, nameOf: (String) -> String) -> String {
+  "🗓️ \(ShiftChangeWords(change, me: me, nameOf: nameOf).what)"
 }
 
 /// A member's shifts as they changed in one go (/design's
@@ -23,7 +23,9 @@ struct ShiftChangeCard: View {
   @Environment(\.english) private var english
   @Environment(\.themeColors) private var colors
   @Environment(Settings.self) private var settings
+  @Environment(\.meID) private var meID
   let change: ShiftChange
+  let nameOf: (String) -> String
   /// How its small type grows with the reader's text size, as far as
   /// shared days' card's (chatRules.cardsMostScale).
   @ScaledMetric(relativeTo: .caption2) private var scaled: CGFloat = 1
@@ -32,7 +34,7 @@ struct ShiftChangeCard: View {
   var body: some View {
     let parts = ShiftChangeParts(change.days)
     VStack(alignment: .leading, spacing: 8) {
-      Text(ShiftChangeWords(change).what)
+      Text(ShiftChangeWords(change, me: meID, nameOf: nameOf).what)
         .font(.caption.weight(.semibold))
         .foregroundStyle(colors.textPrimary)
       ForEach(parts.named, id: \.day) { change in
@@ -82,7 +84,7 @@ struct ShiftChangeCard: View {
 }
 
 /// The days a line of shifts changed names, shown in the shift table: the
-/// row of its writer's calendar in 1人ずつ, the first day's month, each
+/// row of the calendar they are of in 1人ずつ, the first day's month, each
 /// day dotted in the accent until the table is left.
 struct ChangedDays: Hashable {
   let row: MemberRow.ID
@@ -113,6 +115,7 @@ struct ShiftChangesScreen: View {
   @Environment(\.themeColors) private var colors
   @Environment(\.rootNavigator) private var navigator
   @Environment(\.groupSockets) private var groupSockets
+  @Environment(\.meID) private var meID
   @Fetch private var held: [ChatLineRow] = []
   /// Whom the user has blocked: their lines are left out, as the chat
   /// folds them and 写真 leaves out their photos.
@@ -231,8 +234,8 @@ struct ShiftChangesScreen: View {
   }
 
   /// The writer's face and name, the time on the right, and under them
-  /// the days it changed, a calendar of its own name said before them, or
-  /// what was entered.
+  /// the days it changed, a calendar of its own name or of someone else
+  /// said before them, or what was entered.
   private func row(_ line: ChatLineRow) -> some View {
     let name = memberName(line.authorID, in: changes.names)
     return Button {
@@ -254,7 +257,7 @@ struct ShiftChangesScreen: View {
               .font(.caption)
               .foregroundStyle(colors.textTertiary)
           }
-          ForEach(line.shiftsSaid, id: \.self) { said in
+          ForEach(shiftsSaid(line), id: \.self) { said in
             Text(said)
               .font(.subheadline)
               .foregroundStyle(colors.textSecondary)
@@ -280,14 +283,12 @@ struct ShiftChangesScreen: View {
     }
     return days
   }
-}
 
-extension ChatLineRow {
-  /// What シフトの変更 says of a line of shifts changed, a line each;
-  /// nothing of a line of anything else.
-  fileprivate var shiftsSaid: [String] {
-    guard case .shifts(let change) = content else { return [] }
-    let words = ShiftChangeWords(change)
+  /// What it says of a line of shifts changed, a line each; nothing of a
+  /// line of anything else.
+  private func shiftsSaid(_ line: ChatLineRow) -> [String] {
+    guard case .shifts(let change) = line.content else { return [] }
+    let words = ShiftChangeWords(change, me: meID) { memberName($0, in: changes.names) }
     if words.lines.isEmpty { return [words.what] }
     return words.calendar.isEmpty ? words.lines : [words.calendar] + words.lines
   }

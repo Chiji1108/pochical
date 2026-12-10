@@ -5,7 +5,8 @@ import SQLiteData
 // What a group's socket brings (spec/sync-protocol.md, Groups; Group
 // projection): when the group ends, who is in it, and each member's shared
 // days, patterns and repeating orders, kept for each group as the server
-// last sent them. Nothing here is edited on the device.
+// last sent them, and as the person's waiting edits of those calendars
+// they may edit leave them (EditorEdits.swift).
 
 /// When a group ends (`GroupProfile.ends_at_ms`; spec/sync-protocol.md, A
 /// group's end): kept here, with what comes again from the group's own
@@ -47,6 +48,9 @@ public struct GroupMemberRow: Hashable, Sendable {
   /// (`calendarIDsJSON`), in their order (`Member.shown_calendars`); nil when unset, which shows
   /// their `""` calendar alone.
   public var shownCalendars: String? = nil
+  /// Those of them others may edit, with who (`Member.edited_calendars`), as
+  /// a `pochical.v1.CalendarShares`; nil for none.
+  public var editedCalendars: Data? = nil
 
   /// How the app names them: one whose account is deleted has no name.
   public var shownName: String {
@@ -91,7 +95,19 @@ struct MemberPatternRow: Hashable, Sendable {
   var end: String?
   var countsAsOff: Bool
   var nextDay: String?
+  var archived = false
   var calendarID: String
+}
+
+/// The order of the patterns of a member's calendar, one row a place, sent
+/// for those who may edit it.
+@Table("memberPatternOrder")
+struct MemberPatternOrderRow: Hashable, Sendable {
+  var groupID: String
+  var userID: String
+  var calendarID: String
+  var position: Int
+  var patternID: String
 }
 
 /// One of a member's repeating orders, in their timeline's order.
@@ -220,30 +236,43 @@ public enum GroupSync {
     UInt64(max(try GroupCursorRow.find(groupID).fetchOne(db)?.cursor ?? 0, 0))
   }
 
-  /// Changes, in cursor order: each the group's value from now on.
+  /// Changes, in cursor order: each the group's value from now on, but a
+  /// member's the person has a newer edit of waiting. The device's clock
+  /// goes past each, so its next edit of one orders after it.
   public static func take(_ changes: [Pochical_V1_Change], of groupID: String, in db: Database)
     throws
   {
     var cursor = Int64(try Self.cursor(of: groupID, in: db))
+    let waiting = try WaitingEditorEdits(of: groupID, in: db)
     for change in changes {
-      try take(change, of: groupID, in: db)
+      if let value = change.memberValue {
+        if !waiting.isNewer(than: value) {
+          try show(value, in: groupID, db: db)
+        }
+      } else {
+        try take(change, of: groupID, in: db)
+      }
       cursor = max(cursor, Int64(change.cursor))
     }
+    try SyncState.receive(changes.compactMap { $0.memberValue?.change.hlc }, in: db)
     let row = GroupCursorRow(groupID: groupID, cursor: cursor)
     try GroupCursorRow.upsert { row }.execute(db)
   }
 
-  /// Reset: the group's values go, and its cursor goes back to the start
-  /// for the Changes with everything that follow.
+  /// Reset: the group's values go, but for the person's waiting edits of
+  /// them, and its cursor goes back to the start for the Changes with
+  /// everything that follow.
   public static func reset(_ groupID: String, in db: Database) throws {
     try GroupEndRow.find(groupID).delete().execute(db)
     try GroupMemberRow.where { $0.groupID.eq(groupID) }.delete().execute(db)
     try MemberDayRow.where { $0.groupID.eq(groupID) }.delete().execute(db)
     try MemberPatternRow.where { $0.groupID.eq(groupID) }.delete().execute(db)
+    try MemberPatternOrderRow.where { $0.groupID.eq(groupID) }.delete().execute(db)
     try MemberOrderRow.where { $0.groupID.eq(groupID) }.delete().execute(db)
     try MemberCalendarRow.where { $0.groupID.eq(groupID) }.delete().execute(db)
     try GroupCursorRow.find(groupID).delete().execute(db)
     try Chats.reset(groupID, in: db)
+    try EditorEdits.showWaiting(of: groupID, in: db)
   }
 
   private static func take(_ change: Pochical_V1_Change, of groupID: String, in db: Database)
@@ -277,6 +306,8 @@ public enum GroupSync {
           .delete().execute(db)
         try MemberPatternRow.where { $0.groupID.eq(groupID) && $0.userID.eq(member.userID) }
           .delete().execute(db)
+        try MemberPatternOrderRow.where { $0.groupID.eq(groupID) && $0.userID.eq(member.userID) }
+          .delete().execute(db)
         try MemberOrderRow.where { $0.groupID.eq(groupID) && $0.userID.eq(member.userID) }
           .delete().execute(db)
         try MemberCalendarRow.where { $0.groupID.eq(groupID) && $0.userID.eq(member.userID) }
@@ -289,64 +320,83 @@ public enum GroupSync {
         markStyle: member.hasMarkLook ? member.markLook.style : "",
         markFill: member.hasMarkLook ? member.markLook.fill : true,
         shownCalendars: member.hasShownCalendars
-          ? try calendarIDsJSON(member.shownCalendars.ids) : nil)
+          ? try calendarIDsJSON(member.shownCalendars.ids) : nil,
+        editedCalendars: member.editedCalendars.isEmpty
+          ? nil
+          : try Pochical_V1_CalendarShares.with { $0.calendars = member.editedCalendars }
+            .serializedData())
       try GroupMemberRow.insert { row }.execute(db)
-    case .memberDay(let member):
-      try takeDay(member.day, of: member.userID, in: groupID, db: db)
-    case .memberPattern(let member):
-      let value = member.pattern
-      try MemberPatternRow.where {
-        $0.groupID.eq(groupID) && $0.userID.eq(member.userID)
-          && $0.calendarID.eq(value.calendarID) && $0.id.eq(value.id)
-      }
-      .delete().execute(db)
+    case .chatLine, .readMark:
+      try Chats.take(change, of: groupID, in: db)
+    case .memberDay, .memberPattern, .memberPatternOrder, .memberRepeatOrders, .memberCalendar,
+      .day, .pattern, .patternOrder, .repeatOrders, .coworker, .coworkerOrder, .membership,
+      .unreadCount, .block, .chatMute, .chatNotifications, .profile, .preference, .entryFinished,
+      .calendar, .calendarOrder, .calendarShares, .hiddenCalendars, nil:
+      return
+    }
+  }
+
+  /// Puts a value of a member's calendar into the tables that show it: as
+  /// the group sent it, or as the person edits it.
+  static func show(_ value: MemberValue, in groupID: String, db: Database) throws {
+    let userID = value.userID
+    switch value.change.kind {
+    case .day(let day):
+      try showDay(day, of: userID, in: groupID, db: db)
+    case .pattern(let value):
+      try MemberPatternRow.where { $0.groupID.eq(groupID) && $0.userID.eq(userID) }
+        .where { $0.calendarID.eq(value.calendarID) && $0.id.eq(value.id) }
+        .delete().execute(db)
       if value.hasPattern {
         let pattern = PatternRow(id: value.id, value.pattern, calendarID: value.calendarID)
         let row = MemberPatternRow(
-          groupID: groupID, userID: member.userID, id: pattern.id, name: pattern.name,
+          groupID: groupID, userID: userID, id: pattern.id, name: pattern.name,
           emoji: pattern.emoji, symbol: pattern.symbol, icon: pattern.icon, color: pattern.color,
           start: pattern.start, end: pattern.end, countsAsOff: pattern.countsAsOff,
-          nextDay: pattern.nextDay, calendarID: value.calendarID)
+          nextDay: pattern.nextDay, archived: pattern.archived, calendarID: value.calendarID)
         try MemberPatternRow.insert { row }.execute(db)
       }
-    case .memberRepeatOrders(let member):
-      let calendarID = member.orders.calendarID
-      try MemberOrderRow.where {
-        $0.groupID.eq(groupID) && $0.userID.eq(member.userID) && $0.calendarID.eq(calendarID)
+    case .patternOrder(let order):
+      try MemberPatternOrderRow.where { $0.groupID.eq(groupID) && $0.userID.eq(userID) }
+        .where { $0.calendarID.eq(order.calendarID) }
+        .delete().execute(db)
+      for (position, id) in order.ids.enumerated() {
+        let row = MemberPatternOrderRow(
+          groupID: groupID, userID: userID, calendarID: order.calendarID, position: position,
+          patternID: id)
+        try MemberPatternOrderRow.insert { row }.execute(db)
       }
-      .delete().execute(db)
-      for (position, order) in member.orders.orders.enumerated() {
-        let own = RepeatOrderRow(position: position, order, of: calendarID)
+    case .repeatOrders(let orders):
+      try MemberOrderRow.where { $0.groupID.eq(groupID) && $0.userID.eq(userID) }
+        .where { $0.calendarID.eq(orders.calendarID) }
+        .delete().execute(db)
+      for (position, order) in orders.orders.enumerated() {
+        let own = RepeatOrderRow(position: position, order, of: orders.calendarID)
         let row = MemberOrderRow(
-          groupID: groupID, userID: member.userID, position: position, start: own.start,
+          groupID: groupID, userID: userID, position: position, start: own.start,
           anchor: own.anchor, sequence: own.sequence, holidaysOff: own.holidaysOff,
           holidayShift: own.holidayShift, holidayCountry: own.holidayCountry,
-          calendarID: calendarID)
+          calendarID: orders.calendarID)
         try MemberOrderRow.insert { row }.execute(db)
       }
-    case .memberCalendar(let member):
-      let value = member.calendar
-      try MemberCalendarRow.where {
-        $0.groupID.eq(groupID) && $0.userID.eq(member.userID) && $0.calendarID.eq(value.id)
-      }
-      .delete().execute(db)
+    case .calendar(let value):
+      try MemberCalendarRow.where { $0.groupID.eq(groupID) && $0.userID.eq(userID) }
+        .where { $0.calendarID.eq(value.id) }
+        .delete().execute(db)
       if value.hasCalendar {
         let row = MemberCalendarRow(
-          groupID: groupID, userID: member.userID, calendarID: value.id,
+          groupID: groupID, userID: userID, calendarID: value.id,
           calendar: try value.calendar.serializedData())
         try MemberCalendarRow.insert { row }.execute(db)
       }
-    case .chatLine, .readMark:
-      try Chats.take(change, of: groupID, in: db)
-    case .day, .pattern, .patternOrder, .repeatOrders, .coworker, .coworkerOrder, .membership,
-      .unreadCount, .block, .chatMute, .chatNotifications, .profile, .preference, .entryFinished,
-      .calendar, .calendarOrder, .calendarShares, .memberPatternOrder, .hiddenCalendars, nil:
+    // A finish of entering shows nothing, and a group is shown no other.
+    default:
       return
     }
   }
 
   /// One field of a member's day; a day with none left has no row.
-  private static func takeDay(
+  private static func showDay(
     _ value: Pochical_V1_DayValue, of userID: String, in groupID: String, db: Database
   ) throws {
     let match = MemberDayRow.where {
@@ -367,6 +417,26 @@ public enum GroupSync {
     try match.delete().execute(db)
     if row != empty {
       try MemberDayRow.insert { row }.execute(db)
+    }
+  }
+}
+
+extension Pochical_V1_Change {
+  /// The value of a member's calendar a change of the group's carries, nil
+  /// for a change of anything else.
+  fileprivate var memberValue: MemberValue? {
+    switch kind {
+    case .memberDay(let member):
+      MemberValue(userID: member.userID, change: .with { $0.day = member.day })
+    case .memberPattern(let member):
+      MemberValue(userID: member.userID, change: .with { $0.pattern = member.pattern })
+    case .memberPatternOrder(let member):
+      MemberValue(userID: member.userID, change: .with { $0.patternOrder = member.order })
+    case .memberRepeatOrders(let member):
+      MemberValue(userID: member.userID, change: .with { $0.repeatOrders = member.orders })
+    case .memberCalendar(let member):
+      MemberValue(userID: member.userID, change: .with { $0.calendar = member.calendar })
+    default: nil
     }
   }
 }
@@ -397,13 +467,14 @@ extension GroupMember {
 
   /// The person with their own calendars, as a table of several side by
   /// side shows them (spec/calendar.md, Calendars): in the order given,
-  /// each said by its name alone, its marks in the person's own look.
+  /// each said by its name alone and known by its whole id
+  /// (`CalendarID.rawValue`), its marks in the person's own look.
   public init(own calendars: [IdentifiedCalendar]) {
     self.init(
       userID: "", name: "",
       calendars: calendars.map {
         MemberCalendar(
-          id: $0.id, name: $0.name, patternsByID: $0.calendar.patternsByID, days: $0.calendar.own,
+          id: $0.id.rawValue, name: $0.name, patternsByID: $0.calendar.patternsByID, days: $0.calendar.own,
           orders: $0.calendar.orders, blanks: $0.calendar.blanks.blanks)
       })
   }
@@ -442,9 +513,9 @@ extension GroupMember {
 public struct MemberRow: Sendable, Identifiable {
   public struct ID: Hashable, Sendable {
     public let userID: String
-    public let calendarID: CalendarID
+    public let calendarID: String
 
-    public init(userID: String, calendarID: CalendarID) {
+    public init(userID: String, calendarID: String) {
       self.userID = userID
       self.calendarID = calendarID
     }
@@ -483,7 +554,7 @@ extension [GroupMember] {
 /// shifts first, the first that is a calendar of shifts, said as the
 /// member alone, then the others in their order, each said by its own
 /// name, `named` (spec/vectors/calendars.json, memberRows).
-func memberRows(_ shown: [(id: CalendarID, blanks: Blank)]) -> [(id: CalendarID, named: Bool)] {
+func memberRows(_ shown: [(id: String, blanks: Blank)]) -> [(id: String, named: Bool)] {
   let shifts = shown.first { $0.blanks != .nothing }?.id
   return (shifts.map { [($0, false)] } ?? [])
     + shown.filter { $0.id != shifts }.map { ($0.id, true) }
@@ -493,7 +564,8 @@ func memberRows(_ shown: [(id: CalendarID, blanks: Blank)]) -> [(id: CalendarID,
 /// repeating orders, as their own devices work them out, and what its
 /// blank days mean.
 public struct MemberCalendar: Hashable, Sendable {
-  public let id: CalendarID
+  /// Its owner's id for it.
+  public let id: String
   /// Its own name, which its row is said by; nil for the member's shifts,
   /// said as the member alone.
   public let name: String?
@@ -505,7 +577,7 @@ public struct MemberCalendar: Hashable, Sendable {
   public let blanks: BlankDays
 
   init(
-    id: CalendarID, name: String?, patternsByID: [PatternID: Pattern], days: [Day: OwnDay],
+    id: String, name: String?, patternsByID: [PatternID: Pattern], days: [Day: OwnDay],
     orders: [RepeatOrder], blanks: Blank
   ) {
     self.id = id
@@ -519,7 +591,7 @@ public struct MemberCalendar: Hashable, Sendable {
   /// A calendar made up, as a sample has it: only these days, each a
   /// pattern of `patterns`, its blank days meaning `blanks`.
   public init(
-    id: CalendarID, name: String?, patterns: [Pattern], days: [Day: PatternID],
+    id: String, name: String?, patterns: [Pattern], days: [Day: PatternID],
     blanks: Blank = .unentered
   ) {
     self.init(
@@ -577,7 +649,7 @@ extension GroupSync {
     var kept: [MemberRow.ID: KeptCalendar] = [:]
     for row in try MemberCalendarRow.where({ $0.groupID.eq(groupID) }).fetchAll(db) {
       kept[MemberRow.ID(userID: row.userID, calendarID: row.calendarID)] = KeptCalendar(
-        id: row.calendarID, try Pochical_V1_Calendar(serializedBytes: row.calendar))
+        id: CalendarID(row.calendarID), try Pochical_V1_Calendar(serializedBytes: row.calendar))
     }
     let whole = kept.filter { $0.value.blanks == .off }.keys
     let days = Dictionary(
@@ -596,14 +668,14 @@ extension GroupSync {
         .fetchAll(db)
     ) { MemberRow.ID(userID: $0.userID, calendarID: $0.calendarID) }
     return try members.map { member in
-      var shown: [CalendarID: KeptCalendar] = [:]
+      var shown: [String: KeptCalendar] = [:]
       let ids = try member.calendarsShown
       for id in ids {
         // "" with no value is the calendar there was before calendars; any
         // other comes with its value.
         shown[id] =
           kept[MemberRow.ID(userID: member.userID, calendarID: id)]
-          ?? (id.isEmpty ? KeptCalendar(id: id, Pochical_V1_Calendar()) : nil)
+          ?? (id.isEmpty ? KeptCalendar(id: CalendarID(id), Pochical_V1_Calendar()) : nil)
       }
       let rows = memberRows(ids.compactMap { id in shown[id].map { (id, $0.blanks) } })
       return GroupMember(
@@ -624,9 +696,9 @@ extension GroupSync {
           return MemberCalendar(
             id: row.id, name: row.named ? calendar.name : nil,
             patternsByID: Dictionary(
-              (patterns[id] ?? []).map { ($0.id, $0.pattern) },
+              (patterns[id] ?? []).map { ($0.id, $0.row.pattern) },
               uniquingKeysWith: { first, _ in first }),
-            days: own, orders: (orders[id] ?? []).compactMap(\.order), blanks: calendar.blanks)
+            days: own, orders: (orders[id] ?? []).compactMap(\.row.order), blanks: calendar.blanks)
         })
     }
   }
@@ -635,30 +707,22 @@ extension GroupSync {
 extension GroupMemberRow {
   /// The calendars they show the group, in their order: their `""`
   /// calendar alone while unset.
-  fileprivate var calendarsShown: [CalendarID] {
+  var calendarsShown: [String] {
     get throws {
       guard let shownCalendars else { return [""] }
-      return try JSONDecoder().decode([CalendarID].self, from: Data(shownCalendars.utf8))
+      return try JSONDecoder().decode([String].self, from: Data(shownCalendars.utf8))
     }
   }
-}
 
-extension MemberPatternRow {
-  var pattern: Pattern {
-    PatternRow(
-      id: id, name: name, emoji: emoji, symbol: symbol, icon: icon, color: color, start: start,
-      end: end, countsAsOff: countsAsOff, nextDay: nextDay, calendarID: calendarID
-    ).pattern
-  }
-}
-
-extension MemberOrderRow {
-  var order: RepeatOrder? {
-    RepeatOrderRow(
-      position: position, start: start, anchor: anchor, sequence: sequence,
-      holidaysOff: holidaysOff, holidayShift: holidayShift, holidayCountry: holidayCountry,
-      calendarID: calendarID
-    ).order
+  /// Who edits each of their calendars besides them, by the calendar's id;
+  /// none for one no one else does.
+  var editors: [String: Pochical_V1_CalendarEditors] {
+    get throws {
+      guard let editedCalendars else { return [:] }
+      let shares = try Pochical_V1_CalendarShares(serializedBytes: editedCalendars).calendars
+      return Dictionary(
+        shares.map { ($0.calendarID, $0.editors) }, uniquingKeysWith: { _, last in last })
+    }
   }
 }
 

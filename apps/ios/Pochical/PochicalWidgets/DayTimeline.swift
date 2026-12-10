@@ -32,17 +32,17 @@ struct CalendarIntent: WidgetConfigurationIntent, ChoosesCalendar {
   @Parameter(title: "カレンダー")
   var calendar: CalendarEntity?
 
-  var calendarID: CalendarID? { calendar?.id }
+  var calendarID: CalendarID? { calendar?.calendarID }
   var choiceID: String? { nil }
 }
 
 extension NextOffIntent: ChoosesCalendar {
-  var calendarID: CalendarID? { calendar?.id }
+  var calendarID: CalendarID? { calendar?.calendarID }
   var choiceID: String? { with?.id }
 }
 
 extension UpcomingIntent: ChoosesCalendar {
-  var calendarID: CalendarID? { calendar?.id }
+  var calendarID: CalendarID? { calendar?.calendarID }
   var choiceID: String? { with?.id }
 }
 

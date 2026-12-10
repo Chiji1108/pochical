@@ -82,7 +82,7 @@ struct NextOffValue {
     func currentValue(configuration: CalendarControlIntent) async throws -> NextOffValue {
       let settings = DeviceSettings.kept()
       return NextOffValue(
-        currentWidgetEntry(calendar: configuration.calendar?.id, settings),
+        currentWidgetEntry(calendar: configuration.calendar?.calendarID, settings),
         calendar: configuration.calendar, english: settings.heading.english)
     }
   }

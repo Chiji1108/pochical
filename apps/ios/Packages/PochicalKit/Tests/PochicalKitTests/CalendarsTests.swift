@@ -134,7 +134,7 @@ private func calendarChanges(_ calendarID: String, shift: String, cursor: UInt64
     #expect(try RepeatOrderRow.fetchCount(db) == 2)
     #expect(try MemberDayRow.where { $0.calendarID.eq("plans") }.fetchCount(db) == 1)
 
-    for (id, shift) in [("", "off"), ("plans", "live")] {
+    for (id, shift) in [("" as CalendarID, "off"), ("plans", "live")] {
       let calendar = try OwnCalendar(db, of: id)
       #expect(calendar.patterns.map(\.id) == [shift])
       #expect(
@@ -335,42 +335,42 @@ private func calendarChanges(_ calendarID: String, shift: String, cursor: UInt64
 struct CalendarsVectors: Decodable, Sendable {
   struct ShownCase: VectorCase {
     let name: String
-    let kept: [String]
-    let order: [String]
-    let expected: [String]
+    let kept: [CalendarID]
+    let order: [CalendarID]
+    let expected: [CalendarID]
   }
 
   struct TogetherCase: VectorCase {
     let name: String
-    let kept: [String]
-    let order: [String]
-    let picked: [String]?
-    let expected: [String]
+    let kept: [CalendarID]
+    let order: [CalendarID]
+    let picked: [CalendarID]?
+    let expected: [CalendarID]
   }
 
   struct CheckedCase: VectorCase {
     let name: String
-    let kept: [String]
-    let order: [String]
-    let picked: [String]
-    let tapped: String
-    let expected: [String]
+    let kept: [CalendarID]
+    let order: [CalendarID]
+    let picked: [CalendarID]
+    let tapped: CalendarID
+    let expected: [CalendarID]
   }
 
   struct WidgetCase: VectorCase {
     let name: String
-    let kept: [String]
-    let order: [String]
-    let picked: String?
-    let expected: String
+    let kept: [CalendarID]
+    let order: [CalendarID]
+    let picked: CalendarID?
+    let expected: CalendarID
   }
 
   struct FixedCase: VectorCase {
     let name: String
     /// What each calendar's blank days mean, as blanks.json words them.
-    let kept: [String: String]
-    let order: [String]
-    let expected: String
+    let kept: [CalendarID: String]
+    let order: [CalendarID]
+    let expected: CalendarID
   }
 
   struct Switches: Decodable, Sendable, Equatable {
@@ -471,10 +471,10 @@ func theShortcutsCalendar(_ vector: CalendarsVectors.FixedCase) {
 
 /// A control and a shortcut read the calendar picked for them, plans'
 /// too, and Siri's once it is deleted or with none picked.
-@Test(arguments: [("oshi", "oshi"), ("gone", "kenta"), (nil, "kenta")] as [(String?, String)])
-func aControlsCalendar(picked: String?, expected: String) {
+@Test(arguments: [("oshi", "oshi"), ("gone", "kenta"), (nil, "kenta")] as [(CalendarID?, CalendarID)])
+func aControlsCalendar(picked: CalendarID?, expected: CalendarID) {
   let shown = [("oshi", "none"), ("kenta", "off"), ("", "unentered")].map { id, blanks in
-    KeptCalendar(id: id, .with { $0.blanks = blank(blanks).wire })
+    KeptCalendar(id: CalendarID(id), .with { $0.blanks = blank(blanks).wire })
   }
   #expect(answeringCalendar(picked, of: shown) == expected)
 }
@@ -544,8 +544,8 @@ func aCalendarsPeriod(_ vector: CalendarsVectors.PeriodCase) {
     let oshi = try #require(ReadyPatterns.planSets.first)
     let plans = try OwnValues.makeCalendar(named: "推し活", plans: oshi, periodStart: 1, now: 1_000, in: db)
     let shifts = try OwnValues.makeCalendar(named: "", plans: nil, periodStart: 1, now: 2_000, in: db)
-    #expect(plans == plans.lowercased())
-    #expect(UUID(uuidString: plans) != nil)
+    #expect(plans.id == plans.id.lowercased())
+    #expect(UUID(uuidString: plans.id) != nil)
 
     let listed = try OwnValues.calendars(in: db)
     #expect(listed.map(\.id) == ["", plans, shifts])
@@ -563,16 +563,16 @@ func aCalendarsPeriod(_ vector: CalendarsVectors.PeriodCase) {
     let (frames, _) = try Sync.frames(after: 0, in: db)
     // The calendar, its patterns, then its order among the calendars.
     #expect(frames.count == 3)
-    #expect(frames[0].calendarEdits.edits.map(\.calendar.id) == [plans])
+    #expect(frames[0].calendarEdits.edits.map(\.calendar.id) == [plans.id])
     #expect(frames[1].patternEdits.edits.allSatisfy {
-      $0.pattern.calendarID == plans || $0.order.calendarID == plans
+      $0.pattern.calendarID == plans.id || $0.order.calendarID == plans.id
     })
     #expect(frames[1].patternEdits.edits.last?.order.ids == oshi.patterns.map(\.id))
     let calendarEdits = frames[2].calendarEdits.edits
     #expect(calendarEdits.count == 3)
-    #expect(calendarEdits[0].order.ids == ["", plans])
-    #expect(calendarEdits[1].calendar.id == shifts)
-    #expect(calendarEdits[2].order.ids == ["", plans, shifts])
+    #expect(calendarEdits[0].order.ids == ["", plans.id])
+    #expect(calendarEdits[1].calendar.id == shifts.id)
+    #expect(calendarEdits[2].order.ids == ["", plans.id, shifts.id])
 
     // A name the server would refuse makes none.
     #expect(throws: Unfit.self) {
@@ -596,7 +596,7 @@ func aCalendarsPeriod(_ vector: CalendarsVectors.PeriodCase) {
     #expect(listed.first { $0.id == unasked }?.period(account: account).start == 1)
     #expect(listed.first { $0.id == answered }?.period(account: account).start == 20)
     let made = try Sync.frames(after: 0, in: db).0.flatMap(\.calendarEdits.edits)
-      .filter { $0.calendar.id == unasked }
+      .filter { $0.calendar.id == unasked.id }
     #expect(made.count == 1)
     #expect(made.first?.calendar.calendar.periodStartDay == 1)
     #expect(throws: Unfit.self) {
@@ -730,7 +730,7 @@ func aCalendarsPeriod(_ vector: CalendarsVectors.PeriodCase) {
     try OwnValues.makeCalendar(named: "推し活", plans: ReadyPatterns.planSets[0], periodStart: 1, now: 1_000, in: db)
   }
   try database.read { db in
-    let listed = try CalendarsRequest().fetch(db).map(\.id)
+    let listed = try CalendarsRequest().fetch(db).home.map(\.id)
     #expect(listed == ["", other])
     #expect(pickedCalendar(other, of: listed) == other)
     #expect(pickedCalendar("gone", of: listed) == "")
@@ -781,7 +781,7 @@ func aCalendarsPeriod(_ vector: CalendarsVectors.PeriodCase) {
     // calendar.
     var deleted = Pochical_V1_Change()
     deleted.cursor = UInt64(changes.count + 1)
-    deleted.calendar.id = there
+    deleted.calendar.id = there.id
     deleted.calendar.hlc = try OwnValues.nextClock(now: 2_100, in: db)
     try Sync.take([deleted], in: db)
     #expect(try OwnValues.calendars(in: db).map(\.id) == [""])
@@ -800,8 +800,8 @@ func aCalendarsPeriod(_ vector: CalendarsVectors.PeriodCase) {
       #expect(throws: CalendarGone.self) {
         try OwnValues.order(["day"], of: gone, now: 3_000, in: db)
       }
-      #expect(try DayRow.of(gone).fetchCount(db) == 0)
-      #expect(try PatternRow.of(gone).fetchCount(db) == 0)
+      #expect(try DayRow.of(gone.id).fetchCount(db) == 0)
+      #expect(try PatternRow.of(gone.id).fetchCount(db) == 0)
     }
     #expect(try OutboxEdit.fetchCount(db) == waiting)
     #expect(try BoundCalendarRequest("").fetch(db).kept?.id == "")

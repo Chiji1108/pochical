@@ -37,7 +37,7 @@ import Testing
 func theOneCalendarShownBeforeIsAPickOfIt(_ id: String) throws {
   let kept = Data(#"{"week":{"start":1},"shownCalendar":"\#(id)"}"#.utf8)
   let settings = try JSONDecoder().decode(DeviceSettings.self, from: kept)
-  #expect(settings.shownCalendars == [id])
+  #expect(settings.shownCalendars == [CalendarID(id)])
   let again = try JSONDecoder().decode(
     DeviceSettings.self, from: JSONEncoder().encode(settings))
   #expect(again == settings)

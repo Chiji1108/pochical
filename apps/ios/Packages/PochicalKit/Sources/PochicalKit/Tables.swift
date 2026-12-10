@@ -1,4 +1,5 @@
 import Foundation
+import PochicalProto
 import SQLiteData
 
 // The user's own values as the device shows them: the latest of its edits
@@ -135,6 +136,19 @@ struct SyncState: Hashable, Sendable {
   /// The device's time `now` corrected to the server's as last heard.
   static func corrected(_ now: Int64, in db: Database) throws -> Int64 {
     try current(in: db).corrected(now)
+  }
+
+  /// The device's clock goes past each of the changes taken, so its next
+  /// edit orders after them.
+  static func receive(_ clocks: [Pochical_V1_Hlc], in db: Database) throws {
+    guard !clocks.isEmpty else { return }
+    var state = try current(in: db)
+    let last = clocks.reduce(HlcTime(ms: state.lastMs, counter: UInt32(state.lastCounter))) {
+      $0.receiving(HlcTime(ms: $1.physicalMs, counter: $1.counter))
+    }
+    state.lastMs = last.ms
+    state.lastCounter = Int64(last.counter)
+    try upsert { state }.execute(db)
   }
 
   /// Takes the database for `userID`'s: one that is no one's becomes

@@ -66,7 +66,7 @@ public struct EventMark: Hashable, Sendable {
   }
 
   public var link: String {
-    let named = calendar.isEmpty ? "" : "&calendar=\(calendar)"
+    let named = calendar == "" ? "" : "&calendar=\(calendar.rawValue)"
     return "\(siteDayLink(day).absoluteString)#by=\(user)\(named)"
   }
 
@@ -89,7 +89,7 @@ public struct EventMark: Hashable, Sendable {
         .wholeMatch(of: /(\d{4}-\d{2}-\d{2})#by=([A-Za-z0-9]+)(?:&calendar=([^&=#\s]+))?/)
         .flatMap { match in
           Day(String(match.1)).map {
-            EventMark(day: $0, user: String(match.2), calendar: match.3.map(String.init) ?? "")
+            EventMark(day: $0, user: String(match.2), calendar: CalendarID(rawValue: match.3.map(String.init) ?? ""))
           }
         }
     }.first

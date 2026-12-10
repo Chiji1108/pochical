@@ -118,6 +118,8 @@ var migrator: DatabaseMigrator {
   migrator.registerCalendars()
   migrator.registerCalendarSharesWhole()
   migrator.registerShiftChangeCalendars()
+  migrator.registerEditors()
+  migrator.registerEditorOutbox()
   // A new step goes here.
   return migrator
 }

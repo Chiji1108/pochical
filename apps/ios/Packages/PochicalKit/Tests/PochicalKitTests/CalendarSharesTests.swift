@@ -216,3 +216,34 @@ private func sent(in db: Database) throws -> Pochical_V1_CalendarShares? {
   #expect(none.offs.next == nil)
   #expect(none.offs.none == .apart)
 }
+
+/// 編集できる人 is of the calendar in the one group, its people as of their
+/// joining, and goes as the group is shown the calendar no more.
+@Test func aGroupsPeopleEditTheCalendarAsPicked() throws {
+  let database = try appDatabase()
+  let aya = GroupMemberRow(groupID: "g", userID: "aya", displayName: "あや", joinedAtMs: 10)
+  let back = GroupMemberRow(groupID: "g", userID: "aya", displayName: "あや", joinedAtMs: 20)
+  try database.write { db in
+    let editors = { try CalendarSharingRequest().fetch(db).editors(of: "", in: "g") }
+    #expect(try editors() == .noOne)
+    try OwnValues.setEditors(.people([aya]), of: "", in: "g", now: 1_000, in: db)
+    #expect(try editors().contains(aya))
+    #expect(try !editors().contains(back))
+    #expect(try sent(in: db)?.calendars.first?.editors.people.map(\.joinedAtMs) == [10])
+
+    try OwnValues.setEditors(.everyone, of: "", in: "g", now: 2_000, in: db)
+    #expect(try editors().isEveryone)
+    #expect(try editors().contains(back))
+    try OwnValues.setEditors(.people([]), of: "", in: "g", now: 3_000, in: db)
+    #expect(try sent(in: db)?.calendars.first?.hasEditors == false)
+
+    // Of a calendar the group is not shown there are none.
+    try OwnValues.setEditors(.everyone, of: "oshi", in: "g", now: 4_000, in: db)
+    #expect(try CalendarSharingRequest().fetch(db).editors(of: "oshi", in: "g") == .noOne)
+
+    try OwnValues.setEditors(.everyone, of: "", in: "g", now: 5_000, in: db)
+    try OwnValues.setShown(false, calendar: "", to: "g", now: 6_000, in: db)
+    try OwnValues.setShown(true, calendar: "", to: "g", now: 7_000, in: db)
+    #expect(try editors() == .noOne)
+  }
+}
