@@ -5,8 +5,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
@@ -23,11 +27,13 @@ import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.GraphicsMode
 
 private const val NONE_SHOWN = "まだ誰もカレンダーを見せていません"
 private const val BOTH_OFF = "薄い枠の日は、自分も休みの日です。"
@@ -76,6 +82,25 @@ class GroupTablesTest {
 
     // With nothing to lay out there is no layout to pick.
     compose.onNodeWithText("一覧").assertDoesNotExist()
+  }
+
+  // Text as tall as a device draws it.
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Test
+  fun aCalendarOfItsOwnNameStandsOverItsOwnersLevelWithTheOthers() {
+    show { GroupDayHeader(listOf(member("けんた", shown(emptyMap()), shown(emptyMap(), id = "推し活", named = true))).rows, "g", meId = null, sideways = null, onFace = null) }
+    fun top(text: String, index: Int = 0) = compose.onAllNodesWithText(text, useUnmergedTree = true)[index].getUnclippedBoundsInRoot().top
+
+    assertEquals(top("けんた"), top("推し活"))
+    assertTrue(top("けんた", index = 1) > top("推し活"))
+  }
+
+  @Test
+  fun aLineOfSomeoneWhoShowsNothingAnyMoreOpensAsWithNoLine() {
+    val members = listOf(me, member("a"), member("b", mapOf(saturday to "day")))
+    bothOff(members, opening)
+
+    compose.onNode(hasContentDescription("b")).assertIsSelected()
   }
 
   /** How many days 1人ずつ says the viewer is off on too, on the page of [row] of [members]. */

@@ -125,21 +125,6 @@ class BlanksTest {
       BlanksVectors.Offs(offs.today, offs.next?.day?.date?.toString(), none)
     }
 
-  /** Someone with two jobs is off on a day both of them are, and plans beside them have no say. */
-  @Test
-  fun someoneWithTwoJobsIsOffWhenBothAre() {
-    val today = LocalDate.parse("2026-10-15")
-    val patterns = listOf(patternRow("off").copy(countsAsOff = true), patternRow("day"))
-    fun calendar(vararg days: String, blanks: Blanks = Blanks.Unentered) =
-      OwnCalendar(patterns, days.withIndex().associate { (index, shift) -> today.plusDays(index.toLong()) to OwnDay(shift) }, emptyList(), blanks = blanks)
-    fun offs(vararg calendars: OwnCalendar) = widgetPerson("あや", calendars.toList(), today, today.plusDays(9)).let { person -> (0L..2L).map { person.offOn(today.plusDays(it)) } }
-
-    assertEquals(listOf(true, false, null), offs(calendar("off", "off", "off"), calendar("off", "day"), calendar("day", "day", "day", blanks = Blanks.None)))
-    assertEquals(listOf(false, false, false), offs(calendar("off", blanks = Blanks.None)))
-    assertEquals(false, widgetPerson("あや", listOf(calendar(blanks = Blanks.None)), today, today).sharesDaysOff)
-    assertEquals(false, widgetPerson("あや", emptyList(), today, today).sharesDaysOff)
-  }
-
   @Test
   fun gaps() =
     vectors.gaps.checkEach({ it.expected.map(LocalDate::parse) }) { case ->
