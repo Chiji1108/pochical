@@ -172,6 +172,10 @@
   <!-- A member's shifts changed, their line in 全体チャット (spec/chat.md, Shifts changed) -->
   <string name="shifts_changed">シフトを変更しました</string>
   <string name="shifts_filled">%1$sのシフトを入力しました</string>
+  <!-- Of a calendar of its own name, %1$s. -->
+  <string name="shifts_changed_in">「%1$s」を変更しました</string>
+  <string name="shifts_filled_in">「%1$s」に%2$s分を入力しました</string>
+  <string name="shifts_calendar">「%1$s」</string>
   <string name="shifts_filled_days">%1$d日分</string>
   <string name="shifts_day_line">%1$s %2$s→%3$s</string>
   <string name="shifts_summary">🗓️ %1$s</string>

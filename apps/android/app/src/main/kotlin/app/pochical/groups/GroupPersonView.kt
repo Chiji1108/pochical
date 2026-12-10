@@ -48,7 +48,6 @@ import app.pochical.design.PochicalTextStyles
 import app.pochical.design.Radius
 import app.pochical.kit.Blanks
 import app.pochical.kit.GroupMember
-import app.pochical.kit.ORIGINAL_CALENDAR
 import app.pochical.kit.OffLook
 import app.pochical.kit.sharesDaysOff
 import java.time.LocalDate
@@ -60,17 +59,11 @@ import kotlinx.coroutines.launch
 private const val PERSON_SPAN = 24
 
 /**
- * Whom 1人ずつ opens on, from a member's shifts changed: [person], at [month], the days [changed]
- * dotted while they are shown (spec/chat.md, Shifts changed).
- */
-data class PersonOpening(val person: String, val month: YearMonth?, val changed: Set<LocalDate>)
-
-/**
  * 1人ずつ (/design's PeoplePicker and PersonPager): one calendar of one member's at a time, picked from a
  * row of them, its month in the same kind of calendar as the viewer's own, swiped a month at a time
  * under the weekdays, in their own shape. On a calendar of shifts, a day both they and the viewer are
  * off, in every calendar of shifts they show, is framed; the month's みんな休み is under it.
- * Opened from a member's shifts changed ([opening]), it starts on them and dots the days changed.
+ * Opened from a member's shifts changed ([changed]), it starts on that calendar and dots the days.
  */
 @Composable
 fun GroupPersonView(
@@ -84,7 +77,7 @@ fun GroupPersonView(
   onTogether: (YearMonth) -> Unit,
   daysOf: (YearMonth) -> GroupDays,
   modifier: Modifier = Modifier,
-  opening: PersonOpening? = null,
+  changed: RowChanged? = null,
 ) {
   val colors = LocalThemeColors.current
   val settings = LocalDeviceSettings.current
@@ -93,20 +86,20 @@ fun GroupPersonView(
   // Which row it shows, until picked the first of someone not the viewer; kept as the activity is made
   // anew. Opened from a line, on the calendar the line is of, else that member's first while they show one.
   val rows = remember(members) { members.rows }
-  var pickedRow by rememberSaveable { mutableStateOf(opening?.let { MemberRow.key(it.person, ORIGINAL_CALENDAR) }) }
+  var pickedRow by rememberSaveable { mutableStateOf(changed?.key) }
   val row =
     rows.firstOrNull { it.key == pickedRow }
-      ?: rows.firstOrNull { it.member.userId == opening?.person }
+      ?: rows.firstOrNull { it.member.userId == changed?.person }
       ?: rows.firstOrNull { it.member.userId != meId }
       ?: rows.firstOrNull()
       ?: return
   val person = row.member
-  // The viewer, while days off can be shared with the one shown: on a page of plans nothing shows why a day would be framed.
-  val me = members.firstOrNull { it.userId == meId && it.userId != person.userId && it.shifts.isNotEmpty() }?.takeIf { row.shown.days.sharesDaysOff }
+  val dotted = changed?.on(row).orEmpty()
+  // Whose days off in common are framed, the one shown's and the viewer's: none on a page of plans, where nothing shows why.
+  val pair = remember(members, row, meId) { if (row.shown.days.sharesDaysOff) members.filter { it.userId == person.userId || it.userId == meId } else emptyList() }
   fun pageOf(target: YearMonth) = (PERSON_SPAN + ChronoUnit.MONTHS.between(thisMonth, target).toInt()).coerceIn(0, PERSON_SPAN * 2)
   // On the picked day's month, as the list goes to the picked day.
-  val pages = rememberPagerState(initialPage = pageOf(picked?.let(YearMonth::from) ?: opening?.month ?: thisMonth)) { PERSON_SPAN * 2 + 1 }
-  val changed = opening?.changed?.takeIf { opening.person == person.userId && row.tellsChanges }.orEmpty()
+  val pages = rememberPagerState(initialPage = pageOf(picked?.let(YearMonth::from) ?: changed?.month ?: thisMonth)) { PERSON_SPAN * 2 + 1 }
   val scope = rememberCoroutineScope()
   var choosingMonth by rememberSaveable { mutableStateOf(false) }
   fun monthAt(page: Int): YearMonth = thisMonth.plusMonths((page - PERSON_SPAN).toLong())
@@ -144,13 +137,12 @@ fun GroupPersonView(
       val shown = thisMonth.plusMonths((page - PERSON_SPAN).toLong())
       val weeks = remember(shown, settings.device.week.start) { monthWeeks(shown, settings.device.week.start) }
       val pageDays = daysOf(shown)
+      val framed = remember(pair, shown) { groupDays(pair, shown.atDay(1), shown.atEndOfMonth()).together.days.toSet() }
       MonthGrid(weeks, DAY_FULL_HEIGHT, Modifier.padding(horizontal = 16.dp)) { _, day ->
         val outside = YearMonth.from(day) != shown
         val shift = if (outside) null else pageDays.shift(row, day)
-        // Both off, a blank day off of either among them, as みんな休み counts it.
-        val bothOff = !outside && me != null && pageDays.off(person, day) && pageDays.off(me, day)
         Box(
-          Modifier.weight(1f).semantics(mergeDescendants = true) { if (bothOff) stateDescription = bothOffWord },
+          Modifier.weight(1f).semantics(mergeDescendants = true) { if (day in framed) stateDescription = bothOffWord },
         ) {
           DayCell(
             DayLook(
@@ -163,14 +155,14 @@ fun GroupPersonView(
               outside = outside,
               isToday = day == today,
               isSelected = day == picked,
-              changed = !outside && day in changed,
+              changed = !outside && day in dotted,
             ),
             height = DAY_FULL_HEIGHT,
             colorsHoliday = settings.device.week.holiday,
             onClick = { onPick(day) },
             modifier =
               Modifier.fillMaxWidth().then(
-                if (bothOff && day != picked) Modifier.border(1.5.dp, colors.accentBorder, RoundedCornerShape(Radius.md)) else Modifier
+                if (day in framed && day != picked) Modifier.border(1.5.dp, colors.accentBorder, RoundedCornerShape(Radius.md)) else Modifier
               ),
             enabled = !outside,
             style = theirs,
@@ -178,10 +170,10 @@ fun GroupPersonView(
         }
       }
     }
-    if (changed.isNotEmpty()) {
+    if (dotted.isNotEmpty()) {
       Text(stringResource(R.string.shifts_changed_days_note), Modifier.padding(horizontal = 20.dp), style = PochicalTextStyles.footnote, color = colors.textTertiary)
     }
-    if (me != null) {
+    if (pair.shareDaysOff) {
       Text(stringResource(R.string.person_both_off), Modifier.padding(horizontal = 20.dp), style = PochicalTextStyles.footnote, color = colors.textTertiary)
     }
     val together = daysOf(month).together

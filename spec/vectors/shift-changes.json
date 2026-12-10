@@ -1,5 +1,5 @@
 {
-  "about": "A member's line of shifts changed (spec/chat.md, Shifts changed), the same on the server and every app. `days` are the line's days as the group writes them, in date order, each its date and its shift's name before and after, none where the day had no shift. `args` are what the server's notification says of it after its writer (CHAT_GROUP_SHIFTS, spec/sync-protocol.md, Push): with no day that had a shift before, the months filled, \"YYYY-MM\" each, in order; else the first SHIFT_CHANGE_LINES days that had one, each its date and its shift's name before and after (\"\" for a day emptied), then how many more days the line has. `what` and `lines` are what the apps say of it, from its days and from those arguments alike: シフトを変更しました, or {months}のシフトを入力しました when no day had a shift before; and a line for each day named, 未入力 for a day emptied, then ほか{n}日 for the rest, none for days only filled. dayChanged: what a day's sheet in the shift table says of a member's day (spec/chat.md, Shifts changed: A day's sheet), from 全体チャット's `lines` of shifts changed the device holds, in any order, each its `seq`, its writer, when it was written (`sentAtMs`) and its days: for each of its `cases`, the latest by seq of the member's lines that names the day, when it was written and the day's shift before (none for a day filled); null when none of theirs names it. pages: how シフトの変更 pages back through the group's lines of shifts changed (spec/sync-protocol.md, Chat), its `steps` one after another from the list just opened, none asked: `opened` nothing more, `seen` the list's end came into sight, `gone` it went out of sight, `page` a ChatShifts came, answering `before` (its before_seq) with its oldest line `first` (none with no lines) and `atStart`, `dropped` the socket dropped, so what was asked is asked again, and `unasked` the ask for `before` could not be sent, so it is asked again if it is still the one outstanding. After each, `asks` is the before_seq the list asks for now (0 for the latest), or null for none: one page is asked at a time, the latest as the list opens and each after it only while the end is in sight, until the pages reach the start, each before the oldest line the pages brought; a page that answers no ask outstanding is let be.",
+  "about": "A member's line of shifts changed (spec/chat.md, Shifts changed), the same on the server and every app. `days` are the line's days as the group writes them, in date order, each its date and its shift's name before and after, none where the day had no shift. `args` are what the server's notification says of it after its writer (CHAT_GROUP_SHIFTS, spec/sync-protocol.md, Push): with no day that had a shift before, the months filled, \"YYYY-MM\" each, in order; else the first SHIFT_CHANGE_LINES days that had one, each its date and its shift's name before and after (\"\" for a day emptied), then how many more days the line has. `calendar` is the name of the line's calendar where the group's tables say it by its own, which the notification carries beside them. `what` and `lines` are what the apps say of it, from its days and from that notification alike: シフトを変更しました, or {months}のシフトを入力しました when no day had a shift before, 「{calendar}」を変更しました and 「{calendar}」に{months}分を入力しました for a line with a `calendar`; and a line for each day named, 未入力 for a day emptied, then ほか{n}日 for the rest, none for days only filled. dayChanged: what a day's sheet in the shift table says of a member's day (spec/chat.md, Shifts changed: A day's sheet), from 全体チャット's `lines` of shifts changed the device holds, in any order, each its `seq`, its writer, its `calendar`'s id, when it was written (`sentAtMs`) and its days: for each of its `cases`, the latest by seq of the member's lines of that calendar that names the day, when it was written and the day's shift before (none for a day filled); null when none of theirs names it. pages: how シフトの変更 pages back through the group's lines of shifts changed (spec/sync-protocol.md, Chat), its `steps` one after another from the list just opened, none asked: `opened` nothing more, `seen` the list's end came into sight, `gone` it went out of sight, `page` a ChatShifts came, answering `before` (its before_seq) with its oldest line `first` (none with no lines) and `atStart`, `dropped` the socket dropped, so what was asked is asked again, and `unasked` the ask for `before` could not be sent, so it is asked again if it is still the one outstanding. After each, `asks` is the before_seq the list asks for now (0 for the latest), or null for none: one page is asked at a time, the latest as the list opens and each after it only while the end is in sight, until the pages reach the start, each before the oldest line the pages brought; a page that answers no ask outstanding is let be.",
   "said": [
     {
       "name": "days only filled say their months",
@@ -112,6 +112,50 @@
         "9月4日(金) 出勤→休み",
         "ほか2日"
       ]
+    },
+    {
+      "name": "a calendar of its own name is said by it",
+      "calendar": "推し活",
+      "days": [
+        {
+          "date": "2026-12-12",
+          "before": "ライブ",
+          "after": "イベント"
+        }
+      ],
+      "args": ["2026-12-12", "ライブ", "イベント", "0"],
+      "what": "「推し活」を変更しました",
+      "lines": ["12月12日(土) ライブ→イベント"]
+    },
+    {
+      "name": "days only filled in a calendar of its own name",
+      "calendar": "推し活",
+      "days": [
+        {
+          "date": "2026-12-12",
+          "after": "ライブ"
+        },
+        {
+          "date": "2027-01-09",
+          "after": "ライブ"
+        }
+      ],
+      "args": ["2026-12", "2027-01"],
+      "what": "「推し活」に12月・1月分を入力しました",
+      "lines": []
+    },
+    {
+      "name": "a calendar's name like a month is no month",
+      "calendar": "2026-11",
+      "days": [
+        {
+          "date": "2026-12-12",
+          "after": "ライブ"
+        }
+      ],
+      "args": ["2026-12"],
+      "what": "「2026-11」に12月分を入力しました",
+      "lines": []
     }
   ],
   "dayChanged": {
@@ -119,6 +163,7 @@
       {
         "seq": 1,
         "author": "u2",
+        "calendar": "",
         "sentAtMs": 1000,
         "days": [
           {
@@ -131,6 +176,7 @@
       {
         "seq": 3,
         "author": "u2",
+        "calendar": "",
         "sentAtMs": 3000,
         "days": [
           {
@@ -147,6 +193,7 @@
       {
         "seq": 2,
         "author": "u3",
+        "calendar": "",
         "sentAtMs": 2000,
         "days": [
           {
@@ -155,12 +202,25 @@
             "after": "休み"
           }
         ]
+      },
+      {
+        "seq": 4,
+        "author": "u2",
+        "calendar": "oshi",
+        "sentAtMs": 4000,
+        "days": [
+          {
+            "date": "2026-09-26",
+            "after": "ライブ"
+          }
+        ]
       }
     ],
     "cases": [
       {
         "name": "the member's latest line naming the day, a day filled having no shift before",
         "member": "u2",
+        "calendar": "",
         "date": "2026-09-26",
         "expected": {
           "sentAtMs": 3000
@@ -169,6 +229,7 @@
       {
         "name": "a day changed says its shift before",
         "member": "u2",
+        "calendar": "",
         "date": "2026-09-27",
         "expected": {
           "sentAtMs": 3000,
@@ -178,17 +239,35 @@
       {
         "name": "another member's line is not theirs",
         "member": "u2",
+        "calendar": "",
         "date": "2026-09-28",
         "expected": null
       },
       {
         "name": "a member's own line, though another's is later",
         "member": "u3",
+        "calendar": "",
         "date": "2026-09-28",
         "expected": {
           "sentAtMs": 2000,
           "before": "出勤"
         }
+      },
+      {
+        "name": "another calendar's later line is not this one's",
+        "member": "u2",
+        "calendar": "oshi",
+        "date": "2026-09-26",
+        "expected": {
+          "sentAtMs": 4000
+        }
+      },
+      {
+        "name": "a day only another calendar's line names",
+        "member": "u2",
+        "calendar": "oshi",
+        "date": "2026-09-27",
+        "expected": null
       }
     ]
   },

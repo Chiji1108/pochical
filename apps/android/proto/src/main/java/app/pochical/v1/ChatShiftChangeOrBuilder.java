@@ -23,4 +23,48 @@ public interface ChatShiftChangeOrBuilder extends
    * <code>repeated .pochical.v1.ShiftChangeDay days = 1 [json_name = "days"];</code>
    */
   int getDaysCount();
+
+  /**
+   * <pre>
+   * The calendar they are of, "" the one there was before calendars.
+   * </pre>
+   *
+   * <code>string calendar_id = 2 [json_name = "calendarId"];</code>
+   * @return The calendarId.
+   */
+  java.lang.String getCalendarId();
+  /**
+   * <pre>
+   * The calendar they are of, "" the one there was before calendars.
+   * </pre>
+   *
+   * <code>string calendar_id = 2 [json_name = "calendarId"];</code>
+   * @return The bytes for calendarId.
+   */
+  com.google.protobuf.ByteString
+      getCalendarIdBytes();
+
+  /**
+   * <pre>
+   * What the group's tables called it when the line was written, where
+   * they say it by its own name; empty for one said as the member's
+   * shifts (spec/shift-patterns.md, Calendars in a group).
+   * </pre>
+   *
+   * <code>string calendar_name = 3 [json_name = "calendarName"];</code>
+   * @return The calendarName.
+   */
+  java.lang.String getCalendarName();
+  /**
+   * <pre>
+   * What the group's tables called it when the line was written, where
+   * they say it by its own name; empty for one said as the member's
+   * shifts (spec/shift-patterns.md, Calendars in a group).
+   * </pre>
+   *
+   * <code>string calendar_name = 3 [json_name = "calendarName"];</code>
+   * @return The bytes for calendarName.
+   */
+  com.google.protobuf.ByteString
+      getCalendarNameBytes();
 }

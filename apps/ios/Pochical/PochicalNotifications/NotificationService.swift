@@ -69,7 +69,7 @@ final class NotificationService: UNNotificationServiceExtension {
     if from.group != nil, let sent = sentBody(content), sent.key.hasPrefix(PushWords.groupKey) {
       let alone = PushWords(
         key: PushWords.chatKey + sent.key.dropFirst(PushWords.groupKey.count),
-        args: Array(sent.args.dropFirst()))
+        args: Array(sent.args.dropFirst()), calendar: sent.calendar)
       worded.body = words(alone)
     }
     let intent = intent(for: line, from: from, authorID: authorID, content: worded)
@@ -84,12 +84,13 @@ final class NotificationService: UNNotificationServiceExtension {
     (content.userInfo["aps"] as? [String: Any])?["alert"] as? [String: Any]
   }
 
-  /// The body's key and arguments as the server sent them.
+  /// The body's key, arguments and calendar as the server sent them.
   private static func sentBody(_ content: UNNotificationContent) -> PushWords? {
     guard let alert = sentAlert(content), let key = alert["loc-key"] as? String,
       let args = alert["loc-args"] as? [String]
     else { return nil }
-    return PushWords(key: key, args: args)
+    return PushWords(
+      key: key, args: args, calendar: content.userInfo["calendar"] as? String)
   }
 
   /// Whether the app has words for `key`: the bundle answers the key

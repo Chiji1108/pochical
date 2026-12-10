@@ -455,8 +455,8 @@ struct LineView: View {
       if let preview = words.preview, !preview.title.isEmpty {
         parts.append("リンク「\(preview.title)」")
       }
-    case .shifts(let days):
-      let words = ShiftChangeWords(days)
+    case .shifts(let change):
+      let words = ShiftChangeWords(change)
       parts.append(([words.what] + words.lines).joined(separator: "、"))
     case .sticker, .days, .poll, .notice, .unsent, .hidden, .unknown:
       parts.append(lineWords(content, nameOf: nameOf))
@@ -715,8 +715,8 @@ struct LineBody: View {
     case .days(let days):
       DayCard(days: days, members: members)
         .dimmedWhileWaiting(waiting, in: RoundedRectangle(cornerRadius: Radius.lg))
-    case .shifts(let days):
-      ShiftChangeCard(days: days)
+    case .shifts(let change):
+      ShiftChangeCard(change: change)
         .marks(drawnAs: writerLook)
     case .unknown:
       // What it says in its place, not in a bubble: these are not its

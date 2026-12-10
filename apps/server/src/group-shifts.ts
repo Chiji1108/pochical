@@ -2,6 +2,7 @@ import { create, fromJsonString, toJsonString } from "@bufbuild/protobuf";
 import { and, asc, eq, isNotNull } from "drizzle-orm";
 import type { DrizzleSqliteDODatabase } from "drizzle-orm/durable-sqlite";
 
+import { OWN_CALENDAR } from "./calendars";
 import { SHARED_DAY_FIELDS } from "./day-values";
 import {
   CalendarSchema,
@@ -23,7 +24,9 @@ import {
   memberDays,
   memberPatterns,
   memberRepeatOrders,
+  members,
 } from "./group-do-schema";
+import type { ShownCalendar } from "./group-do-schema";
 import {
   clockColumns,
   clockOfHlc,
@@ -313,6 +316,17 @@ export const takeMemberCalendar = (
   };
   return writeCalendar(db, row);
 };
+
+/** The calendars a member shows the group, as last pushed. */
+export const shownBy = (
+  db: DrizzleSqliteDODatabase,
+  userId: string
+): ShownCalendar[] =>
+  db
+    .select({ shown: members.shownCalendars })
+    .from(members)
+    .where(eq(members.userId, userId))
+    .get()?.shown ?? [{ id: OWN_CALENDAR, notify: true }];
 
 /**
  * The clock of a value the group holds nothing for, below every clock a

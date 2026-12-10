@@ -384,7 +384,7 @@ class ChatNotifier(
         else -> writerRow?.displayName ?: (if (inGroup) body.args else alert.title.args).firstOrNull().orEmpty()
       }
     // A group chat's line is worded as a one-to-one chat's, the system showing who wrote it.
-    val words = worded(if (inGroup) Localized(LINE_KEY + body.key.removePrefix(GROUP_LINE_KEY), body.args.drop(1)) else body)
+    val words = worded(if (inGroup) body.copy(key = LINE_KEY + body.key.removePrefix(GROUP_LINE_KEY), args = body.args.drop(1)) else body)
     val mine = held.find { it.userId == me }
     // The style takes no user without a name: one the group does not name yet is あなた.
     val userName = mine?.displayName?.takeIf { it.isNotBlank() } ?: context.getString(R.string.push_me)
@@ -518,7 +518,7 @@ class ChatNotifier(
    */
   private fun shiftsWorded(localized: Localized): String {
     val named = localized.key == SHIFTS_KEY
-    val said = shiftChangeSaidOfPush(if (named) localized.args.drop(1) else localized.args) ?: return localized.args.joinToString(" ")
+    val said = shiftChangeSaidOfPush(if (named) localized.args.drop(1) else localized.args, localized.calendar) ?: return localized.args.joinToString(" ")
     val what = shiftChangeWhat(context.resources, said)
     val head = if (named) context.getString(R.string.push_chat_group_shifts, localized.args.first(), what) else what
     return (listOf(head) + shiftChangeDayLines(context.resources, said)).joinToString("\n")

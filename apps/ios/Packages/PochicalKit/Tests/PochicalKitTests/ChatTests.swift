@@ -795,7 +795,7 @@ func unreadThatNotifies(_ vector: UnreadVectors.Notifying) {
   let total = vector.groups.flatMap(\.chats).reduce(0) { total, chat in
     let words: [LineContent] = chat.unread.map { .words(LineContent.Words(text: $0)) }
     let shifts: [LineContent] = Array(
-      repeating: .shifts([ShiftChangeDay(day: Day("2026-10-03")!)]), count: chat.shifts ?? 0)
+      repeating: .shifts(ShiftChange(calendarID: "", calendarName: "", days: [])), count: chat.shifts ?? 0)
     return total
       + notifyingUnread(words + shifts, muted: chat.muted, notifications: notifications, me: "me")
   }

@@ -86,6 +86,7 @@ const payloadOf = (alert: Alert, { badge, recipientId }: Recipient): string =>
       "thread-id": `${alert.groupId}/${alert.threadId}`,
       ...(alert.line && { category: CHAT_LINE }),
     },
+    calendar: alert.body.calendar,
     groupId: alert.groupId,
     recipientId,
     threadId: alert.threadId,

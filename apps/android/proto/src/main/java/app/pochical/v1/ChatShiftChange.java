@@ -21,6 +21,8 @@ public  final class ChatShiftChange extends
     ChatShiftChangeOrBuilder {
   private ChatShiftChange() {
     days_ = emptyProtobufList();
+    calendarId_ = "";
+    calendarName_ = "";
   }
   public static final int DAYS_FIELD_NUMBER = 1;
   private com.google.protobuf.Internal.ProtobufList<app.pochical.v1.ShiftChangeDay> days_;
@@ -114,6 +116,150 @@ public  final class ChatShiftChange extends
   private void removeDays(int index) {
     ensureDaysIsMutable();
     days_.remove(index);
+  }
+
+  public static final int CALENDAR_ID_FIELD_NUMBER = 2;
+  private java.lang.String calendarId_;
+  /**
+   * <pre>
+   * The calendar they are of, "" the one there was before calendars.
+   * </pre>
+   *
+   * <code>string calendar_id = 2 [json_name = "calendarId"];</code>
+   * @return The calendarId.
+   */
+  @java.lang.Override
+  public java.lang.String getCalendarId() {
+    return calendarId_;
+  }
+  /**
+   * <pre>
+   * The calendar they are of, "" the one there was before calendars.
+   * </pre>
+   *
+   * <code>string calendar_id = 2 [json_name = "calendarId"];</code>
+   * @return The bytes for calendarId.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getCalendarIdBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(calendarId_);
+  }
+  /**
+   * <pre>
+   * The calendar they are of, "" the one there was before calendars.
+   * </pre>
+   *
+   * <code>string calendar_id = 2 [json_name = "calendarId"];</code>
+   * @param value The calendarId to set.
+   */
+  private void setCalendarId(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    calendarId_ = value;
+  }
+  /**
+   * <pre>
+   * The calendar they are of, "" the one there was before calendars.
+   * </pre>
+   *
+   * <code>string calendar_id = 2 [json_name = "calendarId"];</code>
+   */
+  private void clearCalendarId() {
+
+    calendarId_ = getDefaultInstance().getCalendarId();
+  }
+  /**
+   * <pre>
+   * The calendar they are of, "" the one there was before calendars.
+   * </pre>
+   *
+   * <code>string calendar_id = 2 [json_name = "calendarId"];</code>
+   * @param value The bytes for calendarId to set.
+   */
+  private void setCalendarIdBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    calendarId_ = value.toStringUtf8();
+
+  }
+
+  public static final int CALENDAR_NAME_FIELD_NUMBER = 3;
+  private java.lang.String calendarName_;
+  /**
+   * <pre>
+   * What the group's tables called it when the line was written, where
+   * they say it by its own name; empty for one said as the member's
+   * shifts (spec/shift-patterns.md, Calendars in a group).
+   * </pre>
+   *
+   * <code>string calendar_name = 3 [json_name = "calendarName"];</code>
+   * @return The calendarName.
+   */
+  @java.lang.Override
+  public java.lang.String getCalendarName() {
+    return calendarName_;
+  }
+  /**
+   * <pre>
+   * What the group's tables called it when the line was written, where
+   * they say it by its own name; empty for one said as the member's
+   * shifts (spec/shift-patterns.md, Calendars in a group).
+   * </pre>
+   *
+   * <code>string calendar_name = 3 [json_name = "calendarName"];</code>
+   * @return The bytes for calendarName.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getCalendarNameBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(calendarName_);
+  }
+  /**
+   * <pre>
+   * What the group's tables called it when the line was written, where
+   * they say it by its own name; empty for one said as the member's
+   * shifts (spec/shift-patterns.md, Calendars in a group).
+   * </pre>
+   *
+   * <code>string calendar_name = 3 [json_name = "calendarName"];</code>
+   * @param value The calendarName to set.
+   */
+  private void setCalendarName(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    calendarName_ = value;
+  }
+  /**
+   * <pre>
+   * What the group's tables called it when the line was written, where
+   * they say it by its own name; empty for one said as the member's
+   * shifts (spec/shift-patterns.md, Calendars in a group).
+   * </pre>
+   *
+   * <code>string calendar_name = 3 [json_name = "calendarName"];</code>
+   */
+  private void clearCalendarName() {
+
+    calendarName_ = getDefaultInstance().getCalendarName();
+  }
+  /**
+   * <pre>
+   * What the group's tables called it when the line was written, where
+   * they say it by its own name; empty for one said as the member's
+   * shifts (spec/shift-patterns.md, Calendars in a group).
+   * </pre>
+   *
+   * <code>string calendar_name = 3 [json_name = "calendarName"];</code>
+   * @param value The bytes for calendarName to set.
+   */
+  private void setCalendarNameBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    calendarName_ = value.toStringUtf8();
+
   }
 
   public static app.pochical.v1.ChatShiftChange parseFrom(
@@ -320,6 +466,154 @@ public  final class ChatShiftChange extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The calendar they are of, "" the one there was before calendars.
+     * </pre>
+     *
+     * <code>string calendar_id = 2 [json_name = "calendarId"];</code>
+     * @return The calendarId.
+     */
+    @java.lang.Override
+    public java.lang.String getCalendarId() {
+      return instance.getCalendarId();
+    }
+    /**
+     * <pre>
+     * The calendar they are of, "" the one there was before calendars.
+     * </pre>
+     *
+     * <code>string calendar_id = 2 [json_name = "calendarId"];</code>
+     * @return The bytes for calendarId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getCalendarIdBytes() {
+      return instance.getCalendarIdBytes();
+    }
+    /**
+     * <pre>
+     * The calendar they are of, "" the one there was before calendars.
+     * </pre>
+     *
+     * <code>string calendar_id = 2 [json_name = "calendarId"];</code>
+     * @param value The calendarId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setCalendarId(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setCalendarId(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The calendar they are of, "" the one there was before calendars.
+     * </pre>
+     *
+     * <code>string calendar_id = 2 [json_name = "calendarId"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearCalendarId() {
+      copyOnWrite();
+      instance.clearCalendarId();
+      return this;
+    }
+    /**
+     * <pre>
+     * The calendar they are of, "" the one there was before calendars.
+     * </pre>
+     *
+     * <code>string calendar_id = 2 [json_name = "calendarId"];</code>
+     * @param value The bytes for calendarId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setCalendarIdBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setCalendarIdBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * What the group's tables called it when the line was written, where
+     * they say it by its own name; empty for one said as the member's
+     * shifts (spec/shift-patterns.md, Calendars in a group).
+     * </pre>
+     *
+     * <code>string calendar_name = 3 [json_name = "calendarName"];</code>
+     * @return The calendarName.
+     */
+    @java.lang.Override
+    public java.lang.String getCalendarName() {
+      return instance.getCalendarName();
+    }
+    /**
+     * <pre>
+     * What the group's tables called it when the line was written, where
+     * they say it by its own name; empty for one said as the member's
+     * shifts (spec/shift-patterns.md, Calendars in a group).
+     * </pre>
+     *
+     * <code>string calendar_name = 3 [json_name = "calendarName"];</code>
+     * @return The bytes for calendarName.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getCalendarNameBytes() {
+      return instance.getCalendarNameBytes();
+    }
+    /**
+     * <pre>
+     * What the group's tables called it when the line was written, where
+     * they say it by its own name; empty for one said as the member's
+     * shifts (spec/shift-patterns.md, Calendars in a group).
+     * </pre>
+     *
+     * <code>string calendar_name = 3 [json_name = "calendarName"];</code>
+     * @param value The calendarName to set.
+     * @return This builder for chaining.
+     */
+    public Builder setCalendarName(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setCalendarName(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What the group's tables called it when the line was written, where
+     * they say it by its own name; empty for one said as the member's
+     * shifts (spec/shift-patterns.md, Calendars in a group).
+     * </pre>
+     *
+     * <code>string calendar_name = 3 [json_name = "calendarName"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearCalendarName() {
+      copyOnWrite();
+      instance.clearCalendarName();
+      return this;
+    }
+    /**
+     * <pre>
+     * What the group's tables called it when the line was written, where
+     * they say it by its own name; empty for one said as the member's
+     * shifts (spec/shift-patterns.md, Calendars in a group).
+     * </pre>
+     *
+     * <code>string calendar_name = 3 [json_name = "calendarName"];</code>
+     * @param value The bytes for calendarName to set.
+     * @return This builder for chaining.
+     */
+    public Builder setCalendarNameBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setCalendarNameBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:pochical.v1.ChatShiftChange)
   }
   @java.lang.Override
@@ -338,9 +632,12 @@ public  final class ChatShiftChange extends
           java.lang.Object[] objects = new java.lang.Object[] {
             "days_",
             app.pochical.v1.ShiftChangeDay.class,
+            "calendarId_",
+            "calendarName_",
           };
           java.lang.String info =
-              "\u0000\u0001\u0000\u0000\u0001\u0001\u0001\u0000\u0001\u0000\u0001\u001b";
+              "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0001\u0000\u0001\u001b\u0002\u0208" +
+              "\u0003\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

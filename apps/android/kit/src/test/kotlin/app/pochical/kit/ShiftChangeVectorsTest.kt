@@ -25,14 +25,21 @@ class ShiftChangeVectorsTest {
     @Serializable data class Day(val date: String, val before: String? = null, val after: String? = null)
 
     @Serializable
-    data class Said(override val name: String, val days: List<Day>, val args: List<String>, val what: String, val lines: List<String>) :
-      VectorCase
+    data class Said(
+      override val name: String,
+      val calendar: String = "",
+      val days: List<Day>,
+      val args: List<String>,
+      val what: String,
+      val lines: List<String>,
+    ) : VectorCase
 
-    @Serializable data class Line(val seq: Long, val author: String, val sentAtMs: Long, val days: List<Day>)
+    @Serializable data class Line(val seq: Long, val author: String, val calendar: String, val sentAtMs: Long, val days: List<Day>)
 
     @Serializable data class Changed(val sentAtMs: Long, val before: String? = null)
 
-    @Serializable data class DayChangedCase(override val name: String, val member: String, val date: String, val expected: Changed?) : VectorCase
+    @Serializable
+    data class DayChangedCase(override val name: String, val member: String, val calendar: String, val date: String, val expected: Changed?) : VectorCase
 
     @Serializable data class DayChangedCases(val lines: List<Line>, val cases: List<DayChangedCase>)
   }
@@ -42,9 +49,9 @@ class ShiftChangeVectorsTest {
   /** What a line says as its parts: the months filled, or each day named as `date before→after` and the rest. */
   private fun partsOf(said: ShiftChangeSaid?): List<String> =
     when (said) {
-      is ShiftChangeSaid.Filled -> listOf("${said.months}のシフトを入力しました")
+      is ShiftChangeSaid.Filled -> listOf(if (said.calendar.isEmpty()) "${said.months}のシフトを入力しました" else "「${said.calendar}」に${said.months}分を入力しました")
       is ShiftChangeSaid.Changed ->
-        listOf("シフトを変更しました") +
+        listOf(if (said.calendar.isEmpty()) "シフトを変更しました" else "「${said.calendar}」を変更しました") +
           said.named.map { "${it.date} ${it.before.name}→${if (it.hasAfter()) it.after.name else "未入力"}" } +
           listOfNotNull(said.rest.takeIf { it > 0 }?.let { "ほか${it}日" })
       null -> emptyList()
@@ -56,7 +63,9 @@ class ShiftChangeVectorsTest {
     return listOf(what) + lines.zip(named) { line, date -> "$date ${line.substringAfter(' ')}" } + lines.drop(named.size)
   }
 
-  private fun change(days: List<ShiftChangeVectors.Day>) = chatShiftChange {
+  private fun change(days: List<ShiftChangeVectors.Day>, ofId: String = "", called: String = "") = chatShiftChange {
+    calendarId = ofId
+    calendarName = called
     this.days +=
       days.map { day ->
         shiftChangeDay {
@@ -69,7 +78,7 @@ class ShiftChangeVectorsTest {
 
   @Test
   fun aLineSaysTheSameFromItsDaysAsTheVectorsSay() =
-    vectors.said.checkEach({ it.parts() }) { case -> partsOf(shiftChangeSaid(change(case.days))) }
+    vectors.said.checkEach({ it.parts() }) { case -> partsOf(shiftChangeSaid(change(case.days, called = case.calendar))) }
 
   @Test
   fun aDaysSheetSaysWhenItLastChangedAsTheVectorsSay() {
@@ -82,18 +91,18 @@ class ShiftChangeVectorsTest {
             authorId = line.author
             sentAtMs = line.sentAtMs
             opId = "op-${line.seq}"
-            content = chatContent { shifts = change(line.days) }
+            content = chatContent { shifts = change(line.days, ofId = line.calendar) }
           }
         )
       }
     vectors.dayChanged.cases.checkEach({ it.expected?.let { DayChanged(it.sentAtMs, it.before) } }) { case ->
-      dayChanged(lines, case.member, case.date)
+      dayChanged(lines, case.member, case.calendar, case.date)
     }
   }
 
   @Test
   fun aNotificationSaysTheSameFromTheServersArguments() =
-    vectors.said.checkEach({ it.parts() }) { case -> partsOf(shiftChangeSaidOfPush(case.args)) }
+    vectors.said.checkEach({ it.parts() }) { case -> partsOf(shiftChangeSaidOfPush(case.args, case.calendar)) }
 
   @Test
   fun shiftChangesPageBackAsTheVectorsSay() {

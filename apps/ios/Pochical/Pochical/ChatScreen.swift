@@ -823,7 +823,7 @@ struct ChatScreen: View {
     let table: GroupRoute? =
       switch line.content {
       case .days(let days): shifts(on: days.first)
-      case .shifts(let days): changed(days, of: line.authorID)
+      case .shifts(let change): changed(change, of: line.authorID)
       default: nil
       }
     return LineView(
@@ -1520,12 +1520,15 @@ struct ChatScreen: View {
     return .shifts(group, day: day)
   }
 
-  /// みんなのシフト on 1人ずつ, the writer of a line of shifts changed and
+  /// みんなのシフト on 1人ずつ, the row a line of shifts changed is of and
   /// the days it names.
-  private func changed(_ days: [ShiftChangeDay], of writer: String) -> GroupRoute? {
-    guard let group = place.group, !days.isEmpty else { return nil }
+  private func changed(_ change: ShiftChange, of writer: String) -> GroupRoute? {
+    guard let group = place.group, !change.days.isEmpty else { return nil }
     return .shifts(
-      group, day: nil, changed: ChangedDays(userID: writer, days: Set(days.map(\.day))))
+      group, day: nil,
+      changed: ChangedDays(
+        row: MemberRow.ID(userID: writer, calendarID: change.calendarID),
+        days: Set(change.days.map(\.day))))
   }
 
   /// The group's settings from 全体チャット's title, the other member's

@@ -31,11 +31,12 @@ public enum Sync {
   /// `add_to_device_calendar`, kept in the calendar as it comes. 15: a
   /// calendar's `period_start_day`, its own シフトの期間. 16: which
   /// calendars a group is shown, each with whether its changes are told
-  /// there (`CalendarShares.calendars`).
+  /// there (`CalendarShares.calendars`). 17: the calendar a line of shifts
+  /// changed is of (`ChatShiftChange.calendar_id`, `calendar_name`).
   /// `mise run sync:check` fails when `Change`'s messages in proto/ change
   /// while this stays, and its `--write` records each raise in
   /// `sync-wire.json`.
-  static let schema = 16
+  static let schema = 17
 
   /// A device that took its values under an older schema moves every
   /// cursor back to the start, its User DO's and every place's, so its

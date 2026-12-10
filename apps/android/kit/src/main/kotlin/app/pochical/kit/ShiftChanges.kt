@@ -15,26 +15,29 @@ import java.time.YearMonth
 
 /** What a line of shifts changed says: what its writer did, and the days it names a line each. */
 sealed interface ShiftChangeSaid {
+  /** The calendar's name where the group's tables say it by its own (推し活), empty for the writer's shifts. */
+  val calendar: String
+
   /**
    * No day had a shift before: {months}のシフトを入力しました, the months filled in order ([months],
    * 9月・10月), and under it how many days ([days], {n}日分; 0 where it is not told, a notification).
    */
-  data class Filled(val months: String, val days: Int) : ShiftChangeSaid
+  data class Filled(val months: String, val days: Int, override val calendar: String = "") : ShiftChangeSaid
 
   /**
    * Some day had: シフトを変更しました, then a line for each of [named], up to `SHIFT_CHANGE_LINES` of
    * those that had a shift, in date order, and ほか{n}日 for the [rest].
    */
-  data class Changed(val named: List<ShiftChangeDay>, val rest: Int) : ShiftChangeSaid
+  data class Changed(val named: List<ShiftChangeDay>, val rest: Int, override val calendar: String = "") : ShiftChangeSaid
 }
 
 /** What [change] says (spec/chat.md, Shifts changed). */
 fun shiftChangeSaid(change: ChatShiftChange): ShiftChangeSaid {
   val days = change.daysList.sortedBy { it.date }
   val changed = days.filter { it.hasBefore() }
-  if (changed.isEmpty()) return ShiftChangeSaid.Filled(monthsText(days.mapNotNull { dayOf(it.date) }), days.size)
+  if (changed.isEmpty()) return ShiftChangeSaid.Filled(monthsText(days.mapNotNull { dayOf(it.date) }), days.size, change.calendarName)
   val named = changed.take(SHIFT_CHANGE_LINES)
-  return ShiftChangeSaid.Changed(named, days.size - named.size)
+  return ShiftChangeSaid.Changed(named, days.size - named.size, change.calendarName)
 }
 
 /** 9月・10月: the months [days] are in, in order, each once. */
@@ -48,14 +51,15 @@ const val SHIFTS_KEY = "CHAT_GROUP_SHIFTS"
  * as the server lays them out (`CHAT_GROUP_SHIFTS`; spec/sync-protocol.md, Push; the server's
  * src/shift-changes.ts): with no day that had a shift, the months filled ("YYYY-MM", in order);
  * else each day named as its date ("YYYY-MM-DD"), its shift's name before and after ("" for a day
- * emptied), then how many more. A month's argument is told from a date's by its length. Null for
- * arguments laid out otherwise, which the notification shows as they came.
+ * emptied), then how many more. A month's argument is told from a date's by its length. [calendar] is
+ * the calendar's own name, which comes beside them. Null for arguments laid out otherwise, which the
+ * notification shows as they came.
  */
-fun shiftChangeSaidOfPush(args: List<String>): ShiftChangeSaid? {
+fun shiftChangeSaidOfPush(args: List<String>, calendar: String = ""): ShiftChangeSaid? {
   val first = args.firstOrNull() ?: return null
   if (first.length == "YYYY-MM".length) {
     val months = args.map { runCatching { YearMonth.parse(it) }.getOrNull() ?: return null }
-    return ShiftChangeSaid.Filled(monthsText(months.map { it.atDay(1) }), 0)
+    return ShiftChangeSaid.Filled(monthsText(months.map { it.atDay(1) }), 0, calendar)
   }
   val rest = args.last().toIntOrNull() ?: return null
   val named = args.dropLast(1)
@@ -70,10 +74,11 @@ fun shiftChangeSaidOfPush(args: List<String>): ShiftChangeSaid? {
       }
     },
     rest,
+    calendar,
   )
 }
 
-/** When a member's shift on [date] last changed, by their latest line of shifts changed naming it (spec/chat.md, Shifts changed: A day's sheet). */
+/** When a member's shift on a day last changed, by their latest line of that calendar's shifts changed naming it (spec/chat.md, Shifts changed: A day's sheet). */
 data class DayChanged(
   /** When the line was written, in ms since the epoch. */
   val atMs: Long,
@@ -81,11 +86,11 @@ data class DayChanged(
   val before: String?,
 )
 
-/** When [userId]'s shift on [date] last changed, from the group chat's lines of shifts changed [lines], null when none names it. */
-fun dayChanged(lines: List<ChatLine>, userId: String, date: String): DayChanged? =
+/** When [userId]'s shift on [date] in their calendar [calendarId] last changed, from the group chat's lines of shifts changed [lines], null when none names it. */
+fun dayChanged(lines: List<ChatLine>, userId: String, calendarId: String, date: String): DayChanged? =
   lines.filter { it.authorId == userId }.sortedByDescending { it.seq }.firstNotNullOfOrNull { line ->
-    val shifts = line.content as? LineContent.Shifts ?: return@firstNotNullOfOrNull null
-    shifts.change.daysList.firstOrNull { it.date == date }?.let { DayChanged(line.sentAtMs, if (it.hasBefore()) it.before.name else null) }
+    val change = (line.content as? LineContent.Shifts)?.change?.takeIf { it.calendarId == calendarId }
+    change?.daysList?.firstOrNull { it.date == date }?.let { DayChanged(line.sentAtMs, if (it.hasBefore()) it.before.name else null) }
   }
 
 private fun dayOf(date: String): LocalDate? = runCatching { LocalDate.parse(date) }.getOrNull()

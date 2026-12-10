@@ -79,7 +79,6 @@ class GroupDaysTest {
     assertEquals(Together(listOf(saturday), unsure = false), days.together)
     assertEquals(Blanks.Off, days.blank(members.rows[0], saturday))
     assertEquals(null, days.blank(members.rows[1], saturday))
-    assertEquals(true, days.off(partTimer, saturday))
   }
 
   @Test
@@ -89,7 +88,6 @@ class GroupDaysTest {
 
     assertEquals(Together(listOf(saturday), unsure = true), days.together)
     assertEquals(Blanks.None, days.blank(listOf(plans).rows.single(), sunday))
-    assertEquals(false, days.off(plans, sunday))
   }
 
   @Test
@@ -108,9 +106,6 @@ class GroupDaysTest {
     assertEquals(listOf("a/", "a/推し活", "b/"), members.rows.map { it.key })
     assertEquals(Together(listOf(saturday), unsure = false), days.together)
     assertEquals(listOf("off", "day", "off"), members.rows.map { days.shift(it, saturday)?.pattern?.id })
-    assertEquals(true, days.off(a, saturday))
-    // Someone who only looks is neither off nor waited on.
-    assertEquals(false, days.off(members[1], saturday))
   }
 
   @Test

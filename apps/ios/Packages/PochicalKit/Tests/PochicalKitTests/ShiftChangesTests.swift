@@ -29,6 +29,8 @@ private func shiftsLine(
   change.chatLine.authorID = author
   change.chatLine.opID = "op\(seq)"
   change.chatLine.sentAtMs = Int64(seq) * 1_000
+  change.chatLine.content.shifts.calendarID = "oshi"
+  change.chatLine.content.shifts.calendarName = "推し活"
   change.chatLine.content.shifts.days = days.map { date, before, after in
     var day = Pochical_V1_ShiftChangeDay()
     day.date = date
@@ -49,10 +51,13 @@ private func day(_ key: String) -> Day { Day(key)! }
       in: db)
     let lines = try ShiftChangeLinesRequest(groupID: "g").fetch(db)
     #expect(lines.count == 1)
-    guard case .shifts(let days) = lines[0].content else {
+    guard case .shifts(let change) = lines[0].content else {
       Issue.record("not a line of shifts changed")
       return
     }
+    #expect(change.calendarID == "oshi")
+    #expect(change.calendarName == "推し活")
+    let days = change.days
     #expect(days.map(\.day) == [day("2026-09-26"), day("2026-09-30")])
     #expect(days[0].before?.name == "出勤")
     #expect(days[0].after?.pattern.symbol == "休")
@@ -67,6 +72,31 @@ private func day(_ key: String) -> Day { Day(key)! }
   }
 }
 
+/// A line of shifts changed kept before it said its calendar is of the one
+/// there was before calendars.
+@Test func aLineOfShiftsChangedKeptBeforeItsCalendarIsMigrated() throws {
+  let database = try DatabaseQueue()
+  try migrator.migrate(database, upTo: "Keep each calendar a group is shown with its settings")
+  let days = [ShiftChangeDay(day: day("2026-09-26"), before: LinePattern(name: "出勤"))]
+  try database.write { db in
+    let kept = String(decoding: try JSONEncoder().encode(days), as: UTF8.self)
+    for (seq, content) in [(1, #"{"kind":"shifts","shifts":\#(kept)}"#), (2, #"{"kind":"unsent"}"#)] {
+      try #sql(
+        """
+        INSERT INTO "chatLines" ("groupID", "threadID", "seq", "authorID", "sentAtMs", "opID", "content")
+        VALUES ('g', \(bind: groupThread), \(bind: seq), 'u1', 0, \(bind: "op\(seq)"), \(bind: content))
+        """
+      )
+      .execute(db)
+    }
+  }
+  try migrator.migrate(database)
+  let lines = try database.read { db in try ChatLineRow.order(by: \.seq).fetchAll(db) }
+  #expect(
+    lines.map(\.content)
+      == [.shifts(ShiftChange(calendarID: "", calendarName: "", days: days)), .unsent])
+}
+
 struct ShiftChangeVectors: Decodable, Sendable {
   struct Said: VectorCase {
     struct Day: Decodable, Sendable {
@@ -76,6 +106,7 @@ struct ShiftChangeVectors: Decodable, Sendable {
     }
 
     let name: String
+    let calendar: String?
     let days: [Day]
     let args: [String]
     let what: String
@@ -85,6 +116,7 @@ struct ShiftChangeVectors: Decodable, Sendable {
   struct Line: Decodable, Sendable {
     let seq: Int64
     let author: String
+    let calendar: String
     let sentAtMs: Int64
     let days: [Said.Day]
   }
@@ -97,6 +129,7 @@ struct ShiftChangeVectors: Decodable, Sendable {
   struct DayChangedCase: VectorCase {
     let name: String
     let member: String
+    let calendar: String
     let date: String
     let expected: Changed?
   }
@@ -139,9 +172,11 @@ func aDaysSheetSaysWhenItLastChangedAsTheVectorsSay(_ vector: ShiftChangeVectors
   let lines = shiftChangeVectors.dayChanged.lines.map {
     ChatLineRow(
       groupID: "g", threadID: groupThread, seq: $0.seq, authorID: $0.author,
-      sentAtMs: $0.sentAtMs, opID: "op-\($0.seq)", content: .shifts(changeDays($0.days)))
+      sentAtMs: $0.sentAtMs, opID: "op-\($0.seq)", content: .shifts(
+        ShiftChange(calendarID: $0.calendar, calendarName: "", days: changeDays($0.days))))
   }
-  let latest = latestChange(of: vector.member, on: day(vector.date), in: lines)
+  let row = MemberRow.ID(userID: vector.member, calendarID: vector.calendar)
+  let latest = latestChange(of: row, on: day(vector.date), in: lines)
   #expect(
     latest.map { ShiftChangeVectors.Changed(sentAtMs: $0.sentAtMs, before: $0.change.before?.name) }
       == vector.expected)
@@ -149,21 +184,24 @@ func aDaysSheetSaysWhenItLastChangedAsTheVectorsSay(_ vector: ShiftChangeVectors
 
 @Test(arguments: shiftChangeVectors.said)
 func aLineOfShiftsChangedSaysWhatTheVectorsSay(_ vector: ShiftChangeVectors.Said) throws {
-  let days = changeDays(vector.days)
-  let ofDays = ShiftChangeWords(days)
-  #expect(ofDays.what == vector.what)
-  #expect(ofDays.lines == vector.lines)
+  let ofLine = ShiftChangeWords(
+    ShiftChange(
+      calendarID: "", calendarName: vector.calendar ?? "", days: changeDays(vector.days)))
+  #expect(ofLine.what == vector.what)
+  #expect(ofLine.lines == vector.lines)
   // As its notification says it, from the server's arguments.
-  let pushed = try #require(ShiftChangeWords(pushed: vector.args))
-  #expect(pushed.what == vector.what)
-  #expect(pushed.lines == vector.lines)
+  let pushed = try #require(ShiftChangeWords(pushed: vector.args, calendar: vector.calendar))
+  #expect(pushed == ofLine)
 }
 
 @Test func aLineOfShiftsChangedSaysItsWriterAndHowManyDaysItFilled() {
-  let changed = ShiftChangeWords([
-    ShiftChangeDay(
-      day: day("2026-09-26"), before: LinePattern(name: "出勤"), after: LinePattern(name: "休み"))
-  ])
+  let changed = ShiftChangeWords(
+    ShiftChange(
+      calendarID: "", calendarName: "",
+      days: [
+        ShiftChangeDay(
+          day: day("2026-09-26"), before: LinePattern(name: "出勤"), after: LinePattern(name: "休み"))
+      ]))
   #expect(changed.body(by: "ゆうき") == "ゆうきがシフトを変更しました\n9月26日(土) 出勤→休み")
   #expect(
     ShiftChangeParts(
@@ -177,30 +215,33 @@ func aLineOfShiftsChangedSaysWhatTheVectorsSay(_ vector: ShiftChangeVectors.Said
   let strings = [
     "CHAT_GROUP_SHIFTS": "%@がシフトを変更しました", "CHAT_SHIFTS": "シフトを変更しました",
   ]
-  let words = { (key: String, args: [String]) in
-    PushWords(key: key, args: args).words(
+  let words = { (key: String, args: [String], calendar: String?) in
+    PushWords(key: key, args: args, calendar: calendar).words(
       known: { strings[$0] != nil }, format: { strings[$0] ?? $0 }, in: .current, today: .today)
   }
   #expect(
     words(
       "CHAT_GROUP_SHIFTS",
-      ["さくら", "2099-01-20", "日勤", "夜勤", "2099-02-03", "日勤", "", "1"])
+      ["さくら", "2099-01-20", "日勤", "夜勤", "2099-02-03", "日勤", "", "1"], nil)
       == "さくらがシフトを変更しました\n1月20日(火) 日勤→夜勤\n2月3日(火) 日勤→未入力\nほか1日")
   #expect(
-    words("CHAT_GROUP_SHIFTS", ["さくら", "2026-09", "2026-10"])
+    words("CHAT_GROUP_SHIFTS", ["さくら", "2026-09", "2026-10"], nil)
       == "さくらが9月・10月のシフトを入力しました")
+  #expect(
+    words("CHAT_GROUP_SHIFTS", ["さくら", "2099-01-20", "ライブ", "", "0"], "推し活")
+      == "さくらが「推し活」を変更しました\n1月20日(火) ライブ→未入力")
   // A group's line worded alone, its writer shown beside it.
-  #expect(words("CHAT_SHIFTS", ["2026-09-26", "出勤", "休み", "0"]) == "シフトを変更しました\n9月26日(土) 出勤→休み")
+  #expect(words("CHAT_SHIFTS", ["2026-09-26", "出勤", "休み", "0"], nil) == "シフトを変更しました\n9月26日(土) 出勤→休み")
   #expect(!PushWords(key: "CHAT_GROUP_SHIFTS", args: ["さくら", "2026-09"]).saysItsFormat {
     strings[$0] != nil
   })
   // Arguments it cannot read say what its format says.
-  #expect(words("CHAT_GROUP_SHIFTS", ["さくら", "?"]) == "さくらがシフトを変更しました")
+  #expect(words("CHAT_GROUP_SHIFTS", ["さくら", "?"], nil) == "さくらがシフトを変更しました")
 }
 
 @Test func aChatTurnedOffCountsShiftsChangedWhileTheyAlwaysNotify() throws {
   let lines: [LineContent] = [
-    .words(.init(text: "明日ひま？")), .shifts([ShiftChangeDay(day: day("2026-09-26"))]),
+    .words(.init(text: "明日ひま？")), .shifts(ShiftChange(calendarID: "", calendarName: "", days: [])),
     .words(.init(text: "<@me> 来れる？")),
   ]
   var notifications = ChatNotificationState()

@@ -174,38 +174,81 @@ describe("a User DO from before calendars", () => {
   });
 });
 
+/** What a Group DO keeps for its members' lines of shifts changed, whole. */
+const keptIn = (sql: SqlStorage) =>
+  [
+    "shift_change_before",
+    "shift_change_before_patterns",
+    "shift_change_before_orders",
+  ].map((table) => sql.exec(`select * from ${table}`).toArray());
+
 describe("a Group DO from before calendars", () => {
   it("keeps its members' days, patterns and orders as their own calendars'", async () => {
     const { runInDurableObject } = await import("cloudflare:test");
     const { groupId, maker, makerId } = await pair();
-    await entered(maker);
+    const phone = await entered(maker);
+    await push(makerId);
+    // Changed since, so each is kept as it was for their line to come.
+    sendFrame(phone.socket, {
+      case: "patternEdits",
+      value: {
+        edits: [
+          {
+            kind: {
+              case: "pattern",
+              value: { hlc: clock(5000), id: "day", pattern: { name: "早番" } },
+            },
+            opId: "renamed",
+          },
+        ],
+      },
+    });
+    sendFrame(phone.socket, {
+      case: "dayEdits",
+      value: {
+        edits: [edit("day2", "2099-10-12", DayField.PATTERN, "day", 5000)],
+      },
+    });
+    sendFrame(phone.socket, {
+      case: "repeatOrdersEdits",
+      value: { edits: [{ opId: "ended", orders: { hlc: clock(5000) } }] },
+    });
+    await untilAcked(phone.frames, "ended");
     await push(makerId);
     const path = `/v1/groups/${groupId}/socket`;
     const shifts = await groupShifts(path, maker);
     expect(shifts.map(({ kind }) => kind.case)).toStrictEqual([
+      "memberDay",
       "memberPattern",
       "memberDay",
       "memberRepeatOrders",
     ]);
 
-    const calendars = await runInDurableObject(
+    const { after, before, calendars } = await runInDurableObject(
       env.GROUPS.getByName(groupId),
       async (_, state) => {
         const { sql } = state.storage;
+        const keptBefore = keptIn(sql);
         groupBeforeCalendars(sql);
         sql.exec(
           "DELETE FROM __drizzle_migrations WHERE created_at >= ?",
           madeAt(groupMigrations.journal, 49)
         );
         await migrate(drizzle(state.storage), groupMigrations);
-        return calendarsIn(sql, [
-          "member_days",
-          "member_patterns",
-          "member_repeat_orders",
-        ]);
+        return {
+          after: keptIn(sql),
+          before: keptBefore,
+          calendars: calendarsIn(sql, [
+            "member_days",
+            "member_patterns",
+            "member_repeat_orders",
+          ]),
+        };
       }
     );
-    expect(calendars).toStrictEqual(["", "", ""]);
+    expect(new Set(calendars)).toStrictEqual(new Set([""]));
+    expect(before.map((rows) => rows.length)).toStrictEqual([1, 1, 1]);
+    expect(after).toStrictEqual(before);
     await expect(groupShifts(path, maker)).resolves.toStrictEqual(shifts);
   });
 });

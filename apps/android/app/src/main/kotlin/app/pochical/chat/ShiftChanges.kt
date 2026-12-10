@@ -86,12 +86,18 @@ import java.time.ZoneId
 // A member's shifts changed, their line in 全体チャット (spec/chat.md, Shifts changed; /design's
 // ShiftChangeCard and シフトの変更): its words, its card in the chat, and 全体チャット's ⋯ list of them.
 
-/** What the line did, without who: シフトを変更しました, or 9月・10月のシフトを入力しました. */
-fun shiftChangeWhat(resources: Resources, said: ShiftChangeSaid): String =
-  when (said) {
-    is ShiftChangeSaid.Filled -> resources.getString(R.string.shifts_filled, said.months)
-    is ShiftChangeSaid.Changed -> resources.getString(R.string.shifts_changed)
+/**
+ * What the line did, without who: シフトを変更しました, or 9月・10月のシフトを入力しました; of a calendar of
+ * its own name, 「推し活」を変更しました, or 「推し活」に9月・10月分を入力しました.
+ */
+fun shiftChangeWhat(resources: Resources, said: ShiftChangeSaid): String {
+  val own = said.calendar.isNotEmpty()
+  return when (said) {
+    is ShiftChangeSaid.Filled ->
+      if (own) resources.getString(R.string.shifts_filled_in, said.calendar, said.months) else resources.getString(R.string.shifts_filled, said.months)
+    is ShiftChangeSaid.Changed -> if (own) resources.getString(R.string.shifts_changed_in, said.calendar) else resources.getString(R.string.shifts_changed)
   }
+}
 
 /**
  * A line for each day it names, as the card names them (9月26日(土) 出勤→休み, 未入力 for a day
@@ -291,7 +297,10 @@ private fun ListEnd(inSight: (Boolean) -> Unit) {
   CircularProgressIndicator()
 }
 
-/** A line of shifts changed as シフトの変更 lists it: the writer's face and name, its time on the right, and under them the days it changed. */
+/**
+ * A line of shifts changed as シフトの変更 lists it: the writer's face and name, its time on the right, and
+ * under them the days it changed, a calendar of its own name said over them (「推し活」), or what was entered.
+ */
 @Composable
 private fun ShiftChangeRow(line: ChatLine, writer: GroupMemberRow?, groupId: String, deleted: String, onOpen: () -> Unit) {
   val colors = LocalThemeColors.current
@@ -300,8 +309,10 @@ private fun ShiftChangeRow(line: ChatLine, writer: GroupMemberRow?, groupId: Str
   val said = remember(shifts) { shiftChangeSaid(shifts.change) }
   val name = writer?.shownName(deleted) ?: deleted
   val time = clock(line.sentAtMs)
-  val days = shiftChangeDayLines(resources, said).ifEmpty { listOf(shiftChangeWhat(resources, said)) }
-  val spoken = (listOf(name, time) + days).joinToString("、")
+  val days = shiftChangeDayLines(resources, said)
+  val calendar = said.calendar.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.shifts_calendar, it) }
+  val told = if (days.isEmpty()) listOf(shiftChangeWhat(resources, said)) else listOfNotNull(calendar) + days
+  val spoken = (listOf(name, time) + told).joinToString("、")
   Row(
     Modifier.fillMaxWidth()
       .clickable(role = Role.Button, onClick = onOpen)
@@ -319,7 +330,7 @@ private fun ShiftChangeRow(line: ChatLine, writer: GroupMemberRow?, groupId: Str
         Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(time, style = MaterialTheme.typography.labelMedium, color = colors.textTertiary)
       }
-      for (day in days) Text(day, style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      for (line in told) Text(line, style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
   }
 }

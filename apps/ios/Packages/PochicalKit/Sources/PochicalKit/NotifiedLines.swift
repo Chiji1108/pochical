@@ -167,10 +167,14 @@ public func notifiedFrom(
 public struct PushWords: Hashable, Sendable, Decodable {
   public var key: String
   public var args: [String]
+  /// The calendar a line of shifts changed is of, where it has a name of
+  /// its own; none for anything else.
+  public var calendar: String?
 
-  public init(key: String, args: [String]) {
+  public init(key: String, args: [String], calendar: String? = nil) {
     self.key = key
     self.args = args
+    self.calendar = calendar
   }
 
   /// A group chat's line, its writer's name its first argument, and a
@@ -235,10 +239,10 @@ public struct PushWords: Hashable, Sendable, Decodable {
     switch key {
     case Self.groupKey + Self.shiftsKind:
       args.first.flatMap { writer in
-        ShiftChangeWords(pushed: args.dropFirst())?.body(by: writer)
+        ShiftChangeWords(pushed: args.dropFirst(), calendar: calendar)?.body(by: writer)
       }
     case Self.chatKey + Self.shiftsKind:
-      ShiftChangeWords(pushed: args)?.body(by: nil)
+      ShiftChangeWords(pushed: args, calendar: calendar)?.body(by: nil)
     default:
       nil
     }

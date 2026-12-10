@@ -795,6 +795,12 @@ message ChatContent {
 // before they started, in date order.
 message ChatShiftChange {
   repeated ShiftChangeDay days = 1;
+  // The calendar they are of, "" the one there was before calendars.
+  string calendar_id = 2;
+  // What the group's tables called it when the line was written, where
+  // they say it by its own name; empty for one said as the member's
+  // shifts (spec/shift-patterns.md, Calendars in a group).
+  string calendar_name = 3;
 }
 
 message ShiftChangeDay {

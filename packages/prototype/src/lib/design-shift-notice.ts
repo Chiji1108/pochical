@@ -33,14 +33,21 @@ function monthsOf(changes: ShiftChange[]) {
 }
 
 // What was done, without who, and a line a day changed: the
-// notification's words and 変更履歴's row alike.
-export function shiftChangeLines(changes: ShiftChange[]) {
+// notification's words and 変更履歴's row alike. A calendar the group's
+// tables say by its own name is named for シフト.
+export function shiftChangeLines(changes: ShiftChange[], calendar = "") {
   const days = changes.toSorted(
     (one, other) => one.date.getTime() - other.date.getTime()
   );
   const changed = days.filter((change) => change.before !== undefined);
   if (changed.length === 0) {
-    return { lines: [], what: `${monthsOf(days)}のシフトを入力しました` };
+    return {
+      lines: [],
+      what:
+        calendar === ""
+          ? `${monthsOf(days)}のシフトを入力しました`
+          : `「${calendar}」に${monthsOf(days)}分を入力しました`,
+    };
   }
   const named = changed.slice(0, SHIFT_CHANGE_LINES);
   const others = days.length - named.length;
@@ -52,7 +59,7 @@ export function shiftChangeLines(changes: ShiftChange[]) {
       ),
       ...(others > 0 ? [`ほか${others}日`] : []),
     ],
-    what: "シフトを変更しました",
+    what: `${calendar === "" ? "シフト" : `「${calendar}」`}を変更しました`,
   };
 }
 

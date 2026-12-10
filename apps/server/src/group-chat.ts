@@ -366,6 +366,8 @@ const contentWire = (
         kind: {
           case: "shifts",
           value: {
+            calendarId: content.calendar?.id ?? "",
+            calendarName: content.calendar?.name ?? "",
             days: content.days.map(({ date, before, after }) => ({
               after: patternOfKept(after),
               before: patternOfKept(before),
@@ -1872,6 +1874,8 @@ export const reportContext = (
       const photos = photosOf(content);
       return {
         authorId,
+        calendar:
+          content.kind === "shifts" ? content.calendar?.name : undefined,
         days:
           content.kind === "days" || content.kind === "poll"
             ? content.days
@@ -2008,11 +2012,16 @@ export const alertOf = (
     .slice(0, ALERT_TEXT_MAX)
     .map(({ segment }) => segment)
     .join("");
-  const said = argumentsOf(line.content?.kind, words);
+  const content = line.content?.kind;
+  const said = argumentsOf(content, words);
+  const calendar = content?.case === "shifts" ? content.value.calendarName : "";
   return {
-    body: direct
-      ? { args: said, key: `CHAT_${kind}` }
-      : { args: [writer, ...said], key: `CHAT_GROUP_${kind}` },
+    body: {
+      ...(direct
+        ? { args: said, key: `CHAT_${kind}` }
+        : { args: [writer, ...said], key: `CHAT_GROUP_${kind}` }),
+      ...(calendar !== "" && { calendar }),
+    },
     groupId: group.id,
     line: { authorId: line.authorId, seq: Number(line.seq) },
     threadId: line.threadId,

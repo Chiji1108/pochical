@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import app.pochical.DeviceSettingsState
@@ -22,6 +23,7 @@ import app.pochical.chat.LocalChats
 import app.pochical.kit.Blanks
 import app.pochical.kit.DeviceSettings
 import app.pochical.kit.GroupMember
+import app.pochical.kit.ORIGINAL_CALENDAR
 import app.pochical.kit.PochicalKit
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
@@ -100,16 +102,36 @@ class GroupTablesTest {
     compose.onNode(hasContentDescription("b")).assertIsSelected()
   }
 
+  @Test
+  fun aLineOpensTheCalendarItIsOfAndDotsItsDaysThereAlone() {
+    val members = listOf(me, member("a", shown(mapOf(saturday to "day")), shown(mapOf(saturday to "day"), Blanks.None, id = "oshi", named = true)))
+    fun dotted() = compose.onAllNodes(hasContentDescription("変わった日", substring = true)).fetchSemanticsNodes().size
+    bothOff(members, RowChanged("a", "oshi", setOf(saturday)))
+
+    compose.onNode(hasContentDescription("oshi、a")).assertIsSelected()
+    assertEquals(1, dotted())
+    compose.onNode(hasContentDescription("a")).performClick()
+    assertEquals(0, dotted())
+  }
+
+  @Test
+  fun aLineOfACalendarShownNoMoreOpensItsWritersFirstWithNoDots() {
+    bothOff(listOf(me, member("b", mapOf(saturday to "day")), member("a", mapOf(saturday to "day"))), RowChanged("a", "oshi", setOf(saturday)))
+
+    compose.onNode(hasContentDescription("a")).assertIsSelected()
+    compose.onNodeWithText("点のついた日は、変わった日です。").assertDoesNotExist()
+  }
+
   /** How many days 1人ずつ says the viewer is off on too, on the page of [row] of [members]. */
-  private fun bothOff(members: List<GroupMember>, row: PersonOpening): Int {
+  private fun bothOff(members: List<GroupMember>, row: RowChanged): Int {
     show {
-      GroupPersonView(members, "g", "me", saturday, "JP", picked = null, onPick = {}, onTogether = {}, daysOf = { groupDays(members, it.atDay(1), it.atEndOfMonth()) }, opening = row)
+      GroupPersonView(members, "g", "me", saturday, "JP", picked = null, onPick = {}, onTogether = {}, daysOf = { groupDays(members, it.atDay(1), it.atEndOfMonth()) }, changed = row)
     }
     return compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "自分も休み")).fetchSemanticsNodes().size
   }
 
   private val me = member("me", mapOf(saturday to "off"))
-  private val opening = PersonOpening("a", null, emptySet())
+  private val opening = RowChanged("a", ORIGINAL_CALENDAR, emptySet())
 
   @Test
   fun aPageOfShiftsFramesTheDaysBothAreOff() {

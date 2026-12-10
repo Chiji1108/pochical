@@ -1,18 +1,23 @@
-import { fromJsonString } from "@bufbuild/protobuf";
+import { create, fromJsonString } from "@bufbuild/protobuf";
 import { japanDay } from "@pochical/design/japan";
 import { SHIFT_CHANGE_SETTLE_MINUTES } from "@pochical/design/limits";
 import { shownShiftOn } from "@pochical/design/orders";
 import type { DayOrder } from "@pochical/design/orders";
-import { and, eq, max } from "drizzle-orm";
+import { and, eq, gte, max, notInArray } from "drizzle-orm";
 import type { DrizzleSqliteDODatabase } from "drizzle-orm/durable-sqlite";
 
-import { calendarOf, OWN_CALENDAR } from "./calendars";
+import { calendarName, memberRows } from "./calendars";
 import type { KeptShiftDay } from "./chat-content";
-import { DayField, RepeatOrdersSchema } from "./gen/pochical/v1/sync_pb";
+import {
+  CalendarSchema,
+  DayField,
+  RepeatOrdersSchema,
+} from "./gen/pochical/v1/sync_pb";
 import type { Change } from "./gen/pochical/v1/sync_pb";
 import { chatHead, chatLineChanges, GROUP_THREAD } from "./group-chat";
 import {
   chatLines,
+  memberCalendars,
   memberDays,
   memberPatterns,
   memberRepeatOrders,
@@ -20,24 +25,41 @@ import {
   shiftChangeBeforeOrders,
   shiftChangeBeforePatterns,
 } from "./group-do-schema";
+import { shownBy } from "./group-shifts";
 
-// A member's shifts changed, said as their line in 全体チャット
+// A member's shifts changed, said as their lines in 全体チャット
 // (spec/chat.md, Shifts changed; spec/sync-protocol.md, Group
 // projection): the group keeps each day's pattern as it was before the
-// first push since the member's last such line, worked out by their
+// first push since the member's last such lines, worked out by their
 // patterns and orders as they were then too, and once they finish
 // entering, or SHIFT_CHANGE_SETTLE_MINUTES after their latest push when
-// no finish comes, writes what differs from the days then. Only the
-// member's "" calendar says so for now, while they show it to the group
-// with its changes told (GroupDO.takeMemberShifts): its days, patterns and
-// orders alone are read.
+// no finish comes, writes what differs from the days then. Each
+// calendar they show the group with its changes told
+// (GroupDO.takeMemberShifts) is kept and compared by itself, and has a
+// line of its own.
 
 const SETTLE_MS = SHIFT_CHANGE_SETTLE_MINUTES * 60_000;
+
+/** One of a member's calendars. */
+type Owned = { calendarId: string; userId: string };
+
+/** The rows of a table that are of the member's calendar. */
+const ofCalendar = (
+  table:
+    | typeof memberCalendars
+    | typeof memberDays
+    | typeof memberPatterns
+    | typeof memberRepeatOrders
+    | typeof shiftChangeBefore
+    | typeof shiftChangeBeforeOrders
+    | typeof shiftChangeBeforePatterns,
+  { calendarId, userId }: Owned
+) => and(eq(table.userId, userId), eq(table.calendarId, calendarId));
 
 /** The member's own pattern of a day, as member_days keeps it. */
 const ownPattern = (
   db: DrizzleSqliteDODatabase,
-  userId: string,
+  owned: Owned,
   date: string
 ): string | undefined =>
   db
@@ -45,8 +67,7 @@ const ownPattern = (
     .from(memberDays)
     .where(
       and(
-        eq(memberDays.userId, userId),
-        eq(memberDays.calendarId, OWN_CALENDAR),
+        ofCalendar(memberDays, owned),
         eq(memberDays.date, date),
         eq(memberDays.field, DayField.PATTERN)
       )
@@ -56,35 +77,26 @@ const ownPattern = (
 /** A member's pattern as the group keeps it now, its JSON; none for one gone. */
 const patternNow = (
   db: DrizzleSqliteDODatabase,
-  userId: string,
+  owned: Owned,
   id: string
 ): string | undefined =>
   db
     .select({ data: memberPatterns.data })
     .from(memberPatterns)
     .where(
-      and(
-        eq(memberPatterns.userId, userId),
-        eq(memberPatterns.calendarId, OWN_CALENDAR),
-        eq(memberPatterns.patternId, id)
-      )
+      and(ofCalendar(memberPatterns, owned), eq(memberPatterns.patternId, id))
     )
     .get()?.data ?? undefined;
 
 /** The member's repeating orders as the group keeps them now, their JSON. */
 const ordersNow = (
   db: DrizzleSqliteDODatabase,
-  userId: string
+  owned: Owned
 ): string | undefined =>
   db
     .select({ data: memberRepeatOrders.data })
     .from(memberRepeatOrders)
-    .where(
-      and(
-        eq(memberRepeatOrders.userId, userId),
-        eq(memberRepeatOrders.calendarId, OWN_CALENDAR)
-      )
-    )
+    .where(ofCalendar(memberRepeatOrders, owned))
     .get()?.data;
 
 /** What a member's days are worked out by: their orders and patterns. */
@@ -100,24 +112,24 @@ const ordersFrom = (data: string | null | undefined): DayOrder[] =>
     : fromJsonString(RepeatOrdersSchema, data).orders;
 
 /** The member's orders and patterns as they are now. */
-const shapesNow = (db: DrizzleSqliteDODatabase, userId: string): Shapes => ({
-  orders: ordersFrom(ordersNow(db, userId)),
-  pattern: (id) => patternNow(db, userId, id),
+const shapesNow = (db: DrizzleSqliteDODatabase, owned: Owned): Shapes => ({
+  orders: ordersFrom(ordersNow(db, owned)),
+  pattern: (id) => patternNow(db, owned, id),
 });
 
 /**
  * The member's orders and patterns as they were when they began entering:
  * those kept as a push changed them, the rest as they are now.
  */
-const shapesBefore = (db: DrizzleSqliteDODatabase, userId: string): Shapes => {
+const shapesBefore = (db: DrizzleSqliteDODatabase, owned: Owned): Shapes => {
   const orders = db
     .select({ data: shiftChangeBeforeOrders.data })
     .from(shiftChangeBeforeOrders)
-    .where(eq(shiftChangeBeforeOrders.userId, userId))
+    .where(ofCalendar(shiftChangeBeforeOrders, owned))
     .get();
   return {
     orders: ordersFrom(
-      orders === undefined ? ordersNow(db, userId) : orders.data
+      orders === undefined ? ordersNow(db, owned) : orders.data
     ),
     pattern: (id) => {
       const kept = db
@@ -125,13 +137,13 @@ const shapesBefore = (db: DrizzleSqliteDODatabase, userId: string): Shapes => {
         .from(shiftChangeBeforePatterns)
         .where(
           and(
-            eq(shiftChangeBeforePatterns.userId, userId),
+            ofCalendar(shiftChangeBeforePatterns, owned),
             eq(shiftChangeBeforePatterns.patternId, id)
           )
         )
         .get();
       return kept === undefined
-        ? patternNow(db, userId, id)
+        ? patternNow(db, owned, id)
         : (kept.data ?? undefined);
     },
   };
@@ -145,12 +157,12 @@ const shapesBefore = (db: DrizzleSqliteDODatabase, userId: string): Shapes => {
  */
 const shownPattern = (
   db: DrizzleSqliteDODatabase,
-  userId: string,
+  owned: Owned,
   { orders, pattern }: Shapes,
   date: string
 ): { id: string; data: string } | undefined => {
   const id = shownShiftOn(
-    ownPattern(db, userId, date),
+    ownPattern(db, owned, date),
     orders,
     (shift) => pattern(shift) !== undefined,
     date
@@ -159,26 +171,34 @@ const shownPattern = (
   return id === undefined || data === undefined ? undefined : { data, id };
 };
 
-/** What is kept of the member, let go. */
-const letGo = (db: DrizzleSqliteDODatabase, userId: string): void => {
-  db.delete(shiftChangeBefore)
-    .where(eq(shiftChangeBefore.userId, userId))
-    .run();
-  db.delete(shiftChangeBeforePatterns)
-    .where(eq(shiftChangeBeforePatterns.userId, userId))
-    .run();
-  db.delete(shiftChangeBeforeOrders)
-    .where(eq(shiftChangeBeforeOrders.userId, userId))
-    .run();
+/**
+ * What is kept of the member let go, but of the calendars `told`: as they
+ * leave, as their lines are written, or as the group no longer says the
+ * changes of the rest.
+ */
+export const forgetKept = (
+  db: DrizzleSqliteDODatabase,
+  userId: string,
+  told: string[] = []
+): void => {
+  for (const table of [
+    shiftChangeBefore,
+    shiftChangeBeforePatterns,
+    shiftChangeBeforeOrders,
+  ]) {
+    db.delete(table)
+      .where(and(eq(table.userId, userId), notInArray(table.calendarId, told)))
+      .run();
+  }
 };
 
 /**
  * Keeps what a member's pushed change is about to change as it was when
- * they began entering, unless kept already since their last line: a
- * day's pattern as the day shows it, by their orders and patterns as they
- * were then, a pattern, or their orders. Notes the push's time on it, the
- * latest of theirs being when the alarm in place of a finish counts from.
- * Only the "" calendar's are kept, as only it says shifts changed for now.
+ * they began entering, unless kept already since their last lines: a
+ * day's pattern as the day shows it, by its calendar's orders and patterns
+ * as they were then, a pattern, or a calendar's orders. Notes the push's
+ * time on it, the latest of theirs being when the alarm in place of a
+ * finish counts from.
  */
 export const keepBefore = (
   db: DrizzleSqliteDODatabase,
@@ -186,103 +206,152 @@ export const keepBefore = (
   kind: Change["kind"],
   now: Date
 ): void => {
-  if (calendarOf(kind) !== OWN_CALENDAR) {
-    return;
-  }
   if (kind.case === "day" && kind.value.field === DayField.PATTERN) {
-    const { date } = kind.value;
-    const pattern = shownPattern(db, userId, shapesBefore(db, userId), date);
+    const { calendarId, date } = kind.value;
+    const owned = { calendarId, userId };
+    const pattern = shownPattern(db, owned, shapesBefore(db, owned), date);
     db.insert(shiftChangeBefore)
       .values({
+        ...owned,
         date,
         pattern: pattern?.id ?? null,
         patternData: pattern?.data ?? null,
         pushedAt: now,
-        userId,
       })
       .onConflictDoUpdate({
         set: { pushedAt: now },
-        target: [shiftChangeBefore.userId, shiftChangeBefore.date],
+        target: [
+          shiftChangeBefore.userId,
+          shiftChangeBefore.calendarId,
+          shiftChangeBefore.date,
+        ],
       })
       .run();
   } else if (kind.case === "pattern") {
-    const patternId = kind.value.id;
+    const { calendarId, id: patternId } = kind.value;
+    const owned = { calendarId, userId };
     db.insert(shiftChangeBeforePatterns)
       .values({
-        data: patternNow(db, userId, patternId) ?? null,
+        ...owned,
+        data: patternNow(db, owned, patternId) ?? null,
         patternId,
         pushedAt: now,
-        userId,
       })
       .onConflictDoUpdate({
         set: { pushedAt: now },
         target: [
           shiftChangeBeforePatterns.userId,
+          shiftChangeBeforePatterns.calendarId,
           shiftChangeBeforePatterns.patternId,
         ],
       })
       .run();
   } else if (kind.case === "repeatOrders") {
+    const owned = { calendarId: kind.value.calendarId, userId };
     db.insert(shiftChangeBeforeOrders)
-      .values({ data: ordersNow(db, userId) ?? null, pushedAt: now, userId })
+      .values({ ...owned, data: ordersNow(db, owned) ?? null, pushedAt: now })
       .onConflictDoUpdate({
         set: { pushedAt: now },
-        target: shiftChangeBeforeOrders.userId,
+        target: [
+          shiftChangeBeforeOrders.userId,
+          shiftChangeBeforeOrders.calendarId,
+        ],
       })
       .run();
   }
 };
 
 /**
- * The member's kept days compared with the days now, from their `today`
- * on, written as their line of shifts changed at the next cursor when
- * any differs; what is kept let go either way. The line's change, or
- * none.
+ * The calendars the member shows the group, in their order, each with the
+ * name the group's tables say it by now; empty for their shifts, said as
+ * the member.
  */
-export const writeShiftsLine = (
+const shownNamed = (
+  db: DrizzleSqliteDODatabase,
+  userId: string
+): { id: string; name: string }[] => {
+  const shown = shownBy(db, userId).map(({ id }) => {
+    const data = db
+      .select({ data: memberCalendars.data })
+      .from(memberCalendars)
+      .where(ofCalendar(memberCalendars, { calendarId: id, userId }))
+      .get()?.data;
+    const calendar =
+      data === null || data === undefined
+        ? create(CalendarSchema)
+        : fromJsonString(CalendarSchema, data);
+    return { blanks: calendar.blanks, id, name: calendarName(calendar) };
+  });
+  const named = new Set(
+    memberRows(shown).flatMap((row) => (row.named ? [row.id] : []))
+  );
+  return shown.map(({ id, name }) => ({ id, name: named.has(id) ? name : "" }));
+};
+
+/**
+ * The days kept of a member's calendar that differ now, from their `today`
+ * on, as a line keeps them, in date order.
+ */
+const daysChanged = (
+  db: DrizzleSqliteDODatabase,
+  owned: Owned,
+  today: string
+): KeptShiftDay[] => {
+  const now = shapesNow(db, owned);
+  return db
+    .select()
+    .from(shiftChangeBefore)
+    .where(
+      and(
+        ofCalendar(shiftChangeBefore, owned),
+        gte(shiftChangeBefore.date, today)
+      )
+    )
+    .orderBy(shiftChangeBefore.date)
+    .all()
+    .flatMap(({ date, pattern, patternData }) => {
+      const after = shownPattern(db, owned, now, date);
+      return pattern === (after?.id ?? null)
+        ? []
+        : [{ after: after?.data ?? null, before: patternData, date }];
+    });
+};
+
+/**
+ * The member's kept days compared with the days now, from their `today`
+ * on, written as their lines of shifts changed, one for each calendar with
+ * any that differ, in their order, each at the next cursor; what is kept
+ * let go either way. The lines' changes.
+ */
+export const writeShiftsLines = (
   db: DrizzleSqliteDODatabase,
   userId: string,
   today: string,
   nextCursor: () => number
-): Change | undefined => {
-  const kept = db
-    .select()
-    .from(shiftChangeBefore)
-    .where(eq(shiftChangeBefore.userId, userId))
-    .orderBy(shiftChangeBefore.date)
-    .all();
-  letGo(db, userId);
-  const now = shapesNow(db, userId);
-  const days: KeptShiftDay[] = kept.flatMap(
-    ({ date, pattern, patternData }) => {
-      if (date < today) {
-        return [];
-      }
-      const after = shownPattern(db, userId, now, date);
-      return pattern === (after?.id ?? null)
-        ? []
-        : [{ after: after?.data ?? null, before: patternData, date }];
+): Change[] => {
+  const rows = shownNamed(db, userId).flatMap((calendar) => {
+    const days = daysChanged(db, { calendarId: calendar.id, userId }, today);
+    if (days.length === 0) {
+      return [];
     }
-  );
-  if (days.length === 0) {
-    return undefined;
-  }
-  const cursor = nextCursor();
-  const row = db
-    .insert(chatLines)
-    .values({
-      authorId: userId,
-      content: { days, kind: "shifts" },
-      createdCursor: cursor,
-      cursor,
-      opId: `shifts-${cursor}`,
-      sentAt: new Date(),
-      seq: chatHead(db, GROUP_THREAD) + 1,
-      threadId: GROUP_THREAD,
-    })
-    .returning()
-    .get();
-  return chatLineChanges(db, [row])[0];
+    const cursor = nextCursor();
+    return db
+      .insert(chatLines)
+      .values({
+        authorId: userId,
+        content: { calendar, days, kind: "shifts" },
+        createdCursor: cursor,
+        cursor,
+        opId: `shifts-${cursor}`,
+        sentAt: new Date(),
+        seq: chatHead(db, GROUP_THREAD) + 1,
+        threadId: GROUP_THREAD,
+      })
+      .returning()
+      .all();
+  });
+  forgetKept(db, userId);
+  return chatLineChanges(db, rows);
 };
 
 /** Each member with anything kept, and when their latest push came. */
@@ -311,7 +380,7 @@ const keptBy = (
 };
 
 /**
- * When the alarm is next to write a member's line in place of a finish:
+ * When the alarm is next to write a member's lines in place of a finish:
  * SHIFT_CHANGE_SETTLE_MINUTES after the latest push of whoever's comes
  * first; none with nothing kept.
  */
@@ -332,18 +401,6 @@ export const writeSettledLines = (
 ): Change[] =>
   keptBy(db)
     .filter(({ pushedAt }) => pushedAt.getTime() + SETTLE_MS <= now)
-    .flatMap(({ pushedAt, userId }) => {
-      const change = writeShiftsLine(
-        db,
-        userId,
-        japanDay(pushedAt),
-        nextCursor
-      );
-      return change === undefined ? [] : [change];
-    });
-
-/**
- * What is kept of the member, let go as they leave, or as the group no
- * longer says their changes.
- */
-export const forgetKept = letGo;
+    .flatMap(({ pushedAt, userId }) =>
+      writeShiftsLines(db, userId, japanDay(pushedAt), nextCursor)
+    );

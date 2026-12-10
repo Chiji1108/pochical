@@ -65,6 +65,32 @@ export const tellsGroup = (
 ): boolean => set ?? blanks !== Calendar_Blanks.NONE;
 
 /**
+ * The rows a member has in a group's tables (spec/vectors/calendars.json,
+ * memberRows), of the calendars they show it in their order: their shifts,
+ * the first calendar of shifts, said as the member alone, then the others,
+ * each `named`: said by its own name.
+ */
+export const memberRows = (
+  shown: readonly { blanks: Calendar_Blanks; id: string }[]
+): { id: string; named: boolean }[] => {
+  const shifts = shown.find(({ blanks }) => blanks !== Calendar_Blanks.NONE);
+  return [
+    ...(shifts === undefined ? [] : [{ id: shifts.id, named: false }]),
+    ...shown
+      .filter(({ id }) => id !== shifts?.id)
+      .map(({ id }) => ({ id, named: true })),
+  ];
+};
+
+/** A calendar's name as groups say it: シフト or 予定 for one with none. */
+export const calendarName = ({ blanks, name }: Calendar): string => {
+  if (name !== "") {
+    return name;
+  }
+  return blanks === Calendar_Blanks.NONE ? "予定" : "シフト";
+};
+
+/**
  * The calendar a change is of, for the kinds that are of one: a value
  * within it, or the calendar itself.
  */

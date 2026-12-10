@@ -61,7 +61,14 @@ export type LineContent =
   | { kind: "sticker"; sticker: KeptSticker }
   | { kind: "days"; days: string[] }
   | { kind: "poll"; days: string[]; decided: string | null }
-  | { kind: "shifts"; days: KeptShiftDay[] }
+  | {
+      kind: "shifts";
+      // The calendar they are of, and the name the group's tables said it
+      // by then, empty for the member's shifts; a line from when the ""
+      // calendar's changes alone were said has none, and is of it.
+      calendar?: { id: string; name: string };
+      days: KeptShiftDay[];
+    }
   | { kind: "notice"; notice: Notice }
   | { kind: "unsent" };
 

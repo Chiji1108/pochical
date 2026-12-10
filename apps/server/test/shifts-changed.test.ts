@@ -20,7 +20,7 @@ import {
 } from "./sync-helpers";
 import { membersTold } from "./telling";
 
-// A member's shifts changed, said as their line in 全体チャット
+// A member's shifts changed, said as their lines in 全体チャット
 // (spec/chat.md, Shifts changed): what differs from before they started
 // entering, from their today on, written once they finish, or by the
 // group's alarm when no finish comes.
@@ -74,14 +74,26 @@ const entering = async () => {
     await membersTold(group.groupId);
   };
   /**
-   * Days entered, each a date and its pattern (undefined to clear it),
-   * pushed unless `held` for one push with what comes after.
+   * Days entered in a calendar, the "" one unless given, each a date and
+   * its pattern (undefined to clear it), pushed unless `held` for one push
+   * with what comes after.
    */
-  const enter = async (days: [string, string | undefined][], held = false) => {
+  const enter = async (
+    days: [string, string | undefined][],
+    held = false,
+    calendarId = ""
+  ) => {
     ms += 1;
-    const edits = days.map(([date, pattern], at) =>
-      edit(`e${ms}-${at}`, date, DayField.PATTERN, pattern, ms)
-    );
+    const edits = days.map(([date, pattern], at) => {
+      const { opId, value } = edit(
+        `e${ms}-${at}`,
+        date,
+        DayField.PATTERN,
+        pattern,
+        ms
+      );
+      return { opId, value: { ...value, calendarId } };
+    });
     sendFrame(phone.socket, { case: "dayEdits", value: { edits } });
     await untilAcked(phone.frames, edits.at(-1)?.opId);
     if (!held) {
@@ -184,10 +196,12 @@ const entering = async () => {
     await pushed();
   };
   /**
-   * Whether the maker's "" calendar is shown to the group, and its changes
-   * said there (unset when not given), pushed.
+   * The calendars the maker shows the group, and whether each one's
+   * changes are said there (unset when not given), pushed.
    */
-  const share = async (shown: boolean, notifyChanges?: boolean) => {
+  const show = async (
+    calendars: { calendarId: string; notifyChanges?: boolean }[]
+  ) => {
     ms += 1;
     const opId = `s${ms}`;
     sendFrame(phone.socket, {
@@ -198,7 +212,7 @@ const entering = async () => {
             kind: {
               case: "shares",
               value: {
-                calendars: shown ? [{ calendarId: "", notifyChanges }] : [],
+                calendars,
                 groupId: group.groupId,
                 hlc: clock(ms),
               },
@@ -210,6 +224,52 @@ const entering = async () => {
     });
     await untilAcked(phone.frames, opId);
     await pushed();
+  };
+  /** The "" calendar alone shown to the group, or none, as `show`. */
+  const share = async (shown: boolean, notifyChanges?: boolean) => {
+    await show(shown ? [{ calendarId: "", notifyChanges }] : []);
+  };
+  /**
+   * Another calendar of the maker's made, after those there, with ライブ
+   * as its one pattern, `live`.
+   */
+  const addCalendar = async (
+    id: string,
+    calendar: { blanks?: Calendar_Blanks; name?: string }
+  ) => {
+    ms += 1;
+    sendFrame(phone.socket, {
+      case: "calendarEdits",
+      value: {
+        edits: [
+          {
+            kind: { case: "calendar", value: { calendar, hlc: clock(ms), id } },
+            opId: `c${ms}`,
+          },
+        ],
+      },
+    });
+    const opId = `l${ms}`;
+    sendFrame(phone.socket, {
+      case: "patternEdits",
+      value: {
+        edits: [
+          {
+            kind: {
+              case: "pattern",
+              value: {
+                calendarId: id,
+                hlc: clock(ms),
+                id: "live",
+                pattern: shift("ライブ", "🎤"),
+              },
+            },
+            opId,
+          },
+        ],
+      },
+    });
+    await untilAcked(phone.frames, opId);
   };
   /** What the blank days of the maker's "" calendar mean, pushed. */
   const setBlanks = async (blanks: Calendar_Blanks) => {
@@ -234,6 +294,7 @@ const entering = async () => {
   };
   return {
     ...group,
+    addCalendar,
     deleteOwn,
     enter,
     finish,
@@ -243,6 +304,7 @@ const entering = async () => {
     repeat,
     setBlanks,
     share,
+    show,
   };
 };
 
@@ -268,6 +330,16 @@ const daysOf = (line: ChatLine | undefined) =>
         date,
       }))
     : [];
+
+/** The calendar a line of shifts changed is of, as it says it, and its days. */
+const saidOf = (line: ChatLine) =>
+  line.content?.kind.case === "shifts"
+    ? {
+        days: daysOf(line).map(({ after, date }) => `${date} ${after}`),
+        id: line.content.kind.value.calendarId,
+        name: line.content.kind.value.calendarName,
+      }
+    : undefined;
 
 /** The tables of what the group keeps for its members' lines to come. */
 const keptTables = (sql: SqlStorage): string[] =>
@@ -690,6 +762,147 @@ describe("a member's shifts changed", () => {
     expect(lines.map((line) => daysOf(line))).toStrictEqual([
       [{ after: "日勤", before: "夜勤", date: "2099-01-20" }],
     ]);
+  });
+
+  it("are a line for each calendar changed, in the order shown, a notification each", async () => {
+    const { addCalendar, enter, finish, groupId, guest, show } =
+      await entering();
+    await addCalendar("oshi", { blanks: Calendar_Blanks.NONE, name: "推し活" });
+    await show([
+      { calendarId: "" },
+      { calendarId: "oshi", notifyChanges: true },
+    ]);
+    await call(
+      "UserService/RegisterPushToken",
+      { platform: "PUSH_PLATFORM_APNS", sandbox: true, token: TOKEN },
+      guest
+    );
+    const bodies = apnsBodies();
+    // The later calendar's first, for the order to be theirs.
+    await enter([["2099-01-20", "live"]], true, "oshi");
+    await enter([["2099-01-20", "day"]]);
+    await finish("2099-01-01");
+
+    const lines = await shiftLines(groupId, guest);
+    expect(lines.map(saidOf)).toStrictEqual([
+      { days: ["2099-01-20 日勤"], id: "", name: "" },
+      { days: ["2099-01-20 ライブ"], id: "oshi", name: "推し活" },
+    ]);
+    await expect(kept(groupId)).resolves.toBe(0);
+    await membersTold(groupId);
+    expect(bodies).toMatchObject([
+      {
+        aps: {
+          alert: { "loc-args": ["さくら", "2099-01"] },
+          badge: 2,
+        },
+      },
+      {
+        aps: {
+          alert: { "loc-args": ["さくら", "2099-01"] },
+          badge: 2,
+        },
+        calendar: "推し活",
+      },
+    ]);
+    expect(bodies[0]).not.toHaveProperty("calendar");
+  });
+
+  it("are reported with the calendar's name, as the line says it", async () => {
+    const { addCalendar, enter, finish, groupId, guest, show } =
+      await entering();
+    await addCalendar("oshi", { blanks: Calendar_Blanks.NONE, name: "推し活" });
+    await show([
+      { calendarId: "" },
+      { calendarId: "oshi", notifyChanges: true },
+    ]);
+    await enter([["2099-01-20", "live"]], false, "oshi");
+    await finish("2099-01-01");
+    const [line] = await shiftLines(groupId, guest);
+    // What reaches Pochical's people's Slack.
+    const posted: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      posted.push(await new Request(input, init).text());
+      return Response.json({ ok: true, ts: "1.1" });
+    });
+    await call(
+      "ChatService/Report",
+      {
+        groupId,
+        line: { seq: String(line?.seq), threadId: line?.threadId },
+        reason: "REPORT_REASON_HARASSMENT",
+      },
+      guest
+    );
+    await arrived(posted, 1);
+    expect(posted[0]).toContain("🗓️ 「推し活」2099-01-20 未入力→ライブ");
+  });
+
+  it("are said and kept of the calendars told alone, whatever the others hold", async () => {
+    const { addCalendar, enter, finish, groupId, guest, show } =
+      await entering();
+    await addCalendar("oshi", { blanks: Calendar_Blanks.NONE, name: "推し活" });
+    await addCalendar("baito", { name: "バイト" });
+    await show([
+      { calendarId: "", notifyChanges: false },
+      { calendarId: "oshi" },
+      { calendarId: "baito" },
+    ]);
+    await enter([["2099-01-20", "day"]]);
+    await enter([["2099-01-20", "live"]], false, "oshi");
+    await expect(kept(groupId)).resolves.toBe(0);
+    await enter([["2099-01-20", "live"]], false, "baito");
+    await expect(kept(groupId)).resolves.toBe(1);
+    await finish("2099-01-01");
+
+    const lines = await shiftLines(groupId, guest);
+    expect(lines.map(saidOf)).toStrictEqual([
+      { days: ["2099-01-20 ライブ"], id: "baito", name: "バイト" },
+    ]);
+  });
+
+  it("are said of the calendar still shown when another is hidden while entering", async () => {
+    const { addCalendar, enter, finish, groupId, guest, show } =
+      await entering();
+    await addCalendar("baito", { name: "バイト" });
+    await show([{ calendarId: "" }, { calendarId: "baito" }]);
+    await enter([["2099-01-20", "day"]]);
+    await enter([["2099-01-20", "live"]], false, "baito");
+    await expect(kept(groupId)).resolves.toBe(2);
+    await show([{ calendarId: "baito" }]);
+    await expect(kept(groupId)).resolves.toBe(1);
+    await finish("2099-01-01");
+
+    // Their shifts now, the first calendar of shifts shown.
+    const lines = await shiftLines(groupId, guest);
+    expect(lines.map(saidOf)).toStrictEqual([
+      { days: ["2099-01-20 ライブ"], id: "baito", name: "" },
+    ]);
+  });
+
+  it("are said of each calendar by the alarm, one with no name as what it is of", async () => {
+    const { addCalendar, enter, groupId, guest, show } = await entering();
+    await addCalendar("plans", { blanks: Calendar_Blanks.NONE });
+    await addCalendar("second", {});
+    await show([
+      { calendarId: "plans", notifyChanges: true },
+      { calendarId: "" },
+      { calendarId: "second" },
+    ]);
+    await enter([["2099-01-20", "live"]], false, "plans");
+    await enter([["2099-01-21", "day"]]);
+    await enter([["2099-01-22", "live"]], false, "second");
+    await settled(env.GROUPS.getByName(groupId));
+    await membersTold(groupId);
+
+    const lines = await shiftLines(groupId, guest);
+    // In the member's own order, the order their calendars were made.
+    expect(lines.map(saidOf)).toStrictEqual([
+      { days: ["2099-01-21 日勤"], id: "", name: "" },
+      { days: ["2099-01-20 ライブ"], id: "plans", name: "予定" },
+      { days: ["2099-01-22 ライブ"], id: "second", name: "シフト" },
+    ]);
+    await expect(kept(groupId)).resolves.toBe(0);
   });
 
   it("are not kept for a member who left", async () => {

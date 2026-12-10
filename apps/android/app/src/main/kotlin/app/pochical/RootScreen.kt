@@ -48,6 +48,7 @@ import app.pochical.groups.InvitePage
 import app.pochical.groups.JoinScreen
 import app.pochical.groups.LocalValues
 import app.pochical.groups.NewGroupPage
+import app.pochical.groups.RowChanged
 import app.pochical.groups.ScanScreen
 import app.pochical.kit.AppLink
 import app.pochical.kit.GROUP_THREAD
@@ -190,8 +191,7 @@ private fun Page(route: RootRoute, navigator: RootNavigator) {
       GroupShiftsPage(
         route.groupId,
         route.date?.let(LocalDate::parse),
-        person = route.person,
-        changed = route.changed.map(LocalDate::parse).toSet(),
+        changed = route.person?.let { RowChanged(it, route.calendar, route.changed.map(LocalDate::parse).toSet()) },
         onBack = navigation::back,
         onShare = { day -> navigation.openChat(RootPage.Chat(route.groupId, GROUP_THREAD, sharing = day.toString())) },
       )

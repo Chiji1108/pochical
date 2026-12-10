@@ -13,7 +13,7 @@ import { migrate } from "drizzle-orm/durable-sqlite/migrator";
 import { Alarm } from "./alarm";
 import { deleteGroupOrphans, groupReferences } from "./bucket-audit";
 import type { GroupReferences, Orphan, OwnerCleanup } from "./bucket-audit";
-import { calendarOf, OWN_CALENDAR } from "./calendars";
+import { calendarOf } from "./calendars";
 import type { Notice } from "./chat-content";
 import { mentions } from "./chat-links";
 import {
@@ -76,7 +76,6 @@ import {
   profile,
   supportSlackLines,
 } from "./group-do-schema";
-import type { ShownCalendar } from "./group-do-schema";
 import { endNoticeAt, isToldAnew } from "./group-end";
 import { markColumns, markOfRow, sameMark } from "./group-marks";
 import type { MarkValue } from "./group-marks";
@@ -98,6 +97,7 @@ import {
   memberDayChange,
   memberPatternChange,
   memberRepeatOrdersChange,
+  shownBy,
   takeMemberCalendar,
   takeMemberDay,
   takeMemberPattern,
@@ -122,7 +122,7 @@ import {
   keepBefore,
   shiftsDue,
   writeSettledLines,
-  writeShiftsLine,
+  writeShiftsLines,
 } from "./shift-changes";
 import { supportPlace } from "./support-lines";
 import { relaySupport, supportPage } from "./support-place";
@@ -1625,22 +1625,11 @@ export class GroupDO extends DurableObject<Env> {
     });
   }
 
-  /** The calendars a member shows the group, as last pushed. */
-  private shownBy(userId: string): ShownCalendar[] {
-    return (
-      this.db
-        .select({ shown: members.shownCalendars })
-        .from(members)
-        .where(inGroup(userId))
-        .get()?.shown ?? [{ id: OWN_CALENDAR, notify: true }]
-    );
-  }
-
   /**
    * Which calendars a member shows the group from now on, as of `asOf` in
    * their User DO's log: their Member with them, and everything of one
-   * shown no more cleared (hideMemberCalendar). What was kept for their
-   * line of shifts changed goes once its calendar no longer says so here.
+   * shown no more cleared (hideMemberCalendar). What was kept of
+   * one whose changes are told here no more goes, the others' staying.
    * One as of no later than what the group has, a push come twice or late,
    * changes nothing.
    */
@@ -1653,15 +1642,14 @@ export class GroupDO extends DurableObject<Env> {
     if (known === undefined || asOf <= known.shownCursor) {
       return [];
     }
-    const before = this.shownBy(userId).map(({ id }) => id);
+    const before = shownBy(this.db, userId).map(({ id }) => id);
     const shown = shares.map(({ calendarId, notifyChanges }) => ({
       id: calendarId,
       notify: notifyChanges ?? false,
     }));
     const ids = shown.map(({ id }) => id);
-    if (!shown.some(({ id, notify }) => id === OWN_CALENDAR && notify)) {
-      forgetKept(this.db, userId);
-    }
+    const told = shown.filter(({ notify }) => notify).map(({ id }) => id);
+    forgetKept(this.db, userId, told);
     const changed = JSON.stringify(ids) !== JSON.stringify(before);
     const row = this.db
       .update(members)
@@ -1691,12 +1679,12 @@ export class GroupDO extends DurableObject<Env> {
    * value, days, patterns and orders, each kept when newer, at the group's
    * own cursor, and sent to everyone with the group open. Pushes from
    * someone no longer in the group are dropped, and so is anything of a
-   * calendar they do not show. What it changes of the calendar whose
-   * changes are said here is kept as it was first (shift-changes.ts), each
-   * before it is taken, unless the push brings the calendar `whole`, as on
-   * joining or as it is first shown, which is what they have; and its
-   * finish of entering writes what changed as their line in 全体チャット,
-   * the alarm coming in its place should none come.
+   * calendar they do not show. What it changes of a calendar whose changes
+   * are told here is kept as it was first (shift-changes.ts), each before
+   * it is taken, unless the push brings the calendar `whole`, as on joining
+   * or as it is first shown, which is what they have; and its finish of
+   * entering writes what changed as their lines in 全体チャット, one a
+   * calendar, the alarm coming in its place should none come.
    */
   async takeMemberShifts(
     userId: string,
@@ -1712,13 +1700,13 @@ export class GroupDO extends DurableObject<Env> {
     const taken = this.ctx.storage.transactionSync(() => {
       const kept: Change[] = [];
       const said: Change[] = [];
-      let shown = this.shownBy(userId);
+      let shown = shownBy(this.db, userId);
       for (const { cursor, kind } of changes) {
         if (kind.case === "calendarShares") {
           kept.push(
             ...this.takeShown(userId, Number(cursor), kind.value.calendars)
           );
-          shown = this.shownBy(userId);
+          shown = shownBy(this.db, userId);
           continue;
         }
         const calendarId = calendarOf(kind);
@@ -1748,15 +1736,14 @@ export class GroupDO extends DurableObject<Env> {
           ({ change } = usual);
           photosGoing ||= usual.photosGoing;
         } else if (kind.case === "entryFinished") {
-          change = writeShiftsLine(
+          const lines = writeShiftsLines(
             this.db,
             userId,
             kind.value.today,
             nextCursor
           );
-          if (change) {
-            said.push(change);
-          }
+          kept.push(...lines);
+          said.push(...lines);
         }
         if (change) {
           kept.push(change);
@@ -1776,8 +1763,8 @@ export class GroupDO extends DurableObject<Env> {
   /**
    * Members' lines of shifts changed, just written, told to the others as
    * any new line is: their counts, and a notification to each who has not
-   * blocked the writer, which a chat turned off gives too while shifts
-   * changed notify there.
+   * blocked the writer, one a line as each says days of its own, which a
+   * chat turned off gives too while shifts changed notify there.
    */
   private async tellShiftsSaid(said: Change[]): Promise<void> {
     const lines = said.flatMap(({ kind }) =>
@@ -1788,21 +1775,20 @@ export class GroupDO extends DurableObject<Env> {
     }
     const alertOfLine = this.alerts();
     const readers = this.memberList().map((member) => member.userId);
-    const alerts = new Map<string, LineAlert>();
     for (const line of lines) {
       const blockers = blockersOf(this.db, line.authorId);
-      const alert = alertOfLine(line);
-      for (const reader of readers) {
-        if (reader !== line.authorId && !blockers.has(reader)) {
-          alerts.set(readerKey(GROUP_THREAD, reader), {
-            alert,
-            mentioned: false,
-            shifts: true,
-          });
-        }
-      }
+      const told = { alert: alertOfLine(line), mentioned: false, shifts: true };
+      const alerts = new Map<string, LineAlert>(
+        readers
+          .filter((reader) => reader !== line.authorId && !blockers.has(reader))
+          .map((reader) => [readerKey(GROUP_THREAD, reader), told])
+      );
+      // oxlint-disable-next-line no-await-in-loop -- in the lines' order
+      await this.tellUnread(
+        new Map([[GROUP_THREAD, new Set(readers)]]),
+        alerts
+      );
     }
-    await this.tellUnread(new Map([[GROUP_THREAD, new Set(readers)]]), alerts);
   }
 
   /**

@@ -26,7 +26,7 @@ func lineWords(_ content: LineContent, nameOf: (String) -> String) -> String {
   case .sticker: "スタンプ"
   case .days(let days): daysSummary(days)
   case .poll(let poll): pollSummary(poll.days, decided: poll.decided)
-  case .shifts(let days): shiftsSummary(days)
+  case .shifts(let change): shiftsSummary(change)
   case .unknown: LineContent.unknownWords
   case .notice, .unsent, .hidden: ""
   }
