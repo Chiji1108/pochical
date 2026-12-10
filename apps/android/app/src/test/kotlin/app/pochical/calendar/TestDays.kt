@@ -17,6 +17,7 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.robolectric.RuntimeEnvironment
@@ -35,9 +36,9 @@ class TestDays : Closeable {
   val database = AppDatabase.open(RuntimeEnvironment.getApplication(), inMemory = true)
   val edits = OwnEdits(database)
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-  /** The calendar picked to show, kept on the device; none shows the first of the order. */
-  val picked = MutableStateFlow<String?>(null)
-  val days: OwnDays = SyncedDays(database, edits, database.calendars(), picked, { picked.value = it }, scope)
+  /** The calendars picked to show, kept on the device; none shows the first of the order. */
+  val picked = MutableStateFlow<List<String>?>(null)
+  val days: OwnDays = SyncedDays(database, edits, database.calendars(), picked, { change -> picked.update(change) }, scope)
 
   init {
     // Read from the start, as the app's screens read it, so there is a calendar to wait on.

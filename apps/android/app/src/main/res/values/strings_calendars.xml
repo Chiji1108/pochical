@@ -3,6 +3,8 @@
 <resources>
   <string name="calendars_shown">表示するカレンダー</string>
   <string name="calendar_button">カレンダー: %1$s</string>
+  <string name="calendars_side_by_side">%1$dつのカレンダー</string>
+  <string name="calendar_show_alone">このカレンダーだけを表示</string>
   <string name="calendar_unnamed_shifts">シフト</string>
   <string name="calendar_unnamed_plans">予定</string>
   <string name="calendars_edit">カレンダーを編集…</string>

@@ -1,27 +1,15 @@
 package app.pochical.calendar
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pochical.LocalThemeColors
 import app.pochical.R
@@ -38,52 +26,51 @@ fun calendarName(calendar: KeptCalendar): String =
   calendar.name.ifEmpty { stringResource(if (calendar.plans) R.string.calendar_unnamed_plans else R.string.calendar_unnamed_shifts) }
 
 /**
- * The heading's calendar button (spec/calendar.md, Calendars): the calendar shown's name, cut short
- * past its room and whole in the menu, the icon alone while the person keeps one calendar; it opens
- * the calendar menu: 表示するカレンダー, while there are two or more, each calendar in their order with
- * a check on the one shown; then, under `syncLimits.calendars`, カレンダーを追加, and カレンダーを編集…,
- * the calendars' page (CalendarsPage).
+ * Which calendar the month is of, beside its year (spec/calendar.md, Calendars: The heading): its
+ * name, or how many are side by side; none while the person keeps one.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun calendarLabel(): String? {
+  val days = LocalOwnDays.current
+  val calendars by days.calendars.collectAsStateWithLifecycle()
+  val shown by days.shown.collectAsStateWithLifecycle()
+  return when {
+    calendars.size < 2 -> null
+    shown.size > 1 -> stringResource(R.string.calendars_side_by_side, shown.size)
+    else -> calendars.find { it.id == shown.single().id }?.let { calendarName(it) }
+  }
+}
+
+/**
+ * The heading's calendar button (spec/calendar.md, Calendars): its icon alone, which a screen reader
+ * names with the calendars shown; it opens the calendar menu: 表示するカレンダー, while there are two
+ * or more, each calendar in their order turned on and off, the menu staying open and the last one on
+ * staying on; then, under `syncLimits.calendars`, カレンダーを追加, and カレンダーを編集…, the
+ * calendars' page (CalendarsPage).
+ */
 @Composable
 internal fun CalendarButton(open: (RootPage) -> Unit) {
   val days = LocalOwnDays.current
   val calendars by days.calendars.collectAsStateWithLifecycle()
-  val shownId by days.calendar.collectAsStateWithLifecycle()
-  val shown = calendars.find { it.id == shownId.id } ?: return
-  val colors = LocalThemeColors.current
-  val name = calendarName(shown)
-  val label = stringResource(R.string.calendar_button, name)
+  val shown by days.shown.collectAsStateWithLifecycle()
+  if (calendars.isEmpty()) return
+  val ids = shown.map { it.id }
+  val label = stringResource(R.string.calendar_button, calendars.filter { it.id in ids }.map { calendarName(it) }.joinToString("、"))
   var picking by remember { mutableStateOf(false) }
   Box {
-    if (calendars.size < 2) {
-      Tip(label) {
-        IconButton(onClick = { picking = true }) { Icon(painterResource(R.drawable.ic_calendar), label, tint = colors.textPrimary) }
-      }
-    } else {
-      TextButton(
-        onClick = { picking = true },
-        shapes = ButtonDefaults.shapes(),
-        colors = ButtonDefaults.textButtonColors(contentColor = colors.textPrimary),
-        contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
-        modifier = Modifier.semantics { contentDescription = label },
-      ) {
-        Icon(painterResource(R.drawable.ic_calendar), null, Modifier.size(ButtonDefaults.IconSize))
-        Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-        Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = NAME_WIDTH))
-        Icon(painterResource(R.drawable.ic_keyboard_arrow_down), null, Modifier.size(ButtonDefaults.IconSize))
-      }
+    Tip(label) {
+      IconButton(onClick = { picking = true }) { Icon(painterResource(R.drawable.ic_calendar), label, tint = LocalThemeColors.current.textPrimary) }
     }
-    val choices =
+    val checks =
       if (calendars.size < 2) emptyList()
-      else calendars.map { LineMenuItem(calendarName(it), icon = null, selected = it.id == shown.id) { days.show(it.id) } }
+      else calendars.map { LineMenuItem(calendarName(it), icon = null, checked = it.id in ids) { days.check(it.id) } }
     val canAdd = calendars.size < SyncLimits.calendars
     GroupedMenu(
       picking,
       onDismiss = { picking = false },
-      title = if (choices.isEmpty()) null else stringResource(R.string.calendars_shown),
+      title = if (checks.isEmpty()) null else stringResource(R.string.calendars_shown),
       items =
-        choices +
+        checks +
           listOfNotNull(
             LineMenuItem(stringResource(R.string.calendar_new), R.drawable.ic_add, startsGroup = true) { open(RootPage.NewCalendar) }.takeIf { canAdd },
             LineMenuItem(stringResource(R.string.calendars_edit), R.drawable.ic_edit, startsGroup = !canAdd) { open(RootPage.Calendars) },
@@ -91,6 +78,3 @@ internal fun CalendarButton(open: (RootPage) -> Unit) {
     )
   }
 }
-
-/** How wide the calendar's name may grow in the heading before it is cut short. */
-private val NAME_WIDTH = 120.dp

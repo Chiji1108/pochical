@@ -85,7 +85,8 @@ import kotlin.math.roundToInt
 /**
  * One item of a menu, a line's or any of the app's (GroupedMenu): [icon] before its words when it
  * has one, [destructive] in the danger color, [startsGroup] apart from those before it. [selected],
- * when not null, makes it one of a choice, the one in use [selected] and checked.
+ * when not null, makes it one of a choice, the one in use [selected] and checked; [checked], when not
+ * null, one turned on and off by itself, checked while on, which leaves a GroupedMenu open.
  */
 class LineMenuItem(
   val label: String,
@@ -93,6 +94,7 @@ class LineMenuItem(
   val destructive: Boolean = false,
   val startsGroup: Boolean = false,
   val selected: Boolean? = null,
+  val checked: Boolean? = null,
   val run: () -> Unit,
 )
 

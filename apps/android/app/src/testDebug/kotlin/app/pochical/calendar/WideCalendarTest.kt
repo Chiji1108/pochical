@@ -24,11 +24,13 @@ import app.pochical.DeviceSettingsState
 import app.pochical.LocalDeviceSettings
 import app.pochical.PochicalTheme
 import app.pochical.RootPage
+import app.pochical.design.ReadyPatterns
 import app.pochical.kit.DeviceSettings
 import app.pochical.notifications.LocalNotificationAsking
 import app.pochical.notifications.NotificationAsking
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -85,6 +87,26 @@ class WideCalendarTest {
     // Always there: no ×, and the rail stays.
     compose.onNodeWithContentDescription("閉じる").assertDoesNotExist()
     assertEquals(false, tabBarHidden)
+  }
+
+  /** spec/calendar.md, Calendars: Side by side: the table takes the whole page, with no day beside it. */
+  @Test
+  fun severalCalendarsTakeTheWholePage() {
+    val other = checkNotNull(runBlocking { test.edits.makeCalendar("推し活", ReadyPatterns.planSets.first()) })
+    show()
+    compose.waitUntil(5_000) { days.calendars.value.size == 2 }
+    tap(today.withDayOfMonth(if (today.dayOfMonth == 8) 9 else 8))
+    days.check(other)
+    compose.waitUntil(5_000) { days.shown.value.size == 2 }
+    compose.waitForIdle()
+    compose.onNodeWithText(today.fullText).assertDoesNotExist()
+    compose.onNodeWithText("ポチポチ入力").assertDoesNotExist()
+    compose.onNodeWithContentDescription(YearMonth.from(today).yearMonthText).assertIsDisplayed()
+
+    // One again, the day opened before is closed: today's stands beside the month.
+    days.show(other)
+    compose.waitUntil(5_000) { days.shown.value.size == 1 }
+    compose.onNodeWithText(today.fullText).assertIsDisplayed()
   }
 
   @Test

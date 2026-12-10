@@ -118,6 +118,16 @@ class DeviceSettingsTest {
   }
 
   @Test
+  fun theOneCalendarShownBeforeSeveralWereIsReadAsThoseShown() = runTest {
+    file.writeText("""{"appearance":"dark","shownCalendar":"oshi"}""")
+    assertEquals(DeviceSettings(appearance = Appearance.Dark, shownCalendars = listOf("oshi")), readAgain())
+
+    // Kept as several from then on, and the one of before read no more.
+    withStore { store -> store.updateData { it.copy(shownCalendars = listOf("", "oshi")) } }
+    assertEquals(listOf("", "oshi"), readAgain().shownCalendars)
+  }
+
+  @Test
   fun settingsKeptBefore170AreReadOnceWhatIsNotTheDefaultChosen() = runTest {
     // As an app before 1.7.0 wrote them, every field: a week from Monday and a blank day off chosen.
     fileV1.writeText(
