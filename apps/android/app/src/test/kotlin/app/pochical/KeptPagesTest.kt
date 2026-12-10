@@ -24,7 +24,7 @@ class KeptPagesTest {
 
   @Test
   fun thePagesOpenAreOpenAgain() {
-    val pages = listOf(RootPage.Calendars, RootPage.CalendarOptions(CalendarId.original), RootPage.GroupCalendar("g", CalendarId.original, titledByGroup = true))
+    val pages = listOf(RootPage.Calendars, RootPage.CalendarOptions(CalendarId.original), RootPage.GroupCalendar("g", CalendarId.original, titledByGroup = true), RootPage.CalendarEditors("g", CalendarId.original))
     val kept = encodeToSavedState(KeptPages, NavBackStack(*pages.toTypedArray()))
     assertEquals(pages, decodeFromSavedState(KeptPages, kept).toList())
   }

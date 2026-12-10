@@ -137,11 +137,14 @@ sealed interface RootPage : RootRoute, NavKey {
   @Serializable data class GroupEnd(override val groupId: String) : RootPage
 
   /**
-   * Whether the group is shown the person's calendar [calendarId], and whether its changes are told
-   * there, and who there edits it: from カレンダーの設定, titled with the group ([titledByGroup]), or the group's settings, with
-   * the calendar.
+   * Whether the group is shown the person's calendar [calendarId], whether its changes are told
+   * there, and who there edits it: from カレンダーの設定, titled with the group ([titledByGroup]), or
+   * the group's settings, with the calendar.
    */
   @Serializable data class GroupCalendar(override val groupId: String, override val calendarId: CalendarId, val titledByGroup: Boolean) : RootPage
+
+  /** 編集できる人 of the person's calendar [calendarId] in the group, from the page of the two. */
+  @Serializable data class CalendarEditors(override val groupId: String, override val calendarId: CalendarId) : RootPage
 
   /** このグループでのあなた, from its settings. */
   @Serializable data class GroupProfile(override val groupId: String) : RootPage

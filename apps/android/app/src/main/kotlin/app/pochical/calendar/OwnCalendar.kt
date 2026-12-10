@@ -3,6 +3,7 @@ package app.pochical.calendar
 import androidx.compose.runtime.staticCompositionLocalOf
 import app.pochical.kit.Blanks
 import app.pochical.kit.CalendarId
+import app.pochical.kit.Editors
 import app.pochical.kit.KeptCalendar
 import app.pochical.kit.fixedCalendar
 import app.pochical.design.PlanSet
@@ -185,6 +186,9 @@ interface OwnDays {
 
   /** Turns 変更を知らせる of the calendar [id] in the group [group] on or off. */
   fun setTells(group: String, id: CalendarId, on: Boolean)
+
+  /** Sets who edits the calendar [id] in the group [group] besides the person (編集できる人). */
+  fun setEditors(group: String, id: CalendarId, editors: Editors)
 
   /** Keeps the calendar [id] [off] the person's home, or puts it back on it (ホームに表示しない). */
   fun setOffHome(id: CalendarId, off: Boolean)

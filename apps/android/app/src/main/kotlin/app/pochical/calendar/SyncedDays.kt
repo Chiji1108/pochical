@@ -5,6 +5,7 @@ import app.pochical.ReviewPrompt
 import app.pochical.kit.AppDatabase
 import app.pochical.kit.Blanks
 import app.pochical.kit.CalendarId
+import app.pochical.kit.Editors
 import app.pochical.kit.KeptCalendar
 import app.pochical.design.PlanSet
 import app.pochical.design.ReadyPatterns
@@ -215,6 +216,10 @@ class SyncedDays(
 
   override fun setTells(group: String, id: CalendarId, on: Boolean) {
     writes.trySend { edits.setTells(group, id, on) }
+  }
+
+  override fun setEditors(group: String, id: CalendarId, editors: Editors) {
+    writes.trySend { edits.setEditors(group, id, editors) }
   }
 
   override fun setOffHome(id: CalendarId, off: Boolean) {

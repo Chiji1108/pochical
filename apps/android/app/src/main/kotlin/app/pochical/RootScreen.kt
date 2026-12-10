@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.pochical.groups.CalendarEditorsPage
 import app.pochical.groups.HoldSocket
 import app.pochical.kit.CalendarId
 import kotlinx.coroutines.flow.filter
@@ -227,7 +228,13 @@ private fun Page(route: RootRoute, navigator: RootNavigator) {
     }
     is RootPage.GroupEdit -> GroupEditPage(route.groupId, onBack = rememberPageNavigation(navigator)::back)
     is RootPage.GroupEnd -> GroupEndPage(route.groupId, onBack = rememberPageNavigation(navigator)::back)
-    is RootPage.GroupCalendar -> GroupCalendarPage(route.groupId, route.calendarId, route.titledByGroup, onBack = rememberPageNavigation(navigator)::back)
+    is RootPage.GroupCalendar -> {
+      val navigation = rememberPageNavigation(navigator)
+      GroupCalendarPage(route.groupId, route.calendarId, route.titledByGroup, navigation::back) {
+        navigation.open(RootPage.CalendarEditors(route.groupId, route.calendarId))
+      }
+    }
+    is RootPage.CalendarEditors -> CalendarEditorsPage(route.groupId, route.calendarId, onBack = rememberPageNavigation(navigator)::back)
     is RootPage.GroupProfile -> GroupProfilePage(route.groupId, onBack = rememberPageNavigation(navigator)::back)
     is RootPage.ShiftChoice -> ShiftChoicePage(route.calendarId, LocalDate.parse(route.date), onBack = rememberPageNavigation(navigator)::back)
     is RootPage.Patterns -> PatternsPage(route.calendarId, rememberPageNavigation(navigator))
