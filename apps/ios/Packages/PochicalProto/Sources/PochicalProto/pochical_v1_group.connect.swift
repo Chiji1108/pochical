@@ -92,11 +92,12 @@ public protocol Pochical_V1_GroupServiceClientInterface: Sendable {
 
     /// Confirms a card's change of owner, as the one it waits for, the
     /// calendar being the new owner's once it returns; or calls it off, as
-    /// either of the two. One done already is done. NOT_FOUND for no such
-    /// card, or a calendar the group is shown no more, its card then called
-    /// off; PERMISSION_DENIED for anyone else's; FAILED_PRECONDITION for its
-    /// owner's only calendar, or a card called off; RESOURCE_EXHAUSTED for a
-    /// new owner with syncLimits.calendars of them.
+    /// either of the two. The same answer again changes nothing. NOT_FOUND
+    /// for no such card, or a calendar the group is shown no more, its card
+    /// then called off; PERMISSION_DENIED for anyone else's;
+    /// FAILED_PRECONDITION for its owner's only calendar, or a card answered
+    /// the other way; RESOURCE_EXHAUSTED for a new owner with
+    /// syncLimits.calendars of them.
     @available(iOS 13, *)
     func `answerOwnerChange`(request: Pochical_V1_AnswerOwnerChangeRequest, headers: Connect.Headers) async -> ResponseMessage<Pochical_V1_AnswerOwnerChangeResponse>
 }

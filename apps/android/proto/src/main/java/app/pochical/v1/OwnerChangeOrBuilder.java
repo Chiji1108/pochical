@@ -45,7 +45,8 @@ public interface OwnerChangeOrBuilder extends
   /**
    * <pre>
    * Its id as from_user_id's, and its name when the line was written, as
-   * the apps say one with none.
+   * the apps say one with none; empty on a card called off whose
+   * from_user_id deleted their account.
    * </pre>
    *
    * <code>string calendar_id = 3 [json_name = "calendarId"];</code>
@@ -55,7 +56,8 @@ public interface OwnerChangeOrBuilder extends
   /**
    * <pre>
    * Its id as from_user_id's, and its name when the line was written, as
-   * the apps say one with none.
+   * the apps say one with none; empty on a card called off whose
+   * from_user_id deleted their account.
    * </pre>
    *
    * <code>string calendar_id = 3 [json_name = "calendarId"];</code>

@@ -451,6 +451,99 @@ describe("a calendar's owner changed", () => {
     });
   });
 
+  it("is not called off once confirmed, however close the two come", async () => {
+    const { answer, groupId, guest, guestId, maker, propose } = await shop();
+    await propose(maker, guestId);
+    const { seq } = await onlyCard(groupId, guest);
+    const [confirmed, cancelled] = await Promise.all([
+      answer(guest, seq, true),
+      answer(maker, seq, false),
+    ]);
+    const { state } = await onlyCard(groupId, guest);
+    // Whichever came first stands, and the other hears so.
+    expect([confirmed.ok, cancelled.ok, state]).toStrictEqual(
+      confirmed.ok
+        ? [true, false, OwnerChange_State.DONE]
+        : [false, true, OwnerChange_State.CANCELLED]
+    );
+  });
+
+  it("is told to another group of both, whose own cards of it settle", async () => {
+    const { answer, groupId, guest, guestId, maker, makerId, phone, propose } =
+      await shop();
+    const created = await call(
+      "GroupService/CreateGroup",
+      {
+        displayName: "店長",
+        mark: { emoji: "☕" },
+        name: "べつのグループ",
+        requestId: crypto.randomUUID(),
+      },
+      maker
+    );
+    const other = (await created.json()) as {
+      groupId: string;
+      inviteCode: string;
+    };
+    const third = await signInAnonymously();
+    for (const [token, displayName] of [
+      [guest, "ゆうき"],
+      [third, "C"],
+    ] as const) {
+      // oxlint-disable-next-line no-await-in-loop -- one after another
+      await call(
+        "GroupService/JoinGroup",
+        { displayName, inviteCode: other.inviteCode },
+        token
+      );
+    }
+    sendFrame(phone.socket, {
+      case: "calendarEdits",
+      value: {
+        edits: [
+          {
+            kind: {
+              case: "shares",
+              value: {
+                calendars: [{ calendarId: "a-san" }],
+                groupId: other.groupId,
+                hlc: clock(20),
+              },
+            },
+            opId: "other",
+          },
+        ],
+      },
+    });
+    await untilAcked(phone.frames, "other");
+    await push(makerId);
+    await propose(maker, await userIdOf(third), { groupId: other.groupId });
+    await propose(maker, guestId);
+    const { seq } = await onlyCard(groupId, guest);
+    await answer(guest, seq, true);
+    await push(makerId);
+    await expect(onlyCard(other.groupId, third)).resolves.toMatchObject({
+      state: OwnerChange_State.CANCELLED,
+    });
+    const held = await groupOf(other.groupId, third);
+    expect(
+      held.find(
+        (kind) =>
+          kind.case === "memberCalendar" && kind.value.calendar?.id === "a-san"
+      )?.value
+    ).toMatchObject({ calendar: { movedToUser: guestId }, userId: makerId });
+  });
+
+  it("is named no more by a card called off once its owner's account goes", async () => {
+    const { groupId, guest, guestId, maker, makerId, propose } = await shop();
+    await propose(maker, guestId);
+    await env.GROUPS.getByName(groupId).deleteMember(makerId);
+    await expect(onlyCard(groupId, guest)).resolves.toMatchObject({
+      calendarName: "",
+      state: OwnerChange_State.CANCELLED,
+    });
+  });
+
   it("keeps waiting while the new owner has no room for it", async () => {
     const { answer, groupId, guest, guestId, maker, propose } = await shop();
     await propose(maker, guestId);

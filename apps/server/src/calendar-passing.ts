@@ -42,8 +42,13 @@ import type {
 /** Why a calendar cannot change its owner, as GroupService answers it. */
 export type PassRefusal = "denied" | "full" | "gone" | "last";
 
-/** The calendar's id as its new owner's, or why it stays as it was. */
-export type PassResult = { calendarId: string } | { refused: PassRefusal };
+/**
+ * The calendar's id as its new owner's, and whether it was passed on just
+ * now rather than before; or why it stays as it was.
+ */
+export type PassResult =
+  | { calendarId: string; isNew: boolean }
+  | { refused: PassRefusal };
 
 type Held<Row> = Omit<Row, "calendarId" | "cursor">;
 

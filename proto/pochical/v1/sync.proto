@@ -995,7 +995,8 @@ message OwnerChange {
   string from_user_id = 1;
   string to_user_id = 2;
   // Its id as from_user_id's, and its name when the line was written, as
-  // the apps say one with none.
+  // the apps say one with none; empty on a card called off whose
+  // from_user_id deleted their account.
   string calendar_id = 3;
   string calendar_name = 4;
   // to_user_id asked for it, for from_user_id to confirm; else the other

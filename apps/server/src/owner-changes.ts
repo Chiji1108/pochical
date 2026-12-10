@@ -19,6 +19,9 @@ import { chatLines } from "./group-do-schema";
 
 type Card = { change: OwnerChange; seq: number };
 
+/** A calendar, as `from`'s, that went or is to go to `to`. */
+type Moved = Pick<OwnerChange, "calendarId" | "from" | "to">;
+
 const cardsIn = (
   db: DrizzleSqliteDODatabase,
   state: OwnerChange["state"]
@@ -142,40 +145,68 @@ export const cancelCardsOf = (
   );
 
 /**
- * A calendar's owner changed, said once: by the cards that waited for it,
- * or by a line of its own where none did, as its owner leaves; the cards
- * for anyone else are called off.
+ * The names a deleted account gave its calendars, gone from the cards
+ * called off; one whose calendar has a new owner keeps it, as theirs.
  */
-export const writeChanged = (
+export const eraseCardNames = (
   db: DrizzleSqliteDODatabase,
-  changed: Omit<OwnerChange, "asked" | "state">,
+  userId: string,
+  nextCursor: () => number
+): Change[] =>
+  settle(
+    db,
+    cardsIn(db, "cancelled").flatMap(({ change, seq }) =>
+      change.from === userId
+        ? [{ change: { ...change, calendarName: "" }, seq }]
+        : []
+    ),
+    "cancelled",
+    nextCursor
+  );
+
+/**
+ * The cards of a calendar whose owner changed: done for the one it went
+ * to, called off for anyone else.
+ */
+export const settleChanged = (
+  db: DrizzleSqliteDODatabase,
+  changed: Moved,
   nextCursor: () => number
 ): Change[] => {
-  const isSame = (card: Card) =>
-    isOf(card, changed) && card.change.to === changed.to;
   const waiting = cardsIn(db, "waiting").filter((card) => isOf(card, changed));
-  const done = waiting.filter(isSame);
-  const said = done.length > 0 || cardsIn(db, "done").some(isSame);
+  const isTo = ({ change }: Card) => change.to === changed.to;
   return [
-    ...settle(db, done, "done", nextCursor),
+    ...settle(db, waiting.filter(isTo), "done", nextCursor),
     ...settle(
       db,
-      waiting.filter((card) => !isSame(card)),
+      waiting.filter((card) => !isTo(card)),
       "cancelled",
       nextCursor
     ),
-    ...(said
-      ? []
-      : [
-          writeNotice(
-            db,
-            changed.from,
-            {
-              kind: "ownerChange",
-              ownerChange: { ...changed, asked: false, state: "done" },
-            },
-            nextCursor()
-          ),
-        ]),
   ];
 };
+
+/**
+ * A calendar's change of owner said by a line of its own, unless a card of
+ * it says so, as when its owner passed it on leaving.
+ */
+export const sayChanged = (
+  db: DrizzleSqliteDODatabase,
+  changed: Moved & { calendarName: string },
+  nextCursor: () => number
+): Change[] =>
+  cardsIn(db, "done").some(
+    (card) => isOf(card, changed) && card.change.to === changed.to
+  )
+    ? []
+    : [
+        writeNotice(
+          db,
+          changed.from,
+          {
+            kind: "ownerChange",
+            ownerChange: { ...changed, asked: false, state: "done" },
+          },
+          nextCursor()
+        ),
+      ];

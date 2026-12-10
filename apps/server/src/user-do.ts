@@ -613,7 +613,7 @@ export class UserDO extends DurableObject<Env> {
     const before = passedIdOf(this.db, calendarId, to);
     if (before !== undefined) {
       await this.tellPassed();
-      return { calendarId: before };
+      return { calendarId: before, isNew: false };
     }
     const early = this.refusesPass(groupId, calendarId);
     if (early !== null) {
@@ -667,7 +667,9 @@ export class UserDO extends DurableObject<Env> {
     this.schedulePush();
     await this.tellPassed();
     const passed = passedIdOf(this.db, calendarId, to);
-    return passed === undefined ? { refused: "gone" } : { calendarId: passed };
+    return passed === undefined
+      ? { refused: "gone" }
+      : { calendarId: passed, isNew: true };
   }
 
   /**
@@ -1904,7 +1906,8 @@ export class UserDO extends DurableObject<Env> {
 
   /**
    * What a group that took everything up to `pushedCursor` is to be
-   * pushed (spec/sync-protocol.md, Group projection): which calendars it
+   * pushed (spec/sync-protocol.md, Group projection): where the calendars
+   * passed on since went, which calendars it
    * is shown, then what changed since of them, and of the account's
    * profile and finish of entering, in cursor order. Of a calendar it was
    * not shown before, and of each on joining, all there is. Nothing when
@@ -1932,10 +1935,26 @@ export class UserDO extends DurableObject<Env> {
       }
       return shared === "account" ? after(pushedCursor) : [];
     });
+    // Those passed on go first, while the group still shows them, for it to
+    // keep where they went; a group joined since never had them.
+    const passed =
+      pushedCursor === 0
+        ? []
+        : this.db
+            .select()
+            .from(calendars)
+            .where(
+              and(
+                gt(calendars.cursor, pushedCursor),
+                isNotNull(calendars.movedToUser)
+              )
+            )
+            .all()
+            .map(calendarChange);
     const changes =
       values.length === 0 && change.cursor <= BigInt(pushedCursor)
         ? []
-        : [change, ...byCursor(values)];
+        : [...passed, change, ...byCursor(values)];
     return { changes, whole };
   }
 
