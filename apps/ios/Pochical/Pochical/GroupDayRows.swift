@@ -299,7 +299,7 @@ struct GroupDayRow: View, @MainActor Equatable {
   /// mark once a new day has come and the list is made again.
   var today = Day.today
   /// The row whose shift this day a line of shifts changed named, a dot
-  /// after it in the accent.
+  /// after it in the accent; it may be one no longer shown.
   var changed: MemberRow.ID?
   let drawing: DayDrawing
 
@@ -426,7 +426,7 @@ struct GroupDayRow: View, @MainActor Equatable {
     // (spec/shift-patterns.md, Screen readers).
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(
-      (changed == nil ? "" : "変わった日、")
+      (columns.contains { $0.id == changed } ? "変わった日、" : "")
         + spokenGroupDay(
         day, isToday: isToday, holiday: day.holidayName, together: together,
         shifts: columns.indices.map { index in

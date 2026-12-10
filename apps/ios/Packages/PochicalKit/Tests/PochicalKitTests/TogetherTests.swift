@@ -3,25 +3,55 @@ import Testing
 @testable import PochicalKit
 
 struct TogetherVectors: Decodable, Sendable {
-  struct Case: VectorCase {
-    struct Member: Decodable, Sendable {
-      let blanks: String?
-      let days: [String: String]
-    }
+  struct Calendar: Decodable, Sendable {
+    let blanks: String?
+    let days: [String: String]
 
+    var shown: MemberCalendar {
+      MemberCalendar(
+        id: "", name: nil, patterns: togetherPatterns,
+        days: Dictionary(
+          uniqueKeysWithValues: days.compactMap { date, kind in Day(date).map { ($0, kind) } }),
+        blanks: Blank(vector: blanks))
+    }
+  }
+
+  /// A member of `together` shows one calendar.
+  struct Case: VectorCase {
     struct Expected: Decodable, Sendable {
       let days: [String]
       let unsure: Bool
     }
 
     let name: String
-    let members: [Member]
+    let members: [Calendar]
     let from: String
     let to: String
     let expected: Expected
   }
 
+  struct OffInAll: VectorCase {
+    let name: String
+    let calendars: [Calendar]
+    let from: String
+    let to: String
+    let expected: [String: Bool]
+  }
+
   let together: [Case]
+  let offInAll: [OffInAll]
+}
+
+extension Blank {
+  /// As the vectors name what a calendar's blank day is.
+  init(vector name: String?) {
+    self =
+      switch name {
+      case "off": .off
+      case "none": .nothing
+      default: .unentered
+      }
+  }
 }
 
 /// The vectors' two patterns, one off and one not.
@@ -34,23 +64,7 @@ private let togetherPatterns = [
 func daysEveryoneIsOff(_ vector: TogetherVectors.Case) throws {
   // Each member as a group holds them, their stretch from their days.
   let members = vector.members.enumerated().map { index, member in
-    let blanks: Blank =
-      switch member.blanks {
-      case "off": .off
-      case "none": .nothing
-      default: .unentered
-      }
-    return GroupMember(
-      userID: "\(index)", name: "\(index)",
-      calendars: [
-        MemberCalendar(
-          id: "", name: nil, patterns: togetherPatterns,
-          days: Dictionary(
-            uniqueKeysWithValues: member.days.compactMap { date, kind in
-              Day(date).map { ($0, kind) }
-            }),
-          blanks: blanks)
-      ])
+    GroupMember(userID: "\(index)", name: "\(index)", calendars: [member.shown])
   }
   let from = try #require(Day(vector.from))
   let through = try #require(Day(vector.to))
@@ -81,30 +95,13 @@ func daysEveryoneIsOff(_ vector: TogetherVectors.Case) throws {
   #expect(two.unsure)
 }
 
-/// Someone who shows two jobs is off when both are, at work when one is
-/// whatever the other leaves open, and not entered while only the other
-/// says they are off; a calendar of plans beside them is not read.
-@Test func someoneIsOffWhenEveryCalendarOfShiftsTheyShowIs() throws {
-  let first = try #require(Day("2026-11-01"))
-  let days = (0..<4).map { first.adding(days: $0) }
-  let member = GroupMember(
-    userID: "aya", name: "あや",
-    calendars: [
-      MemberCalendar(
-        id: "", name: nil, patterns: togetherPatterns,
-        days: [days[0]: "off", days[1]: "off", days[2]: "work", days[3]: "off"]),
-      MemberCalendar(
-        id: "baito", name: "カフェ", patterns: togetherPatterns,
-        days: [days[0]: "off", days[1]: "work"]),
-      MemberCalendar(
-        id: "oshi", name: "推し活", patterns: togetherPatterns, days: [days[0]: "work"],
-        blanks: .nothing),
-    ])
+@Test(arguments: try vectors("together", as: TogetherVectors.self).offInAll)
+func someoneIsOffWhenEveryCalendarOfShiftsTheyShowIs(_ vector: TogetherVectors.OffInAll) throws {
+  let member = GroupMember(userID: "aya", name: "あや", calendars: vector.calendars.map(\.shown))
+  let offs = member.offDays(
+    from: try #require(Day(vector.from)), through: try #require(Day(vector.to)))
   #expect(
-    member.offDays(from: days[0], through: days[3])
-      == [days[0]: true, days[1]: false, days[2]: false])
-  // Their two rows of shifts are one member's: no day off is shared.
-  #expect(Together.days(of: [member], from: days[0], through: days[3]) == ([], false))
+    Dictionary(uniqueKeysWithValues: offs.map { ($0.key.key, $0.value) }) == vector.expected)
 }
 
 /// Someone who shows plans alone, or nothing, makes no みんな休み and is
@@ -128,6 +125,10 @@ func daysEveryoneIsOff(_ vector: TogetherVectors.Case) throws {
   #expect(Together.allOff([off("aya"), plans, off("ken"), looks], on: day))
   #expect(Together.days(of: [off("aya"), plans, looks], from: day, through: day) == ([], false))
   #expect([plans, looks].rows.map(\.name) == ["推し活"])
+  // One member's two jobs are no two people.
+  let jobs = GroupMember(
+    userID: "jobs", name: "jobs", calendars: off("aya").calendars + off("ken").calendars)
+  #expect(Together.days(of: [jobs], from: day, through: day) == ([], false))
 }
 
 /// A group no one shows a calendar is told from one whose members are not

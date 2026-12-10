@@ -517,17 +517,21 @@ private struct GroupHub: View {
               .foregroundStyle(colors.textTertiary)
               .accessibilityAddTraits(.isHeader)
             Spacer()
-            Button {
-              onShifts(nil)
-            } label: {
-              HStack(spacing: 2) {
-                Text("月で見る")
-                Image(systemName: "chevron.right").imageScale(.small)
+            // The month says no more than the hub while no one shows the
+            // group a calendar.
+            if !members.showNoCalendar {
+              Button {
+                onShifts(nil)
+              } label: {
+                HStack(spacing: 2) {
+                  Text("月で見る")
+                  Image(systemName: "chevron.right").imageScale(.small)
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(colors.accentDefault)
               }
-              .font(.subheadline.weight(.semibold))
-              .foregroundStyle(colors.accentDefault)
+              .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
           }
           MemberWeek(members: members, onOpen: onShifts)
         }

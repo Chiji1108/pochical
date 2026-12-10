@@ -22,7 +22,8 @@ struct GroupPersonView: View {
   let changed: ChangedDays?
   @Binding var picked: Day?
   let onTogether: (TogetherList) -> Void
-  /// The row it shows, until picked the first that is not the viewer's.
+  /// The row it shows, until picked the first that is not the viewer's;
+  /// one no longer there leaves its member's first.
   @State private var rowID: MemberRow.ID?
   /// The month shown, from the swiped pages.
   @State private var month: Day?
@@ -50,7 +51,8 @@ struct GroupPersonView: View {
   var body: some View {
     let rows = members.rows
     let row =
-      rows.first { $0.id == rowID } ?? rows.first { $0.member.userID != meID } ?? rows.first
+      rows.first { $0.id == rowID } ?? rows.first { $0.member.userID == rowID?.userID }
+      ?? rows.first { $0.member.userID != meID } ?? rows.first
     let me = members.first { $0.userID == meID }
     let shown = month ?? Day.today.firstOfMonth
     VStack(alignment: .leading, spacing: 12) {
@@ -83,15 +85,20 @@ struct GroupPersonView: View {
         }
       }
       .padding(.horizontal, 16)
-      // Both off is read from shifts alone, so plans have no such frame.
-      if let row, row.member.userID != meID, row.calendar.ofShifts, me?.countsDaysOff == true {
-        Text(
-          (changed?.row == row.id ? "点のついた日は、変わった日です。" : "")
-            + "薄い枠の日は、自分も休みの日です。"
-        )
-        .font(.footnote)
-        .foregroundStyle(colors.textTertiary)
-        .padding(.horizontal, 20)
+      if let row {
+        let dotted = changed?.row == row.id
+        // Both off is read from shifts alone, so plans have no such frame.
+        let framed =
+          row.member.userID != meID && row.calendar.ofShifts && me?.countsDaysOff == true
+        if dotted || framed {
+          Text(
+            (dotted ? "点のついた日は、変わった日です。" : "")
+              + (framed ? "薄い枠の日は、自分も休みの日です。" : "")
+          )
+          .font(.footnote)
+          .foregroundStyle(colors.textTertiary)
+          .padding(.horizontal, 20)
+        }
       }
       together(in: shown)
         .padding(.horizontal, 16)

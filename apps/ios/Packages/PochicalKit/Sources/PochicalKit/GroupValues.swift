@@ -411,10 +411,6 @@ extension GroupMember {
   /// Their rows in the group's tables.
   public var rows: [MemberRow] { calendars.map { MemberRow(member: self, calendar: $0) } }
 
-  /// Their shifts, the row said as them alone; nil for someone who shows
-  /// the group no calendar of shifts.
-  public var shifts: MemberRow? { rows.first { $0.calendar.name == nil } }
-
   /// Whether their days count toward days off together: someone who shows
   /// no calendar of shifts is left out of みんな休み, and waited on for
   /// nothing (spec/shift-patterns.md, Days everyone is off).

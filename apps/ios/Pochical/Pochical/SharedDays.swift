@@ -105,7 +105,7 @@ struct DayCard: View {
               let said = shifts.spoken(person, on: day)
               VStack(spacing: 4) {
                 MemberAvatar(
-                  name: person.name, photoID: person.member.photoID, size: 24 * k,
+                  name: person.member.name, photoID: person.member.photoID, size: 24 * k,
                   userID: person.member.userID)
                 mark(pattern, size: 16 * k)
                   .marks(drawnAs: person.member.markLook)
@@ -143,10 +143,10 @@ struct DayCard: View {
         Color.clear.frame(width: Self.dateWidth * k, height: 1)
         ForEach(people) { person in
           MemberAvatar(
-            name: person.name, photoID: person.member.photoID, size: 22 * k,
+            name: person.member.name, photoID: person.member.photoID, size: 22 * k,
             userID: person.member.userID)
             .frame(width: 26 * k)
-            .accessibilityLabel(person.name)
+            .accessibilityLabel(person.spokenName)
         }
       }
       .frame(minHeight: 30 * k)
@@ -211,10 +211,10 @@ struct DayCard: View {
       ForEach(people) { person in
         HStack(spacing: 4) {
           MemberAvatar(
-            name: person.name, photoID: person.member.photoID, size: 22 * k,
+            name: person.member.name, photoID: person.member.photoID, size: 22 * k,
             userID: person.member.userID)
             .frame(width: 26 * k)
-            .accessibilityLabel(person.name)
+            .accessibilityLabel(person.spokenName)
           ForEach(shown, id: \.self) { day in
             cell(shifts.pattern(of: person, on: day))
               .marks(drawnAs: person.member.markLook)
@@ -261,8 +261,8 @@ struct DayCard: View {
 }
 
 /// Each person's shifts over the shared days, worked out once for a card:
-/// the calendar that is their shifts, those who show the group none left
-/// out, while みんな休み is read from every one they show.
+/// each once, by the first calendar they show the group, those who show it
+/// none left out, while みんな休み is read from every one they show.
 private struct Shifts {
   let people: [MemberRow]
   private let shown: [MemberRow.ID: [Day: DayEntry]]
@@ -270,7 +270,7 @@ private struct Shifts {
 
   init(days: [Day], members: [GroupMember]) {
     self.members = members
-    people = members.compactMap(\.shifts)
+    people = members.compactMap(\.rows.first)
     guard let first = days.first, let last = days.last else {
       shown = [:]
       return
@@ -289,7 +289,7 @@ private struct Shifts {
   /// left blank).
   func spoken(_ person: MemberRow, on day: Day, as who: String? = nil) -> SpokenShift {
     SpokenShift(
-      member: who ?? person.name, pattern: pattern(of: person, on: day)?.name,
+      member: who ?? person.spokenName, pattern: pattern(of: person, on: day)?.name,
       blank: person.calendar.blanks.blank(on: day))
   }
 

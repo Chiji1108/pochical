@@ -193,7 +193,8 @@ struct GroupShiftsPage: View {
       // One pull-down for the page's secondary actions: how the table is
       // laid out and what the marks mean. No 画像で保存: the members see it
       // live, and a picture would take their shifts out of the group.
-      if membersRead {
+      // Nothing to lay out while no one shows the group a calendar.
+      if membersRead, !members.showNoCalendar {
         ToolbarItem(placement: .primaryAction) {
           Menu {
             Picker("表示", selection: Binding { layout } set: { show($0) }) {
@@ -205,7 +206,6 @@ struct GroupShiftsPage: View {
               let first = rows.first { $0.member.userID != meID } ?? rows.first
               if let first { legendOf = LegendOf(id: first.id) }
             }
-            .disabled(members.showNoCalendar)
           } label: {
             HStack(spacing: 4) {
               Text(layout.name)
