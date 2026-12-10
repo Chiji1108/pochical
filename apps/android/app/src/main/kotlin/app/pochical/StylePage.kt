@@ -96,8 +96,9 @@ private val SAMPLE_DAY = LocalDate.of(2026, 10, 5)
 
 /**
  * スタイル (/design's MarkPage, iOS's StyleSettings): how shifts are marked and the テーマ, each choice
- * drawn on the person's own patterns, and this week and the next in the look over them, so there is
- * nothing to confirm. Each change is kept as it is picked.
+ * drawn on the person's own patterns, then the calendar's frame ([calendarFrame]); over them, this
+ * week and the next under the month's heading in the look being set, so there is nothing to
+ * confirm. Each change is kept as it is picked.
  */
 @Composable
 fun StylePage(onBack: () -> Unit) {
@@ -161,7 +162,7 @@ fun StylePage(onBack: () -> Unit) {
         }
       }
       // Each day off its own, so 休み can be left blank while 有休 is tinted; named once there is more
-      // than one. Last, as it grows with the patterns that count as off, so the rest keep their place.
+      // than one. Last of the looks, as it grows with the patterns that count as off.
       if (offs.isNotEmpty()) {
         item {
           Section(stringResource(R.string.style_off_look)) {
@@ -184,6 +185,7 @@ fun StylePage(onBack: () -> Unit) {
           }
         }
       }
+      calendarFrame(settings, today)
     }
   }
 }

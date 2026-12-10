@@ -82,6 +82,15 @@ class RootNavigatorTest {
   }
 
   @Test
+  fun aCalendarDeletedFromItsPageGoesBackToTheCalendars() {
+    navigator.select(RootTab.Settings)
+    navigator.open(RootPage.Calendars)
+    navigator.open(RootPage.CalendarOptions("kenta"))
+    navigator.calendarsKept(listOf(ORIGINAL_CALENDAR))
+    assertEquals(listOf(Tabs, RootPage.Calendars), navigator.routes)
+  }
+
+  @Test
   fun anotherGroupComesWithoutThePagesOfTheOneLeft() {
     navigator.showGroup("g1", RootPage.Chat("g1", "group"))
     navigator.pickGroup("g2")

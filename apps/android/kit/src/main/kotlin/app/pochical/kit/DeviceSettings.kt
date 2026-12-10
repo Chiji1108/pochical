@@ -212,7 +212,7 @@ private fun <T> MarkStyle.of(icon: T, emoji: T, badge: T): T =
   }
 
 /**
- * The calendar's week (設定 > カレンダー, kept with the account), as it shows: the day it starts on,
+ * The calendar's week (設定 > スタイル, kept with the account), as it shows: the day it starts on,
  * 0 for Sunday through 6 for Saturday, and whether Sundays and Saturdays color the weekdays' heading
  * and holidays their date.
  */

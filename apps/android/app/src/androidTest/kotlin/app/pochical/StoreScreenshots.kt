@@ -93,7 +93,7 @@ class StoreScreenshots {
 
   /**
    * A look of the app, by the choices of 設定's スタイル that give it, in the page's order (シフトの見た目,
-   * テーマ, シフトの色, 休みの見せ方), and whether カレンダー's 色をつける日 are on.
+   * テーマ, シフトの色, 休みの見せ方), and whether its 色をつける日 are on.
    */
   private enum class Style(val shape: String, val theme: String, val colors: String, val off: String, val coloredDays: Boolean) {
     /** As the app starts. */
@@ -347,8 +347,8 @@ class StoreScreenshots {
   }
 
   /**
-   * Picks [style] in 設定, as the person would: スタイル's choices, and カレンダー's 月と曜日, in [english]
-   * or not, and 色をつける日.
+   * Picks [style] in 設定's スタイル, as the person would: its choices, 月と曜日, in [english] or not, and
+   * 色をつける日.
    */
   private fun pick(style: Style, english: Boolean = false) {
     device.tap(By.text("設定"), By.text("スタイル"))
@@ -358,26 +358,28 @@ class StoreScreenshots {
       reveal(By.text(choice))
       device.tap(By.text(choice), By.checked(true).hasChild(By.text(choice)))
     }
-    device.back(By.text("テーマ"))
-    // カレンダー's row, by what it says of the week: the tab is カレンダー too.
-    device.tap(By.textContains("曜はじまり"), By.text("週の始まり"))
     val names = if (english) "英語" else "日本語"
+    reveal(By.desc(names))
     if (!device.hasObject(By.desc(names).checked(true))) device.tap(By.desc(names), By.desc(names).checked(true))
     for (day in listOf("土曜", "日曜", "祝日")) {
       reveal(By.text(day))
       if (!device.hasObject(switch(day, style.coloredDays))) device.tap(switch(day, !style.coloredDays), switch(day, style.coloredDays))
     }
-    device.back(By.text("週の始まり"))
+    device.back(By.text("祝日"))
   }
 
   /**
-   * Picks [period] as the calendar shown's シフトの期間, in カレンダーの設定's dialog: a list longer
+   * Picks [period] as the calendar shown's シフトの期間, in its page's dialog: a list longer
    * than the dialog, dragged until the row is in sight, on from where it opens and then back.
    */
   private fun pickPeriod(period: String) {
     device.tap(By.text("カレンダー"), By.descStartsWith("カレンダー: "))
-    device.tap(By.descStartsWith("カレンダー: "), By.text("カレンダーの設定"))
-    device.tap(By.text("カレンダーの設定"), By.text("名前"))
+    // Its name, as its button says it, is what its row on カレンダー says.
+    val button = By.descStartsWith("カレンダー: ")
+    val name = device.find(button).contentDescription.removePrefix("カレンダー: ")
+    device.tap(button, By.text("カレンダーを編集…"))
+    device.tap(By.text("カレンダーを編集…"), By.desc("戻る"))
+    device.tap(By.text(name), By.text("名前"))
     reveal(By.text("1ページの期間"))
     device.tap(By.text("1ページの期間"), By.text("キャンセル"))
     val row = By.text(period)
@@ -393,6 +395,7 @@ class StoreScreenshots {
     }
     device.tap(row, Until.gone(By.text("キャンセル")))
     device.back(By.text("1ページの期間"))
+    device.back(By.text("カレンダーを追加"))
   }
 
   /**

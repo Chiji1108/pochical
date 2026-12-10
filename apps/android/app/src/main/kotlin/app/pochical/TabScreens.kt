@@ -59,7 +59,7 @@ fun SettingsScreen(open: (RootPage) -> Unit) {
           row {
             SettingsRow(stringResource(R.string.appearance), R.drawable.ic_contrast, onClick = { open(RootPage.Appearance) }, value = appearanceName(device))
           }
-          row { CalendarSettingsRow(open) }
+          row { SettingsRow(stringResource(R.string.calendars), R.drawable.ic_calendar, onClick = { open(RootPage.Calendars) }) }
         }
       }
       item {

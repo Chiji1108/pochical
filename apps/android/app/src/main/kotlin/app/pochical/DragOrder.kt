@@ -21,9 +21,9 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /**
  * Rows a finger drags into another order by their handles, ticking as a row is picked up, passes
- * another and is let go (spec/haptics.md): the patterns', 一緒に働く人's. [rows] are in the order as a
- * finger drags it, then as dropped until the source shows it; rows the source brings meanwhile take
- * their places from it, one new after the rest.
+ * another and is let go (spec/haptics.md): the patterns', 一緒に働く人's, the calendars'. [rows] are in
+ * the order as a finger drags it, then as dropped until the source shows it; rows the source brings
+ * meanwhile take their places from it, one new after the rest.
  */
 class DragOrder<T>(
   val rows: List<T>,

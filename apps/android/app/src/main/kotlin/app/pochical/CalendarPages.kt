@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pochical.calendar.LocalOwnDays
 import app.pochical.calendar.calendarName
 import app.pochical.design.Metrics
+import app.pochical.design.SyncLimits
 import app.pochical.design.TextLimits
 import app.pochical.kit.Blanks
 import app.pochical.kit.ShiftPeriod
@@ -118,13 +120,66 @@ fun NewCalendarPage(navigation: PageNavigation) {
 }
 
 /**
- * カレンダーの設定 for the calendar [id], the one shown as it opened (spec/calendar.md, Calendars):
- * its 名前, kept as the field is left; シフトの期間, showing the account's of before while it has none
- * of its own, and 入れていない日 for a calendar of shifts (The shift period, Days left blank); its
- * リマインド and 端末カレンダーに追加; 並べ替え, the calendars' order by their handles, while there are
- * two or more; and カレンダーを消す, asked once first, never for the last calendar. Each is the
- * calendar's value, sent whole, or the account's order. Another shown meanwhile does not change what
- * it edits, and once this one is gone the page goes with it (RootNavigator.calendarsKept).
+ * カレンダー (spec/calendar.md, Calendars), the calendars' page, from the calendar menu and 設定 alike:
+ * every calendar in the person's order, each opening its カレンダーの設定 ([CalendarOptionsPage]), then
+ * カレンダーを追加, not offered at `syncLimits.calendars`. While there are two or more, 並び替え shows
+ * handles to drag them into another order, and the note says which one the shortcuts use.
+ */
+@Composable
+fun CalendarsPage(navigation: PageNavigation) {
+  val days = LocalOwnDays.current
+  val calendars by days.calendars.collectAsStateWithLifecycle()
+  var sorting by rememberSaveable { mutableStateOf(false) }
+  val list = rememberLazyListState()
+  val order = rememberDragOrder(calendars, { it.id }, list, days::orderCalendars)
+  LaunchedEffect(calendars.size) { if (calendars.size < 2) sorting = false }
+  SettingsPage(
+    stringResource(R.string.calendars),
+    navigation::back,
+    actions = {
+      if (calendars.size > 1) {
+        SortToggle(sorting) { sorting = !sorting }
+      }
+    },
+  ) { padding ->
+    LazyColumn(state = list, contentPadding = padding) {
+      // The calendars, then カレンダーを追加, one rounded group of segments.
+      val adds = !sorting && calendars.size < SyncLimits.calendars
+      val count = order.rows.size + if (adds) 1 else 0
+      item { Spacer(Modifier.height(8.dp)) }
+      itemsIndexed(order.rows, key = { _, calendar -> calendar.id }) { index, calendar ->
+        ReorderableItem(order.state, key = calendar.id, enabled = sorting) {
+          SectionRow(index, count) {
+            val name = calendarName(calendar)
+            SettingsRow(
+              name,
+              R.drawable.ic_calendar,
+              oneLine = true,
+              onClick = if (sorting) null else ({ navigation.open(RootPage.CalendarOptions(calendar.id)) }),
+              endContent = if (sorting) ({ order.Handle(this, stringResource(R.string.calendar_move, name)) }) else null,
+            )
+          }
+        }
+      }
+      if (adds) {
+        item {
+          SectionRow(count - 1, count) {
+            SettingsRow(stringResource(R.string.calendar_new), R.drawable.ic_add, onClick = { navigation.open(RootPage.NewCalendar) }, end = RowEnd.None)
+          }
+        }
+      }
+      if (calendars.size > 1) item { Footnote(stringResource(R.string.calendars_note)) }
+    }
+  }
+}
+
+/**
+ * カレンダーの設定, the calendar [id]'s own page over カレンダー, titled with its name (spec/calendar.md,
+ * Calendars): its 名前, kept as the field is left; シフトの期間, showing the account's of before while it
+ * has none of its own, and 入れていない日 for a calendar of shifts (The shift period, Days left blank);
+ * its リマインド and 端末カレンダーに追加; and カレンダーを消す, asked once first, never for the last
+ * calendar. Each is the calendar's value, sent whole. Once this calendar is gone the page goes with
+ * it, back to カレンダー (RootNavigator.calendarsKept).
  */
 @Composable
 fun CalendarOptionsPage(id: String, navigation: PageNavigation) {
@@ -139,11 +194,9 @@ fun CalendarOptionsPage(id: String, navigation: PageNavigation) {
       CompletableDeferred(Unit)
     }
   var deleting by rememberSaveable { mutableStateOf(false) }
-  val list = rememberLazyListState()
-  val order = rememberDragOrder(calendars, { it.id }, list, days::orderCalendars)
 
-  SettingsPage(stringResource(R.string.calendar_options), navigation::back) { padding ->
-    LazyColumn(state = list, contentPadding = padding) {
+  SettingsPage(title, navigation::back) { padding ->
+    LazyColumn(contentPadding = padding) {
       item {
         LimitedTextField(
           name.field.value,
@@ -178,22 +231,7 @@ fun CalendarOptionsPage(id: String, navigation: PageNavigation) {
           }
         }
       }
-      if (order.rows.size > 1) {
-        item { SectionHeader(stringResource(R.string.calendar_order)) }
-        itemsIndexed(order.rows, key = { _, it -> it.id }) { index, row ->
-          ReorderableItem(order.state, key = row.id) {
-            SectionRow(index, order.rows.size) {
-              val rowName = calendarName(row)
-              SettingsRow(
-                rowName,
-                R.drawable.ic_calendar,
-                onClick = null,
-                oneLine = true,
-                endContent = { order.Handle(this, stringResource(R.string.calendar_move, rowName)) },
-              )
-            }
-          }
-        }
+      if (calendars.size > 1) {
         item {
           Spacer(Modifier.height(16.dp))
           TextButton(
