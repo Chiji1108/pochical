@@ -113,7 +113,7 @@ class EditorsTest {
         reason = RefusedSend.Reason.REASON_NOT_AN_EDITOR
       }
     }
-    acknowledgeEditor(acked).also { if (it.isNotEmpty()) deleteGroupCursor("g") }
+    acknowledgeEditor(acked, "g").ended
   }
 
   @Test
@@ -247,6 +247,23 @@ class EditorsTest {
     database.write { take(listOf(sakurasDay("2026-10-03", "day", 20)), "g") }
     assertEquals(mapOf("2026-09-30" to "day"), shifts())
     assertEquals("2026-10-01", sent().first().repeatOrdersEdits.editsList.single().clearFrom)
+  }
+
+  @Test
+  fun theDaysANewJobsOrderTookBackComeAgainWhereItDidNotStand() = runTest {
+    inG(sakurasPattern("day"), sakurasDay("2026-10-02", "day", 10))
+    edits.enter(sakuras, "day", october)
+    val entered = database.read { editorOutbox("g") }.map { it.opId }
+    assertEquals(false, database.write { acknowledgeEditor(acked { opIds += entered }, "g") }.takenAgain)
+    edits.setRepeatOrders(sakuras, listOf(RepeatOrder(listOf("day"), october, holidayCountry = "JP")), clearFrom = "2026-10-01")
+    assertEquals(emptyMap<String, String?>(), shifts())
+
+    // The owner's newer order stood, so the group sends nothing of the days.
+    val sent = database.read { editorOutbox("g") }.map { it.opId }
+    assertEquals(EditorAcked(ended = emptySet(), takenAgain = true), database.write { acknowledgeEditor(acked { opIds += sent }, "g") })
+    assertEquals(0L, database.read { cursorOf("g") })
+    inG(sakurasPattern("day"), sakurasDay("2026-10-02", "day", 10))
+    assertEquals(mapOf("2026-10-02" to "day"), shifts())
   }
 
   @Test

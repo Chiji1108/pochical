@@ -87,17 +87,23 @@ internal suspend fun SyncDao.showEditorEdits(groupId: String) {
   for (edit in editorOutbox(groupId)) show(edit)
 }
 
+/** What an Acked came to: the calendars edited no more, and whether the group's values are to come again from the start. */
+internal data class EditorAcked(val ended: Set<CalendarId.Others>, val takenAgain: Boolean)
+
 /**
  * The edits an Acked names stop waiting. One refused as not an editor's ends the editing of its
- * calendar: every edit waiting for it goes, and the group's values are to be taken again from the
- * start, which undoes them. Those calendars, none when every edit was taken.
+ * calendar: every edit waiting for it goes, and the group's values are taken again from the start,
+ * which undoes them. So are they after a new job's order: the days the device took back for it are
+ * still the owner's where a newer order of theirs stood.
  */
-internal suspend fun SyncDao.acknowledgeEditor(acked: Acked): Set<CalendarId.Others> {
+internal suspend fun SyncDao.acknowledgeEditor(acked: Acked, groupId: String): EditorAcked {
   val refused = acked.refusedList.filter { it.reason == RefusedSend.Reason.REASON_NOT_AN_EDITOR }.map { it.opId }
   val ended = editorEdits(refused).mapTo(LinkedHashSet()) { CalendarId.Others(it.groupId, it.ownerId, it.calendarId) }
+  val takenAgain = ended.isNotEmpty() || editorEdits(acked.opIdsList).any { it.clearFrom != null }
   deleteEditorEdits(acked.opIdsList)
   for (calendar in ended) deleteEditorEdits(calendar.groupId, calendar.ownerId, calendar.id)
-  return ended
+  if (takenAgain) deleteGroupCursor(groupId)
+  return EditorAcked(ended, takenAgain)
 }
 
 /** The group's editor edits after [id], in order, as frames, and the last edit's id. */

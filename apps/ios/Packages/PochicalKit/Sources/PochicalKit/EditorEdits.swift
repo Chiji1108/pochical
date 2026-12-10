@@ -56,6 +56,15 @@ public struct WaitingEditorGroupsRequest: FetchKeyRequest, Hashable {
   }
 }
 
+/// What the edits an Acked named came to.
+enum EditorAcked {
+  case settled
+  /// The group's values are to come again from the start.
+  case takenAgain
+  /// As `takenAgain`, a calendar edited no more.
+  case refused
+}
+
 enum EditorEdits {
   /// An edit of `calendar`, as `OwnValues.edit` takes one of the person's
   /// own.
@@ -100,19 +109,23 @@ enum EditorEdits {
   /// The edits an Acked names wait no more: what they came to has come
   /// before it. One `refused`, as the person may not edit its calendar any
   /// more, takes the calendar's others with it; the group's values are to
-  /// come again from the start then, without them (true).
+  /// come again from the start then, without them. So are they after a new
+  /// job's order: the days the device took back for it are still the
+  /// owner's where a newer order of theirs stood.
   static func acknowledge(
     _ opIDs: [String], refused: [String], of groupID: String, in db: Database
-  ) throws -> Bool {
+  ) throws -> EditorAcked {
     let lost = Set(
       try EditorOutboxRow.where { $0.opID.in(refused) }.fetchAll(db).map(\.calendar))
+    let cleared = try EditorOutboxRow.where { $0.opID.in(opIDs) }.fetchAll(db)
+      .contains { $0.clearFrom != nil }
     try EditorOutboxRow.where { $0.opID.in(opIDs) }.delete().execute(db)
-    guard !lost.isEmpty else { return false }
+    guard !lost.isEmpty || cleared else { return .settled }
     for row in try waiting(of: groupID, in: db) where lost.contains(row.calendar) {
       try EditorOutboxRow.find(row.id).delete().execute(db)
     }
     try GroupSync.reset(groupID, in: db)
-    return true
+    return lost.isEmpty ? .takenAgain : .refused
   }
 
   /// The groups with an edit waiting.

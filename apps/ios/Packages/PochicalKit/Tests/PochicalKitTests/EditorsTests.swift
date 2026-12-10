@@ -263,7 +263,7 @@ func shift(_ date: String, in db: Database) throws -> PatternID? {
 
     // Acknowledged, they wait no more and stay shown.
     let opIDs = try EditorOutboxRow.fetchAll(db).map(\.opID)
-    #expect(try !EditorEdits.acknowledge(opIDs, refused: [], of: "g", in: db))
+    #expect(try EditorEdits.acknowledge(opIDs, refused: [], of: "g", in: db) == .settled)
     #expect(try EditorEdits.lastWaiting(of: "g", in: db) == nil)
     #expect(try shift("2026-10-05", in: db) == "day")
   }
@@ -320,6 +320,25 @@ func shift(_ date: String, in db: Database) throws -> PatternID? {
   }
 }
 
+/// The days a new job's order took back come again where a newer order of
+/// the owner's stood, as the group sends nothing of them then.
+@Test func daysANewJobsOrderTookBackComeAgain() throws {
+  let database = try groupWithAnEditableCalendar()
+  try database.write { db in
+    let kept = dayValue("2026-10-20", "night", at: clock(20))
+    try GroupSync.take([kept], of: "g", in: db)
+    try OwnValues.start(
+      RepeatOrder(sequence: ["day"], start: day("2026-10-10"), holidayCountry: "JP"), of: ayas,
+      now: 1_000, in: db)
+    #expect(try shift("2026-10-20", in: db) == nil)
+    let sent = try EditorOutboxRow.fetchAll(db).map(\.opID)
+    #expect(try EditorEdits.acknowledge(sent, refused: [], of: "g", in: db) == .takenAgain)
+    #expect(try GroupSync.cursor(of: "g", in: db) == 0)
+    try GroupSync.take(ayasChanges() + [kept], of: "g", in: db)
+    #expect(try shift("2026-10-20", in: db) == "night")
+  }
+}
+
 /// A Reset of the group keeps the edits waiting, shown over what comes
 /// again; the group left takes them.
 @Test func editsWaitingOutliveAResetButNotTheGroup() throws {
@@ -350,7 +369,7 @@ func shift(_ date: String, in db: Database) throws -> PatternID? {
     try OwnValues.enter("day", on: day("2026-10-05"), of: ayas, now: 1_000, in: db)
     #expect(try request.fetch(db) == ["g"])
     let sent = try EditorOutboxRow.fetchAll(db).map(\.opID)
-    #expect(try !EditorEdits.acknowledge(sent, refused: [], of: "g", in: db))
+    #expect(try EditorEdits.acknowledge(sent, refused: [], of: "g", in: db) == .settled)
     #expect(try request.fetch(db) == [])
   }
 }
@@ -396,11 +415,11 @@ func shift(_ date: String, in db: Database) throws -> PatternID? {
     let refused = try EditorOutboxRow.fetchAll(db).map(\.opID)
     try OwnValues.enter("day", on: day("2026-10-07"), of: ayas, now: 1_000, in: db)
 
-    #expect(try EditorEdits.acknowledge(refused, refused: refused, of: "g", in: db))
+    #expect(try EditorEdits.acknowledge(refused, refused: refused, of: "g", in: db) == .refused)
     #expect(try EditorOutboxRow.fetchCount(db) == 0)
     #expect(try GroupSync.cursor(of: "g", in: db) == 0)
     #expect(try OwnValues.listedCalendars(in: db).home.map(\.id) == ["", ayas])
-    #expect(try !EditorEdits.acknowledge(refused, refused: refused, of: "g", in: db))
+    #expect(try EditorEdits.acknowledge(refused, refused: refused, of: "g", in: db) == .settled)
 
     // They come as they are without them, and no edit is taken.
     try GroupSync.take(

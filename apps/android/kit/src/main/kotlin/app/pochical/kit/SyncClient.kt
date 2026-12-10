@@ -382,17 +382,18 @@ class SyncClient internal constructor(
       ServerFrame.KindCase.ACKED -> {
         val acked = frame.acked
         if (place != null) {
-          var ended = emptySet<CalendarId.Others>()
+          var editor = EditorAcked(ended = emptySet(), takenAgain = false)
           takeInto(place) {
             acknowledgeChat(acked.opIdsList, acked.refusedList.map { it.opId })
-            ended = acknowledgeEditor(acked)
-            if (ended.isNotEmpty()) deleteGroupCursor(place)
+            editor = acknowledgeEditor(acked, place)
           }
           // Done with, their photos' rings go with them.
           linePhotos.uploads.forget(acked.opIdsList)
-          if (ended.isNotEmpty()) {
-            log("Edits ${ended.size} calendars no more")
-            editingEnded(ended)
+          if (editor.ended.isNotEmpty()) {
+            log("Edits ${editor.ended.size} calendars no more")
+            editingEnded(editor.ended)
+          }
+          if (editor.takenAgain) {
             // The next socket's Hello, at no cursor now, brings the group's values again.
             return SocketEvent.TakeAgain
           }

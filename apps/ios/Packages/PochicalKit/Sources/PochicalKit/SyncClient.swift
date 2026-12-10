@@ -417,7 +417,7 @@ public actor SyncClient {
         tries.atOnce()
         waitMost = nil
         clockWasAhead = true
-      } catch is EditingLost {
+      } catch is TakenAgain {
         // Reconnected at once, the group's values to come again.
         tries.atOnce()
         waitMost = nil
@@ -567,11 +567,11 @@ public actor SyncClient {
       for refused in acked.refused {
         Logger.sync.error("A send was refused: \(refused.opID) \(String(describing: refused.reason))")
       }
-      let editingLost = try await database.write { [peer] db in
+      let editor = try await database.write { [peer] db -> EditorAcked in
         try Self.owned(by: credentials, db)
         guard let placeID = peer.placeID else {
           try OwnValues.acknowledge(acked.opIds, in: db)
-          return false
+          return .settled
         }
         // Each op is in one of the two outboxes.
         let refused = acked.refused.map(\.opID)
@@ -579,10 +579,10 @@ public actor SyncClient {
         return try EditorEdits.acknowledge(acked.opIds, refused: refused, of: placeID, in: db)
       }
       Logger.sync.info("\(acked.opIds.count) edits acknowledged")
-      if editingLost {
+      if editor == .refused {
         NotificationCenter.default.post(name: editingRefused, object: nil)
-        throw EditingLost()
       }
+      if editor != .settled { throw TakenAgain() }
     case .error(let error):
       switch error.code {
       case .protocolTooOld: throw Stop.protocolTooOld
@@ -1058,10 +1058,10 @@ public actor SyncClient {
 /// The server refused a frame's clocks as far ahead (HLC).
 struct ClockAhead: Error {}
 
-/// The group did not take an edit of a calendar, as the person may not
-/// edit it any more: what it holds is asked for again from the start
+/// What the group holds is asked for again from the start, after an edit of
+/// a calendar the person may not edit any more or a new job's order
 /// (spec/sync-protocol.md, Editors).
-struct EditingLost: Error {}
+struct TakenAgain: Error {}
 
 /// The server closed the socket with an error other than those above.
 struct ServerRefused: Error {

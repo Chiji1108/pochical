@@ -75,7 +75,7 @@ sealed interface SocketEvent {
   /** The server refused the edits' clocks as far ahead (HLC): reconnect at once. */
   data object ClockAhead : SocketEvent
 
-  /** The group's values are to be taken again from the start, an edit of one refused (Editors): reconnect at once. */
+  /** The group's values are to be taken again from the start, an edit of one refused or a new job's order sent (Editors): reconnect at once. */
   data object TakeAgain : SocketEvent
 
   data class Refused(val why: Stop) : SocketEvent
