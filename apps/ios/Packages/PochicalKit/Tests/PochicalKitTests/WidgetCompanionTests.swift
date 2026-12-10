@@ -57,7 +57,7 @@ private func groupOfThree(_ db: Database, today: Day) throws {
     #expect(aya.with.kind == .person)
     #expect(aya.with.name == "あや")
     #expect(aya.people.map(\.userID) == ["aya"])
-    #expect(aya.people[0].calendar.offDays(from: today, through: today.adding(days: 1)) == [today.adding(days: 1): true])
+    #expect(aya.people[0].offDays(from: today, through: today.adding(days: 1)) == [today.adding(days: 1): true])
     let family = try #require(try widgetCompanion(.group("g"), me: "me", around: today, in: db))
     #expect(family.with.kind == .group)
     #expect(family.with.name == "家族")

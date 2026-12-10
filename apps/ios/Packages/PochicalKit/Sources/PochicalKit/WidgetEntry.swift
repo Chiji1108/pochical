@@ -65,8 +65,8 @@ public enum WidgetNoOff: Hashable, Sendable {
   case apart
   /// Set to a group the person is alone in: no day off is shared.
   case alone
-  /// Set to a group whose others all keep calendars of plans, which count
-  /// no day off: none is shared.
+  /// Set to a group whose others show no calendar of shifts, which alone
+  /// count days off: none is shared.
   case uncounted
 }
 
@@ -94,8 +94,8 @@ public struct WidgetOffs: Hashable, Sendable {
 /// day, a blank day off among them, nil where they have not entered it.
 public struct WidgetPerson: Sendable {
   public var name: String
-  /// Whether their days count toward days off together: not a calendar of
-  /// plans', which a group's みんな休み leaves out.
+  /// Whether their days count toward days off together: a group's みんな休み
+  /// leaves out someone who shows it no calendar of shifts.
   public var sharesDaysOff: Bool
   public var offOn: @Sendable (Day) -> Bool?
 
@@ -304,7 +304,7 @@ public func widgetNow(at: Date, today: Day, calendar: Calendar, dayAt: (Int) -> 
 
 /// 次の休み from today, `dayAt` giving each day by how many days on it is,
 /// with `people` those the widget is set to; `group` when it is set to a
-/// group, which leaves out those whose calendar is one of plans, as the
+/// group, which leaves out those who show no calendar of shifts, as the
 /// group's みんな休み does, and with no one else counted in it shares no day
 /// off, as the group's own screens show no みんな休み for one member. A blank day off
 /// counts as off, the person's and theirs alike, as their groups read
@@ -382,10 +382,8 @@ extension OwnCalendar {
     // Whose days count with the person's, each off or not on a day, nil
     // where not entered.
     let people = (companion?.people ?? []).map { member in
-      let offs = member.calendar.offDays(from: today, through: reached)
-      return WidgetPerson(
-        name: member.name, sharesDaysOff: member.calendar.blanks.blanks != .nothing
-      ) { offs[$0] }
+      let offs = member.offDays(from: today, through: reached)
+      return WidgetPerson(name: member.name, sharesDaysOff: member.countsDaysOff) { offs[$0] }
     }
     let upcoming = (0..<7).map { day(today.adding(days: $0)) }
     return WidgetEntry(
@@ -405,8 +403,10 @@ extension OwnCalendar {
       calendarID: id)
   }
 
-  /// これから beside the one picked: their days under the person's, a day
-  /// both are off together.
+  /// これから beside the one picked: the days of their first row in the
+  /// group's tables under the person's, a day both are off together.
+  /// Someone who shows the group nothing is waited on for nothing, so
+  /// their days are empty, as a calendar of plans' with nothing on it.
   private func pair(
     _ companion: WidgetCompanion, upcoming: [WidgetDay], week: DeviceSettings.Week,
     holiday: (Day) -> Bool
@@ -414,20 +414,23 @@ extension OwnCalendar {
     guard companion.with.kind == .person, let them = companion.people.first,
       let first = upcoming.first, let last = upcoming.last
     else { return nil }
-    let calendar = them.calendar
-    let shown = calendar.shown(from: first.date, through: last.date)
+    let calendar = them.calendars.first
+    let blanks = calendar?.blanks ?? BlankDays(blanks: .nothing, stretch: nil)
+    let shown = calendar?.shown(from: first.date, through: last.date) ?? [:]
+    let offs = them.offDays(from: first.date, through: last.date)
     let days = upcoming.map { mine in
       // Their day, a blank one off or of plans as the person's own is;
       // none where they have not entered it.
       let entry = shown[mine.date]
       let theirs =
-        entry == nil && calendar.blanks.blank(on: mine.date) == .unentered
+        entry == nil && blanks.blank(on: mine.date) == .unentered
         ? nil
         : WidgetDay(
-          mine.date, entry: entry, pattern: entry.flatMap { calendar.patternsByID[$0.shift] },
-          noted: false, week: week, holiday: holiday(mine.date), blanks: calendar.blanks)
-      // A blank day off of either counts (spec/widgets.md, `pair`).
-      let together = mine.off && theirs?.off == true
+          mine.date, entry: entry, pattern: entry.flatMap { calendar?.patternsByID[$0.shift] },
+          noted: false, week: week, holiday: holiday(mine.date), blanks: blanks)
+      // A blank day off of either counts (spec/widgets.md, `pair`), and
+      // they are off when every calendar of shifts they show is.
+      let together = mine.off && offs[mine.date] == true
       return WidgetPairDay(theirs: theirs, together: together)
     }
     return WidgetPair(

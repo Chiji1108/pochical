@@ -73,3 +73,17 @@ func aGroupsDayIsReadWithWhoHasWhichShift(_ vector: SpokenDayVectors.GroupDayCas
       day, isToday: vector.day == vector.today, holiday: vector.holiday,
       together: vector.together, shifts: vector.shifts.map(\.spoken)) == vector.expected)
 }
+
+/// A calendar of plans with nothing on the day has nothing to say, so the
+/// day is read without it.
+@Test func aGroupsDayLeavesOutACalendarWithNothingToSay() throws {
+  let day = try #require(Day("2026-12-10"))
+  let spoken = spokenGroupDay(
+    day, isToday: false, holiday: nil, together: false,
+    shifts: [
+      SpokenShift(member: "みき", pattern: nil),
+      SpokenShift(member: "推し活、みき", pattern: nil, blank: .nothing),
+      SpokenShift(member: "カフェ、けんた", pattern: nil, blank: .off),
+    ])
+  #expect(spoken == "12月10日(木)、みき：未入力、カフェ、けんた：休み")
+}

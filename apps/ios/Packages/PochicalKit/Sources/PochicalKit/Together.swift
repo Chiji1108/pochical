@@ -38,11 +38,11 @@ public enum Together {
 }
 
 extension Together {
-  /// Whose days count toward みんな休み: everyone but a member whose
-  /// calendar is one of plans, whose days neither make one nor stop one
+  /// Whose days count toward みんな休み: everyone who shows a calendar of
+  /// shifts, as one of plans neither makes one nor stops one
   /// (spec/shift-patterns.md, Days everyone is off).
   public static func counted(_ members: [GroupMember]) -> [GroupMember] {
-    members.filter { $0.calendar.blanks.blanks != .nothing }
+    members.filter(\.countsDaysOff)
   }
 
   /// みんな休み in a group from `from` through `through`, and whether some
@@ -55,8 +55,7 @@ extension Together {
     let counted = counted(members)
     guard counted.count > 1 else { return ([], false) }
     return days(
-      counted.map { $0.calendar.offDays(from: from, through: through) }, from: from,
-      through: through)
+      counted.map { $0.offDays(from: from, through: through) }, from: from, through: through)
   }
 
   /// Whether `day` is みんな休み in a group.

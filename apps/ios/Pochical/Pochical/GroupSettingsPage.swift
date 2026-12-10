@@ -5,14 +5,17 @@ import SwiftUI
 import SwiftUINavigation
 
 /// グループの設定 (/design's GroupSettingsPage): the group's name and mark,
-/// its end date, how the person appears in it, its chat's 通知, who is in it with a way
-/// to invite more, and leaving.
+/// its end date, how the person appears in it, which of their calendars it
+/// is shown, its chat's 通知, who is in it with a way to invite more, and
+/// leaving.
 struct GroupSettingsPage: View {
   @Environment(\.themeColors) private var colors
   @Environment(\.groupCalls) private var groupCalls
   @Environment(\.rootNavigator) private var navigator
   @Environment(\.say) private var say
+  @Environment(ShownCalendars.self) private var calendars
   @Fetch private var members: [GroupMember] = []
+  @Fetch(CalendarSharingRequest()) private var sharing = CalendarSharing.unread
   /// When the group ends, 0 for a group with no end.
   @Fetch private var endsAtMs: Int64 = 0
   @Fetch(BlocksRequest()) private var blocked: Set<String> = []
@@ -81,6 +84,18 @@ struct GroupSettingsPage: View {
       }
       .settingsRows()
 
+      Section("このグループに見せるカレンダー") {
+        ForEach(calendars.all) { calendar in
+          PageLink {
+            CalendarSharePage(calendarID: calendar.id, groupID: group.id, title: calendar.name)
+          } label: {
+            CalendarShareName(
+              name: calendar.name, share: sharing.share(of: calendar, with: group.id))
+          }
+        }
+      }
+      .settingsRows()
+
       // The same switch as this group's on 設定 › 通知 › チャット.
       Section {
         ChatNotificationToggle(
@@ -101,7 +116,11 @@ struct GroupSettingsPage: View {
       Section("メンバー") {
         ForEach(members) { member in
           let label = Label {
-            Text(member.userID == meID ? "\(member.name)（自分）" : member.name).lineLimit(1)
+            // Someone who shows the group no calendar has no row in its
+            // tables, so the others know here who sees them.
+            NotedName(
+              name: member.userID == meID ? "\(member.name)（自分）" : member.name,
+              note: member.calendars.isEmpty ? "見るだけ" : nil)
           } icon: {
             MemberAvatar(
               name: member.name, photoID: member.photoID, shelf: .group(group.id), size: 28,
