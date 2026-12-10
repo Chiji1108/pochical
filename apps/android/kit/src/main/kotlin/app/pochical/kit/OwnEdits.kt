@@ -526,7 +526,7 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
    * Calendars), one value sent whole with the rest as kept; nothing past `syncLimits.hiddenCalendars`.
    */
   suspend fun setOffHome(calendar: CalendarId, off: Boolean) = database.write {
-    val kept = hiddenCalendars()
+    val kept = hiddenNow()
     val edited = if (off) (kept + calendar.hidden).distinct() else kept - calendar.hidden
     if (edited == kept || edited.size > SyncLimits.hiddenCalendars) return@write
     val clock = nextClock(now())

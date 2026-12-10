@@ -339,12 +339,13 @@ class SyncAccount internal constructor(
    * アカウントを削除 (spec/sync-protocol.md, Deleting an account): a user the server says now is
    * linked to Apple has Apple asked once more for a fresh authorization code ([appleCode], null when
    * the person cancels), as Apple's tokens are revoked with it, and any other user nothing, as
-   * nothing of Google's is revoked. Once the server has deleted the account, the device erases what
+   * nothing of Google's is revoked. The calendars [passes] get their new owners right before the
+   * deletion, so one given up on the way changes none. Once the server has deleted the account, the device erases what
    * it held and forgets its session ([AccountState.Erasing]), counts it in [deleted], and signs in as
    * someone new. False when the person cancelled; [DeletionFailure] when nothing, or only part, was
    * deleted.
    */
-  suspend fun deleteAccount(appleCode: suspend () -> String?): Boolean {
+  suspend fun deleteAccount(passes: List<CalendarPassed> = emptyList(), appleCode: suspend () -> String?): Boolean {
     val asking = signedIn() ?: throw DeletionFailure(whyNotSignedIn())
     val provider =
       try {
@@ -374,7 +375,7 @@ class SyncAccount internal constructor(
       unknown = { it is DeletionFailure && it.reason == DeletionFailure.Reason.SessionEnded },
     ) { before ->
       try {
-        UserCalls(http, server, before.token).deleteAccount(code)
+        UserCalls(http, server, before.token).deleteAccount(code, passes)
       } catch (e: DeletionFailure) {
         throw e
       } catch (e: Exception) {

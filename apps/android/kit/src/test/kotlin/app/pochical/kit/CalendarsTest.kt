@@ -474,7 +474,43 @@ private data class CalendarVectors(
   val memberRows: List<MemberRows>,
   val mayEdit: List<MayEdit>,
   val home: List<Home>,
+  val followed: List<Followed>,
+  val newOwners: List<NewOwners>,
+  val editorsAfter: List<After>,
+  val leaving: List<Leaving>,
 ) {
+  @Serializable data class Move(val owner: String?, val calendar: String, val toOwner: String, val toCalendar: String)
+
+  @Serializable
+  data class Followed(override val name: String, val me: String, val moves: List<Move>, val calendar: Owned, val expected: Owned) : VectorCase
+
+  @Serializable data class Members(val id: String, val members: List<String>)
+
+  @Serializable data class Person(val person: String, val group: String)
+
+  @Serializable
+  data class NewOwners(override val name: String, val me: String, val own: Int, val groups: List<Members>, val expected: List<Person>) : VectorCase
+
+  @Serializable
+  data class After(
+    override val name: String,
+    val members: List<String>,
+    val editors: List<String>,
+    val everyone: Boolean,
+    val from: String,
+    val to: String,
+    val expected: Edits,
+  ) : VectorCase
+
+  @Serializable data class Edits(val everyone: Boolean, val people: List<String>)
+
+  @Serializable data class GroupEditors(val id: String, val calendars: Map<String, List<String>>)
+
+  @Serializable data class Asked(val calendar: String, val people: List<Person>)
+
+  @Serializable
+  data class Leaving(override val name: String, val me: String, val own: List<String>, val groups: List<GroupEditors>, val expected: List<Asked>) : VectorCase
+
   @Serializable
   data class MayEdit(override val name: String, val editors: Editors?, val member: Editors.Editor, val expected: Boolean) : VectorCase
 
@@ -585,6 +621,33 @@ class CalendarVectorsTest {
       homeCalendars(case.own.map(CalendarId::Own), editable, hidden).map {
         val others = it as? CalendarId.Others
         CalendarVectors.OnHome(others?.ownerId, it.id, others?.groupId)
+      }
+    }
+
+  @Test
+  fun followed() =
+    cases.followed.checkEach({ it.expected }) { case ->
+      val moves = CalendarMoves(case.moves.map { CalendarMoveRow(it.owner.orEmpty(), it.calendar, it.toOwner, it.toCalendar) }, case.me)
+      val now = moves.followed(HiddenCalendarRow(case.calendar.owner.orEmpty(), case.calendar.calendar))
+      CalendarVectors.Owned(now.ownerId.ifEmpty { null }, now.calendarId)
+    }
+
+  @Test
+  fun newOwners() =
+    cases.newOwners.checkEach({ it.expected }) { case ->
+      newOwners(case.me, case.own, case.groups.map { it.id to it.members }).map { CalendarVectors.Person(it.person, it.group) }
+    }
+
+  @Test
+  fun editorsAfter() =
+    // Everyone stays everyone, with no one named.
+    cases.editorsAfter.filterNot { it.everyone }.checkEach({ it.expected.people }) { editorsAfter(it.members, it.editors, it.from, it.to) }
+
+  @Test
+  fun leaving() =
+    cases.leaving.checkEach({ it.expected }) { case ->
+      leavingAsks(case.own, case.groups.map { it.id to it.calendars }).map { (id, people) ->
+        CalendarVectors.Asked(id, people.map { CalendarVectors.Person(it.person, it.group) })
       }
     }
 

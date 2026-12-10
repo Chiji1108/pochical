@@ -4,6 +4,8 @@ import app.pochical.design.Chat
 import app.pochical.v1.ChatContent
 import app.pochical.v1.ChatLine as WireLine
 import app.pochical.v1.ChatNotice
+import app.pochical.v1.OwnerChange
+import app.pochical.v1.ownerChange
 import app.pochical.v1.change
 import app.pochical.v1.chatVotes
 import app.pochical.v1.chatContent
@@ -27,6 +29,7 @@ import org.robolectric.RobolectricTestRunner
 
 @Serializable
 internal data class ChatVectors(
+  val ownerCard: List<OwnerCard>,
   val writer: List<Writer>,
   val firstUnread: List<FirstUnread>,
   val directThread: List<DirectThread>,
@@ -81,6 +84,11 @@ internal data class ChatVectors(
 
   @Serializable
   data class Reportable(override val name: String, val kind: String, val mine: Boolean, val place: String, val expected: Boolean) : VectorCase
+
+  @Serializable
+  data class OwnerCard(override val name: String, val me: String, val asked: Boolean, val state: String, val expected: OwnerCardShown) : VectorCase
+
+  @Serializable data class OwnerCardShown(val action: String?, val cancels: Boolean, val waits: String?)
 
   @Serializable
   data class Writer(override val name: String, val author: String, val me: String, val kind: String, val expected: String) : VectorCase
@@ -203,6 +211,30 @@ class ChatVectorsTest {
 
   @Test
   fun folded() = chat.folded.checkEach({ it.expected }) { folds(kind(it.kind), it.ownChat, it.writerBlocked) }
+
+  @Test
+  fun ownerCard() =
+    chat.ownerCard.checkEach({ it.expected }) { case ->
+      val change = ownerChange {
+        fromUserId = "m"
+        toUserId = "a"
+        asked = case.asked
+        state =
+          when (case.state) {
+            "waiting" -> OwnerChange.State.STATE_WAITING
+            "done" -> OwnerChange.State.STATE_DONE
+            else -> OwnerChange.State.STATE_CANCELLED
+          }
+      }
+      when (change.partOf(case.me)) {
+        OwnerCardPart.Receive -> ChatVectors.OwnerCardShown("receive", false, null)
+        OwnerCardPart.Give -> ChatVectors.OwnerCardShown("give", false, null)
+        OwnerCardPart.Cancel -> ChatVectors.OwnerCardShown(null, true, null)
+        OwnerCardPart.WaitsToReceive -> ChatVectors.OwnerCardShown(null, false, "受け取り待ち")
+        OwnerCardPart.WaitsForOwner -> ChatVectors.OwnerCardShown(null, false, "返事待ち")
+        null -> ChatVectors.OwnerCardShown(null, false, null)
+      }
+    }
 
   @Test
   fun reportable() =

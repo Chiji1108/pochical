@@ -78,6 +78,12 @@ internal interface SyncDao : ChatDao {
 
   @Query("DELETE FROM hiddenCalendars") suspend fun deleteHiddenCalendars()
 
+  @Query("SELECT * FROM calendarMoves") suspend fun calendarMoves(): List<CalendarMoveRow>
+
+  @Upsert suspend fun upsert(move: CalendarMoveRow)
+
+  @Query("DELETE FROM calendarMoves") suspend fun deleteCalendarMoves()
+
   @Upsert suspend fun upsert(coworker: CoworkerRow)
 
   @Query("DELETE FROM coworkers WHERE id = :id") suspend fun deleteCoworker(id: String)
@@ -211,6 +217,8 @@ internal interface SyncDao : ChatDao {
 
   /** The groups the user is in, in the order the app lists them. */
   @Query("SELECT id FROM groups ORDER BY joinedAtMs") suspend fun groupIds(): List<String>
+
+  @Query("SELECT * FROM groups ORDER BY joinedAtMs") suspend fun groups(): List<GroupRow>
 
   @Query("DELETE FROM groups") suspend fun deleteGroups()
 

@@ -125,6 +125,6 @@ internal suspend fun SyncDao.mayEnter(calendar: CalendarId): Boolean =
 internal suspend fun SyncDao.listedCalendars(): List<KeptCalendar> {
   val own = keptCalendars().associateBy { CalendarId.Own(it.id.id) }
   val editable = buildMap { for (groupId in groupIds()) putAll(editable(groupId)) }
-  val home = homeCalendars(own.keys.toList(), editable.keys.toList(), hiddenCalendars().toSet())
+  val home = homeCalendars(own.keys.toList(), editable.keys.toList(), hiddenNow().toSet())
   return listed(own.keys.toList(), editable.keys.toList()).map { id -> (own + editable).getValue(id).copy(onHome = id in home) }
 }

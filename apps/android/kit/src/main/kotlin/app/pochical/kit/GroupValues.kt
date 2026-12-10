@@ -205,6 +205,7 @@ internal suspend fun SyncDao.showMember(groupId: String, value: MemberValue) {
       } else {
         deleteMemberCalendar(groupId, userId, calendar.id)
       }
+      takeMove(userId, calendar)
     }
     else -> return
   }
