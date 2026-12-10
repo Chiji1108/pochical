@@ -100,7 +100,7 @@ import app.pochical.kit.LineContent
 import app.pochical.kit.LineReaction
 import app.pochical.kit.PhotoShelf
 import app.pochical.kit.WaitingLine
-import app.pochical.kit.shiftChangeSaid
+import app.pochical.kit.ownerOf
 import app.pochical.kit.textParts
 import app.pochical.v1.LinkPreview
 import java.time.LocalDate
@@ -223,8 +223,8 @@ class MessageHandlers(
   val invite: @Composable (code: String) -> InviteAnswer? = { null },
   /** シフト表で見る: the group's shifts, from a line's first shared day. */
   val openShifts: (LocalDate) -> Unit = {},
-  /** シフト表で見る under a member's shifts changed: their month in 1人ずつ, the days it names dotted. */
-  val openShiftChanges: (writerId: String, shifts: LineContent.Shifts) -> Unit = { _, _ -> },
+  /** シフト表で見る under a member's shifts changed: the month of whose they are in 1人ずつ, the days it names dotted. */
+  val openShiftChanges: (ownerId: String, shifts: LineContent.Shifts) -> Unit = { _, _ -> },
   /** Whose shifts a card of days shows, over every day the chat's lines share: everyone in the group, or the two of a one-to-one chat. */
   val dayMembers: List<GroupMember> = emptyList(),
   /** 送信をやめる: the member's line of photos or sticker [opId] stops going up, not sent. */
@@ -437,11 +437,11 @@ fun Message(look: MessageLook, handlers: MessageHandlers, modifier: Modifier = M
             Text(stringResource(R.string.chat_see_shifts), style = MaterialTheme.typography.labelMedium)
           }
         }
-        // The writer's month, the days the line names dotted (spec/chat.md, Shifts changed).
+        // The month of whose shifts they are, the days the line names dotted (spec/chat.md, Shifts changed).
         val changed = look.content as? LineContent.Shifts
         val changer = if (look.mine) handlers.me else look.writer?.userId
         if (changed != null && look.seq != null && changer != null) {
-          TextButton(onClick = { handlers.openShiftChanges(changer, changed) }, Modifier.clearAndSetSemantics {}) {
+          TextButton(onClick = { handlers.openShiftChanges(changed.change.ownerOf(changer), changed) }, Modifier.clearAndSetSemantics {}) {
             Text(stringResource(R.string.chat_see_shifts), style = MaterialTheme.typography.labelMedium)
           }
         }
@@ -850,7 +850,7 @@ private fun saidWords(content: LineContent, nameOf: (String) -> String): String 
     // What its writer did and each day it names, as the card shows them.
     content is LineContent.Shifts -> {
       val resources = LocalResources.current
-      val said = remember(content) { shiftChangeSaid(content.change) }
+      val said = rememberSaid(content, nameOf)
       (listOf(shiftChangeWhat(resources, said)) + shiftChangeDayLines(resources, said)).joinToString("、")
     }
     content !is LineContent.Photos -> lineWords(content, nameOf)
@@ -956,6 +956,7 @@ private fun ShiftsBody(shifts: LineContent.Shifts, look: MessageLook, handlers: 
   ShiftChangeCard(
     shifts,
     writer,
+    handlers.nameOf,
     Modifier.litWhenGoneTo(handlers.lit?.takeIf { it.seq == look.seq && look.seq != null }, RoundedCornerShape(Radius.lg), handlers.reducedMotion, handlers.litShown),
   )
 }

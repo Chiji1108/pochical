@@ -9,7 +9,7 @@ import app.pochical.kit.CalendarId
 /**
  * The calendar [id] a page edits, bound to as the page opened, its route naming it
  * (RootPage.calendarId): as it is now, whichever is shown meanwhile, and none until it is read and
- * once it is gone, deleted here or on another device, as the navigator then takes its pages away
+ * once it is gone, deleted here or on another device or no longer the person's to edit, as the navigator then takes its pages away
  * (RootNavigator.calendarsKept). Its edits name [id] and no other, so nothing the page does lands in
  * another calendar; one in flight as it goes writes nothing (kit's OwnEdits) (spec/calendar.md,
  * Calendars).

@@ -653,8 +653,8 @@ fun ChatPage(
       voters = { day, people -> listing = day to people },
       groupId = groupId,
       openShifts = { day -> open(RootPage.GroupShifts(groupId, day.toString())) },
-      openShiftChanges = { writer, shifts ->
-        open(RootPage.GroupShifts(groupId, person = writer, calendar = shifts.change.calendarId, changed = shifts.change.daysList.map { it.date }))
+      openShiftChanges = { owner, shifts ->
+        open(RootPage.GroupShifts(groupId, person = owner, calendar = shifts.change.calendarId, changed = shifts.change.daysList.map { it.date }))
       },
       // Asked as a card shows, and again as the socket catches up after it could not be.
       invite = { code ->

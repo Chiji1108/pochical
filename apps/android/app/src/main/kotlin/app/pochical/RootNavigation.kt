@@ -138,7 +138,7 @@ sealed interface RootPage : RootRoute, NavKey {
 
   /**
    * Whether the group is shown the person's calendar [calendarId], and whether its changes are told
-   * there: from カレンダーの設定, titled with the group ([titledByGroup]), or the group's settings, with
+   * there, and who there edits it: from カレンダーの設定, titled with the group ([titledByGroup]), or the group's settings, with
    * the calendar.
    */
   @Serializable data class GroupCalendar(override val groupId: String, override val calendarId: CalendarId, val titledByGroup: Boolean) : RootPage

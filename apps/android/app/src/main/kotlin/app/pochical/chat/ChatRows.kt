@@ -269,7 +269,7 @@ fun lineWords(content: LineContent, nameOf: (String) -> String): String =
       if (poll.decided.isNotEmpty()) stringResource(R.string.chat_poll_decided, LocalDate.parse(poll.decided).fullText)
       else stringResource(R.string.chat_poll, poll.daysList.firstOrNull()?.let { LocalDate.parse(it).fullText }.orEmpty())
     }
-    is LineContent.Shifts -> shiftChangeSummary(content)
+    is LineContent.Shifts -> shiftChangeSummary(content, nameOf)
     LineContent.Unknown -> stringResource(R.string.chat_unknown_line)
     is LineContent.Notice,
     LineContent.Unsent,

@@ -175,6 +175,12 @@
   <!-- Of a calendar of its own name, %1$s. -->
   <string name="shifts_changed_in">「%1$s」を変更しました</string>
   <string name="shifts_filled_in">「%1$s」に%2$s分を入力しました</string>
+  <!-- By an editor of someone else's calendar: whose they are, %1$s, is shifts_owner or shifts_owner_me. -->
+  <string name="shifts_changed_of">%1$sのシフトを変更しました</string>
+  <string name="shifts_filled_of">%1$sの%2$sのシフトを入力しました</string>
+  <string name="shifts_of">%1$sのシフト</string>
+  <string name="shifts_owner">%1$sさん</string>
+  <string name="shifts_owner_me">あなた</string>
   <string name="shifts_calendar">「%1$s」</string>
   <string name="shifts_filled_days">%1$d日分</string>
   <string name="shifts_day_line">%1$s %2$s→%3$s</string>

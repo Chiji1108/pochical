@@ -41,7 +41,7 @@ private fun shiftsLine(seq: Long, author: String, vararg days: ShiftChangeDay) =
 class ShiftChangesTest {
   @Test
   fun daysOnlyFilledSayTheMonthsAndHowMany() {
-    val said = shiftChangeSaid(change(day("2026-10-02", null, "日勤"), day("2026-09-30", null, "休み"), day("2026-10-03", null, "夜勤")))
+    val said = shiftChangeSaid(change(day("2026-10-02", null, "日勤"), day("2026-09-30", null, "休み"), day("2026-10-03", null, "夜勤")), null)
     assertEquals(ShiftChangeSaid.Filled("9月・10月", 3), said)
   }
 
@@ -56,7 +56,8 @@ class ShiftChangesTest {
           day("2026-09-28", "休み", null),
           day("2026-09-29", "出勤", "夜勤"),
           day("2026-10-01", "出勤", "休み"),
-        )
+        ),
+        null,
       ) as ShiftChangeSaid.Changed
     // The filled day is counted, never named, as is a fifth changed one past SHIFT_CHANGE_LINES.
     assertEquals(listOf("2026-09-26", "2026-09-28", "2026-09-29", "2026-09-30"), said.named.map { it.date })
@@ -67,15 +68,15 @@ class ShiftChangesTest {
   @Test
   fun aNotificationsArgumentsSayWhatTheLineDoes() {
     // As the server lays them out after the writer's name (apps/server/src/shift-changes.ts).
-    assertEquals(ShiftChangeSaid.Filled("9月・10月", 0), shiftChangeSaidOfPush(listOf("2026-09", "2026-10")))
-    val said = shiftChangeSaidOfPush(listOf("2099-01-20", "日勤", "夜勤", "2099-02-03", "日勤", "", "1")) as ShiftChangeSaid.Changed
+    assertEquals(ShiftChangeSaid.Filled("9月・10月", 0), shiftChangeSaidOfPush(listOf("2026-09", "2026-10"), "", null))
+    val said = shiftChangeSaidOfPush(listOf("2099-01-20", "日勤", "夜勤", "2099-02-03", "日勤", "", "1"), "", null) as ShiftChangeSaid.Changed
     assertEquals(listOf(day("2099-01-20", "日勤", "夜勤"), day("2099-02-03", "日勤", null)), said.named)
     assertEquals(1, said.rest)
     // Laid out otherwise, shown as they came.
-    assertNull(shiftChangeSaidOfPush(listOf("2026-09-26", "出勤", "0")))
-    assertNull(shiftChangeSaidOfPush(listOf("9/26/2026x", "出勤", "休み", "0")))
-    assertNull(shiftChangeSaidOfPush(listOf("2026-13")))
-    assertNull(shiftChangeSaidOfPush(emptyList()))
+    assertNull(shiftChangeSaidOfPush(listOf("2026-09-26", "出勤", "0"), "", null))
+    assertNull(shiftChangeSaidOfPush(listOf("9/26/2026x", "出勤", "休み", "0"), "", null))
+    assertNull(shiftChangeSaidOfPush(listOf("2026-13"), "", null))
+    assertNull(shiftChangeSaidOfPush(emptyList(), "", null))
   }
 
   @Test
