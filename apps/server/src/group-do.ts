@@ -1763,7 +1763,7 @@ export class GroupDO extends DurableObject<Env> {
   /**
    * Members' lines of shifts changed, just written, told to the others as
    * any new line is: their counts, and a notification to each who has not
-   * blocked the writer, of the latest where several came at once, which a
+   * blocked the writer, one a line as each says days of its own, which a
    * chat turned off gives too while shifts changed notify there.
    */
   private async tellShiftsSaid(said: Change[]): Promise<void> {
@@ -1775,21 +1775,20 @@ export class GroupDO extends DurableObject<Env> {
     }
     const alertOfLine = this.alerts();
     const readers = this.memberList().map((member) => member.userId);
-    const alerts = new Map<string, LineAlert>();
     for (const line of lines) {
       const blockers = blockersOf(this.db, line.authorId);
-      const alert = alertOfLine(line);
-      for (const reader of readers) {
-        if (reader !== line.authorId && !blockers.has(reader)) {
-          alerts.set(readerKey(GROUP_THREAD, reader), {
-            alert,
-            mentioned: false,
-            shifts: true,
-          });
-        }
-      }
+      const told = { alert: alertOfLine(line), mentioned: false, shifts: true };
+      const alerts = new Map<string, LineAlert>(
+        readers
+          .filter((reader) => reader !== line.authorId && !blockers.has(reader))
+          .map((reader) => [readerKey(GROUP_THREAD, reader), told])
+      );
+      // oxlint-disable-next-line no-await-in-loop -- in the lines' order
+      await this.tellUnread(
+        new Map([[GROUP_THREAD, new Set(readers)]]),
+        alerts
+      );
     }
-    await this.tellUnread(new Map([[GROUP_THREAD, new Set(readers)]]), alerts);
   }
 
   /**

@@ -102,7 +102,7 @@ class ShiftChangeVectorsTest {
 
   @Test
   fun aNotificationSaysTheSameFromTheServersArguments() =
-    vectors.said.checkEach({ it.parts() }) { case -> partsOf(shiftChangeSaidOfPush(case.args)) }
+    vectors.said.checkEach({ it.parts() }) { case -> partsOf(shiftChangeSaidOfPush(case.args, case.calendar)) }
 
   @Test
   fun shiftChangesPageBackAsTheVectorsSay() {

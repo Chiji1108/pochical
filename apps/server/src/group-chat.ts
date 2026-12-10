@@ -1874,6 +1874,8 @@ export const reportContext = (
       const photos = photosOf(content);
       return {
         authorId,
+        calendar:
+          content.kind === "shifts" ? content.calendar?.name : undefined,
         days:
           content.kind === "days" || content.kind === "poll"
             ? content.days
@@ -1952,16 +1954,11 @@ const monthsOf = (days: ShiftChangeDay[]): string[] => [
  * its shift's name before and after ("" for a day emptied, 未入力), then
  * how many more days changed, as digits ("0" for none): [date, before,
  * after, ..., more]. A month and a day are told apart by their length.
- * Last, for a calendar said by its own name, that name in brackets, 「name」.
  */
-export const shiftsArguments = ({
-  calendarName,
-  days,
-}: ChatShiftChange): string[] => {
-  const name = calendarName === "" ? [] : [`「${calendarName}」`];
+export const shiftsArguments = ({ days }: ChatShiftChange): string[] => {
   const changed = days.filter(({ before }) => before !== undefined);
   if (changed.length === 0) {
-    return [...monthsOf(days), ...name];
+    return monthsOf(days);
   }
   const named = changed.slice(0, SHIFT_CHANGE_LINES);
   return [
@@ -1971,7 +1968,6 @@ export const shiftsArguments = ({
       after?.name ?? "",
     ]),
     String(days.length - named.length),
-    ...name,
   ];
 };
 
@@ -2016,11 +2012,16 @@ export const alertOf = (
     .slice(0, ALERT_TEXT_MAX)
     .map(({ segment }) => segment)
     .join("");
-  const said = argumentsOf(line.content?.kind, words);
+  const content = line.content?.kind;
+  const said = argumentsOf(content, words);
+  const calendar = content?.case === "shifts" ? content.value.calendarName : "";
   return {
-    body: direct
-      ? { args: said, key: `CHAT_${kind}` }
-      : { args: [writer, ...said], key: `CHAT_GROUP_${kind}` },
+    body: {
+      ...(direct
+        ? { args: said, key: `CHAT_${kind}` }
+        : { args: [writer, ...said], key: `CHAT_GROUP_${kind}` }),
+      ...(calendar !== "" && { calendar }),
+    },
     groupId: group.id,
     line: { authorId: line.authorId, seq: Number(line.seq) },
     threadId: line.threadId,

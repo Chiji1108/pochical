@@ -86,8 +86,8 @@ class ChatNotifierTest {
     val changed = listOf("さくら", "2099-01-20", "日勤", "夜勤", "2099-02-03", "日勤", "", "1")
     notifier.show(groupLine(2, "").copy(body = Localized("CHAT_GROUP_SHIFTS", changed)))
     notifier.show(groupLine(3, "").copy(body = Localized("CHAT_GROUP_SHIFTS", listOf("さくら", "2026-12", "2027-01"))))
-    notifier.show(groupLine(4, "").copy(body = Localized("CHAT_GROUP_SHIFTS", listOf("さくら", "2099-01-20", "ライブ", "", "0", "「推し活」"))))
-    notifier.show(groupLine(5, "").copy(body = Localized("CHAT_GROUP_SHIFTS", listOf("さくら", "2026-12", "「推し活」"))))
+    notifier.show(groupLine(4, "").copy(body = Localized("CHAT_GROUP_SHIFTS", listOf("さくら", "2099-01-20", "ライブ", "", "0"), "推し活")))
+    notifier.show(groupLine(5, "").copy(body = Localized("CHAT_GROUP_SHIFTS", listOf("さくら", "2026-12"), "推し活")))
     assertEquals(
       listOf(
         "シフトを変更しました\n2099年1月20日(火) 日勤→夜勤\n2099年2月3日(火) 日勤→未入力\nほか1日",

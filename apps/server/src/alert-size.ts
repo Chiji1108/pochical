@@ -55,7 +55,8 @@ const cutArgument = (
  * `alert` with its words cut, between characters as people see them,
  * until `payload` words it within PAYLOAD_BYTES_MAX: the body's arguments
  * from the last, a message's own words, then the title's, each cut no
- * more than it must be. What is left, ids and keys, always fits.
+ * more than it must be. What is left, ids, keys and a calendar's name
+ * (textLimits.calendarName), always fits.
  */
 export const fitted = (
   alert: Alert,

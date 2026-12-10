@@ -8,8 +8,11 @@ import kotlinx.serialization.json.Json
 // which the app words and shows itself, and the notifications a read takes back (spec/chat.md,
 // Notifications).
 
-/** Words the app puts together itself, from a key in its strings and the arguments. */
-@Serializable data class Localized(val key: String, val args: List<String>)
+/**
+ * Words the app puts together itself, from a key in its strings and the arguments; [calendar] the
+ * name of the calendar a line of shifts changed is of, where it has one of its own.
+ */
+@Serializable data class Localized(val key: String, val args: List<String>, val calendar: String = "")
 
 /** The keys of a chat line's body: a group chat's, its writer's name its first argument, and a one-to-one chat's. */
 const val GROUP_LINE_KEY = "CHAT_GROUP_"

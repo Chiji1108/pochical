@@ -190,7 +190,7 @@ func aLineOfShiftsChangedSaysWhatTheVectorsSay(_ vector: ShiftChangeVectors.Said
   #expect(ofLine.what == vector.what)
   #expect(ofLine.lines == vector.lines)
   // As its notification says it, from the server's arguments.
-  let pushed = try #require(ShiftChangeWords(pushed: vector.args))
+  let pushed = try #require(ShiftChangeWords(pushed: vector.args, calendar: vector.calendar))
   #expect(pushed == ofLine)
 }
 
@@ -215,28 +215,28 @@ func aLineOfShiftsChangedSaysWhatTheVectorsSay(_ vector: ShiftChangeVectors.Said
   let strings = [
     "CHAT_GROUP_SHIFTS": "%@がシフトを変更しました", "CHAT_SHIFTS": "シフトを変更しました",
   ]
-  let words = { (key: String, args: [String]) in
-    PushWords(key: key, args: args).words(
+  let words = { (key: String, args: [String], calendar: String?) in
+    PushWords(key: key, args: args, calendar: calendar).words(
       known: { strings[$0] != nil }, format: { strings[$0] ?? $0 }, in: .current, today: .today)
   }
   #expect(
     words(
       "CHAT_GROUP_SHIFTS",
-      ["さくら", "2099-01-20", "日勤", "夜勤", "2099-02-03", "日勤", "", "1"])
+      ["さくら", "2099-01-20", "日勤", "夜勤", "2099-02-03", "日勤", "", "1"], nil)
       == "さくらがシフトを変更しました\n1月20日(火) 日勤→夜勤\n2月3日(火) 日勤→未入力\nほか1日")
   #expect(
-    words("CHAT_GROUP_SHIFTS", ["さくら", "2026-09", "2026-10"])
+    words("CHAT_GROUP_SHIFTS", ["さくら", "2026-09", "2026-10"], nil)
       == "さくらが9月・10月のシフトを入力しました")
   #expect(
-    words("CHAT_GROUP_SHIFTS", ["さくら", "2099-01-20", "ライブ", "", "0", "「推し活」"])
+    words("CHAT_GROUP_SHIFTS", ["さくら", "2099-01-20", "ライブ", "", "0"], "推し活")
       == "さくらが「推し活」を変更しました\n1月20日(火) ライブ→未入力")
   // A group's line worded alone, its writer shown beside it.
-  #expect(words("CHAT_SHIFTS", ["2026-09-26", "出勤", "休み", "0"]) == "シフトを変更しました\n9月26日(土) 出勤→休み")
+  #expect(words("CHAT_SHIFTS", ["2026-09-26", "出勤", "休み", "0"], nil) == "シフトを変更しました\n9月26日(土) 出勤→休み")
   #expect(!PushWords(key: "CHAT_GROUP_SHIFTS", args: ["さくら", "2026-09"]).saysItsFormat {
     strings[$0] != nil
   })
   // Arguments it cannot read say what its format says.
-  #expect(words("CHAT_GROUP_SHIFTS", ["さくら", "?"]) == "さくらがシフトを変更しました")
+  #expect(words("CHAT_GROUP_SHIFTS", ["さくら", "?"], nil) == "さくらがシフトを変更しました")
 }
 
 @Test func aChatTurnedOffCountsShiftsChangedWhileTheyAlwaysNotify() throws {

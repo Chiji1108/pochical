@@ -107,7 +107,7 @@ public struct ShiftChangeWords: Hashable, Sendable {
 
   /// The days in date order, the changed ones named.
   public init(_ change: ShiftChange) {
-    let calendar = change.calendarName.isEmpty ? "" : "「\(change.calendarName)」"
+    let calendar = Self.bracketed(change.calendarName)
     let parts = ShiftChangeParts(change.days)
     if parts.named.isEmpty {
       self.init(entered: parts.months, of: calendar)
@@ -141,6 +141,8 @@ public struct ShiftChangeWords: Hashable, Sendable {
     if rest > 0 { lines.append("ほか\(rest)日") }
   }
 
+  private static func bracketed(_ name: String) -> String { name.isEmpty ? "" : "「\(name)」" }
+
   /// What it says as a notification's body, after its writer's name: what
   /// was done, and its lines under it.
   public func body(by writer: String?) -> String {
@@ -151,15 +153,15 @@ public struct ShiftChangeWords: Hashable, Sendable {
   /// the server sends them (spec/sync-protocol.md, Push): the months
   /// filled, "YYYY-MM" each, when no day had a shift; else each day it
   /// names as its date, "YYYY-MM-DD", and the names of its shift before
-  /// and after ("" for none), then how many more days the line has; and
-  /// last the calendar's name in its brackets, for one of its own name.
-  /// None for arguments of another layout.
+  /// and after ("" for none), then how many more days the line has. None
+  /// for arguments of another layout. `name` is the calendar's, sent beside
+  /// them for one of its own name.
   ///
   /// The layout is the server's (`apps/server`, CHAT_GROUP_SHIFTS) and the
   /// two must say the same.
-  public init?(pushed args: some Collection<String>) {
-    var args = Array(args)
-    let calendar = args.last?.hasPrefix("「") == true ? args.removeLast() : ""
+  public init?(pushed args: some Collection<String>, calendar name: String?) {
+    let args = Array(args)
+    let calendar = Self.bracketed(name ?? "")
     if !args.isEmpty, args.allSatisfy({ $0.count == 7 }) {
       let months = args.compactMap { Day("\($0)-01")?.monthText }
       guard months.count == args.count else { return nil }

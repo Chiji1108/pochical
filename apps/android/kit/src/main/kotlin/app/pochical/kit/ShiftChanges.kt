@@ -51,14 +51,11 @@ const val SHIFTS_KEY = "CHAT_GROUP_SHIFTS"
  * as the server lays them out (`CHAT_GROUP_SHIFTS`; spec/sync-protocol.md, Push; the server's
  * src/shift-changes.ts): with no day that had a shift, the months filled ("YYYY-MM", in order);
  * else each day named as its date ("YYYY-MM-DD"), its shift's name before and after ("" for a day
- * emptied), then how many more; and last, in brackets (「推し活」), a calendar's own name. A month's
- * argument is told from a date's by its length. Null for arguments laid out otherwise, which the
+ * emptied), then how many more. A month's argument is told from a date's by its length. [calendar] is
+ * the calendar's own name, which comes beside them. Null for arguments laid out otherwise, which the
  * notification shows as they came.
  */
-fun shiftChangeSaidOfPush(sent: List<String>): ShiftChangeSaid? {
-  val bracketed = sent.lastOrNull()?.takeIf { it.startsWith("「") && it.endsWith("」") }
-  val calendar = bracketed?.removeSurrounding("「", "」").orEmpty()
-  val args = if (bracketed == null) sent else sent.dropLast(1)
+fun shiftChangeSaidOfPush(args: List<String>, calendar: String = ""): ShiftChangeSaid? {
   val first = args.firstOrNull() ?: return null
   if (first.length == "YYYY-MM".length) {
     val months = args.map { runCatching { YearMonth.parse(it) }.getOrNull() ?: return null }

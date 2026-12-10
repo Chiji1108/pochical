@@ -764,7 +764,7 @@ describe("a member's shifts changed", () => {
     ]);
   });
 
-  it("are a line for each calendar changed, in the order shown, one notification and every line counted", async () => {
+  it("are a line for each calendar changed, in the order shown, a notification each", async () => {
     const { addCalendar, enter, finish, groupId, guest, show } =
       await entering();
     await addCalendar("oshi", { blanks: Calendar_Blanks.NONE, name: "推し活" });
@@ -793,11 +793,49 @@ describe("a member's shifts changed", () => {
     expect(bodies).toMatchObject([
       {
         aps: {
-          alert: { "loc-args": ["さくら", "2099-01", "「推し活」"] },
+          alert: { "loc-args": ["さくら", "2099-01"] },
           badge: 2,
         },
       },
+      {
+        aps: {
+          alert: { "loc-args": ["さくら", "2099-01"] },
+          badge: 2,
+        },
+        calendar: "推し活",
+      },
     ]);
+    expect(bodies[0]).not.toHaveProperty("calendar");
+  });
+
+  it("are reported with the calendar's name, as the line says it", async () => {
+    const { addCalendar, enter, finish, groupId, guest, show } =
+      await entering();
+    await addCalendar("oshi", { blanks: Calendar_Blanks.NONE, name: "推し活" });
+    await show([
+      { calendarId: "" },
+      { calendarId: "oshi", notifyChanges: true },
+    ]);
+    await enter([["2099-01-20", "live"]], false, "oshi");
+    await finish("2099-01-01");
+    const [line] = await shiftLines(groupId, guest);
+    // What reaches Pochical's people's Slack.
+    const posted: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      posted.push(await new Request(input, init).text());
+      return Response.json({ ok: true, ts: "1.1" });
+    });
+    await call(
+      "ChatService/Report",
+      {
+        groupId,
+        line: { seq: String(line?.seq), threadId: line?.threadId },
+        reason: "REPORT_REASON_HARASSMENT",
+      },
+      guest
+    );
+    await arrived(posted, 1);
+    expect(posted[0]).toContain("🗓️ 「推し活」2099-01-20 未入力→ライブ");
   });
 
   it("are said and kept of the calendars told alone, whatever the others hold", async () => {

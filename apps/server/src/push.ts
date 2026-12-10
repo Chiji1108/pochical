@@ -9,8 +9,13 @@ import { attemptApns } from "./apns";
 import { attemptFcm } from "./fcm";
 import type { Device } from "./push-tokens";
 
-/** Words an app puts together itself, from a key in its strings and the arguments. */
-export type Localized = { key: string; args: string[] };
+/**
+ * Words an app puts together itself, from a key in its strings and the
+ * arguments; `calendar` the name of the calendar a line of shifts changed
+ * is of, where it has one of its own, beside the arguments so that an app
+ * from before calendars still reads them.
+ */
+export type Localized = { key: string; args: string[]; calendar?: string };
 
 /** A notification as the app words it (spec/sync-protocol.md, Push). */
 export type Alert = {
