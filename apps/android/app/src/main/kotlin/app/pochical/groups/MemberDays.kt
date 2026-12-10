@@ -45,7 +45,7 @@ import java.time.YearMonth
 /** A row of a group's tables, or a column: [shown], one of the calendars [member] shows it. */
 data class MemberRow(val member: GroupMember, val shown: ShownCalendar) {
   /** Which row it is among the group's, kept as the members are read again. */
-  val key: String = key(member.userId, shown.kept.id)
+  val key: String = key(member.userId, shown.kept.id.id)
 
   companion object {
     /** The [key] of the row of the calendar [calendarId] of the member [userId]. */

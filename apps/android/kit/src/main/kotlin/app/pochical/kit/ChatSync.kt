@@ -229,15 +229,15 @@ internal suspend fun SyncDao.acknowledgeChat(opIds: List<String>, refused: List<
 }
 
 /**
- * The groups whose chat outbox has edits still to send at the device's [now], and when the next of
- * them stops going by itself, by the device's clock.
+ * The groups with edits still to send at the device's [now], of their chats or of their members'
+ * calendars (Editors), and when the next of the chats' stops going by itself, by the device's clock.
  */
-internal suspend fun SyncDao.chatsToSend(now: Long): Timed<Set<String>> {
+internal suspend fun SyncDao.groupsToSend(now: Long): Timed<Set<String>> {
   val state = state()
   val corrected = state.corrected(now)
   val going = chatOutbox().map { it.chatEdit to it }.filter { (edit, row) -> !row.notSent(edit, corrected) }
   val next = going.mapNotNull { (edit, row) -> row.failsAt(edit) }.minOrNull()
-  return Timed(going.map { it.second.groupId }.toSet(), next?.let { it - state.offsetMs })
+  return Timed(going.map { it.second.groupId }.toSet() + editorOutboxGroups(), next?.let { it - state.offsetMs })
 }
 
 /** A value read now, and when, by the device's clock, it may change by time alone; null for never. */

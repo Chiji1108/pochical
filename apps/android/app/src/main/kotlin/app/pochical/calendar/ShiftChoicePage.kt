@@ -36,6 +36,7 @@ import app.pochical.SettingsPage
 import app.pochical.ShiftMark
 import app.pochical.Tip
 import app.pochical.design.PATTERNS_PER_PAGE
+import app.pochical.kit.CalendarId
 import app.pochical.kit.hoursText
 import app.pochical.rowColors
 import app.pochical.segmentShapes
@@ -50,7 +51,7 @@ import java.time.LocalDate
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ShiftChoicePage(calendarId: String, day: LocalDate, onBack: () -> Unit) {
+fun ShiftChoicePage(calendarId: CalendarId, day: LocalDate, onBack: () -> Unit) {
   val days = LocalOwnDays.current
   val calendar = boundCalendar(calendarId) ?: return
   val entry = calendar.shown(day, day)[day]

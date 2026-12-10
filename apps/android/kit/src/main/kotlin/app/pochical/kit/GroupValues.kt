@@ -10,7 +10,7 @@ import app.pochical.v1.groupMark
 
 // The user's groups as their User DO lists them, and what each group's socket brings
 // (spec/sync-protocol.md, Groups; Group projection), each in one transaction with the cursor it
-// moves. Nothing of a group is edited on the device.
+// moves. Only the calendars others let the user edit are edited on the device (EditorEdits.kt).
 
 /**
  * What the user's own socket says of them beside their values: a group they are in, a group left
@@ -41,6 +41,7 @@ internal suspend fun SyncDao.takeMembership(change: Change) {
 /** A group left goes from the device, with everything it holds of it. */
 internal suspend fun SyncDao.leaveGroup(groupId: String) {
   deleteGroup(groupId)
+  deleteEditorOutbox(groupId)
   resetGroup(groupId)
   dropChats(groupId)
 }
@@ -88,26 +89,42 @@ internal suspend fun SyncDao.intoGroup(groupId: String, block: suspend SyncDao.(
   if (groupId == Chat.supportPlace || isListed(groupId)) block()
 }
 
-/** Changes of a group, in cursor order: each the group's value from now on. */
+/**
+ * Changes of a group, in cursor order: each the group's value from now on, but a member's that a
+ * waiting edit of the user's is newer than (Editors). The device's clock goes past the members'
+ * values, so its next edit of one orders after it.
+ */
 internal suspend fun SyncDao.take(changes: List<Change>, groupId: String) {
+  val state = state()
+  var last = state.last
   var cursor = cursorOf(groupId)
+  val waiting = waitingValues(groupId)
   for (change in changes) {
-    take(change, groupId)
+    val value = change.memberValue
+    if (value == null) {
+      take(change, groupId)
+    } else {
+      if (waiting[value.ownerId]?.isNewer(value.change) != true) showMember(groupId, value)
+      value.change.hlc?.let { last = last.receiving(HlcTime.of(it)) }
+    }
     cursor = maxOf(cursor, change.cursor)
   }
+  if (last != state.last) upsert(state.withLast(last))
   upsert(GroupCursorRow(groupId, cursor))
 }
 
-/** A Reset of a group: its values go, and its cursor goes back for what follows. */
+/** A Reset of a group: its values go, the user's edits of them stay and show, and its cursor goes back for what follows. */
 internal suspend fun SyncDao.resetGroup(groupId: String) {
   deleteGroupMembers(groupId)
   deleteGroupDays(groupId)
   deleteGroupPatterns(groupId)
+  deleteGroupPatternOrders(groupId)
   deleteGroupOrders(groupId)
   deleteGroupCalendars(groupId)
   deleteGroupCursor(groupId)
   deleteGroupEnd(groupId)
   resetChats(groupId)
+  showEditorEdits(groupId)
 }
 
 private suspend fun SyncDao.take(change: Change, groupId: String) {
@@ -126,6 +143,7 @@ private suspend fun SyncDao.take(change: Change, groupId: String) {
       if (member.left) {
         deleteMemberDays(groupId, member.userId)
         deleteMemberPatterns(groupId, member.userId)
+        deleteMemberPatternOrders(groupId, member.userId)
         deleteMemberOrders(groupId, member.userId)
         deleteMemberCalendars(groupId, member.userId)
       }
@@ -143,32 +161,44 @@ private suspend fun SyncDao.take(change: Change, groupId: String) {
           markStyle = if (member.hasMarkLook()) member.markLook.style else "",
           markFill = if (member.hasMarkLook()) member.markLook.fill else true,
           shownCalendars = if (member.hasShownCalendars()) calendarIdsJson(member.shownCalendars.idsList) else null,
+          editedCalendars = editorsJson(member.editedCalendarsList),
         )
       )
     }
-    KindCase.MEMBER_DAY -> takeDay(change.memberDay.day, change.memberDay.userId, groupId)
-    KindCase.MEMBER_PATTERN -> {
-      val userId = change.memberPattern.userId
-      val value = change.memberPattern.pattern
-      if (value.hasPattern()) {
-        upsert(MemberPatternRow(groupId, userId, value.pattern.row(value.id, value.calendarId)))
+    else -> return
+  }
+}
+
+/** Writes a member's value into the tables that show it, as the group says it or as the user's edit of it set it (Editors). */
+internal suspend fun SyncDao.showMember(groupId: String, value: MemberValue) {
+  val userId = value.ownerId
+  val change = value.change
+  when (change.kindCase) {
+    KindCase.DAY -> takeDay(change.day, userId, groupId)
+    KindCase.PATTERN -> {
+      val pattern = change.pattern
+      if (pattern.hasPattern()) {
+        upsert(MemberPatternRow(groupId, userId, pattern.pattern.row(pattern.id, pattern.calendarId)))
       } else {
-        deleteMemberPattern(groupId, userId, value.calendarId, value.id)
+        deleteMemberPattern(groupId, userId, pattern.calendarId, pattern.id)
       }
     }
-    KindCase.MEMBER_REPEAT_ORDERS -> {
-      val userId = change.memberRepeatOrders.userId
-      val orders = change.memberRepeatOrders.orders
+    KindCase.PATTERN_ORDER -> {
+      val order = change.patternOrder
+      deleteMemberPatternOrder(groupId, userId, order.calendarId)
+      insertMemberPatternOrder(order.idsList.mapIndexed { position, id -> MemberPatternOrderRow(groupId, userId, PatternOrderRow(position, id, order.calendarId)) })
+    }
+    KindCase.REPEAT_ORDERS -> {
+      val orders = change.repeatOrders
       deleteMemberCalendarOrders(groupId, userId, orders.calendarId)
       insertMemberOrders(orders.ordersList.mapIndexed { position, order -> MemberOrderRow(groupId, userId, order.row(position, orders.calendarId)) })
     }
-    KindCase.MEMBER_CALENDAR -> {
-      val userId = change.memberCalendar.userId
-      val value = change.memberCalendar.calendar
-      if (value.hasCalendar()) {
-        upsert(MemberCalendarRow(groupId, userId, value.id, value.calendar.toByteArray()))
+    KindCase.CALENDAR -> {
+      val calendar = change.calendar
+      if (calendar.hasCalendar()) {
+        upsert(MemberCalendarRow(groupId, userId, calendar.id, calendar.calendar.toByteArray()))
       } else {
-        deleteMemberCalendar(groupId, userId, value.id)
+        deleteMemberCalendar(groupId, userId, calendar.id)
       }
     }
     else -> return

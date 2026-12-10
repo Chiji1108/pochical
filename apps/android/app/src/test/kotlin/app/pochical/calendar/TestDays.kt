@@ -1,6 +1,7 @@
 package app.pochical.calendar
 
 import app.pochical.kit.AppDatabase
+import app.pochical.kit.CalendarId
 import app.pochical.kit.OwnEdits
 import app.pochical.kit.firstCharacter
 import app.pochical.kit.calendars
@@ -41,7 +42,7 @@ class TestDays : ExternalResource(), Closeable {
   val edits = OwnEdits(database)
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
   /** The calendars picked to show, kept on the device; none shows the first of the order. */
-  val picked = MutableStateFlow<List<String>?>(null)
+  val picked = MutableStateFlow<List<CalendarId>?>(null)
   val days: OwnDays = SyncedDays(database, edits, database.calendars(), picked, { change -> picked.update(change) }, scope)
 
   init {

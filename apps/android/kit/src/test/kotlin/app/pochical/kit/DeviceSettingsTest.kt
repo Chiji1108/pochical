@@ -120,11 +120,12 @@ class DeviceSettingsTest {
   @Test
   fun theOneCalendarShownBeforeSeveralWereIsReadAsThoseShown() = runTest {
     file.writeText("""{"appearance":"dark","shownCalendar":"oshi"}""")
-    assertEquals(DeviceSettings(appearance = Appearance.Dark, shownCalendars = listOf("oshi")), readAgain())
+    assertEquals(DeviceSettings(appearance = Appearance.Dark, shownCalendars = listOf(CalendarId.Own("oshi"))), readAgain())
 
     // Kept as several from then on, and the one of before read no more.
-    withStore { store -> store.updateData { it.copy(shownCalendars = listOf("", "oshi")) } }
-    assertEquals(listOf("", "oshi"), readAgain().shownCalendars)
+    withStore { store -> store.updateData { it.copy(shownCalendars = listOf(CalendarId.original, CalendarId.Own("oshi"), CalendarId.Others("g", "owner", ""))) } }
+    assertEquals("""["","oshi","g/owner/"]""", Json.parseToJsonElement(file.readText()).jsonObject["shownCalendars"].toString())
+    assertEquals(listOf(CalendarId.original, CalendarId.Own("oshi"), CalendarId.Others("g", "owner", "")), readAgain().shownCalendars)
   }
 
   @Test

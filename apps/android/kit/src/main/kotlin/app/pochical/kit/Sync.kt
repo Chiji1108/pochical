@@ -41,11 +41,11 @@ import app.pochical.v1.RepeatOrdersEdits
  * whether its changes are told there (`CalendarShares.calendars`). 15: the calendar a line of shifts
  * changed is of (`ChatShiftChange.calendar_id`, `calendar_name`).
  * 16: a calendar's editors in a group (`CalendarShare.editors`, `Member.edited_calendars`,
- * `MemberPatternOrder`) and the calendars kept off home (`HiddenCalendars`), sent and not read yet
- * (#1314), so the app that reads them raises it again.
+ * `MemberPatternOrder`) and the calendars kept off home (`HiddenCalendars`), sent before the app
+ * read them. 17: those read, the editors and the patterns' order kept for each member.
  * `mise run sync:check` fails when `Change`'s messages in proto/ change while this stays.
  */
-const val SYNC_SCHEMA = 16
+const val SYNC_SCHEMA = 17
 
 // What the user's socket brings into the device's database (spec/sync-protocol.md, Sockets; Change
 // log and cursor), each in one transaction with the cursor it moves.
@@ -73,12 +73,14 @@ internal suspend fun SyncDao.claim(userId: String): Boolean {
  */
 internal suspend fun SyncDao.eraseUserData() {
   deleteOutbox()
+  deleteAllEditorOutbox()
   resetOwn()
   deleteGroups()
   deleteProfile()
   deleteAllMembers()
   deleteAllMemberDays()
   deleteAllMemberPatterns()
+  deleteAllMemberPatternOrders()
   deleteAllMemberOrders()
   deleteAllMemberCalendars()
   deleteGroupCursors()
@@ -139,18 +141,20 @@ internal suspend fun SyncDao.frames(after: Long): Pair<List<ClientFrame>, Long> 
 /**
  * After CODE_CLOCK_AHEAD, once Welcome has corrected the device's time (HLC): the clock starts
  * again from the latest among the changes taken, dropping the device's own far-ahead one, and every
- * waiting edit takes a new clock from it, in outbox order, so they keep their order and come after
- * everything taken.
+ * waiting edit, those of others' calendars after the user's own, takes a new clock from it, in
+ * outbox order, so they keep their order and come after everything taken.
  */
 internal suspend fun SyncDao.restamp(now: Long) {
   val state = state()
   var last = HlcTime.start
   for (value in serverValues()) Change.parseFrom(value.change).hlc?.let { last = last.receiving(HlcTime.of(it)) }
-  val edits = outbox()
-  for (edit in edits) {
+  fun restamped(change: ByteArray): ByteArray {
     last = last.tick(state.corrected(now))
-    restamp(edit.id, Change.parseFrom(edit.change).withHlc(last.stamped(state.deviceId)).toByteArray())
+    return Change.parseFrom(change).withHlc(last.stamped(state.deviceId)).toByteArray()
   }
+  val edits = outbox()
+  for (edit in edits) restamp(edit.id, restamped(edit.change))
+  for (edit in allEditorOutbox()) restampEditorEdit(edit.id, restamped(edit.change))
   upsert(state.withLast(last))
   // A waiting new job's order with its new clock may take back more.
   showDays(edits)
@@ -190,7 +194,8 @@ private val Change.frameKind: ClientFrame.KindCase?
       KindCase.ENTRY_FINISHED -> ClientFrame.KindCase.ENTRY_FINISHED
       KindCase.CALENDAR,
       KindCase.CALENDAR_ORDER,
-      KindCase.CALENDAR_SHARES -> ClientFrame.KindCase.CALENDAR_EDITS
+      KindCase.CALENDAR_SHARES,
+      KindCase.HIDDEN_CALENDARS -> ClientFrame.KindCase.CALENDAR_EDITS
       else -> null
     }
 
@@ -240,6 +245,7 @@ private fun frameOf(kind: ClientFrame.KindCase, changes: List<Pair<OutboxEdit, C
             when (change.kindCase) {
               KindCase.CALENDAR -> setCalendar(change.calendar)
               KindCase.CALENDAR_ORDER -> setOrder(change.calendarOrder)
+              KindCase.HIDDEN_CALENDARS -> setHidden(change.hiddenCalendars)
               else -> setShares(change.calendarShares)
             }
           }.build()

@@ -68,10 +68,10 @@ class EnteringTest {
     }
 
   private suspend fun nightAndAfter() {
-    edits.savePattern(ORIGINAL_CALENDAR, "night", markedPattern("夜勤") {
+    edits.savePattern(CalendarId.original, "night", markedPattern("夜勤") {
       nextDay = "after"
     })
-    edits.savePattern(ORIGINAL_CALENDAR, "after", markedPattern("明け"))
+    edits.savePattern(CalendarId.original, "after", markedPattern("明け"))
   }
 
   private suspend fun calendar() = database.ownCalendar().first()
@@ -81,7 +81,7 @@ class EnteringTest {
     nightAndAfter()
     edits.setNote(night.toString(), "歯医者")
     edits.setNote(after.toString(), "美容院")
-    edits.enter(ORIGINAL_CALENDAR, "night", night)
+    edits.enter(CalendarId.original, "night", night)
     val calendar = calendar()
     assertEquals(mapOf(night to ShownDay("night"), after to ShownDay("after")), calendar.shown(night, after))
     assertEquals(listOf("歯医者", "美容院"), listOf(night, after).map(calendar::note))
@@ -91,8 +91,8 @@ class EnteringTest {
   fun clearingADayKeepsItsMemoAndLeavesTheNextDay() = runTest {
     nightAndAfter()
     edits.setNote(night.toString(), "棚卸し")
-    edits.enter(ORIGINAL_CALENDAR, "night", night)
-    edits.enter(ORIGINAL_CALENDAR, null, night)
+    edits.enter(CalendarId.original, "night", night)
+    edits.enter(CalendarId.original, null, night)
     val calendar = calendar()
     assertEquals(mapOf(after to ShownDay("after")), calendar.shown(night, after))
     assertEquals("棚卸し", calendar.note(night))
@@ -100,11 +100,11 @@ class EnteringTest {
 
   @Test
   fun fillingTheBlanksPutsTheDayOffOnEach() = runTest {
-    edits.savePattern(ORIGINAL_CALENDAR, "off", markedPattern("休み") {
+    edits.savePattern(CalendarId.original, "off", markedPattern("休み") {
       countsAsOff = true
     })
     val days = listOf(LocalDate.parse("2026-10-03"), LocalDate.parse("2026-10-05"))
-    edits.fill(ORIGINAL_CALENDAR, days, "off")
+    edits.fill(CalendarId.original, days, "off")
     assertEquals(days.associateWith { ShownDay("off") }, calendar().shown(days[0], days[1]))
   }
 

@@ -49,6 +49,7 @@ import app.pochical.chat.ProfileOf
 import app.pochical.chat.ReportAndBlock
 import app.pochical.chat.ReportAndBlockState
 import app.pochical.design.TextLimits
+import app.pochical.kit.CalendarId
 import app.pochical.kit.GroupMarkValue
 import app.pochical.kit.GroupMemberRow
 import app.pochical.kit.GroupRow
@@ -78,7 +79,7 @@ fun GroupSettingsPage(
   onEdit: () -> Unit,
   onEnd: () -> Unit,
   onProfile: () -> Unit,
-  onCalendar: (calendarId: String) -> Unit,
+  onCalendar: (calendarId: CalendarId) -> Unit,
   onInvite: () -> Unit,
   onLeft: () -> Unit,
   /** メッセージを送る on a member's profile: the one-to-one chat with them. */

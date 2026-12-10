@@ -3,7 +3,7 @@ package app.pochical
 import androidx.compose.runtime.mutableStateOf
 import androidx.navigation3.runtime.NavBackStack
 import app.pochical.design.Chat
-import app.pochical.kit.ORIGINAL_CALENDAR
+import app.pochical.kit.CalendarId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -57,9 +57,9 @@ class RootNavigatorTest {
   @Test
   fun anotherTabComesWithoutThePagesOfTheOneLeft() {
     navigator.select(RootTab.Settings)
-    navigator.open(RootPage.Patterns(ORIGINAL_CALENDAR))
+    navigator.open(RootPage.Patterns(CalendarId.original))
     navigator.select(RootTab.Settings)
-    assertEquals(listOf(Tabs, RootPage.Patterns(ORIGINAL_CALENDAR)), navigator.routes)
+    assertEquals(listOf(Tabs, RootPage.Patterns(CalendarId.original)), navigator.routes)
 
     navigator.select(RootTab.Groups)
     assertEquals(listOf(Tabs), navigator.routes)
@@ -70,23 +70,23 @@ class RootNavigatorTest {
   @Test
   fun aCalendarDeletedTakesItsPagesAlone() {
     navigator.select(RootTab.Settings)
-    navigator.open(RootPage.Patterns("kenta"))
-    navigator.open(RootPage.PatternEditor("kenta", "day"))
+    navigator.open(RootPage.Patterns(CalendarId.Own("kenta")))
+    navigator.open(RootPage.PatternEditor(CalendarId.Own("kenta"), "day"))
     navigator.open(RootPage.Appearance)
-    navigator.open(RootPage.Repeat(ORIGINAL_CALENDAR))
-    navigator.calendarsKept(listOf(ORIGINAL_CALENDAR, "kenta"))
+    navigator.open(RootPage.Repeat(CalendarId.original))
+    navigator.calendarsKept(listOf(CalendarId.original, CalendarId.Own("kenta")))
     assertEquals(5, navigator.routes.size)
 
-    navigator.calendarsKept(listOf(ORIGINAL_CALENDAR))
-    assertEquals(listOf(Tabs, RootPage.Appearance, RootPage.Repeat(ORIGINAL_CALENDAR)), navigator.routes)
+    navigator.calendarsKept(listOf(CalendarId.original))
+    assertEquals(listOf(Tabs, RootPage.Appearance, RootPage.Repeat(CalendarId.original)), navigator.routes)
   }
 
   @Test
   fun aCalendarDeletedFromItsPageGoesBackToTheCalendars() {
     navigator.select(RootTab.Settings)
     navigator.open(RootPage.Calendars)
-    navigator.open(RootPage.CalendarOptions("kenta"))
-    navigator.calendarsKept(listOf(ORIGINAL_CALENDAR))
+    navigator.open(RootPage.CalendarOptions(CalendarId.Own("kenta")))
+    navigator.calendarsKept(listOf(CalendarId.original))
     assertEquals(listOf(Tabs, RootPage.Calendars), navigator.routes)
   }
 

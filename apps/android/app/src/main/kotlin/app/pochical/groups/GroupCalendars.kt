@@ -12,6 +12,7 @@ import app.pochical.SettingsSection
 import app.pochical.SettingsSwitchRow
 import app.pochical.calendar.LocalOwnDays
 import app.pochical.calendar.calendarName
+import app.pochical.kit.CalendarId
 import app.pochical.kit.KeptCalendar
 import app.pochical.kit.PhotoShelf
 import app.pochical.kit.calendarShares
@@ -46,7 +47,7 @@ fun CalendarGroups(calendar: KeptCalendar, onOpen: (groupId: String) -> Unit) {
 
 /** グループの設定's このグループに見せるカレンダー: a row for each of the person's calendars, in their order. */
 @Composable
-fun GroupCalendars(groupId: String, onOpen: (calendarId: String) -> Unit) {
+fun GroupCalendars(groupId: String, onOpen: (calendarId: CalendarId) -> Unit) {
   val calendars by LocalOwnDays.current.calendars.collectAsStateWithLifecycle()
   SettingsSection(stringResource(R.string.group_calendars)) {
     for (calendar in calendars) {
@@ -67,7 +68,7 @@ fun GroupCalendars(groupId: String, onOpen: (calendarId: String) -> Unit) {
  * ([titledByGroup]): 見せる, and while it is on 変更を知らせる. A switch saves as it is turned.
  */
 @Composable
-fun GroupCalendarPage(groupId: String, calendarId: String, titledByGroup: Boolean, onBack: () -> Unit) {
+fun GroupCalendarPage(groupId: String, calendarId: CalendarId, titledByGroup: Boolean, onBack: () -> Unit) {
   val days = LocalOwnDays.current
   val calendars by days.calendars.collectAsStateWithLifecycle()
   val calendar = calendars.find { it.id == calendarId } ?: return
@@ -76,7 +77,7 @@ fun GroupCalendarPage(groupId: String, calendarId: String, titledByGroup: Boolea
   SettingsPage(if (titledByGroup) group?.name.orEmpty() else calendarName(calendar), onBack) { padding ->
     // No switch before what it is is read.
     if (shares == null) return@SettingsPage
-    val share = shares.share(calendarId)
+    val share = shares.share(calendarId.id)
     LazyColumn(contentPadding = padding) {
       item {
         SettingsSection {
@@ -102,7 +103,7 @@ fun GroupCalendarPage(groupId: String, calendarId: String, titledByGroup: Boolea
 @Composable
 private fun shownWords(groupId: String, calendar: KeptCalendar): String {
   val shares = rememberShares(groupId) ?: return ""
-  val share = shares.share(calendar.id)
+  val share = shares.share(calendar.id.id)
   return stringResource(if (share == null) R.string.calendar_hidden else if (calendar.tells(share)) R.string.calendar_shown_told else R.string.calendar_shown_untold)
 }
 

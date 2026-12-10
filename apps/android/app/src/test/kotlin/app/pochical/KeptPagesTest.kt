@@ -5,7 +5,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import androidx.savedstate.serialization.decodeFromSavedState
 import androidx.savedstate.serialization.encodeToSavedState
-import app.pochical.kit.ORIGINAL_CALENDAR
+import app.pochical.kit.CalendarId
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.junit.Assert.assertEquals
@@ -24,7 +24,7 @@ class KeptPagesTest {
 
   @Test
   fun thePagesOpenAreOpenAgain() {
-    val pages = listOf(RootPage.Calendars, RootPage.CalendarOptions(ORIGINAL_CALENDAR), RootPage.GroupCalendar("g", ORIGINAL_CALENDAR, titledByGroup = true))
+    val pages = listOf(RootPage.Calendars, RootPage.CalendarOptions(CalendarId.original), RootPage.GroupCalendar("g", CalendarId.original, titledByGroup = true))
     val kept = encodeToSavedState(KeptPages, NavBackStack(*pages.toTypedArray()))
     assertEquals(pages, decodeFromSavedState(KeptPages, kept).toList())
   }

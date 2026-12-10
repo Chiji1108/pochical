@@ -66,6 +66,7 @@ import app.pochical.design.JobTemplate
 import app.pochical.design.Metrics
 import app.pochical.design.ReadyPatterns
 import app.pochical.design.SyncLimits
+import app.pochical.kit.CalendarId
 import app.pochical.kit.ShiftPeriod
 import app.pochical.kit.firstPick
 import app.pochical.kit.readyCopies
@@ -116,7 +117,7 @@ internal val readyById = readyCopies(ReadyPatterns.all.map { it.id }).associate 
  * taking over and its order from that day, or for a roster's work, its period as the calendar's page.
  */
 @Composable
-fun JobChangePage(calendarId: String, navigation: PageNavigation) {
+fun JobChangePage(calendarId: CalendarId, navigation: PageNavigation) {
   val days = LocalOwnDays.current
   val settings = LocalDeviceSettings.current
   val calendar = boundCalendar(calendarId) ?: return

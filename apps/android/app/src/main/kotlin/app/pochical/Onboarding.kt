@@ -59,6 +59,7 @@ import app.pochical.design.JobTemplate
 import app.pochical.design.Metrics
 import app.pochical.design.ReadyPatterns
 import app.pochical.kit.AccountState
+import app.pochical.kit.CalendarId
 import app.pochical.kit.DeviceSettings
 import app.pochical.kit.FirstRun
 import app.pochical.kit.ShiftPeriod
@@ -82,6 +83,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.serializer
 
 // はじめの設定 (/design's DesignOnboarding; spec/shift-patterns.md, The first run), as iOS's
 // Onboarding.swift: a welcome with a way back in for people who already have an account, then the
@@ -129,7 +131,7 @@ private sealed interface FirstRunStep : NavKey {
 fun Onboarding() {
   val days = LocalOwnDays.current
   val shown by days.calendar.collectAsStateWithLifecycle()
-  var id by rememberSaveable { mutableStateOf(shown.id) }
+  var id by rememberSerializable(stateSerializer = serializer<CalendarId>()) { mutableStateOf(shown.id) }
   val bound = boundCalendar(id)
   LaunchedEffect(bound == null, shown.id) { if (bound == null && days.calendars.value.isNotEmpty()) id = shown.id }
   val firstPick = bound?.period(LocalDeviceSettings.current.device.accountPeriod)?.firstPick ?: Days.periodFirstPick

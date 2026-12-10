@@ -5,6 +5,7 @@ import app.pochical.design.SyncLimits
 import app.pochical.design.SyncSocket
 import app.pochical.v1.Change
 import app.pochical.v1.ClientFrame
+import app.pochical.v1.EditorEdits
 import app.pochical.v1.DayField
 import app.pochical.v1.ServerError
 import app.pochical.v1.ServerFrame
@@ -38,6 +39,7 @@ import app.pochical.v1.change
 import app.pochical.v1.changes
 import app.pochical.v1.dayValue
 import app.pochical.v1.hlc
+import app.pochical.v1.memberDay
 import app.pochical.v1.membership
 import app.pochical.v1.reset
 import app.pochical.v1.pong
@@ -566,6 +568,22 @@ class FakeServer : AutoCloseable {
     return change { this.cursor = cursor; chatLine = line }.also { logOf(groupId)["line/${line.threadId}/${line.seq}"] = it }
   }
 
+  /** A group's value of [change], a member or one of theirs, kept at its next cursor and sent to every socket open on it. */
+  @Synchronized
+  fun groupValue(groupId: String, change: Change) {
+    val cursor = ((groupCursors[groupId] ?: 0L) + 1).also { groupCursors[groupId] = it }
+    val value = change.memberValue
+    val kept = change.toBuilder().setCursor(cursor).build()
+    logOf(groupId)[if (value == null) "member/${change.member.userId}" else "${value.ownerId}/${value.change.valueKey}"] = kept
+    broadcast(groupId, kept)
+  }
+
+  /** Whether the groups answer an editor's edits as of one who may not edit (spec/sync-protocol.md, Editors). */
+  @Volatile var refuseEditors = false
+
+  /** The frames of editors' edits the groups were sent, refused ones too. */
+  val editorFrames = CopyOnWriteArrayList<EditorEdits>()
+
   private fun broadcast(groupId: String, change: Change) {
     for (each in groupSocketsOf(groupId)) each.send(serverFrame { changes = changes { changes += change } })
   }
@@ -659,6 +677,28 @@ class FakeServer : AutoCloseable {
           }
         }
         socket.send(serverFrame { acked = acked { opIds += frame.chatEdits.editsList.map { it.opId }; this.refused += refused } })
+      }
+      ClientFrame.KindCase.EDITOR_EDITS -> {
+        val edits = frame.editorEdits
+        editorFrames += edits
+        val ids =
+          when {
+            edits.hasDayEdits() -> edits.dayEdits.editsList.map { it.opId }
+            edits.hasPatternEdits() -> edits.patternEdits.editsList.map { it.opId }
+            edits.hasRepeatOrdersEdits() -> edits.repeatOrdersEdits.editsList.map { it.opId }
+            else -> listOf(edits.entryFinished.opId)
+          }
+        if (!refuseEditors) {
+          for (edit in edits.dayEdits.editsList) groupValue(groupId, change { memberDay = memberDay { this.userId = edits.ownerId; day = edit.value } })
+        }
+        socket.send(
+          serverFrame {
+            acked = acked {
+              opIds += ids
+              if (refuseEditors) refused += ids.map { refusedSend { opId = it; reason = RefusedSend.Reason.REASON_NOT_AN_EDITOR } }
+            }
+          }
+        )
       }
       else -> {}
     }

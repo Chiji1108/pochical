@@ -22,8 +22,6 @@ internal interface SyncDao : ChatDao {
 
   @Query("SELECT * FROM days WHERE calendarId = :calendarId AND date = :date") suspend fun day(calendarId: String, date: String): DayRow?
 
-  @Query("SELECT * FROM days WHERE calendarId = :calendarId") suspend fun days(calendarId: String): List<DayRow>
-
   @Query("SELECT * FROM days WHERE calendarId = :calendarId AND date >= :from AND date <= :through")
   suspend fun days(calendarId: String, from: String, through: String): List<DayRow>
 
@@ -37,8 +35,6 @@ internal interface SyncDao : ChatDao {
   @Upsert suspend fun upsert(pattern: PatternRow)
 
   @Query("DELETE FROM patterns WHERE calendarId = :calendarId AND id = :id") suspend fun deletePattern(calendarId: String, id: String)
-
-  @Query("SELECT * FROM patterns WHERE calendarId = :calendarId AND id = :id") suspend fun pattern(calendarId: String, id: String): PatternRow?
 
   @Insert suspend fun insertPatternOrder(rows: List<PatternOrderRow>)
 
@@ -76,14 +72,18 @@ internal interface SyncDao : ChatDao {
 
   @Upsert suspend fun upsert(shares: CalendarSharesRow)
 
+  @Query("SELECT * FROM hiddenCalendars") suspend fun hiddenCalendars(): List<HiddenCalendarRow>
+
+  @Insert suspend fun insertHiddenCalendars(rows: List<HiddenCalendarRow>)
+
+  @Query("DELETE FROM hiddenCalendars") suspend fun deleteHiddenCalendars()
+
   @Upsert suspend fun upsert(coworker: CoworkerRow)
 
   @Query("DELETE FROM coworkers WHERE id = :id") suspend fun deleteCoworker(id: String)
 
   @Query("SELECT coworkerId FROM coworkerOrder ORDER BY position")
   suspend fun coworkerOrder(): List<String>
-
-  @Query("SELECT patterns.id $PATTERNS_IN_ORDER") suspend fun patternIds(calendarId: String): List<String>
 
   @Query("SELECT patterns.* $PATTERNS_IN_ORDER") suspend fun patterns(calendarId: String): List<PatternRow>
 
@@ -155,6 +155,32 @@ internal interface SyncDao : ChatDao {
   /** The newest edit in the outbox, null when none waits. */
   @Query("SELECT MAX(id) FROM outbox") fun lastWaiting(): Flow<Long?>
 
+  @Insert suspend fun insert(edit: EditorOutboxRow)
+
+  /** The edits of other members' calendars waiting in the group, after [after], in order. */
+  @Query("SELECT * FROM editorOutbox WHERE groupId = :groupId AND id > :after ORDER BY id")
+  suspend fun editorOutbox(groupId: String, after: Long = 0): List<EditorOutboxRow>
+
+  @Query("SELECT * FROM editorOutbox ORDER BY id") suspend fun allEditorOutbox(): List<EditorOutboxRow>
+
+  @Query("SELECT DISTINCT groupId FROM editorOutbox") suspend fun editorOutboxGroups(): List<String>
+
+  @Query("SELECT * FROM editorOutbox WHERE opId IN (:opIds)") suspend fun editorEdits(opIds: List<String>): List<EditorOutboxRow>
+
+  @Query("DELETE FROM editorOutbox WHERE opId IN (:opIds)") suspend fun deleteEditorEdits(opIds: List<String>)
+
+  @Query("DELETE FROM editorOutbox WHERE groupId = :groupId AND ownerId = :ownerId AND calendarId = :calendarId")
+  suspend fun deleteEditorEdits(groupId: String, ownerId: String, calendarId: String)
+
+  @Query("DELETE FROM editorOutbox WHERE groupId = :groupId") suspend fun deleteEditorOutbox(groupId: String)
+
+  @Query("DELETE FROM editorOutbox") suspend fun deleteAllEditorOutbox()
+
+  @Query("UPDATE editorOutbox SET change = :change WHERE id = :id") suspend fun restampEditorEdit(id: Long, change: ByteArray)
+
+  /** The group's newest editor edit waiting, null when none does. */
+  @Query("SELECT MAX(id) FROM editorOutbox WHERE groupId = :groupId") fun lastEditorWaiting(groupId: String): Flow<Long?>
+
   @Upsert suspend fun upsert(profile: ProfileRow)
 
   @Query("DELETE FROM profile") suspend fun deleteProfile()
@@ -183,7 +209,8 @@ internal interface SyncDao : ChatDao {
 
   @Query("SELECT EXISTS(SELECT 1 FROM groups WHERE id = :id)") suspend fun isListed(id: String): Boolean
 
-  @Query("SELECT id FROM groups") suspend fun groupIds(): List<String>
+  /** The groups the user is in, in the order the app lists them. */
+  @Query("SELECT id FROM groups ORDER BY joinedAtMs") suspend fun groupIds(): List<String>
 
   @Query("DELETE FROM groups") suspend fun deleteGroups()
 
@@ -199,6 +226,26 @@ internal interface SyncDao : ChatDao {
 
   @Upsert suspend fun upsert(member: GroupMemberRow)
 
+  /** Everyone in the group in the order they joined, those who left too. */
+  @Query("SELECT * FROM groupMembers WHERE groupId = :groupId ORDER BY joinedAtMs") suspend fun groupMembers(groupId: String): List<GroupMemberRow>
+
+  // A member's calendar [calendarId] as the group holds it, for one who may edit it (OwnCalendar.kt).
+
+  @Query(
+    "SELECT date, pattern, start, `end`, NULL AS note, NULL AS people, calendarId FROM memberDays " +
+      "WHERE groupId = :groupId AND userId = :userId AND calendarId = :calendarId AND date >= :from AND date <= :through"
+  )
+  suspend fun othersDays(groupId: String, userId: String, calendarId: String, from: String, through: String): List<DayRow>
+
+  @Query("SELECT memberPatterns.* $MEMBER_PATTERNS_IN_ORDER")
+  suspend fun othersPatterns(groupId: String, userId: String, calendarId: String): List<MemberPatternRow>
+
+  @Query("SELECT * FROM memberOrders WHERE groupId = :groupId AND userId = :userId AND calendarId = :calendarId ORDER BY position")
+  suspend fun othersOrders(groupId: String, userId: String, calendarId: String): List<MemberOrderRow>
+
+  @Query("SELECT * FROM memberCalendars WHERE groupId = :groupId AND userId = :userId AND calendarId = :calendarId")
+  suspend fun memberCalendar(groupId: String, userId: String, calendarId: String): MemberCalendarRow?
+
   @Query("SELECT * FROM memberDays WHERE groupId = :groupId AND userId = :userId AND calendarId = :calendarId AND date = :date")
   suspend fun memberDay(groupId: String, userId: String, calendarId: String, date: String): MemberDayRow?
 
@@ -207,10 +254,26 @@ internal interface SyncDao : ChatDao {
   @Query("DELETE FROM memberDays WHERE groupId = :groupId AND userId = :userId AND calendarId = :calendarId AND date = :date")
   suspend fun deleteMemberDay(groupId: String, userId: String, calendarId: String, date: String)
 
+  /** The days of a member's calendar from [from] on, "YYYY-MM-DD", as a new job's order takes them back. */
+  @Query("DELETE FROM memberDays WHERE groupId = :groupId AND userId = :userId AND calendarId = :calendarId AND date >= :from")
+  suspend fun deleteMemberDaysFrom(groupId: String, userId: String, calendarId: String, from: String)
+
   @Upsert suspend fun upsert(pattern: MemberPatternRow)
 
   @Query("DELETE FROM memberPatterns WHERE groupId = :groupId AND userId = :userId AND calendarId = :calendarId AND id = :id")
   suspend fun deleteMemberPattern(groupId: String, userId: String, calendarId: String, id: String)
+
+  @Insert suspend fun insertMemberPatternOrder(rows: List<MemberPatternOrderRow>)
+
+  @Query("DELETE FROM memberPatternOrder WHERE groupId = :groupId AND userId = :userId AND calendarId = :calendarId")
+  suspend fun deleteMemberPatternOrder(groupId: String, userId: String, calendarId: String)
+
+  @Query("DELETE FROM memberPatternOrder WHERE groupId = :groupId AND userId = :userId")
+  suspend fun deleteMemberPatternOrders(groupId: String, userId: String)
+
+  @Query("DELETE FROM memberPatternOrder WHERE groupId = :groupId") suspend fun deleteGroupPatternOrders(groupId: String)
+
+  @Query("DELETE FROM memberPatternOrder") suspend fun deleteAllMemberPatternOrders()
 
   @Insert suspend fun insertMemberOrders(rows: List<MemberOrderRow>)
 

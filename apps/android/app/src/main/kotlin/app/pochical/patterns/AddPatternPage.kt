@@ -28,6 +28,7 @@ import app.pochical.calendar.boundCalendar
 import app.pochical.calendar.pattern
 import app.pochical.design.ReadyPatterns
 import app.pochical.design.SyncLimits
+import app.pochical.kit.CalendarId
 import app.pochical.kit.fitsPatternOrder
 import app.pochical.kit.newId
 import app.pochical.kit.readyCopies
@@ -39,7 +40,7 @@ import kotlinx.coroutines.launch
  * list's end, in the chips' order; and 自分で作る, after which the list shows again.
  */
 @Composable
-fun AddPatternPage(calendarId: String, navigation: PageNavigation) {
+fun AddPatternPage(calendarId: CalendarId, navigation: PageNavigation) {
   val days = LocalOwnDays.current
   val calendar = boundCalendar(calendarId) ?: return
   val ids = calendar.patterns.mapTo(HashSet()) { it.id }

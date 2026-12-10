@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.pochical.kit.CalendarId
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.onSubscription
 import androidx.navigation3.runtime.NavEntry
@@ -87,7 +88,7 @@ fun RootScreen(navigator: RootNavigator) {
   LaunchedEffect(links.pending, groups) {
     when (val link = links.pending) {
       is AppLink.Invite -> navigator.openOnce(RootPage.Join(link.code))
-      is AppLink.Day -> navigator.showDay(link.day, ownDays.showKept(link.calendar).id)
+      is AppLink.Day -> navigator.showDay(link.day, ownDays.showKept(link.calendar?.let(CalendarId::Own)).id)
       AppLink.Today -> navigator.showDay(LocalDate.now(), ownDays.showFixed().id)
       AppLink.NextOff -> ownDays.showFixed().let { navigator.showDay(it.nextDayOff(LocalDate.now()), it.id) }
       is AppLink.Group -> {

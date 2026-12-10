@@ -38,6 +38,9 @@ import kotlinx.serialization.json.Json
       // of their groups' members keyed by its calendar, every row kept before them the "" calendar's;
       // a member's calendars shown; and the user's calendars, their order and their shares.
       AutoMigration(from = 12, to = 13),
+      // Editors (spec/sync-protocol.md, Editors): who edits a member's calendars and the order of
+      // their patterns, the edits waiting for a group's socket, and the calendars kept off home.
+      AutoMigration(from = 14, to = 15),
     ],
   entities =
     [
@@ -48,16 +51,19 @@ import kotlinx.serialization.json.Json
       CalendarRow::class,
       CalendarOrderRow::class,
       CalendarSharesRow::class,
+      HiddenCalendarRow::class,
       CoworkerRow::class,
       CoworkerOrderRow::class,
       PreferenceRow::class,
       ServerValue::class,
       OutboxEdit::class,
+      EditorOutboxRow::class,
       SyncState::class,
       GroupRow::class,
       GroupMemberRow::class,
       MemberDayRow::class,
       MemberPatternRow::class,
+      MemberPatternOrderRow::class,
       MemberOrderRow::class,
       MemberCalendarRow::class,
       GroupCursorRow::class,
@@ -92,7 +98,7 @@ abstract class AppDatabase : RoomDatabase() {
   suspend fun owner(): String? = read { state().owner }.ifEmpty { null }
 
   companion object {
-    const val VERSION = 14
+    const val VERSION = 15
 
     /** The app's database in [context]'s files, or one in memory alone for tests. */
     fun open(context: Context, inMemory: Boolean = false): AppDatabase =

@@ -416,12 +416,12 @@ class ChatValuesTest {
     val waiting = database.read { chatState("g1", GROUP_THREAD, "me", null, now = 1_000) }
     assertFalse(waiting.waiting.single().failed)
     assertEquals(1_000L + Chat.unsentAfterMs, waiting.failsAt)
-    assertEquals(setOf("g1"), database.read { chatsToSend(1_000) }.value)
+    assertEquals(setOf("g1"), database.read { groupsToSend(1_000) }.value)
 
     val over = 1_000L + Chat.unsentAfterMs
     assertTrue(database.read { chatState("g1", GROUP_THREAD, "me", null, now = over) }.waiting.single().failed)
     assertTrue(database.read { toSend("g1", 0, over) }.first.isEmpty())
-    assertEquals(emptySet<String>(), database.read { chatsToSend(over) }.value)
+    assertEquals(emptySet<String>(), database.read { groupsToSend(over) }.value)
   }
 
   @Test

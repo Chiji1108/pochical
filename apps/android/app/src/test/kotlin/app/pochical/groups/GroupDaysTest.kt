@@ -5,6 +5,7 @@ import app.pochical.kit.Look
 import app.pochical.kit.MarkStyle
 import app.pochical.kit.GroupMember
 import app.pochical.kit.KeptCalendar
+import app.pochical.kit.CalendarId
 import app.pochical.kit.ORIGINAL_CALENDAR
 import app.pochical.kit.OwnCalendar
 import app.pochical.kit.OwnDay
@@ -36,7 +37,7 @@ private fun pattern(id: String, off: Boolean) =
 /** A calendar called [id] of [days], each a pattern's id. */
 internal fun shown(days: Map<LocalDate, String>, blanks: Blanks = Blanks.Unentered, id: String = ORIGINAL_CALENDAR, named: Boolean = false) =
   ShownCalendar(
-    KeptCalendar(id, Calendar.newBuilder().setName(id).build()),
+    KeptCalendar(CalendarId.Own(id), Calendar.newBuilder().setName(id).build()),
     named,
     OwnCalendar(listOf(pattern("off", off = true), pattern("day", off = false)), days.mapValues { OwnDay(it.value) }, emptyList(), blanks = blanks),
   )

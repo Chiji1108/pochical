@@ -34,6 +34,7 @@ import app.pochical.design.Metrics
 import app.pochical.design.SyncLimits
 import app.pochical.design.TextLimits
 import app.pochical.kit.Blanks
+import app.pochical.kit.CalendarId
 import app.pochical.kit.ShiftPeriod
 import app.pochical.design.PlanSet
 import app.pochical.design.ReadyPatterns
@@ -132,7 +133,7 @@ fun CalendarsPage(navigation: PageNavigation) {
   val calendars by days.calendars.collectAsStateWithLifecycle()
   var sorting by rememberSaveable { mutableStateOf(false) }
   val list = rememberLazyListState()
-  val order = rememberDragOrder(calendars, { it.id }, list, days::orderCalendars)
+  val order = rememberDragOrder(calendars, { it.id.key }, list) { days.orderCalendars(it.map(CalendarId::of)) }
   LaunchedEffect(calendars.size) { if (calendars.size < 2) sorting = false }
   SettingsPage(
     stringResource(R.string.calendars),
@@ -148,8 +149,8 @@ fun CalendarsPage(navigation: PageNavigation) {
       val adds = !sorting && calendars.size < SyncLimits.calendars
       val count = order.rows.size + if (adds) 1 else 0
       item { Spacer(Modifier.height(8.dp)) }
-      itemsIndexed(order.rows, key = { _, calendar -> calendar.id }) { index, calendar ->
-        ReorderableItem(order.state, key = calendar.id, enabled = sorting) {
+      itemsIndexed(order.rows, key = { _, calendar -> calendar.id.key }) { index, calendar ->
+        ReorderableItem(order.state, key = calendar.id.key, enabled = sorting) {
           SectionRow(index, count) {
             val name = calendarName(calendar)
             SettingsRow(
@@ -184,7 +185,7 @@ fun CalendarsPage(navigation: PageNavigation) {
  * it, back to カレンダー (RootNavigator.calendarsKept).
  */
 @Composable
-fun CalendarOptionsPage(id: String, navigation: PageNavigation) {
+fun CalendarOptionsPage(id: CalendarId, navigation: PageNavigation) {
   val days = LocalOwnDays.current
   val calendars by days.calendars.collectAsStateWithLifecycle()
   val calendar = calendars.find { it.id == id } ?: return

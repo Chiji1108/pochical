@@ -1,6 +1,7 @@
 package app.pochical.kit
 
 import app.pochical.design.Days
+import app.pochical.v1.Calendar
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -68,7 +69,7 @@ class OwnCalendar(
       patterns: List<PatternRow>,
       orders: List<RepeatOrderRow>,
       coworkers: List<CoworkerRow>,
-      calendar: CalendarRow? = null,
+      value: Calendar? = null,
       notes: List<DayRow> = emptyList(),
     ) =
       OwnCalendar(
@@ -76,8 +77,8 @@ class OwnCalendar(
         days.associate { LocalDate.parse(it.date) to it.ownDay },
         orders.map { it.order },
         coworkers,
-        calendar?.blanks ?: Blanks.Unentered,
-        calendar?.value?.ownPeriod,
+        Blanks.of((value ?: Calendar.getDefaultInstance()).blanks),
+        value?.ownPeriod,
         notes.mapNotNull { row -> row.note?.let { LocalDate.parse(row.date) to it } }.toMap(),
       )
   }
@@ -130,15 +131,20 @@ fun OwnCalendar.summary(first: LocalDate, last: LocalDate): PageSummary =
   PageSummary.of(first, last, shown(first, last).mapValues { it.value.shift }, patterns, blanks, stretch)
 
 /**
- * The person's calendar [calendarId], again whenever sync or an edit changes the tables it is read
- * from, each one read in one transaction, as Room reads a `@Transaction` query: its days, patterns,
+ * The calendar [calendar], one of the person's own or someone else's they edit, again whenever sync
+ * or an edit changes the tables it is read from, each one read in one transaction, as Room reads a `@Transaction` query: its days, patterns,
  * orders and coworkers are the database's at one moment, never new days beside the patterns or the
  * coworkers before them.
  */
-fun AppDatabase.ownCalendar(calendarId: String): Flow<OwnCalendar> =
+fun AppDatabase.ownCalendar(calendar: CalendarId): Flow<OwnCalendar> =
   invalidationTracker
-    .createFlow(*OWN_CALENDAR_TABLES)
-    .map { read { ownCalendar(calendarId) } }
+    .createFlow(
+      *when (calendar) {
+        is CalendarId.Own -> OWN_CALENDAR_TABLES
+        is CalendarId.Others -> OTHERS_CALENDAR_TABLES
+      }
+    )
+    .map { read { ownCalendar(calendar) } }
 
 /**
  * Each of the person's calendars [which] takes, by id in their order, with the user they are of,
@@ -150,34 +156,69 @@ fun AppDatabase.ownCalendar(calendarId: String): Flow<OwnCalendar> =
 fun AppDatabase.ownedCalendars(which: (KeptCalendar) -> Boolean): Flow<Pair<String, Map<String, OwnCalendar>>> =
   invalidationTracker
     .createFlow(*OWN_CALENDAR_TABLES, "calendarOrder", "serverValues", "outbox", "syncState")
-    .map { read { state().owner to keptCalendars().filter(which).associate { it.id to ownCalendar(it.id) } } }
+    .map { read { state().owner to keptCalendars().filter(which).associate { it.id.id to ownCalendar(it.id) } } }
 
 /** The tables a calendar of the person's is read from. */
 private val OWN_CALENDAR_TABLES = arrayOf("days", "patterns", "patternOrder", "repeatOrders", "coworkers", "coworkerOrder", "calendars")
 
-/** The person's calendar [calendarId], read in the transaction it runs in. */
-internal suspend fun SyncDao.ownCalendar(calendarId: String): OwnCalendar =
-  OwnCalendar.of(days(calendarId), patterns(calendarId), repeatOrders(calendarId), coworkers(), calendar(calendarId), notes())
+/** The tables a calendar of someone else's is read from, the memos in them the person's own. */
+private val OTHERS_CALENDAR_TABLES = arrayOf("memberDays", "memberPatterns", "memberPatternOrder", "memberOrders", "memberCalendars", "days")
+
+// What a calendar holds: the person's own in their tables, someone else's in those of the group it
+// is edited in, where its members' days are kept. Whose it is is asked here alone; what reads a
+// calendar, or works an edit of it out, reads it through these.
+
+/** What the calendar is, null with no value of it heard. */
+private suspend fun SyncDao.value(calendar: CalendarId): Calendar? =
+  when (calendar) {
+    is CalendarId.Own -> calendar(calendar.id)?.value
+    is CalendarId.Others -> othersValue(calendar)
+  }
+
+/** The calendar's own days from [from] through [through], "YYYY-MM-DD", every one unless said. */
+internal suspend fun SyncDao.days(calendar: CalendarId, from: String = "0000-01-01", through: String = "9999-12-31"): List<DayRow> =
+  when (calendar) {
+    is CalendarId.Own -> days(calendar.id, from, through)
+    is CalendarId.Others -> othersDays(calendar.groupId, calendar.ownerId, calendar.id, from, through)
+  }
+
+/** The calendar's patterns in their order. */
+internal suspend fun SyncDao.patterns(calendar: CalendarId): List<PatternRow> =
+  when (calendar) {
+    is CalendarId.Own -> patterns(calendar.id)
+    is CalendarId.Others -> othersPatterns(calendar.groupId, calendar.ownerId, calendar.id).map { it.pattern }
+  }
+
+/** The calendar's repeating orders, in their timeline's order. */
+internal suspend fun SyncDao.repeatOrders(calendar: CalendarId): List<RepeatOrderRow> =
+  when (calendar) {
+    is CalendarId.Own -> repeatOrders(calendar.id)
+    is CalendarId.Others -> othersOrders(calendar.groupId, calendar.ownerId, calendar.id).map { it.order }
+  }
+
+/** The calendar [calendar], read in the transaction it runs in. */
+internal suspend fun SyncDao.ownCalendar(calendar: CalendarId): OwnCalendar =
+  OwnCalendar.of(days(calendar), patterns(calendar), repeatOrders(calendar), coworkers(), value(calendar), notes())
 
 /**
- * The calendar [calendarId] with the own days from [from] through [through], read in the
+ * The calendar [calendar] with the own days from [from] through [through], read in the
  * transaction it runs in: for edits of those days, so what lies outside them, its blank days among
  * it, and the memos, is not read.
  */
-internal suspend fun SyncDao.ownCalendar(calendarId: String, from: LocalDate, through: LocalDate): OwnCalendar =
-  OwnCalendar.of(days(calendarId, from.toString(), through.toString()), patterns(calendarId), repeatOrders(calendarId), coworkers())
+internal suspend fun SyncDao.ownCalendar(calendar: CalendarId, from: LocalDate, through: LocalDate): OwnCalendar =
+  OwnCalendar.of(days(calendar, from.toString(), through.toString()), patterns(calendar), repeatOrders(calendar), coworkers())
 
 /**
- * The shifts every day of the calendar [calendarId] shows, from the first own day or order's start
+ * The shifts every day of the calendar [calendar] shows, from the first own day or order's start
  * through [through], else through the last own day or the latest order's start, past which only own
  * days could show one the order in use does not repeat. Read in the transaction it runs in.
  */
-internal suspend fun SyncDao.shownSoFar(calendarId: String, through: LocalDate? = null): Collection<ShownDay> {
-  val days = days(calendarId, "0000-01-01", through?.toString() ?: "9999-12-31")
-  val orders = repeatOrders(calendarId)
+internal suspend fun SyncDao.shownSoFar(calendar: CalendarId, through: LocalDate? = null): Collection<ShownDay> {
+  val days = if (through == null) days(calendar) else days(calendar, through = through.toString())
+  val orders = repeatOrders(calendar)
   val edges = days.map { LocalDate.parse(it.date) } + orders.map { LocalDate.parse(it.start) }
   val first = edges.minOrNull() ?: return emptyList()
   val last = through ?: edges.max()
   if (first > last) return emptyList()
-  return OwnCalendar.of(days, patterns(calendarId), orders, coworkers = emptyList()).shown(first, last).values
+  return OwnCalendar.of(days, patterns(calendar), orders, coworkers = emptyList()).shown(first, last).values
 }

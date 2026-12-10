@@ -2,6 +2,7 @@ package app.pochical.calendar
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import app.pochical.kit.Blanks
+import app.pochical.kit.CalendarId
 import app.pochical.kit.KeptCalendar
 import app.pochical.kit.fixedCalendar
 import app.pochical.design.PlanSet
@@ -52,14 +53,14 @@ data class DayEntry(
 data class Coworker(val id: String, val name: String)
 
 /**
- * The person's own calendar at one moment, as iOS's OwnCalendar: what the
- * calendar screen reads. A day shows its own shift, else its repeating
+ * A calendar of the person's, or someone else's they edit (spec/calendar.md, Someone else's), at one
+ * moment, as iOS's OwnCalendar: what the calendar screen reads. A day shows its own shift, else its repeating
  * order's (spec/shift-patterns.md); the memo is the day's whether it has a
  * shift or not.
  */
 interface OwnCalendar {
-  /** Which of the person's calendars it is (spec/sync-protocol.md, Calendars). */
-  val id: String
+  /** Which calendar it is (spec/sync-protocol.md, Calendars), and whose. */
+  val id: CalendarId
 
   /** The patterns in the person's order. */
   val patterns: List<Pattern>
@@ -109,7 +110,7 @@ interface OwnCalendar {
 
 /**
  * Where the calendars come from and where their edits go ([SyncedDays]): [shown] are those of the
- * person's calendars カレンダー shows, checked in the calendar menu, and every edit of days, patterns
+ * calendars on home カレンダー shows, checked in the calendar menu, and every edit of days, patterns
  * and orders names the calendar it is of, the one its screen is bound to as it opens
  * ([boundCalendar]), never whichever is shown when it is made (spec/calendar.md, Calendars).
  */
@@ -120,27 +121,30 @@ interface OwnDays {
   /** The calendar shown, the first of [shown], for what reads one calendar of what is shown. */
   val calendar: StateFlow<OwnCalendar>
 
-  /** The person's calendars in their order (spec/vectors/calendars.json, shown). */
+  /**
+   * Every calendar カレンダー lists: the person's in their order (spec/vectors/calendars.json, shown),
+   * then those others let them edit, each saying whether it is on home, where [shown] are picked from.
+   */
   val calendars: StateFlow<List<KeptCalendar>>
 
   /** Shows the calendar [id] alone, kept on the device as a view is. */
-  fun show(id: String)
+  fun show(id: CalendarId)
 
   /** Shows the calendar [id] beside those shown or takes it from them, the last one staying. */
-  fun check(id: String)
+  fun check(id: CalendarId)
 
   /** The calendar [id] as it is now, again as it changes; nothing once it is gone but what it held then. */
-  fun calendar(id: String): Flow<OwnCalendar>
+  fun calendar(id: CalendarId): Flow<OwnCalendar>
 
   /**
-   * Shows the calendar [id] alone once the calendars are read, if it is one of them, as a link
+   * Shows the calendar [id] alone once the calendars are read, if it is one on home, as a link
    * naming it opens it, else the calendar shown, and gives it once it is the one shown and read.
    */
-  suspend fun showKept(id: String?): OwnCalendar
+  suspend fun showKept(id: CalendarId?): OwnCalendar
 
   /**
    * Shows the calendar what answers without a calendar picked reads, the launcher's 今日のシフト and
-   * 次の休み ([fixedCalendar]), alone, and gives it once read.
+   * 次の休み ([fixedCalendar]), alone, and gives it once read; kept off home, the calendar shown.
    */
   suspend fun showFixed(): OwnCalendar
 
@@ -165,28 +169,28 @@ interface OwnDays {
   val reminded: StateFlow<List<OwnCalendar>>
 
   /** Gives the calendar [id] a new name. */
-  fun renameCalendar(id: String, name: String)
+  fun renameCalendar(id: CalendarId, name: String)
 
   /** Turns the calendar [id]'s リマインド on or off. */
-  fun setReminds(id: String, on: Boolean)
+  fun setReminds(id: CalendarId, on: Boolean)
 
   /** Turns the calendar [id]'s 端末カレンダーに追加 on or off. */
-  fun setAddsToDeviceCalendar(id: String, on: Boolean)
+  fun setAddsToDeviceCalendar(id: CalendarId, on: Boolean)
 
   /** Sets the calendar [id]'s シフトの期間 (カレンダーの設定's シフトの期間). */
-  fun setPeriod(id: String, period: ShiftPeriod)
+  fun setPeriod(id: CalendarId, period: ShiftPeriod)
 
   /** Shows the group [group] the calendar [id], or shows it no more (グループに見せる's 見せる). */
-  fun setShown(group: String, id: String, on: Boolean)
+  fun setShown(group: String, id: CalendarId, on: Boolean)
 
   /** Turns 変更を知らせる of the calendar [id] in the group [group] on or off. */
-  fun setTells(group: String, id: String, on: Boolean)
+  fun setTells(group: String, id: CalendarId, on: Boolean)
 
-  /** Puts the calendars in this order. */
-  fun orderCalendars(ids: List<String>)
+  /** Puts the person's calendars in this order. */
+  fun orderCalendars(ids: List<CalendarId>)
 
   /** Deletes the calendar [id] for good, with what it holds; never the last. */
-  fun deleteCalendar(id: String)
+  fun deleteCalendar(id: CalendarId)
 
   /** Returns once [calendar] holds what the device keeps, not the nothing it starts from. */
   suspend fun awaitRead()
@@ -198,24 +202,25 @@ interface OwnDays {
   val dayEdits: StateFlow<Int>
 
   /** Puts `entry` on `day`; none clears its shift with its hours and people, keeping the memo. */
-  fun set(calendar: String, day: LocalDate, entry: DayEntry?)
+  fun set(calendar: CalendarId, day: LocalDate, entry: DayEntry?)
 
   /**
    * Enters `shift` on `day` as ポチポチ入力's keys do, a pattern's next day on the day after too;
    * none clears the day's shift, keeping its memo.
    */
-  fun enter(calendar: String, day: LocalDate, shift: String?)
+  fun enter(calendar: CalendarId, day: LocalDate, shift: String?)
 
   /** Puts `shift` on each of `days`, the blank days 完了 asks about. */
-  fun fill(calendar: String, days: List<LocalDate>, shift: String)
+  fun fill(calendar: CalendarId, days: List<LocalDate>, shift: String)
 
   /** Sets what the calendar [id]'s blank days mean (カレンダーの設定's 休みの日は入れない), writing nothing on the days. */
-  fun setBlanks(id: String, blanks: Blanks)
+  fun setBlanks(id: CalendarId, blanks: Blanks)
 
   /**
    * The person finished entering (spec/chat.md, Shifts changed): ポチポチ入力 and its question closed,
    * a day's detail left. Said to their groups after the days, only when the days changed since the
-   * last finish, so a finish with nothing entered says nothing.
+   * last finish, so a finish with nothing entered says nothing: one for the person's own calendars,
+   * and one for each of others' they changed.
    */
   fun finishEntering()
 
@@ -223,37 +228,37 @@ interface OwnDays {
    * The days of [calendar] from `from` through `through` that show a shift once every edit made
    * before this is written, which it may not show yet: what 完了 asks about must count the last key.
    */
-  suspend fun shownOnceWritten(calendar: String, from: LocalDate, through: LocalDate): Set<LocalDate>
+  suspend fun shownOnceWritten(calendar: CalendarId, from: LocalDate, through: LocalDate): Set<LocalDate>
 
   /**
    * Keeps `pattern` as it is now, a new one at the end of the order (設定 › シフトパターン); a
    * refusal says why it was not kept (spec/shift-patterns.md, Patterns no longer used).
    */
-  suspend fun savePattern(calendar: String, pattern: Pattern): PatternRefusal?
+  suspend fun savePattern(calendar: CalendarId, pattern: Pattern): PatternRefusal?
 
   /** Deletes a pattern, the days that show it keeping its id; a refusal says why it was not. */
-  suspend fun deletePattern(calendar: String, id: String): PatternRefusal?
+  suspend fun deletePattern(calendar: CalendarId, id: String): PatternRefusal?
 
   /** Puts the patterns in this order, ポチポチ入力's keys with them. */
-  fun orderPatterns(calendar: String, ids: List<String>)
+  fun orderPatterns(calendar: CalendarId, ids: List<String>)
 
   /** How many days show the pattern, of their own or from an order, once every edit before is written. */
-  suspend fun daysShowing(calendar: String, id: String): Int
+  suspend fun daysShowing(calendar: CalendarId, id: String): Int
 
   /**
    * 繰り返し's periods: `order` put in on its start among the others, or set again; the days the
    * person entered stay over it.
    */
-  suspend fun putOrder(calendar: String, order: RepeatOrder)
+  suspend fun putOrder(calendar: CalendarId, order: RepeatOrder)
 
   /** Moves the period starting on `from` to start on `to`; false when that runs over a period around it. */
-  suspend fun moveOrder(calendar: String, from: LocalDate, to: LocalDate): Boolean
+  suspend fun moveOrder(calendar: CalendarId, from: LocalDate, to: LocalDate): Boolean
 
   /** Takes out the period starting on `start`, the one before running on. */
-  suspend fun removeOrder(calendar: String, start: LocalDate)
+  suspend fun removeOrder(calendar: CalendarId, start: LocalDate)
 
   /** Turns 祝日は休みにする on or off for the period starting on `start`, holidays taking `picked`. */
-  suspend fun setHolidaysOff(calendar: String, on: Boolean, picked: String?, start: LocalDate)
+  suspend fun setHolidaysOff(calendar: CalendarId, on: Boolean, picked: String?, start: LocalDate)
 
   /**
    * 新しい仕事にする: the ready-made patterns `ids` take over from `start`, and `sequence` repeats
@@ -261,14 +266,14 @@ interface OwnDays {
    * asked, becomes the calendar's シフトの期間. False when nothing is kept: the new job's patterns,
    * with those still on the days before it, are more than the server takes.
    */
-  suspend fun changeJob(calendar: String, ids: List<String>, sequence: List<String>, start: LocalDate, anchor: LocalDate, period: ShiftPeriod?): Boolean
+  suspend fun changeJob(calendar: CalendarId, ids: List<String>, sequence: List<String>, start: LocalDate, anchor: LocalDate, period: ShiftPeriod?): Boolean
 
   /**
    * はじめの設定: the ready-made patterns `ids` become the person's, and `sequence`, when there is
    * one, repeats counted from `anchor`, the days just past showing it too; a roster's `period`,
    * when asked, becomes the calendar's シフトの期間.
    */
-  suspend fun begin(calendar: String, ids: List<String>, sequence: List<String>, anchor: LocalDate, period: ShiftPeriod?)
+  suspend fun begin(calendar: CalendarId, ids: List<String>, sequence: List<String>, anchor: LocalDate, period: ShiftPeriod?)
 
   /** Keeps `note` as the date's memo, whichever calendar is shown; "" clears it. */
   fun setNote(day: LocalDate, note: String)

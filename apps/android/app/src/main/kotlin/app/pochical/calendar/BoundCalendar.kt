@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.pochical.kit.CalendarId
 
 /**
  * The calendar [id] a page edits, bound to as the page opened, its route naming it
@@ -14,7 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
  * Calendars).
  */
 @Composable
-fun boundCalendar(id: String): OwnCalendar? {
+fun boundCalendar(id: CalendarId): OwnCalendar? {
   val days = LocalOwnDays.current
   val calendars by days.calendars.collectAsStateWithLifecycle()
   // The one shown, already read, stands in while [id] is read, so a page opened on it draws at once.

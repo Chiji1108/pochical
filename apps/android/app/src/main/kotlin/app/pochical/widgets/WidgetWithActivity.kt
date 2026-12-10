@@ -47,6 +47,7 @@ import app.pochical.kit.PhotoShelf
 import app.pochical.kit.calendarPicked
 import app.pochical.kit.PochicalKit
 import app.pochical.kit.SyncedSettings
+import app.pochical.kit.own
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
@@ -89,7 +90,7 @@ class WidgetWithActivity(private val settings: SyncedSettings, private val kit: 
     lifecycleScope.launch {
       val device = settings.settings.first()
       val state = widget.getAppWidgetState<Preferences>(this@WidgetWithActivity, glanceId)
-      val calendars = kit.calendars.first()
+      val calendars = kit.calendars.first().own
       val picksCalendar = calendars.size > 1
       val picksWith = widget.chooses != PochicalWidget.Choosing.Nobody
       if (!picksCalendar && !picksWith) return@launch finish()
@@ -112,7 +113,7 @@ class WidgetWithActivity(private val settings: SyncedSettings, private val kit: 
             WidgetPage(
               widget.chooses,
               calendars.takeIf { picksCalendar }.orEmpty(),
-              calendarPicked(state[WidgetCalendar.KEY], calendars.map { it.id }),
+              calendarPicked(state[WidgetCalendar.KEY], calendars.map { it.id.id }),
               WidgetChoice.of(state[WidgetChoice.KEY]),
               onBack = ::finish,
               onCalendar = { keep(WidgetCalendar.KEY, it) },
@@ -155,10 +156,10 @@ class WidgetWithActivity(private val settings: SyncedSettings, private val kit: 
       LazyColumn(Modifier.selectableGroup(), contentPadding = padding) {
         if (calendars.isNotEmpty()) {
           if (chooses != PochicalWidget.Choosing.Nobody) item { Heading(stringResource(R.string.widget_calendar)) }
-          items(calendars, key = { "calendar:${it.id}" }) {
-            Choice(calendarName(it), it.id == pickedCalendar) {
-              pickedCalendar = it.id
-              onCalendar(it.id)
+          items(calendars, key = { "calendar:${it.id.key}" }) {
+            Choice(calendarName(it), it.id.id == pickedCalendar) {
+              pickedCalendar = it.id.id
+              onCalendar(it.id.id)
             }
           }
         }

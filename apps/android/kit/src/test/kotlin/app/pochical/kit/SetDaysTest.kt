@@ -23,9 +23,9 @@ class SetDaysTest {
 
   /** The person's patterns and an order of 日勤 every day from October. */
   private suspend fun everyDayADayShift() {
-    edits.savePattern(ORIGINAL_CALENDAR, "day", markedPattern("日勤"))
-    edits.savePattern(ORIGINAL_CALENDAR, "night", markedPattern("夜勤"))
-    edits.setRepeatOrders(ORIGINAL_CALENDAR, listOf(RepeatOrder(listOf("day"), LocalDate.parse("2026-10-01"), holidayCountry = "JP")))
+    edits.savePattern(CalendarId.original, "day", markedPattern("日勤"))
+    edits.savePattern(CalendarId.original, "night", markedPattern("夜勤"))
+    edits.setRepeatOrders(CalendarId.original, listOf(RepeatOrder(listOf("day"), LocalDate.parse("2026-10-01"), holidayCountry = "JP")))
   }
 
   /** The day edits waiting to be sent, each its field and value. */
@@ -40,7 +40,7 @@ class SetDaysTest {
   @Test
   fun aDayGivenAnotherShiftShowsItAndSendsItsFields() = runTest {
     everyDayADayShift()
-    edits.setDays(ORIGINAL_CALENDAR, mapOf(day to ShownDay("night", end = "10:00", people = listOf("a", "b"))))
+    edits.setDays(CalendarId.original, mapOf(day to ShownDay("night", end = "10:00", people = listOf("a", "b"))))
     assertEquals(ShownDay("night", end = "10:00", people = listOf("a", "b")), calendar().shown(day, day)[day])
     assertEquals(
       listOf(
@@ -55,8 +55,8 @@ class SetDaysTest {
   @Test
   fun aDayShowingItsOrdersShiftKeepsNoneOfItsOwn() = runTest {
     everyDayADayShift()
-    edits.setDays(ORIGINAL_CALENDAR, mapOf(day to ShownDay("night")))
-    edits.setDays(ORIGINAL_CALENDAR, mapOf(day to ShownDay("day")))
+    edits.setDays(CalendarId.original, mapOf(day to ShownDay("night")))
+    edits.setDays(CalendarId.original, mapOf(day to ShownDay("day")))
     assertEquals(ShownDay("day"), calendar().shown(day, day)[day])
     assertEquals(listOf(DayField.DAY_FIELD_PATTERN to "night", DayField.DAY_FIELD_PATTERN to null), sentDays())
   }
@@ -65,7 +65,7 @@ class SetDaysTest {
   fun aClearedDayShowsNothingAndKeepsItsMemo() = runTest {
     everyDayADayShift()
     edits.setNote(day.toString(), "研修")
-    edits.setDays(ORIGINAL_CALENDAR, mapOf(day to null))
+    edits.setDays(CalendarId.original, mapOf(day to null))
     val calendar = calendar()
     assertNull(calendar.shown(day, day)[day])
     assertEquals("研修", calendar.note(day))
@@ -75,7 +75,7 @@ class SetDaysTest {
   @Test
   fun whatADayAlreadyShowsSendsNothing() = runTest {
     everyDayADayShift()
-    edits.setDays(ORIGINAL_CALENDAR, mapOf(day to ShownDay("day")))
+    edits.setDays(CalendarId.original, mapOf(day to ShownDay("day")))
     assertEquals(emptyList<Pair<DayField, String?>>(), sentDays())
   }
 
@@ -89,10 +89,10 @@ class SetDaysTest {
   fun aMemoIsTheDatesInEveryCalendar() = runTest {
     val oshi = checkNotNull(edits.makeCalendar("推し活"))
     edits.setNote(day.toString(), "歯医者")
-    for (id in listOf(ORIGINAL_CALENDAR, oshi)) assertEquals("歯医者", database.ownCalendar(id).first().note(day))
+    for (id in listOf(CalendarId.original, oshi)) assertEquals("歯医者", database.ownCalendar(id).first().note(day))
 
     // With the calendar it is kept as deleted, it is written and shown as before.
-    edits.deleteCalendar(ORIGINAL_CALENDAR)
+    edits.deleteCalendar(CalendarId.original)
     assertEquals("歯医者", database.ownCalendar(oshi).first().note(day))
     edits.setNote(day.toString(), "旅行")
     assertEquals("旅行", database.ownCalendar(oshi).first().note(day))

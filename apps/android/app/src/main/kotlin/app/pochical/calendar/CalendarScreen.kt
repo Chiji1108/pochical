@@ -12,8 +12,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.runtime.saveable.rememberSerializable
 import app.pochical.DayOpening
 import app.pochical.Tip
+import app.pochical.kit.CalendarId
 import app.pochical.paneDirective
 import app.pochical.TabletopSplit
 import app.pochical.tabletopHinge
@@ -161,6 +163,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.serializer
 
 /** How far the pages reach either side of the month the screen opened on. Only the pages in view are drawn. */
 private const val MONTHS_AROUND = 120
@@ -308,9 +311,9 @@ fun CalendarScreen(
   // them, so nothing in them, a dialog of the day's among them, writes in a calendar they did not start
   // on; a memo being written is kept in its own as its field goes (spec/calendar.md, Calendars).
   // シフト's list of the day goes with it.
-  var startedOn by rememberSaveable { mutableStateOf(shownIds) }
+  var startedOn by rememberSerializable(stateSerializer = serializer<List<CalendarId>>()) { mutableStateOf(shownIds) }
   val enteringOn = startedOn.first()
-  fun follow(shown: List<String>) {
+  fun follow(shown: List<CalendarId>) {
     if (shown == startedOn) return
     startedOn = shown
     enteringKey = null
@@ -505,7 +508,7 @@ fun CalendarScreen(
   // first blank day. Other calendars shown, one or several, keep the month shown, a switch being no
   // change of a period, but the page holding today goes to theirs holding it.
   var pagedBy by rememberSaveable { mutableIntStateOf(period.start) }
-  var pagedOn by rememberSaveable { mutableStateOf(shownIds) }
+  var pagedOn by rememberSerializable(stateSerializer = serializer<List<CalendarId>>()) { mutableStateOf(shownIds) }
   LaunchedEffect(shownIds, period) {
     if (pagedOn == shownIds && pagedBy == period.start) return@LaunchedEffect
     val elsewhere = range.monthAt(pager.currentPage) != ShiftPeriod(pagedBy).monthHolding(today)

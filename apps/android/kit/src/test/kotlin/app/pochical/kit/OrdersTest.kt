@@ -107,16 +107,16 @@ class OrdersTest {
   fun holidaysKeepTheirPatternAfterItStopsCountingAsOffAndCanStillBeTurnedOff() = runTest {
     val database = testDatabase()
     val edits = OwnEdits(database)
-    edits.savePattern(ORIGINAL_CALENDAR, "day", markedPattern("日勤"))
-    edits.savePattern(ORIGINAL_CALENDAR, "off", markedPattern("休み") { countsAsOff = true })
+    edits.savePattern(CalendarId.original, "day", markedPattern("日勤"))
+    edits.savePattern(CalendarId.original, "off", markedPattern("休み") { countsAsOff = true })
     val start = LocalDate.parse("2026-01-01")
-    edits.putOrder(ORIGINAL_CALENDAR, RepeatOrder(listOf("day"), start, holidayCountry = "JP"))
-    edits.setHolidaysOff(ORIGINAL_CALENDAR, true, start = start)
-    edits.savePattern(ORIGINAL_CALENDAR, "off", markedPattern("休み"))
-    edits.setHolidaysOff(ORIGINAL_CALENDAR, true, start = start)
+    edits.putOrder(CalendarId.original, RepeatOrder(listOf("day"), start, holidayCountry = "JP"))
+    edits.setHolidaysOff(CalendarId.original, true, start = start)
+    edits.savePattern(CalendarId.original, "off", markedPattern("休み"))
+    edits.setHolidaysOff(CalendarId.original, true, start = start)
     assertEquals(listOf(true to "off"), database.ownCalendar().first().orders.map { it.holidaysOff to it.holidayShift })
-    edits.setHolidaysOff(ORIGINAL_CALENDAR, false, start = start)
-    edits.setHolidaysOff(ORIGINAL_CALENDAR, true, start = start)
+    edits.setHolidaysOff(CalendarId.original, false, start = start)
+    edits.setHolidaysOff(CalendarId.original, true, start = start)
     // With none that counts as off it is not turned on again.
     assertEquals(listOf(false to "off"), database.ownCalendar().first().orders.map { it.holidaysOff to it.holidayShift })
     database.close()
@@ -126,11 +126,11 @@ class OrdersTest {
   fun aPeriodPutOnTheDaysKeepsWhatThePersonEntered() = runTest {
     val database = testDatabase()
     val edits = OwnEdits(database)
-    edits.savePattern(ORIGINAL_CALENDAR, "day", markedPattern("日勤"))
-    edits.savePattern(ORIGINAL_CALENDAR, "night", markedPattern("夜勤"))
+    edits.savePattern(CalendarId.original, "day", markedPattern("日勤"))
+    edits.savePattern(CalendarId.original, "night", markedPattern("夜勤"))
     val entered = LocalDate.parse("2026-10-05")
-    edits.setDays(ORIGINAL_CALENDAR, mapOf(entered to ShownDay("night")))
-    edits.putOrder(ORIGINAL_CALENDAR, RepeatOrder(listOf("day"), LocalDate.parse("2026-10-01"), holidayCountry = "JP"))
+    edits.setDays(CalendarId.original, mapOf(entered to ShownDay("night")))
+    edits.putOrder(CalendarId.original, RepeatOrder(listOf("day"), LocalDate.parse("2026-10-01"), holidayCountry = "JP"))
     val calendar = database.ownCalendar().first()
     assertEquals("night", calendar.shown(entered, entered)[entered]?.shift)
     assertEquals("day", calendar.shown(entered.plusDays(1), entered.plusDays(1)).values.single().shift)
@@ -141,12 +141,12 @@ class OrdersTest {
   fun aPeriodMovesOnlyBetweenTheStartsAroundIt() = runTest {
     val database = testDatabase()
     val edits = OwnEdits(database)
-    edits.savePattern(ORIGINAL_CALENDAR, "day", markedPattern("日勤"))
+    edits.savePattern(CalendarId.original, "day", markedPattern("日勤"))
     val starts = listOf("2026-01-01", "2026-06-01", "2026-10-01").map(LocalDate::parse)
-    for (start in starts) edits.putOrder(ORIGINAL_CALENDAR, RepeatOrder(listOf("day"), start, holidayCountry = "JP"))
-    assertEquals(false, edits.moveOrder(ORIGINAL_CALENDAR, starts[1], starts[2]))
-    assertEquals(false, edits.moveOrder(ORIGINAL_CALENDAR, starts[1], LocalDate.parse("2025-12-31")))
-    assertEquals(true, edits.moveOrder(ORIGINAL_CALENDAR, starts[1], LocalDate.parse("2026-07-01")))
+    for (start in starts) edits.putOrder(CalendarId.original, RepeatOrder(listOf("day"), start, holidayCountry = "JP"))
+    assertEquals(false, edits.moveOrder(CalendarId.original, starts[1], starts[2]))
+    assertEquals(false, edits.moveOrder(CalendarId.original, starts[1], LocalDate.parse("2025-12-31")))
+    assertEquals(true, edits.moveOrder(CalendarId.original, starts[1], LocalDate.parse("2026-07-01")))
     val orders = database.ownCalendar().first().orders
     assertEquals(listOf("2026-01-01", "2026-07-01", "2026-10-01"), orders.map { it.start.toString() })
     assertEquals(starts[1], orders[1].anchor)
@@ -157,19 +157,19 @@ class OrdersTest {
   fun holidaysOffTakesThePersonsFirstDayOffInUse() = runTest {
     val database = testDatabase()
     val edits = OwnEdits(database)
-    edits.savePattern(ORIGINAL_CALENDAR, "day", markedPattern("日勤"))
-    edits.savePattern(ORIGINAL_CALENDAR, "paid", markedPattern("有休") {
+    edits.savePattern(CalendarId.original, "day", markedPattern("日勤"))
+    edits.savePattern(CalendarId.original, "paid", markedPattern("有休") {
       countsAsOff = true
       archived = true
     })
-    edits.savePattern(ORIGINAL_CALENDAR, "off", markedPattern("休み") {
+    edits.savePattern(CalendarId.original, "off", markedPattern("休み") {
       countsAsOff = true
     })
     val start = LocalDate.parse("2026-01-01")
-    edits.putOrder(ORIGINAL_CALENDAR, RepeatOrder(listOf("day"), start, holidayCountry = "JP"))
-    edits.setHolidaysOff(ORIGINAL_CALENDAR, true, start = start)
+    edits.putOrder(CalendarId.original, RepeatOrder(listOf("day"), start, holidayCountry = "JP"))
+    edits.setHolidaysOff(CalendarId.original, true, start = start)
     assertEquals("off", database.ownCalendar().first().orders.single().holidayShift)
-    edits.setHolidaysOff(ORIGINAL_CALENDAR, false, start = start)
+    edits.setHolidaysOff(CalendarId.original, false, start = start)
     // Off, it keeps the pattern holidays took, for when it is turned on again.
     assertEquals(listOf(false to "off"), database.ownCalendar().first().orders.map { it.holidaysOff to it.holidayShift })
     database.close()
@@ -179,15 +179,15 @@ class OrdersTest {
   fun aNewJobArchivesWhatPastDaysShowAndTakesTheDaysFromItsStart() = runTest {
     val database = testDatabase()
     val edits = OwnEdits(database)
-    edits.savePattern(ORIGINAL_CALENDAR, "office", markedPattern("出勤") {
+    edits.savePattern(CalendarId.original, "office", markedPattern("出勤") {
       emoji = "💼"
       symbol = "出"
       icon = "briefcase"
     })
-    edits.setDays(ORIGINAL_CALENDAR, mapOf(LocalDate.parse("2026-10-30") to ShownDay("office"), LocalDate.parse("2026-11-03") to ShownDay("office")))
+    edits.setDays(CalendarId.original, mapOf(LocalDate.parse("2026-10-30") to ShownDay("office"), LocalDate.parse("2026-11-03") to ShownDay("office")))
     edits.setNote("2026-11-03", "健診")
     val start = LocalDate.parse("2026-11-01")
-    edits.changeJob(ORIGINAL_CALENDAR, readyCopies(listOf("duty", "offDuty", "off")), listOf("duty", "offDuty", "off"), start, start, "JP")
+    edits.changeJob(CalendarId.original, readyCopies(listOf("duty", "offDuty", "off")), listOf("duty", "offDuty", "off"), start, start, "JP")
     val calendar = database.ownCalendar().first()
     assertEquals(
       listOf("duty" to false, "offDuty" to false, "off" to false, "office" to true),

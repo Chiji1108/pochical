@@ -140,7 +140,7 @@ class PatternsTest {
         }
         takeOwn(change { patternOrder = patternOrder { ids += case.patterns } })
       }
-      OwnEdits(database).savePattern(ORIGINAL_CALENDAR, case.id, markedPattern("${case.id}!"))
+      OwnEdits(database).savePattern(CalendarId.original, case.id, markedPattern("${case.id}!"))
       val shown = database.values().patterns().first().map { it.id }
       // A new one's order goes to the server as an edit of its own, so every device lists them alike.
       val sent =
@@ -164,9 +164,9 @@ class PatternsTest {
       val database = testDatabase()
       val edits = OwnEdits(database)
       for (linked in case.patterns) {
-        edits.savePattern(ORIGINAL_CALENDAR, linked.id, markedPattern(linked.id) { linked.nextDay?.let { nextDay = it } })
+        edits.savePattern(CalendarId.original, linked.id, markedPattern(linked.id) { linked.nextDay?.let { nextDay = it } })
       }
-      edits.deletePattern(ORIGINAL_CALENDAR, case.id)
+      edits.deletePattern(CalendarId.original, case.id)
       val patterns = database.values().patterns().first().map { PatternsVectors.Linked(it.id, it.nextDay) }
       database.close()
       case.name to patterns
@@ -206,7 +206,7 @@ class PatternsTest {
   fun aPatternTheServerWouldRefuseIsNotWritten() = runTest {
     val database = testDatabase()
     val edits = OwnEdits(database)
-    assertEquals(PatternRefusal.Unfit, edits.savePattern(ORIGINAL_CALENDAR, "day", pattern { name = "日勤" }))
+    assertEquals(PatternRefusal.Unfit, edits.savePattern(CalendarId.original, "day", pattern { name = "日勤" }))
     assertEquals(emptyList<OutboxEdit>(), database.write { outbox() })
     database.close()
   }
@@ -223,17 +223,17 @@ class PatternsTest {
   fun anOrderInUseRefusesArchivingAndDeletingItsPatternAndWritesNothing() = runTest {
     val database = testDatabase()
     val edits = OwnEdits(database)
-    edits.savePattern(ORIGINAL_CALENDAR, "day", markedPattern("日勤"))
-    edits.setRepeatOrders(ORIGINAL_CALENDAR, listOf(RepeatOrder(listOf("day"), LocalDate.parse("2026-01-01"), holidayCountry = "JP")))
+    edits.savePattern(CalendarId.original, "day", markedPattern("日勤"))
+    edits.setRepeatOrders(CalendarId.original, listOf(RepeatOrder(listOf("day"), LocalDate.parse("2026-01-01"), holidayCountry = "JP")))
     val sent = database.write { outbox() }.size
-    assertEquals(PatternRefusal.Repeating, edits.savePattern(ORIGINAL_CALENDAR, "day", markedPattern("日勤") {
+    assertEquals(PatternRefusal.Repeating, edits.savePattern(CalendarId.original, "day", markedPattern("日勤") {
       archived = true
     }))
-    assertEquals(PatternRefusal.Repeating, edits.deletePattern(ORIGINAL_CALENDAR, "day"))
+    assertEquals(PatternRefusal.Repeating, edits.deletePattern(CalendarId.original, "day"))
     assertEquals(sent, database.write { outbox() }.size)
     assertEquals(listOf(false), database.values().patterns().first().map { it.archived })
     // Renamed, in use as it was, it is kept.
-    assertNull(edits.savePattern(ORIGINAL_CALENDAR, "day", markedPattern("日中")))
+    assertNull(edits.savePattern(CalendarId.original, "day", markedPattern("日中")))
     assertEquals(listOf("日中"), database.values().patterns().first().map { it.name })
     database.close()
   }
@@ -242,10 +242,10 @@ class PatternsTest {
   fun deletingAsksAboutTheDaysThatShowIt() = runTest {
     val database = testDatabase()
     val edits = OwnEdits(database)
-    edits.savePattern(ORIGINAL_CALENDAR, "day", markedPattern("日勤"))
-    edits.savePattern(ORIGINAL_CALENDAR, "off", markedPattern("休み"))
-    edits.setRepeatOrders(ORIGINAL_CALENDAR, listOf(RepeatOrder(listOf("day", "off"), LocalDate.parse("2026-10-01"), holidayCountry = "JP")))
-    edits.setDays(ORIGINAL_CALENDAR, mapOf(LocalDate.parse("2026-10-02") to ShownDay("day"), LocalDate.parse("2026-10-04") to ShownDay("day")))
+    edits.savePattern(CalendarId.original, "day", markedPattern("日勤"))
+    edits.savePattern(CalendarId.original, "off", markedPattern("休み"))
+    edits.setRepeatOrders(CalendarId.original, listOf(RepeatOrder(listOf("day", "off"), LocalDate.parse("2026-10-01"), holidayCountry = "JP")))
+    edits.setDays(CalendarId.original, mapOf(LocalDate.parse("2026-10-02") to ShownDay("day"), LocalDate.parse("2026-10-04") to ShownDay("day")))
     // From the order's start through the last own day: the 1st and 3rd from the order, the 2nd and 4th their own.
     assertEquals(4, database.daysShowing("day"))
     database.close()
@@ -255,8 +255,8 @@ class PatternsTest {
   fun twoNewPatternsListInTheOrderTheyWereMade() = runTest {
     val database = testDatabase()
     val edits = OwnEdits(database)
-    edits.savePattern(ORIGINAL_CALENDAR, "zz-first", markedPattern("日勤"))
-    edits.savePattern(ORIGINAL_CALENDAR, "aa-second", markedPattern("夜勤"))
+    edits.savePattern(CalendarId.original, "zz-first", markedPattern("日勤"))
+    edits.savePattern(CalendarId.original, "aa-second", markedPattern("夜勤"))
     assertEquals(listOf("zz-first", "aa-second"), database.values().patterns().first().map { it.id })
     database.close()
   }

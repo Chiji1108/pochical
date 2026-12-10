@@ -68,6 +68,7 @@ import app.pochical.design.Days
 import app.pochical.design.Metrics
 import app.pochical.groups.rememberMeId
 import app.pochical.kit.CalendarAdd
+import app.pochical.kit.CalendarId
 import app.pochical.kit.Period
 import app.pochical.kit.byPeriod
 import app.pochical.kit.hoursText
@@ -96,7 +97,7 @@ private fun pageName(page: Period, byPeriod: Boolean): String = if (byPeriod) pa
  * allow it.
  */
 @Composable
-fun DeviceCalendarPage(calendarId: String, month: YearMonth, navigation: PageNavigation) {
+fun DeviceCalendarPage(calendarId: CalendarId, month: YearMonth, navigation: PageNavigation) {
   val context = LocalContext.current
   val resources = LocalResources.current
   val activity = LocalActivity.current
@@ -136,7 +137,7 @@ fun DeviceCalendarPage(calendarId: String, month: YearMonth, navigation: PageNav
   val reflects = device.calendarReflects
   // Again as 自動で反映 is turned off with none picked, for the first pick to show.
   // The events of the page's calendar alone (spec/calendar.md, Calendars: What reads which).
-  val shown = calendarId
+  val shown = calendarId.id
   LaunchedEffect(allowed, page, me, reflects, shown) {
     if (!allowed) return@LaunchedEffect
     calendars
@@ -481,13 +482,13 @@ private fun CalendarPicker(calendars: List<DeviceCalendar>, picked: Long?, onPic
  * account (spec/calendar.md), as a day's シフト is picked, but several at once with Material's checkboxes.
  */
 @Composable
-fun DeviceCalendarPatternsPage(calendarId: String, month: YearMonth, onBack: () -> Unit) {
+fun DeviceCalendarPatternsPage(calendarId: CalendarId, month: YearMonth, onBack: () -> Unit) {
   val settings = LocalDeviceSettings.current
   val calendar = boundCalendar(calendarId) ?: return
   val page = calendar.period(settings.device.accountPeriod).page(month)
   val rows = calendar.patterns.map { it.row }
   // The picks of the page's calendar, as each calendar's patterns are its own.
-  val shown = settings.device.calendarAdd.shown(calendar.id, rows)
+  val shown = settings.device.calendarAdd.shown(calendar.id.id, rows)
   val listed = remember(calendar, page) { Adding(calendar, page, CalendarAdd()).listed }
   SettingsPage(stringResource(R.string.calendar_add_patterns), onBack) { padding ->
     LazyColumn(contentPadding = padding) {
@@ -500,7 +501,7 @@ fun DeviceCalendarPatternsPage(calendarId: String, month: YearMonth, onBack: () 
                 pattern.name,
                 checked = on,
                 onCheckedChange = { checked ->
-                  settings.change { it.copy(chosenCalendarAdd = it.chosenCalendarAdd.picking(calendar.id, pattern.id, checked, rows)) }
+                  settings.change { it.copy(chosenCalendarAdd = it.chosenCalendarAdd.picking(calendar.id.id, pattern.id, checked, rows)) }
                 },
                 supporting = pattern.time?.let { hoursText(it.start, it.end) } ?: stringResource(R.string.pattern_no_time),
                 leading = { ShiftMark(pattern.icon, pattern.emoji, pattern.symbol, pattern.color, size = 24.dp) },

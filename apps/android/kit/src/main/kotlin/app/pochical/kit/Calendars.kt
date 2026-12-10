@@ -29,10 +29,6 @@ val CalendarRow.value: Calendar
 val CalendarRow.blanks: Blanks
   get() = Blanks.of(value.blanks)
 
-/** A member's calendar as the group is shown it, its name and what its blank days mean alone. */
-internal val MemberCalendarRow.kept: KeptCalendar
-  get() = KeptCalendar(calendarId, Calendar.parseFrom(calendar))
-
 /** The ids of the calendars the member shows the group, in their order; the "" calendar alone while none are said. */
 internal val GroupMemberRow.calendarsShown: List<String>
   get() = shownCalendars?.let { Json.decodeFromString(idsSerializer, it) } ?: listOf(ORIGINAL_CALENDAR)
@@ -41,11 +37,22 @@ internal val GroupMemberRow.calendarsShown: List<String>
 val GroupMemberRow.onlyLooks: Boolean
   get() = calendarsShown.isEmpty()
 
+/** Whose a calendar of someone else's is, as the group it is edited in knows them: their [name], and their photo there, empty for none. */
+data class CalendarOwner(val name: String, val photoId: String)
+
 /**
- * One of the person's calendars: its [id] and its [value], whole, so an edit of one field sends the
- * rest as kept; the "" calendar with no value heard is one with nothing set.
+ * A calendar: its [id] and its [value]. One of the person's own has it whole, so an edit of one field
+ * sends the rest as kept, the "" calendar with no value heard being one with nothing set; someone
+ * else's has what the group is shown of it.
  */
-data class KeptCalendar(val id: String, val value: Calendar) {
+data class KeptCalendar(
+  val id: CalendarId,
+  val value: Calendar,
+  /** Whose it is, for someone else's the person edits; null for their own. */
+  val owner: CalendarOwner? = null,
+  /** The calendar menu lists it and the page may show it: not kept off home (ホームに表示しない). */
+  val onHome: Boolean = true,
+) {
   /** Its own name, empty for none, for which the app names it by what it holds. */
   val name: String
     get() = value.name
@@ -74,7 +81,7 @@ data class KeptCalendar(val id: String, val value: Calendar) {
 
   companion object {
     /** The "" calendar with no value heard: one with nothing set. */
-    val original = KeptCalendar(ORIGINAL_CALENDAR, Calendar.getDefaultInstance())
+    val original = KeptCalendar(CalendarId.original, Calendar.getDefaultInstance())
   }
 }
 
@@ -90,7 +97,7 @@ internal fun CalendarSharesRow?.shares(group: String): CalendarShares = this?.le
 /** Which of the person's calendars the group [groupId] is shown, again whenever sync or an edit changes it. */
 fun Values.calendarShares(groupId: String): Flow<CalendarShares> = calendarSharesRow(groupId).map { it.shares(groupId) }
 
-/** How the group is shown the calendar [calendarId], null while it is not. */
+/** How the group is shown the person's calendar [calendarId], null while it is not. */
 fun CalendarShares.share(calendarId: String): CalendarShare? = calendarsList.find { it.calendarId == calendarId }
 
 /** The calendar's own シフトの期間, the day its pages start on, null unset. */
@@ -131,15 +138,14 @@ fun shownCalendars(kept: Collection<String>, order: List<String>): List<String> 
  * side: those [picked] among [shown], the calendars in the order the apps list them, in that order,
  * else the first of them alone.
  */
-fun calendarsTogether(picked: List<String>?, shown: List<String>): List<String> =
-  shown.filter { it in picked.orEmpty() }.ifEmpty { listOf(shown.firstOrNull() ?: ORIGINAL_CALENDAR) }
+fun <Id> calendarsTogether(picked: List<Id>?, shown: List<Id>): List<Id> = shown.filter { it in picked.orEmpty() }.ifEmpty { shown.take(1) }
 
 /**
  * What a tap on [tapped] in the calendar menu makes of [picked], what カレンダー shows
  * (spec/vectors/calendars.json, checked), in the order of [shown]: taken out while another stays, put
  * in when it is not there, the last one left staying.
  */
-fun calendarsChecked(tapped: String, picked: List<String>, shown: List<String>): List<String> =
+fun <Id> calendarsChecked(tapped: Id, picked: List<Id>, shown: List<Id>): List<Id> =
   shown.filter { (it in picked) != (it == tapped) }.ifEmpty { picked }
 
 /**
@@ -153,21 +159,25 @@ fun calendarPicked(picked: String?, shown: List<String>): String = picked?.takeI
  * (spec/shortcuts.md; spec/vectors/calendars.json, fixed): the first of [shown], the calendars in
  * the order the apps list them, that is a calendar of shifts, else the first of them.
  */
-fun fixedCalendar(shown: List<KeptCalendar>): String = (shown.firstOrNull { !it.plans } ?: shown.firstOrNull())?.id ?: ORIGINAL_CALENDAR
+fun fixedCalendar(shown: List<KeptCalendar>): CalendarId = (shown.firstOrNull { !it.plans } ?: shown.firstOrNull())?.id ?: CalendarId.original
 
-/** The person's calendars in the order the apps list them, read in the transaction it runs in. */
+/** The person's own calendars in the order the apps list them, read in the transaction it runs in. */
 internal suspend fun SyncDao.keptCalendars(): List<KeptCalendar> {
   val values = calendars().associate { it.id to it.value }.toMutableMap()
   if (ORIGINAL_CALENDAR !in values && !originalCalendarDeleted()) values[ORIGINAL_CALENDAR] = KeptCalendar.original.value
-  return shownCalendars(values.keys, calendarOrder()).map { KeptCalendar(it, values.getValue(it)) }
+  return shownCalendars(values.keys, calendarOrder()).map { KeptCalendar(CalendarId.Own(it), values.getValue(it)) }
 }
 
+/** Those that are the person's own, which the widgets and the groups' 見せる are of. */
+val List<KeptCalendar>.own: List<KeptCalendar>
+  get() = filter { it.id is CalendarId.Own }
+
 /**
- * The person's calendars in the order the apps list them, again whenever sync or an edit changes
- * them: the calendar menu's, the widgets' カレンダー, and every reader of all of them.
+ * Every calendar カレンダー lists, the person's own in their order and then those others let them
+ * edit ([listedCalendars]), again whenever sync or an edit changes them.
  */
 fun AppDatabase.calendars(): Flow<List<KeptCalendar>> =
   invalidationTracker
-    .createFlow("calendars", "calendarOrder", "serverValues", "outbox")
-    .map { read { keptCalendars() } }
+    .createFlow("calendars", "calendarOrder", "serverValues", "outbox", "hiddenCalendars", "groups", "groupMembers", "memberCalendars", "syncState")
+    .map { read { listedCalendars() } }
     .distinctUntilChanged()

@@ -28,8 +28,8 @@ import app.pochical.groups.GroupCalendars
 import app.pochical.groups.LocalGroupCalls
 import app.pochical.groups.LocalValues
 import app.pochical.kit.Blanks
+import app.pochical.kit.CalendarId
 import app.pochical.kit.DeviceSettings
-import app.pochical.kit.ORIGINAL_CALENDAR
 import app.pochical.kit.PochicalKit
 import app.pochical.kit.calendarShares
 import app.pochical.kit.share
@@ -123,7 +123,7 @@ class CalendarPagesTest {
   fun theSwitchMakesBlankDaysOffAndBack() {
     calendars()
     fun blanks() = test.days.calendars.value.single().blanks
-    show { CalendarOptionsPage(ORIGINAL_CALENDAR, navigation) }
+    show { CalendarOptionsPage(CalendarId.original, navigation) }
     compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("休みの日は入れない"))
     compose.onNodeWithText("休みの日は入れない").performClick()
     compose.waitUntil(5_000) { blanks() == Blanks.Off }
@@ -135,7 +135,7 @@ class CalendarPagesTest {
   @Test
   fun inNoGroupACalendarHasNoneToBeShownTo() {
     calendars()
-    show { CalendarOptionsPage(ORIGINAL_CALENDAR, navigation) }
+    show { CalendarOptionsPage(CalendarId.original, navigation) }
     compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("端末カレンダーに追加"))
     compose.onNodeWithText("グループに見せる").assertDoesNotExist()
   }
@@ -156,12 +156,12 @@ class CalendarPagesTest {
   fun aGroupSaysWhichCalendarsItIsShown() {
     inGroup()
     calendars("推し活")
-    val opened = mutableListOf<String>()
+    val opened = mutableListOf<CalendarId>()
     show { GroupCalendars("g") { opened += it } }
     compose.waitUntil(5_000) { compose.onAllNodesWithText("見せる・変更を知らせる").fetchSemanticsNodes().isNotEmpty() }
     compose.onNodeWithText("見せない").assertExists()
     compose.onNodeWithText("シフト").performClick()
-    assertEquals(listOf(ORIGINAL_CALENDAR), opened)
+    assertEquals(listOf(CalendarId.original), opened)
   }
 
   @Test
@@ -179,7 +179,7 @@ class CalendarPagesTest {
     // Plans are not told of until turned on.
     compose.onNodeWithText("変更を知らせる").assertIsOff()
     compose.onNodeWithText("変更を知らせる").performClick()
-    compose.waitUntil(5_000) { runBlocking { test.database.values().calendarShares("g").first() }.share(added)?.notifyChanges == true }
+    compose.waitUntil(5_000) { runBlocking { test.database.values().calendarShares("g").first() }.share(added.id)?.notifyChanges == true }
 
     compose.onNodeWithText("見せる").performClick()
     compose.waitUntil(5_000) { compose.onAllNodesWithText("変更を知らせる").fetchSemanticsNodes().isEmpty() }
@@ -188,7 +188,7 @@ class CalendarPagesTest {
   @Test
   fun theLastCalendarIsNotDeleted() {
     calendars()
-    show { CalendarOptionsPage(ORIGINAL_CALENDAR, navigation) }
+    show { CalendarOptionsPage(CalendarId.original, navigation) }
     compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("端末カレンダーに追加"))
     compose.onNodeWithText("カレンダーを消す").assertDoesNotExist()
   }
@@ -202,6 +202,6 @@ class CalendarPagesTest {
     compose.onNodeWithText("カレンダーを消す").performClick()
     compose.onNodeWithText("「推し活」を消しますか？").assertExists()
     compose.onNodeWithText("消す").performClick()
-    compose.waitUntil(5_000) { test.days.calendars.value.map { it.id } == listOf(ORIGINAL_CALENDAR) }
+    compose.waitUntil(5_000) { test.days.calendars.value.map { it.id } == listOf(CalendarId.original) }
   }
 }

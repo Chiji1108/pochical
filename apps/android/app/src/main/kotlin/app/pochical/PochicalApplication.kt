@@ -14,6 +14,7 @@ import app.pochical.calendar.SyncedDays
 import app.pochical.chat.chatImageLoader
 import app.pochical.chat.followForgotten
 import app.pochical.kit.PochicalKit
+import app.pochical.kit.own
 import app.pochical.kit.ownedCalendars
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -166,7 +167,7 @@ class PochicalApplication : Application(), MetroApplication, PochicalKit.Holder,
     get() = graph.kit
 
   /** What the widgets draw from: the kit's database and the settings. */
-  val widgetSources by lazy { WidgetSources(graph.kit.database, graph.kit.calendars, graph.settings) }
+  val widgetSources by lazy { WidgetSources(graph.kit.database, graph.kit.calendars.map { it.own }, graph.settings) }
 
   override val push: Push
     get() = graph.push
