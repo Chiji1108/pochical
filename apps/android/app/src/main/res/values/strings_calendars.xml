@@ -8,6 +8,7 @@
   <string name="calendars_edit">カレンダーを編集…</string>
   <string name="calendars">カレンダー</string>
   <string name="calendars_note">いちばん上のシフトのカレンダーを、ショートカットが使います</string>
+  <string name="calendars_sort_note">つまみを上下に動かして並べ替えます。カレンダーのメニューも、この順に並びます。</string>
   <string name="calendar_new">カレンダーを追加</string>
   <string name="calendar_new_make">作る</string>
   <string name="calendar_new_name_example">推し活、けんた など</string>

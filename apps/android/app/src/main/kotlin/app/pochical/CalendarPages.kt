@@ -168,7 +168,8 @@ fun CalendarsPage(navigation: PageNavigation) {
           }
         }
       }
-      if (calendars.size > 1) item { Footnote(stringResource(R.string.calendars_note)) }
+      if (calendars.size > 1 && calendars.any { !it.plans }) item { Footnote(stringResource(R.string.calendars_note)) }
+      if (sorting) item { Footnote(stringResource(R.string.calendars_sort_note)) }
     }
   }
 }

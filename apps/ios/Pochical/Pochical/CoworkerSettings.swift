@@ -86,7 +86,8 @@ struct CoworkersPage: View {
     .environment(\.editMode, $editMode)
     .navigationTitle("一緒に働く人")
     .toolbar {
-      if list.count > 1 {
+      // While sorting too, should the others go meanwhile, so it can end.
+      if list.count > 1 || sorting {
         ToolbarItem(placement: .primaryAction) {
           SortButton(editMode: $editMode)
         }

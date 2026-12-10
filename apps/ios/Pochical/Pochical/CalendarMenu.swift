@@ -156,7 +156,7 @@ struct CalendarsPage: View {
           write { try OwnValues.orderCalendars(ids, now: nowMs(), in: $0) }
         }
       } footer: {
-        if all.count > 1 {
+        if all.count > 1, all.contains(where: \.ofShifts) {
           Text("いちばん上のシフトのカレンダーを、Siri やショートカットが使います")
         }
       }
@@ -181,7 +181,8 @@ struct CalendarsPage: View {
     .environment(\.editMode, $editMode)
     .navigationTitle("カレンダー")
     .toolbar {
-      if all.count > 1 {
+      // While sorting too, should the others go meanwhile, so it can end.
+      if all.count > 1 || sorting {
         ToolbarItem(placement: .primaryAction) {
           SortButton(editMode: $editMode)
         }
