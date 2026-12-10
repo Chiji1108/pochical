@@ -138,11 +138,11 @@ public struct DeviceSettings: Codable, Equatable, Sendable {
   /// The user whose days 自動で反映 last kept in the calendar: once the
   /// device is another's, theirs are taken out of the days kept.
   public var calendarReflectedBy: String?
-  /// The calendar of the person's カレンダー shows, picked in its calendar
+  /// The calendars of the person's カレンダー shows, checked in its calendar
   /// menu and kept on the device, as a view is (spec/calendar.md,
-  /// Calendars); none, or one deleted, shows the first of their order
-  /// (`pickedCalendar`).
-  public var shownCalendar: CalendarID?
+  /// Calendars): one its month, several side by side; nil, or with all of
+  /// them deleted, the first of their order (`togetherCalendars`).
+  public var shownCalendars: [CalendarID]?
 
   /// The テーマ: the one chosen, else, or when no longer known, the app's
   /// own.
@@ -154,6 +154,12 @@ public struct DeviceSettings: Codable, Equatable, Sendable {
   private enum CodingKeys: String, CodingKey {
     case week, period, heading, look, chosenThemeID = "themeID", appearance, picture, reminders
     case calendarAdd, deviceCalendar, calendarReflects, calendarReflectAsked, calendarReflectedBy
+    case shownCalendars
+  }
+
+  /// What is read as it was kept before, and kept under its new name.
+  private enum KeptBefore: String, CodingKey {
+    /// The one calendar shown, before several were side by side.
     case shownCalendar
   }
 
@@ -175,7 +181,10 @@ public struct DeviceSettings: Codable, Equatable, Sendable {
     calendarReflectAsked =
       try container.decodeIfPresent(Bool.self, forKey: .calendarReflectAsked) ?? false
     calendarReflectedBy = try container.decodeIfPresent(String.self, forKey: .calendarReflectedBy)
-    shownCalendar = try container.decodeIfPresent(String.self, forKey: .shownCalendar)
+    shownCalendars =
+      try container.decodeIfPresent([CalendarID].self, forKey: .shownCalendars)
+      ?? decoder.container(keyedBy: KeptBefore.self)
+      .decodeIfPresent(CalendarID.self, forKey: .shownCalendar).map { [$0] }
   }
 }
 

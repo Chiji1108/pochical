@@ -32,6 +32,19 @@ extension XCUIApplication {
     ).firstMatch
   }
 
+  /// The calendar heading's month, or its period, which opens 月を選ぶ.
+  @MainActor var monthTitle: XCUIElement {
+    buttons.matching(NSPredicate(format: "label MATCHES '[0-9]+年[0-9]+月.*'")).firstMatch
+  }
+
+  /// The heading's calendar button, on the month's line, not the tab of
+  /// the name; its label names what is shown once there are two.
+  @MainActor var calendarButton: XCUIElement? {
+    let line = monthTitle.frame
+    return buttons.matching(NSPredicate(format: "label BEGINSWITH 'カレンダー'"))
+      .allElementsBoundByIndex.first { $0.frame.minY > line.minY && $0.frame.maxY < line.maxY + 8 }
+  }
+
   /// The bar's back button: in the bar over the page, or on iPhone Duo's
   /// outer display in the bar down its side, which is no navigation bar.
   @MainActor var backButton: XCUIElement {

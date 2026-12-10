@@ -150,7 +150,7 @@ struct GroupShiftsPage: View {
         switch layout {
         case .days:
           GroupDayHeader(
-            members: tableMembers, groupID: group.id, offset: wide ? sidewaysOffset : nil,
+            members: tableMembers, heads: .faces(groupID: group.id), offset: wide ? sidewaysOffset : nil,
             edged: scrolledSideways
           )
           .padding(.horizontal, 16)
@@ -388,22 +388,7 @@ struct GroupShiftsPage: View {
       // screen's edge, so in landscape they lie under the notch, apart
       // from the faces.
       .id(ListShape(layout: layout, sideways: sideways))
-      // A big group's 一覧: how far it is scrolled sideways from where it
-      // rests, read by the faces alone, so each frame of a scroll makes
-      // only them again; then what changes seldom: the safe area at its
-      // leading edge (in landscape), which the pinned columns cross before
-      // they stop, and whether they have stopped.
-      .onScrollGeometryChange(for: CGFloat.self) {
-        $0.contentOffset.x + $0.contentInsets.leading
-      } action: {
-        sidewaysOffset.x = $1
-      }
-      .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.leading } action: {
-        sidewaysOffset.inset = $1
-      }
-      .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.x > 0 } action: {
-        scrolledSideways = $1
-      }
+      .tellsSideways(sidewaysOffset, scrolled: $scrolledSideways)
       // Its width; and, laid out at a new width as the screen turns, back
       // to the row at the top: SwiftUI keeps that row in place from the
       // heights it guesses for the months above, which at large text wrap

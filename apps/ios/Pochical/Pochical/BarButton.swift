@@ -10,9 +10,12 @@ import SwiftUI
 /// one that confirms (完了) is prominent, filled with the accent.
 struct BarButton: ButtonStyle {
   var prominent = false
+  /// One of a group of buttons on one piece of glass, which the group
+  /// draws.
+  var grouped = false
 
   func makeBody(configuration: Configuration) -> some View {
-    BarButtonBody(configuration: configuration, prominent: prominent)
+    BarButtonBody(configuration: configuration, prominent: prominent, grouped: grouped)
   }
 }
 
@@ -20,6 +23,7 @@ private struct BarButtonBody: View {
   @Environment(\.themeColors) private var colors
   let configuration: ButtonStyleConfiguration
   let prominent: Bool
+  let grouped: Bool
 
   var body: some View {
     // Its words or symbol in the label color it is given, as a bar
@@ -30,6 +34,8 @@ private struct BarButtonBody: View {
       .padding(.horizontal, 14)
       .frame(minWidth: Metrics.touch, minHeight: Metrics.touch)
       .contentShape(.capsule)
-      .glassEffect(.regular.tint(prominent ? colors.accentFill : nil).interactive(), in: .capsule)
+      .glassEffect(
+        grouped ? .identity : .regular.tint(prominent ? colors.accentFill : nil).interactive(),
+        in: .capsule)
   }
 }

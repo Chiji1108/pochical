@@ -8,7 +8,9 @@ import UIKit
 
 /// カレンダー: the person's month, a page a month, turned by swiping; with
 /// a シフトの期間, a page a period, named by the month it starts in
-/// (spec/calendar.md, The shift period).
+/// (spec/calendar.md, The shift period). Several calendars side by side
+/// are a table of the month in its place, turned the same way
+/// (spec/calendar.md, Calendars).
 struct CalendarScreen: View {
   /// Where the calendar is, which both of the root's calendars show: a
   /// phone's under the tab bar and a wide screen's beside the sidebar.
@@ -24,6 +26,8 @@ struct CalendarScreen: View {
   @Environment(ShownCalendars.self) private var calendars
   /// The calendar shown, which the page reads and enters.
   private var calendar: OwnCalendar { calendars.calendar }
+  /// Several are, in a table to look over: no day opens and none is entered.
+  private var sideBySide: Bool { calendars.sideBySide }
   /// The calendar the open day and ポチポチ入力 are of, else the one shown:
   /// they write to it alone (spec/calendar.md, What reads which).
   private var working: BoundCalendar { place.working ?? calendars.bound }
@@ -48,9 +52,9 @@ struct CalendarScreen: View {
   @State private var gapFill: PatternID?
   /// What a tap on a day does, for every day of the pages.
   @State private var selectDay = Handler<Day>()
-  /// The month being saved as a picture.
   /// The month whose 今月の内訳 is open.
   @State private var breakingDown: Day?
+  /// The month being saved as a picture.
   @State private var picturing: Day?
   /// The month being put in the device's calendar.
   @State private var addingToCalendar: Day?
@@ -162,8 +166,11 @@ struct CalendarScreen: View {
   private static let unfoldFlick: CGFloat = 400
   private static let screenEdge: CGFloat = 16
   private var weekStart: Int { settings.device.week.start }
-  /// The calendar shown's シフトの期間, which each page holds.
-  private var period: ShiftPeriod { calendars.bound.period(account: settings.device.period) }
+  /// The calendar shown's シフトの期間, which each page holds; the month for
+  /// several, as calendars of different periods have no page in common.
+  private var period: ShiftPeriod {
+    sideBySide ? ShiftPeriod() : calendars.bound.period(account: settings.device.period)
+  }
   /// The シフトの期間 of the calendar entered, whose page entering keeps to.
   private var workingPeriod: ShiftPeriod { working.period(account: settings.device.period) }
 
@@ -172,30 +179,14 @@ struct CalendarScreen: View {
       heading
         .padding(.horizontal, Self.screenEdge)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { room.heading = $0 }
-      WeekdayRow(week: settings.device.week)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { room.week = $0 }
-        .padding(.horizontal, Self.screenEdge)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { room.weekdays = $0 }
-      // The month at the top, filling the room down to the bottom; a
-      // side too short for six weeks at their shortest, an iPhone on its
-      // side, scrolls them under the heading. Only then: folded to its
-      // week, or with room for its weeks, it has nothing to scroll, and the
-      // pages inside keep their own swipe.
-      ScrollView(.vertical) {
-        pager(calendar)
-      }
-      .scrollBounceBehavior(.basedOnSize)
-      // The days ease to the room the foot leaves them, as the tray comes
-      // under the month on a wide screen.
-      .animation(reduceMotion ? nil : Springs.standard, value: cellHeight)
-      .safeAreaBar(edge: .bottom, spacing: 0) {
-        // The day's detail is a sheet over the folded week on a phone
-        // (below), and beside the month on a wide screen, which never folds.
-        if shownFolded == nil { under(calendar) }
+      if sideBySide {
+        table
+      } else {
+        month
       }
     }
     // Off the fold, which the pane begins past.
-    .padding(.trailing, wide ? hinge?.width ?? 0 : 0)
+    .padding(.trailing, wide && !sideBySide ? hinge?.width ?? 0 : 0)
     .environment(\.dayCellHeight, cellHeight)
     .environment(\.dayMarkScale, MonthPage.markScale(cell: cellHeight, across: room.week))
     // Measured at rest, as the tabs give way on a phone; the month on a
@@ -224,8 +215,10 @@ struct CalendarScreen: View {
     // would be a sheet on a phone, but one that closes as the width
     // narrows and lacks the sheet's height under the week, so a phone
     // keeps the sheet below and has no inspector at all; what the detail
-    // is in the middle of goes across with `handover`.
-    .modifier(Pane(shown: wide && onScreen, width: hinge?.paneWidth) { pane(calendar) })
+    // is in the middle of goes across with `handover`. Several calendars
+    // side by side take the whole page.
+    .modifier(
+      Pane(shown: wide && onScreen && !sideBySide, width: hinge?.paneWidth) { pane(calendar) })
     // iPhone Duo half folded: the fold the system reserves for dividing
     // the screen, which the month and the pane keep to either side of.
     .onGeometryChange(for: Hinge?.self) { proxy in
@@ -249,9 +242,10 @@ struct CalendarScreen: View {
     }
     // The calendar's シフトの期間 changed, here or on another device, turns
     // to the page holding today, and entering goes on from that page's
-    // first blank day. Another calendar shown keeps the month named.
-    .onChange(of: PagedBy(calendar: calendars.id, period: period)) { old, new in
-      guard old.calendar == new.calendar else { return }
+    // first blank day. Another calendar shown, or several, keeps the month
+    // named.
+    .onChange(of: PagedBy(calendars: calendars.together.map(\.id), period: period)) { old, new in
+      guard old.calendars == new.calendars else { return }
       shownMonth = nil
       if entering != nil {
         let page = period.page(thisMonth)
@@ -265,10 +259,11 @@ struct CalendarScreen: View {
       OpenedDay.shared.day = nil
       entering = nil
       // Shown in the calendar the link names while it is kept, else the
-      // one shown, the day open on it from now on.
-      if let id = OpenedDay.shared.calendar, calendars.all.contains(where: { $0.id == id }) {
-        settings.device.shownCalendar = id
-        calendars.show(id)
+      // one shown, alone, the day open on it from now on.
+      let named = calendars.all.map(\.id).first { $0 == OpenedDay.shared.calendar }
+      if let id = named ?? (sideBySide ? calendars.id : nil) {
+        settings.device.shownCalendars = [id]
+        calendars.show([id])
       }
       OpenedDay.shared.calendar = nil
       place.working = calendars.bound
@@ -394,26 +389,105 @@ struct CalendarScreen: View {
     .handles(selectDay, by: select)
   }
 
-  /// The pages, turned by swiping: the months, or with a day opened on a
-  /// phone its month folded into the week between the weeks around it.
-  private func pager(_ calendar: OwnCalendar) -> some View {
+  /// The calendar shown's month under the weekdays, over its foot.
+  @ViewBuilder private var month: some View {
+    WeekdayRow(week: settings.device.week)
+      .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { room.week = $0 }
+      .padding(.horizontal, Self.screenEdge)
+      .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { room.weekdays = $0 }
+    // The month at the top, filling the room down to the bottom; a
+    // side too short for six weeks at their shortest, an iPhone on its
+    // side, scrolls them under the heading. Only then: folded to its
+    // week, or with room for its weeks, it has nothing to scroll, and the
+    // pages inside keep their own swipe.
+    ScrollView(.vertical) {
+      monthPager(calendar)
+    }
+    .scrollBounceBehavior(.basedOnSize)
+    // The days ease to the room the foot leaves them, as the tray comes
+    // under the month on a wide screen.
+    .animation(reduceMotion ? nil : Springs.standard, value: cellHeight)
+    .safeAreaBar(edge: .bottom, spacing: 0) {
+      // The day's detail is a sheet over the folded week on a phone
+      // (below), and beside the month on a wide screen, which never folds.
+      if shownFolded == nil { under(calendar) }
+    }
+  }
+
+  /// The calendars shown side by side: each month's table (`MonthTable`)
+  /// under the calendars' names, which stay as the months turn, but for
+  /// more than the screen holds, which scroll sideways with their month.
+  @ViewBuilder private var table: some View {
+    let columns = calendars.together.compactMap { bound in
+      bound.kept.map { GroupMember($0, calendar: bound.calendar) }
+    }
+    let showAlone = { (id: CalendarID) in settings.device.shownCalendars = [id] }
+    let scrolls = DayRowsDensity(members: columns.count) == .scroll
+    if !scrolls {
+      GroupDayHeader(members: columns, heads: .names(onTap: showAlone))
+        .padding(.horizontal, Self.screenEdge)
+    }
+    // The rows run under the tab bar, as a list's do, the last scrolling
+    // clear of it: the pages, in a scroll view of their own, are given the
+    // safe area it keeps from them.
+    GeometryReader { proxy in
+      pager { page in
+        if case .month(let month) = page {
+          MonthTable(
+            month: month, calendars: columns, today: today, onName: scrolls ? showAlone : nil
+          )
+          .safeAreaPadding(.bottom, proxy.safeAreaInsets.bottom)
+        }
+      }
+      .ignoresSafeArea(edges: .bottom)
+    }
+  }
+
+  /// The calendar's pages: the months, or with a day opened on a phone its
+  /// month folded into the week between the weeks around it.
+  private func monthPager(_ calendar: OwnCalendar) -> some View {
+    pager { page in
+      Group {
+        switch page {
+        case .month(let month):
+          MonthPage(
+            page: period.page(month), byPeriod: period.byPeriod, weekStart: weekStart,
+            days: pageDays(calendar), openedWeek: folded, fold: fold)
+        case .week(let week):
+          WeekPage(week: week, days: pageDays(calendar))
+        }
+      }
+      .padding(.horizontal, Self.screenEdge)
+    }
+    // A week swiped to opens once the swipe settles, so the pages are
+    // not changed under the finger.
+    .onScrollPhaseChange { _, phase in
+      if phase == .idle { openSwipedWeek() }
+    }
+    .frame(height: cellHeight + (MonthPage.height(cell: cellHeight) - cellHeight) * (1 - fold))
+    // Where the folded week ends, however folded the pages are now.
+    .onGeometryChange(for: CGFloat.self) { proxy in
+      proxy.frame(in: .global).minY
+    } action: { weekEnd = $0 + cellHeight }
+    // While a day is open, a pull down unfolds the month, following the
+    // finger (spec/calendar.md, A day's detail).
+    .gesture(
+      PullDown(
+        isEnabled: folded != nil,
+        onChange: { down in pull = pullShare(down) },
+        onEnd: pullEnded))
+  }
+
+  /// The pages, each drawn by `content`, turned by swiping; the heading
+  /// follows them.
+  private func pager(@ViewBuilder _ content: @escaping (CalendarPage) -> some View) -> some View {
     // The pages run to the screen's edges, so a month slides out of
     // sight rather than being cut off inside them.
     ScrollView(.horizontal) {
       LazyHStack(spacing: 0) {
         ForEach(pages, id: \.self) { page in
-          Group {
-            switch page {
-            case .month(let month):
-              MonthPage(
-                page: period.page(month), byPeriod: period.byPeriod, weekStart: weekStart,
-                days: pageDays(calendar), openedWeek: folded, fold: fold)
-            case .week(let week):
-              WeekPage(week: week, days: pageDays(calendar))
-            }
-          }
-          .padding(.horizontal, Self.screenEdge)
-          .containerRelativeFrame(.horizontal)
+          content(page)
+            .containerRelativeFrame(.horizontal)
         }
       }
       .scrollTargetLayout()
@@ -428,11 +502,6 @@ struct CalendarScreen: View {
     .scrollPosition(id: shownPage)
     .scrollIndicators(.hidden)
     .clipped()
-    // A week swiped to opens once the swipe settles, so the pages are
-    // not changed under the finger.
-    .onScrollPhaseChange { _, phase in
-      if phase == .idle { openSwipedWeek() }
-    }
     .onScrollGeometryChange(for: CGFloat.self) { geometry in
       // From the content's start, inside the insets of the safe area.
       (geometry.contentOffset.x + geometry.contentInsets.leading)
@@ -440,18 +509,6 @@ struct CalendarScreen: View {
     } action: { _, pages in
       position.pages = pages
     }
-    .frame(height: cellHeight + (MonthPage.height(cell: cellHeight) - cellHeight) * (1 - fold))
-    // Where the folded week ends, however folded the pages are now.
-    .onGeometryChange(for: CGFloat.self) { proxy in
-      proxy.frame(in: .global).minY
-    } action: { weekEnd = $0 + cellHeight }
-    // While a day is open, a pull down unfolds the month, following the
-    // finger (spec/calendar.md, A day's detail).
-    .gesture(
-      PullDown(
-        isEnabled: folded != nil,
-        onChange: { down in pull = pullShare(down) },
-        onEnd: pullEnded))
   }
 
   /// Under the month: 今月のお休み with ポチポチ入力, or its tray while
@@ -940,60 +997,56 @@ struct CalendarScreen: View {
       .labelStyle(.iconOnly)
       .buttonStyle(BarButton(prominent: true))
     } else {
-      HStack(spacing: 12) {
-        TodayFade(position: position, todayPage: todayPage) {
-          // A period's page is no month: its way back is to today's.
-          TodayButton(unit: period.byPeriod ? "日" : "月") {
-            withAnimation(Springs.standard) {
-              shownMonth = thisMonth
-              // The pane would otherwise show a day off the page.
-              if wide { opened = today }
-            }
-          }
+      // One group of glass (spec/calendar.md, Calendars); not there while
+      // entering, so no other calendar is shown then.
+      CalendarActions(position: position, todayPage: todayPage, period: period) {
+        withAnimation(Springs.standard) {
+          shownMonth = thisMonth
+          // The pane would otherwise show a day off the page.
+          if wide, !sideBySide { opened = today }
         }
-        // The save menu and the calendar's, one group of glass
-        // (spec/calendar.md, Calendars).
-        // No other calendar is picked while entering.
-        CalendarActions(period: period, choosesCalendar: entering == nil) {
-          picturing = shownMonth ?? thisMonth
-        } onAddToCalendar: {
-          addingToCalendar = shownMonth ?? thisMonth
-        } onAddCalendar: {
-          addingCalendar = true
-        } onEditCalendars: {
-          editingCalendars = true
-        }
+      } onPicture: {
+        picturing = shownMonth ?? thisMonth
+      } onAddToCalendar: {
+        addingToCalendar = shownMonth ?? thisMonth
+      } onAddCalendar: {
+        addingCalendar = true
+      } onEditCalendars: {
+        editingCalendars = true
       }
     }
   }
 
   private var heading: some View {
     HStack(alignment: .bottom) {
-      // Only the month on its own opens 月を選ぶ; entering and a day's week
-      // keep to the days around (/design's calendar heading).
-      if entering == nil, shownFolded == nil, settings.device.heading.surprise {
-        // おたのしみ: the name drifts the sky to another.
-        Button {
-          settings.device.heading.sky = SurpriseSky.next(
-            after: settings.device.heading.sky, theme: settings.device.theme)
-        } label: {
-          MonthName(position: position, monthAt: monthOfPage, period: period)
+      Group {
+        // Only the month on its own opens 月を選ぶ; entering and a day's week
+        // keep to the days around (/design's calendar heading).
+        if entering == nil, shownFolded == nil, settings.device.heading.surprise {
+          // おたのしみ: the name drifts the sky to another.
+          Button {
+            settings.device.heading.sky = SurpriseSky.next(
+              after: settings.device.heading.sky, theme: settings.device.theme)
+          } label: {
+            monthName
+          }
+          .buttonStyle(.plain)
+          .accessibilityHint("空の色を変えます")
+        } else if entering == nil, shownFolded == nil {
+          MonthTitleButton(
+            month: shownMonth ?? thisMonth, first: thisMonth.addingMonths(-Self.monthsAround),
+            last: thisMonth.addingMonths(Self.monthsAround), chevron: false
+          ) { picked in
+            withAnimation(Springs.standard) { shownMonth = picked }
+          } label: {
+            monthName
+          }
+        } else {
+          monthName
         }
-        .buttonStyle(.plain)
-        .accessibilityHint("空の色を変えます")
-      } else if entering == nil, shownFolded == nil {
-        MonthTitleButton(
-          month: shownMonth ?? thisMonth, first: thisMonth.addingMonths(-Self.monthsAround),
-          last: thisMonth.addingMonths(Self.monthsAround), chevron: false
-        ) { picked in
-          withAnimation(Springs.standard) { shownMonth = picked }
-        } label: {
-          MonthName(position: position, monthAt: monthOfPage, period: period)
-        }
-      } else {
-        MonthName(position: position, monthAt: monthOfPage, period: period)
       }
-      Spacer()
+      // All the room the buttons leave, for the calendar's name in it.
+      .frame(maxWidth: .infinity, alignment: .leading)
       actions
         .foregroundStyle(colors.textPrimary)
     }
@@ -1004,6 +1057,10 @@ struct CalendarScreen: View {
     .padding(.horizontal, 8)
     .padding(.top, 8)
     .padding(.bottom, 12)
+  }
+
+  private var monthName: some View {
+    MonthName(position: position, monthAt: monthOfPage, period: period, calendar: calendars.name)
   }
 
   /// How many months `month` is after this one, which is where its page
@@ -1076,8 +1133,8 @@ struct CalendarScreen: View {
 }
 
 /// The open day and ポチポチ入力 are of the calendar shown as they began,
-/// until both have closed; another calendar shown, or theirs deleted, ends
-/// them (spec/calendar.md, What reads which).
+/// until both have closed; another calendar shown, or several, or theirs
+/// deleted, ends them (spec/calendar.md, What reads which).
 private struct WorkingCalendar: ViewModifier {
   @Environment(ShownCalendars.self) private var calendars
   let place: CalendarPlace
@@ -1095,16 +1152,16 @@ private struct WorkingCalendar: ViewModifier {
       }
   }
 
-  /// Their calendar is no longer the one shown, or is gone.
+  /// Their calendar is no longer the one shown, alone, or is gone.
   private var ended: Bool {
     guard let working = place.working else { return false }
-    return working.isGone || working.id != calendars.id
+    return working.isGone || calendars.together.map(\.id) != [working.id]
   }
 }
 
-/// The calendar shown with the シフトの期間 its pages hold.
+/// The calendars shown with the シフトの期間 their pages hold.
 private struct PagedBy: Equatable {
-  let calendar: CalendarID
+  let calendars: [CalendarID]
   let period: ShiftPeriod
 }
 
@@ -1152,6 +1209,9 @@ nonisolated struct Hinge: Equatable, Sendable {
 /// phone, nor while the calendar is not shown: an inspector kept presented
 /// in a width that has no room for it, as the calendar kept under another
 /// tab has as the screen turns, lays the month out against it without end.
+/// Nor beside several calendars, where one kept but not presented leaves
+/// its navigation's row over the whole screen (#1260); as it goes or
+/// comes, the system closes the calendar menu.
 private struct Pane<Detail: View>: ViewModifier {
   let shown: Bool
   let width: CGFloat?
