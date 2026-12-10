@@ -321,7 +321,7 @@ private struct CalendarSettingsPage: View {
 }
 
 /// A calendar's settings, titled with its name: the name, シフトの期間 and
-/// 入れていない日 for a calendar of shifts, its switches, and deleting it, not
+/// 休みの日は入れない for a calendar of shifts, its switches, and deleting it, not
 /// offered for the account's last.
 private struct CalendarSettings: View {
   @Environment(\.write) private var write
@@ -374,20 +374,13 @@ private struct CalendarSettings: View {
           }
           .settingsRows()
           Section {
-            Picker(
-              "入れていない日",
-              selection: Binding(get: { calendar.blanks }, set: { set($0, of: calendar.id) })
-            ) {
-              Text("未入力として扱う").tag(Blank.unentered)
-              Text("休みとして扱う").tag(Blank.off)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .settingsOnPage()
-          } header: {
-            Text("入れていない日")
+            Toggle(
+              "休みの日は入れない",
+              isOn: Binding(
+                get: { calendar.blanks == .off },
+                set: { set($0 ? .off : .unentered, of: calendar.id) }))
           } footer: {
-            Text("休みとして扱うと、最初に入れた日から最後に入れた日までの空いた日を休みとして数え、入力を終えたときに「お休みですか？」と聞きません。")
+            Text("オンにすると、シフトの間の空いた日を休みとして数えます。")
           }
           .settingsRows()
         }
