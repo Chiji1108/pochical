@@ -168,7 +168,8 @@ fun JobChangePage(calendarId: CalendarId, navigation: PageNavigation) {
         return@launch
       }
       // The order fills the days without ポチポチ入力: the calendar offers the reminders as it shows.
-      if (sequence.isNotEmpty()) settings.change { it.copy(reminderOfferWaiting = true) }
+      // Someone else's are not reminded of.
+      if (sequence.isNotEmpty() && calendarId is CalendarId.Own) settings.change { it.copy(reminderOfferWaiting = true) }
       navigation.back()
     }
   }
@@ -183,7 +184,8 @@ fun JobChangePage(calendarId: CalendarId, navigation: PageNavigation) {
         typing = OrderTyping(sequence, first)
         go(JobStep.Order(template.id, ids))
       },
-      onPeriod = { go(JobStep.Period(ids)) },
+      // Someone else's シフトの期間 is its owner's to set.
+      onPeriod = { if (calendarId is CalendarId.Own) go(JobStep.Period(ids)) else finish(ids, emptyList(), first) },
     )
 
   moving.AnimatedContent(

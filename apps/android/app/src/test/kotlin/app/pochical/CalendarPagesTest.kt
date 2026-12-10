@@ -2,7 +2,10 @@ package app.pochical
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -191,6 +194,42 @@ class CalendarPagesTest {
     show { CalendarOptionsPage(CalendarId.original, navigation) }
     compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("端末カレンダーに追加"))
     compose.onNodeWithText("カレンダーを消す").assertDoesNotExist()
+    // Nor kept off home.
+    compose.onNodeWithText("ホームに表示しない").assertDoesNotExist()
+  }
+
+  /** spec/calendar.md, Someone else's: what is its owner's to change is shown dimmed. */
+  @Test
+  fun someoneElsesCalendarSaysWhoseItIsAndChangesNothingOfTheirs() {
+    calendars("推し活")
+    val sakuras = test.editsSakuras()
+    show { CalendarOptionsPage(sakuras, navigation) }
+    compose.onNodeWithText("持ち主").assertExists()
+    compose.onNodeWithText("持ち主のさくらさんが変えられます").assertExists()
+    compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("休みの日は入れない"))
+    compose.onNodeWithText("休みの日は入れない").assertIsNotEnabled()
+    compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("ホームに表示しない"))
+    for (theirs in listOf("リマインド", "端末カレンダーに追加", "グループに見せる", "カレンダーを消す")) compose.onNodeWithText(theirs).assertDoesNotExist()
+  }
+
+  /** spec/calendar.md, Home. */
+  @Test
+  fun aCalendarKeptOffHomeIsListedAsHiddenAndNotShown() {
+    calendars()
+    val sakuras = test.editsSakuras()
+    test.days.show(sakuras)
+    test.awaitCalendar(compose) { it.id == sakuras }
+    var listed by mutableStateOf(false)
+    show { if (listed) CalendarsPage(navigation) else CalendarOptionsPage(sakuras, navigation) }
+    compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("ホームに表示しない"))
+    compose.onNodeWithText("ホームに表示しない").performClick()
+    test.awaitCalendar(compose) { it.id == CalendarId.original }
+
+    listed = true
+    compose.onNodeWithText("さくら").assertExists()
+    compose.onNodeWithText("持ち主 さくら・非表示").assertExists()
+    // Theirs are in no order of the person's.
+    compose.onNodeWithText("並び替え").assertDoesNotExist()
   }
 
   @Test

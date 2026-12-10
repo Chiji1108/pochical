@@ -1,5 +1,7 @@
 package app.pochical.calendar
 
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
 import app.pochical.kit.AppDatabase
 import app.pochical.kit.CalendarId
 import app.pochical.kit.OwnEdits
@@ -48,6 +50,25 @@ class TestDays : ExternalResource(), Closeable {
   init {
     // Read from the start, as the app's screens read it, so there is a calendar to wait on.
     scope.launch { days.calendar.collect {} }
+  }
+
+  /** さくら's "" calendar in the group "g", which the person edits with everyone there, listed once this ends. */
+  fun editsSakuras(): CalendarId.Others = runBlocking {
+    val sakuras = CalendarId.Others("g", "sakura", CalendarId.original.id)
+    // An edit first, as the row of the device's clock that names its user comes with one.
+    edits.setNote("2026-01-01", "メモ")
+    database.useWriterConnection { connection ->
+      connection.executeSQL("UPDATE syncState SET owner = 'me'")
+      connection.executeSQL("INSERT INTO groups (id, name, joinedAtMs, emoji, icon, letter, color, photoId) VALUES ('g', '家族', 1, '🏠', '', '', 0, '')")
+      for ((id, edited) in listOf("me" to "NULL", "sakura" to "'{\"\":{\"everyone\":true}}'")) {
+        connection.executeSQL(
+          "INSERT INTO groupMembers (groupId, userId, displayName, joinedAtMs, left, deleted, ownName, photoId, ownPhoto, markStyle, markFill, editedCalendars) " +
+            "VALUES ('g', '$id', '${if (id == "me") "まい" else "さくら"}', 1, 0, 0, 0, '', 0, '', 1, $edited)"
+        )
+      }
+    }
+    withTimeout(5_000) { days.calendars.first { kept -> kept.any { it.id == sakuras } } }
+    sakuras
   }
 
   /** The calendar once it shows what [shows] asks for: edits reach it a moment after they are made. */

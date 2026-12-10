@@ -24,6 +24,13 @@
   <string name="calendar_option_reminds_note">オンにすると、このカレンダーのシフトもリマインドでお知らせします。</string>
   <string name="calendar_option_device_note">オンにすると、自動で反映するときにこのカレンダーの予定も入れます。</string>
   <string name="calendar_move">%1$sを移動</string>
+  <string name="calendar_owner">持ち主</string>
+  <string name="calendar_owner_note">持ち主 %1$s</string>
+  <string name="calendar_owner_changes">持ち主の%1$sさんが変えられます</string>
+  <string name="calendar_off_home">ホームに表示しない</string>
+  <string name="calendar_off_home_about">グループの表には、これまでどおり出ます</string>
+  <string name="calendar_off_home_note">非表示</string>
+  <string name="calendar_editing_ended">編集できなくなりました</string>
   <string name="calendar_delete">カレンダーを消す</string>
   <string name="calendar_delete_title">「%1$s」を消しますか？</string>
   <string name="calendar_delete_text">入れた予定とシフトもすべて消えます。もとに戻せません。</string>

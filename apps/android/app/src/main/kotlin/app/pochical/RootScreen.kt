@@ -1,5 +1,6 @@
 package app.pochical
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.background
@@ -14,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.retain.retainRetainedValuesStoreRegistry
 import androidx.compose.runtime.remember
@@ -21,9 +23,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.pochical.groups.HoldSocket
 import app.pochical.kit.CalendarId
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.onSubscription
@@ -120,6 +125,16 @@ fun RootScreen(navigator: RootNavigator) {
   // before this screen was made too, once the calendars are read.
   LaunchedEffect(ownDays, navigator) {
     ownDays.calendars.filter { it.isNotEmpty() }.collect { kept -> navigator.calendarsKept(kept.map { it.id }) }
+  }
+  // The groups whose members' calendars are on home keep their sockets open, as their changes come by
+  // them (spec/sync-protocol.md, Editors).
+  val calendars by ownDays.calendars.collectAsStateWithLifecycle()
+  for (groupId in calendars.filter { it.onHome }.mapNotNull { (it.id as? CalendarId.Others)?.groupId }.distinct()) key(groupId) { HoldSocket(groupId) }
+  // Edits of someone else's calendar taken back, as the person may edit it no more (spec/calendar.md, Calendars).
+  val context = LocalContext.current
+  val resources = LocalResources.current
+  LaunchedEffect(account) {
+    account.editingEnded.collect { Toast.makeText(context, resources.getString(R.string.calendar_editing_ended), Toast.LENGTH_LONG).show() }
   }
   val motion = rememberPageMotion()
   val push = remember(motion) { motion.push<RootRoute>() }

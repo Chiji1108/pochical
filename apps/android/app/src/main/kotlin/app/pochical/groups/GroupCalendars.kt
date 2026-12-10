@@ -16,6 +16,7 @@ import app.pochical.kit.CalendarId
 import app.pochical.kit.KeptCalendar
 import app.pochical.kit.PhotoShelf
 import app.pochical.kit.calendarShares
+import app.pochical.kit.own
 import app.pochical.kit.share
 import app.pochical.rememberRead
 import app.pochical.v1.CalendarShares
@@ -50,7 +51,7 @@ fun CalendarGroups(calendar: KeptCalendar, onOpen: (groupId: String) -> Unit) {
 fun GroupCalendars(groupId: String, onOpen: (calendarId: CalendarId) -> Unit) {
   val calendars by LocalOwnDays.current.calendars.collectAsStateWithLifecycle()
   SettingsSection(stringResource(R.string.group_calendars)) {
-    for (calendar in calendars) {
+    for (calendar in calendars.own) {
       row {
         SettingsRow(
           calendarName(calendar),

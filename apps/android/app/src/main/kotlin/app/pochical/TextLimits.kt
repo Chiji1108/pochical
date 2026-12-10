@@ -47,6 +47,7 @@ fun LimitedTextField(
   label: String,
   modifier: Modifier = Modifier,
   placeholder: String? = null,
+  enabled: Boolean = true,
 ) {
   var focused by remember { mutableStateOf(false) }
   val focus = LocalFocusManager.current
@@ -57,6 +58,7 @@ fun LimitedTextField(
     value,
     { onValueChange(it.limited(limit)) },
     modifier.onFocusChanged { focused = it.isFocused },
+    enabled = enabled,
     label = { Text(label) },
     placeholder = placeholder?.let { { Text(it) } },
     // A short limit keeps the count's line, so the field does not move as it is entered.

@@ -217,6 +217,10 @@ class SyncedDays(
     writes.trySend { edits.setTells(group, id, on) }
   }
 
+  override fun setOffHome(id: CalendarId, off: Boolean) {
+    writes.trySend { edits.setOffHome(id, off) }
+  }
+
   override fun orderCalendars(ids: List<CalendarId>) {
     writes.trySend { edits.orderCalendars(ids) }
   }

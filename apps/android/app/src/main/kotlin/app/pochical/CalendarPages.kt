@@ -29,16 +29,21 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pochical.calendar.LocalOwnDays
 import app.pochical.calendar.calendarName
+import app.pochical.calendar.ownerNote
 import app.pochical.groups.CalendarGroups
 import app.pochical.design.Metrics
 import app.pochical.design.SyncLimits
 import app.pochical.design.TextLimits
+import app.pochical.groups.MemberAvatar
 import app.pochical.kit.Blanks
 import app.pochical.kit.CalendarId
+import app.pochical.kit.KeptCalendar
+import app.pochical.kit.PhotoShelf
 import app.pochical.kit.ShiftPeriod
 import app.pochical.design.PlanSet
 import app.pochical.design.ReadyPatterns
 import app.pochical.kit.fitsCalendarName
+import app.pochical.kit.own
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
@@ -123,9 +128,10 @@ fun NewCalendarPage(navigation: PageNavigation) {
 
 /**
  * カレンダー (spec/calendar.md, Calendars), the calendars' page, from the calendar menu and 設定 alike:
- * every calendar in the person's order, each opening its カレンダーの設定 ([CalendarOptionsPage]), then
- * カレンダーを追加, not offered at `syncLimits.calendars`. While there are two or more, 並び替え shows
- * handles to drag them into another order, and the note says which one the shortcuts use.
+ * every calendar of the person's in their order, then those others let them edit, each opening its
+ * カレンダーの設定 ([CalendarOptionsPage]), one kept off home saying 非表示, then カレンダーを追加, not offered
+ * at `syncLimits.calendars` of their own. While there are two or more of theirs, 並び替え shows handles
+ * to drag them into another order, and the note says which one the shortcuts use.
  */
 @Composable
 fun CalendarsPage(navigation: PageNavigation) {
@@ -133,21 +139,23 @@ fun CalendarsPage(navigation: PageNavigation) {
   val calendars by days.calendars.collectAsStateWithLifecycle()
   var sorting by rememberSaveable { mutableStateOf(false) }
   val list = rememberLazyListState()
-  val order = rememberDragOrder(calendars, { it.id.key }, list) { days.orderCalendars(it.map(CalendarId::of)) }
-  LaunchedEffect(calendars.size) { if (calendars.size < 2) sorting = false }
+  val own = calendars.own
+  val others = calendars - own
+  val order = rememberDragOrder(own, { it.id.key }, list) { days.orderCalendars(it.map(CalendarId::of)) }
+  LaunchedEffect(own.size) { if (own.size < 2) sorting = false }
   SettingsPage(
     stringResource(R.string.calendars),
     navigation::back,
     actions = {
-      if (calendars.size > 1) {
+      if (own.size > 1) {
         SortToggle(sorting) { sorting = !sorting }
       }
     },
   ) { padding ->
     LazyColumn(state = list, contentPadding = padding) {
       // The calendars, then カレンダーを追加, one rounded group of segments.
-      val adds = !sorting && calendars.size < SyncLimits.calendars
-      val count = order.rows.size + if (adds) 1 else 0
+      val adds = !sorting && own.size < SyncLimits.calendars
+      val count = calendars.size + if (adds) 1 else 0
       item { Spacer(Modifier.height(8.dp)) }
       itemsIndexed(order.rows, key = { _, calendar -> calendar.id.key }) { index, calendar ->
         ReorderableItem(order.state, key = calendar.id.key, enabled = sorting) {
@@ -157,10 +165,22 @@ fun CalendarsPage(navigation: PageNavigation) {
               name,
               R.drawable.ic_calendar,
               oneLine = true,
+              supporting = homeNote(calendar),
               onClick = if (sorting) null else ({ navigation.open(RootPage.CalendarOptions(calendar.id)) }),
               endContent = if (sorting) ({ order.Handle(this, stringResource(R.string.calendar_move, name)) }) else null,
             )
           }
+        }
+      }
+      itemsIndexed(others, key = { _, calendar -> calendar.id.key }) { index, calendar ->
+        SectionRow(own.size + index, count) {
+          SettingsRow(
+            calendarName(calendar),
+            R.drawable.ic_calendar,
+            oneLine = true,
+            supporting = homeNote(calendar),
+            onClick = if (sorting) null else ({ navigation.open(RootPage.CalendarOptions(calendar.id)) }),
+          )
         }
       }
       if (adds) {
@@ -170,19 +190,27 @@ fun CalendarsPage(navigation: PageNavigation) {
           }
         }
       }
-      if (calendars.size > 1 && calendars.any { !it.plans }) item { Footnote(stringResource(R.string.calendars_note)) }
+      if (own.size > 1 && own.any { !it.plans }) item { Footnote(stringResource(R.string.calendars_note)) }
       if (sorting) item { Footnote(stringResource(R.string.calendars_sort_note)) }
     }
   }
 }
 
+/** What カレンダー says under a calendar's name: 持ち主 さくら of someone else's, and 非表示 of one kept off home. */
+@Composable
+private fun homeNote(calendar: KeptCalendar): String? =
+  listOfNotNull(ownerNote(calendar), if (calendar.onHome) null else stringResource(R.string.calendar_off_home_note)).joinToString("・").ifEmpty { null }
+
 /**
  * カレンダーの設定, the calendar [id]'s own page over カレンダー, titled with its name (spec/calendar.md,
  * Calendars): its 名前, kept as the field is left; シフトの期間, showing the account's of before while it
  * has none of its own, and 休みの日は入れない for a calendar of shifts (The shift period, Days left blank);
- * グループに見せる, which of the person's groups it is shown to; its リマインド and 端末カレンダーに追加; and カレンダーを消す, asked once first, never for the last
- * calendar. Each is the calendar's value, sent whole. Once this calendar is gone the page goes with
- * it, back to カレンダー (RootNavigator.calendarsKept).
+ * グループに見せる, which of the person's groups it is shown to; its リマインド and 端末カレンダーに追加;
+ * ホームに表示しない, not for the last one on home; and カレンダーを消す, asked once first, never for the last
+ * calendar. Each but ホームに表示しない is the calendar's value, sent whole. Someone else's has its 持ち主
+ * first, then its name, シフトの期間 and 休みの日は入れない dimmed, as they are its owner's to change, and
+ * ホームに表示しない. Once this calendar is gone, deleted or no longer the person's to edit, the page goes
+ * with it, back to カレンダー (RootNavigator.calendarsKept).
  */
 @Composable
 fun CalendarOptionsPage(id: CalendarId, navigation: PageNavigation) {
@@ -197,9 +225,25 @@ fun CalendarOptionsPage(id: CalendarId, navigation: PageNavigation) {
       CompletableDeferred(Unit)
     }
   var deleting by rememberSaveable { mutableStateOf(false) }
+  val owner = calendar.owner
 
   SettingsPage(title, navigation::back) { padding ->
     LazyColumn(contentPadding = padding) {
+      if (id is CalendarId.Others && owner != null) {
+        item {
+          SettingsSection(footnote = stringResource(R.string.calendar_owner_changes, owner.name)) {
+            row {
+              SettingsRow(
+                stringResource(R.string.calendar_owner),
+                icon = null,
+                onClick = null,
+                leading = { MemberAvatar(owner.name, owner.photoId, PhotoShelf.Group(id.groupId), 28.dp) },
+                value = owner.name,
+              )
+            }
+          }
+        }
+      }
       item {
         LimitedTextField(
           name.field.value,
@@ -208,11 +252,12 @@ fun CalendarOptionsPage(id: CalendarId, navigation: PageNavigation) {
           stringResource(R.string.name),
           Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).onFocusChanged { if (!it.isFocused) name.keep() },
           placeholder = title,
+          enabled = owner == null,
         )
       }
       // A calendar of plans has nothing to choose: it pages by the month, its blank days nothing.
       if (!calendar.plans) {
-        item { PeriodSection(calendar.period(accountPeriod).start) { days.setPeriod(id, ShiftPeriod(it)) } }
+        item { PeriodSection(calendar.period(accountPeriod).start, enabled = owner == null) { days.setPeriod(id, ShiftPeriod(it)) } }
         item {
           SettingsSection(footnote = stringResource(R.string.calendar_blanks_note)) {
             row {
@@ -221,23 +266,36 @@ fun CalendarOptionsPage(id: CalendarId, navigation: PageNavigation) {
                 R.drawable.ic_event_available,
                 calendar.blanks == Blanks.Off,
                 { days.setBlanks(id, if (it) Blanks.Off else Blanks.Unentered) },
+                enabled = owner == null,
               )
             }
           }
         }
       }
-      item { CalendarGroups(calendar) { navigation.open(RootPage.GroupCalendar(it, id, titledByGroup = true)) } }
-      item {
-        SettingsSection {
-          row {
-            SettingsSwitchRow(stringResource(R.string.calendar_option_reminds), R.drawable.ic_notifications, calendar.reminds, { days.setReminds(id, it) })
-          }
-          row {
-            SettingsSwitchRow(stringResource(R.string.calendar_add), R.drawable.ic_calendar_add, calendar.addsToDeviceCalendar, { days.setAddsToDeviceCalendar(id, it) })
+      if (owner == null) {
+        item { CalendarGroups(calendar) { navigation.open(RootPage.GroupCalendar(it, id, titledByGroup = true)) } }
+        item {
+          SettingsSection {
+            row {
+              SettingsSwitchRow(stringResource(R.string.calendar_option_reminds), R.drawable.ic_notifications, calendar.reminds, { days.setReminds(id, it) })
+            }
+            row {
+              SettingsSwitchRow(stringResource(R.string.calendar_add), R.drawable.ic_calendar_add, calendar.addsToDeviceCalendar, { days.setAddsToDeviceCalendar(id, it) })
+            }
           }
         }
       }
-      if (calendars.size > 1) {
+      // The last one on home stays there.
+      if (!calendar.onHome || calendars.count { it.onHome } > 1) {
+        item {
+          SettingsSection(footnote = stringResource(R.string.calendar_off_home_about)) {
+            row {
+              SettingsSwitchRow(stringResource(R.string.calendar_off_home), icon = null, !calendar.onHome, { days.setOffHome(id, it) })
+            }
+          }
+        }
+      }
+      if (owner == null && calendars.own.size > 1) {
         item {
           Spacer(Modifier.height(16.dp))
           TextButton(

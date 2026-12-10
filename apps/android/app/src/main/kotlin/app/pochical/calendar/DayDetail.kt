@@ -76,6 +76,7 @@ import app.pochical.ShiftMark
 import app.pochical.Tip
 import app.pochical.design.COWORKERS_MAX
 import app.pochical.design.TextLimits
+import app.pochical.kit.CalendarId
 import app.pochical.kit.ShiftTime
 import app.pochical.kit.hoursText
 import app.pochical.kit.fitsCoworkerName
@@ -159,8 +160,8 @@ private fun DayHolds(
   val entry = calendar.shown(day, day)[day]
   val pattern = entry?.let { shown -> calendar.patterns.find { it.id == shown.shift } }
   val time = pattern?.time
-  // Someone works alongside on any shift but a day off.
-  val people = entry != null && pattern != null && !pattern.countsAsOff
+  // Someone works alongside on any shift but a day off; who, in someone else's calendar, is its owner's alone.
+  val people = calendar.id is CalendarId.Own && entry != null && pattern != null && !pattern.countsAsOff
   Column {
     // シフト, its hours and the people on it in one rounded group of segments, as 設定's rows are
     // (spec/calendar.md, A day's detail).

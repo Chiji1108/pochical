@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -19,8 +20,12 @@ import app.pochical.DeviceSettingsState
 import app.pochical.LocalAccount
 import app.pochical.LocalDeviceSettings
 import app.pochical.PochicalTheme
+import app.pochical.calendar.LocalOwnDays
+import app.pochical.calendar.TestDays
+import app.pochical.calendar.markedPattern
 import app.pochical.chat.LocalChats
 import app.pochical.kit.Blanks
+import app.pochical.kit.CalendarId
 import app.pochical.kit.DeviceSettings
 import app.pochical.kit.GroupMember
 import app.pochical.kit.ORIGINAL_CALENDAR
@@ -42,7 +47,9 @@ private const val BOTH_OFF = "薄い枠の日は、自分も休みの日です�
 /** The group's tables as they are on screen (spec/shift-patterns.md, Calendars in a group). */
 @RunWith(RobolectricTestRunner::class)
 class GroupTablesTest {
-  @get:Rule val compose = createComposeRule()
+  // Outside the page, so its reads are over before the database closes.
+  @get:Rule(order = 0) val test = TestDays()
+  @get:Rule(order = 1) val compose = createComposeRule()
 
   private val kit = PochicalKit(RuntimeEnvironment.getApplication())
   private val saturday = LocalDate.parse("2026-10-24")
@@ -52,6 +59,7 @@ class GroupTablesTest {
     compose.setContent {
       CompositionLocalProvider(
         LocalDeviceSettings provides DeviceSettingsState(settings) {},
+        LocalOwnDays provides test.days,
         LocalValues provides kit.database.values(),
         LocalChats provides kit.chats,
         LocalAccount provides kit.account,
@@ -92,6 +100,22 @@ class GroupTablesTest {
 
     assertEquals(top("けんた"), top("推し活"))
     assertTrue(top("けんた", index = 1) > top("推し活"))
+  }
+
+  /** spec/calendar.md, From a group's table. */
+  @Test
+  fun aDaysRowOfACalendarThePersonEntersHasItsShiftAsAButton() {
+    runBlocking { for (id in listOf("day", "off")) test.edits.savePattern(CalendarId.original, id, markedPattern(id)) }
+    val mine = shown(mapOf(saturday to "day")).copy(mayEnter = true)
+    val members = listOf(member("me", mine), member("b", mapOf(saturday to "day")))
+    show { DaySheetContent(saturday, members.rows, groupDays(members, saturday, saturday), "g", "me", emptyList(), onShare = {}) }
+
+    compose.onAllNodes(hasContentDescription("シフトを変える")).assertCountEquals(1)
+    compose.onNode(hasContentDescription("シフトを変える")).performClick()
+    compose.waitUntil(5_000) { compose.onAllNodesWithText("⭐️ off").fetchSemanticsNodes().isNotEmpty() }
+    compose.onNodeWithText("なし").assertExists()
+    compose.onNodeWithText("⭐️ off").performClick()
+    test.awaitCalendar(compose) { it.shown(saturday, saturday)[saturday]?.shift == "off" }
   }
 
   @Test

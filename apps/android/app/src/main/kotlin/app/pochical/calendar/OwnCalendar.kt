@@ -186,6 +186,9 @@ interface OwnDays {
   /** Turns 変更を知らせる of the calendar [id] in the group [group] on or off. */
   fun setTells(group: String, id: CalendarId, on: Boolean)
 
+  /** Keeps the calendar [id] [off] the person's home, or puts it back on it (ホームに表示しない). */
+  fun setOffHome(id: CalendarId, off: Boolean)
+
   /** Puts the person's calendars in this order. */
   fun orderCalendars(ids: List<CalendarId>)
 
