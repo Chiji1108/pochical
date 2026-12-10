@@ -17,7 +17,7 @@ public enum LineContent: Hashable, Sendable {
   /// A member's days as they changed in one go, in date order, which the
   /// group writes as theirs once they finish entering (spec/chat.md,
   /// Shifts changed).
-  case shifts([ShiftChangeDay])
+  case shifts(ShiftChange)
   /// A line from the app in 全体チャット (spec/chat.md, Notices).
   case notice(LineNotice)
   /// Taken back by its writer (送信取消): nothing of it is left.
@@ -139,7 +139,7 @@ public enum LineContent: Hashable, Sendable {
             Day(votes.day).map { DayVotes(day: $0, userIDs: votes.userIds) }
           },
           decided: Day(poll.decided)))
-    case .shifts(let shifts): self = .shifts(shifts.days.compactMap(ShiftChangeDay.init))
+    case .shifts(let shifts): self = .shifts(ShiftChange(shifts))
     case .notice(let notice): self = LineNotice(notice).map(LineContent.notice) ?? .hidden
     case .unsent: self = .unsent
     case .hidden: self = .hidden
@@ -186,7 +186,7 @@ extension LineContent: Codable {
     case .sticker: self = .sticker(try container.decode(LineSticker.self, forKey: .sticker))
     case .days: self = .days(try container.decode([Day].self, forKey: .days))
     case .poll: self = .poll(try Poll(from: decoder))
-    case .shifts: self = .shifts(try container.decode([ShiftChangeDay].self, forKey: .shifts))
+    case .shifts: self = .shifts(try container.decode(ShiftChange.self, forKey: .shifts))
     case .notice: self = .notice(try container.decode(LineNotice.self, forKey: .notice))
     case .unsent: self = .unsent
     case .hidden: self = .hidden
@@ -203,7 +203,7 @@ extension LineContent: Codable {
     case .sticker(let sticker): try container.encode(sticker, forKey: .sticker)
     case .days(let days): try container.encode(days, forKey: .days)
     case .poll(let poll): try poll.encode(to: encoder)
-    case .shifts(let days): try container.encode(days, forKey: .shifts)
+    case .shifts(let change): try container.encode(change, forKey: .shifts)
     case .notice(let notice): try container.encode(notice, forKey: .notice)
     case .unsent, .hidden, .unknown: break
     }
