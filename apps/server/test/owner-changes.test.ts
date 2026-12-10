@@ -169,6 +169,13 @@ const shop = async (calendars: Record<string, unknown>[] = [{}]) => {
   return { ...group, answer, guestId, phone, propose };
 };
 
+/** Someone more in a group. */
+const joined = async (inviteCode: string, displayName: string) => {
+  const token = await signInAnonymously();
+  await call("GroupService/JoinGroup", { displayName, inviteCode }, token);
+  return token;
+};
+
 /** The card waiting in the group, its only one. */
 const onlyCard = async (groupId: string, token: string) => {
   const [card, ...rest] = await cardsOf(groupId, token);
@@ -364,12 +371,7 @@ describe("a calendar's owner changed", () => {
       "failed_precondition"
     );
 
-    const third = await signInAnonymously();
-    await call(
-      "GroupService/JoinGroup",
-      { displayName: "B", inviteCode },
-      third
-    );
+    const third = await joined(inviteCode, "B");
     await propose(maker, guestId);
     await propose(maker, await userIdOf(third));
     const states = async () => {
@@ -392,12 +394,7 @@ describe("a calendar's owner changed", () => {
   it("is proposed by the two alone, of a calendar shown, never an account's last", async () => {
     const { groupId, guest, guestId, inviteCode, maker, makerId, propose } =
       await shop();
-    const third = await signInAnonymously();
-    await call(
-      "GroupService/JoinGroup",
-      { displayName: "B", inviteCode },
-      third
-    );
+    const third = await joined(inviteCode, "B");
     const answers = [
       await propose(third, guestId),
       await propose(maker, makerId),
@@ -468,6 +465,30 @@ describe("a calendar's owner changed", () => {
     );
   });
 
+  it("is not replaced by another offer once confirmed", async () => {
+    const { answer, groupId, guest, guestId, inviteCode, maker, propose } =
+      await shop();
+    const thirdId = await userIdOf(await joined(inviteCode, "B"));
+    await propose(maker, guestId);
+    const { seq } = await onlyCard(groupId, guest);
+    const [confirmed, offered] = await Promise.all([
+      answer(guest, seq, true),
+      propose(maker, thirdId),
+    ]);
+    const cards = await cardsOf(groupId, guest);
+    const states = cards.map(({ state }) => state);
+    // Whichever came first stands, and the other hears so.
+    expect([confirmed.ok, offered.ok, states]).toStrictEqual(
+      confirmed.ok
+        ? [true, false, [OwnerChange_State.DONE]]
+        : [
+            false,
+            true,
+            [OwnerChange_State.CANCELLED, OwnerChange_State.WAITING],
+          ]
+    );
+  });
+
   it("is told to another group of both, whose own cards of it settle", async () => {
     const { answer, groupId, guest, guestId, maker, makerId, phone, propose } =
       await shop();
@@ -485,18 +506,12 @@ describe("a calendar's owner changed", () => {
       groupId: string;
       inviteCode: string;
     };
-    const third = await signInAnonymously();
-    for (const [token, displayName] of [
-      [guest, "ゆうき"],
-      [third, "C"],
-    ] as const) {
-      // oxlint-disable-next-line no-await-in-loop -- one after another
-      await call(
-        "GroupService/JoinGroup",
-        { displayName, inviteCode: other.inviteCode },
-        token
-      );
-    }
+    await call(
+      "GroupService/JoinGroup",
+      { displayName: "ゆうき", inviteCode: other.inviteCode },
+      guest
+    );
+    const third = await joined(other.inviteCode, "C");
     sendFrame(phone.socket, {
       case: "calendarEdits",
       value: {
