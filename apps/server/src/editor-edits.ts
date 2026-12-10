@@ -1,5 +1,5 @@
-import type { DrizzleSqliteDODatabase } from "drizzle-orm/durable-sqlite";
 import { eq } from "drizzle-orm";
+import type { DrizzleSqliteDODatabase } from "drizzle-orm/durable-sqlite";
 
 import { SHARED_DAY_FIELDS } from "./day-values";
 import type { EditorEdits, Hlc } from "./gen/pochical/v1/sync_pb";

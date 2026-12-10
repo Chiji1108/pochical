@@ -1,6 +1,5 @@
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import { chatRules } from "@pochical/design/chat";
-import { syncLimits } from "@pochical/design/limits";
 import { isId } from "@pochical/design/values";
 import { DurableObject } from "cloudflare:workers";
 import {
@@ -37,7 +36,6 @@ import {
   ChangesSchema,
   DayField,
   EditorEditsSchema,
-  ServerError_Code,
 } from "./gen/pochical/v1/sync_pb";
 import type {
   CalendarEdits,
@@ -1901,12 +1899,10 @@ export class UserDO extends DurableObject<Env> {
   ): Uint8Array | null {
     const edits = fromBinary(EditorEditsSchema, sent);
     const { calendarId } = edits;
-    if (
-      !(
-        this.isMember(groupId) &&
-        editorMayEdit(this.db, groupId, calendarId, editor)
-      )
-    ) {
+    if (!(
+      this.isMember(groupId) &&
+      editorMayEdit(this.db, groupId, calendarId, editor)
+    )) {
       return null;
     }
     const before = this.head();

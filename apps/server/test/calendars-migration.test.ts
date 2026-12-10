@@ -51,6 +51,15 @@ const groupShifts = async (path: string, token: string) => {
   return shiftsIn(await frames.next());
 };
 
+/**
+ * The group's shifts but the patterns' order, which groups had none of
+ * until calendars had editors.
+ */
+const shiftsBefore = async (path: string, token: string) => {
+  const shifts = await groupShifts(path, token);
+  return shifts.filter(({ kind }) => kind.case !== "memberPatternOrder");
+};
+
 /** A user's days, a pattern, its order and orders that cleared a day. */
 const entered = async (token: string) => {
   const phone = await device(token);
@@ -216,7 +225,7 @@ describe("a Group DO from before calendars", () => {
     await untilAcked(phone.frames, "ended");
     await push(makerId);
     const path = `/v1/groups/${groupId}/socket`;
-    const shifts = await groupShifts(path, maker);
+    const shifts = await shiftsBefore(path, maker);
     expect(shifts.map(({ kind }) => kind.case)).toStrictEqual([
       "memberDay",
       "memberPattern",
@@ -249,6 +258,6 @@ describe("a Group DO from before calendars", () => {
     expect(new Set(calendars)).toStrictEqual(new Set([""]));
     expect(before.map((rows) => rows.length)).toStrictEqual([1, 1, 1]);
     expect(after).toStrictEqual(before);
-    await expect(groupShifts(path, maker)).resolves.toStrictEqual(shifts);
+    await expect(shiftsBefore(path, maker)).resolves.toStrictEqual(shifts);
   });
 });

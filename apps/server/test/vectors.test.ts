@@ -30,7 +30,12 @@ import patterns from "../../../spec/vectors/patterns.json";
 import shiftChanges from "../../../spec/vectors/shift-changes.json";
 import text from "../../../spec/vectors/text.json";
 import unread from "../../../spec/vectors/unread.json";
-import { calendarsInOrder, memberRows, tellsGroup } from "../src/calendars";
+import {
+  calendarsInOrder,
+  mayEdit,
+  memberRows,
+  tellsGroup,
+} from "../src/calendars";
 import type { LineContent } from "../src/chat-content";
 import { inviteCodeOf, textParts } from "../src/chat-links";
 import { pinStep } from "../src/chat-pins";
@@ -39,6 +44,7 @@ import { GroupMarkSchema } from "../src/gen/pochical/v1/marks_pb";
 import type { GroupMark } from "../src/gen/pochical/v1/marks_pb";
 import {
   Calendar_Blanks,
+  CalendarEditorsSchema,
   ChatContentSchema,
   ChatNotice_Kind,
   ChatEditSchema,
@@ -488,6 +494,23 @@ describe("spec/vectors/calendars.json", () => {
         id,
       }));
       expect(memberRows(calendars)).toStrictEqual(expected);
+    }
+  );
+
+  it.each(calendarCases.mayEdit)(
+    "mayEdit: $name",
+    ({ editors, member, expected }) => {
+      const set =
+        editors === null
+          ? undefined
+          : create(CalendarEditorsSchema, {
+              everyone: editors.everyone,
+              people: editors.people.map(({ joinedAtMs, userId }) => ({
+                joinedAtMs: BigInt(joinedAtMs),
+                userId,
+              })),
+            });
+      expect(mayEdit(set, member)).toBe(expected);
     }
   );
 });

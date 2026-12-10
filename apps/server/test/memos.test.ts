@@ -109,7 +109,9 @@ describe("a day's memo", () => {
         ] as const;
         for (const [index, [calendar, date, ms, value]] of rows.entries()) {
           sql.exec(
-            "insert into day_fields values (?, ?, ?, 4, 0, 'phone', ?, ?)",
+            `insert into day_fields (calendar_id, cursor, date, field,
+              hlc_counter, hlc_device, hlc_ms, value)
+            values (?, ?, ?, 4, 0, 'phone', ?, ?)`,
             calendar,
             index + 10,
             date,

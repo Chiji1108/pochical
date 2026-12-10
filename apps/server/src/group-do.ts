@@ -240,6 +240,10 @@ const NOTHING_SHOWN = {
   usualPhoto: "",
 };
 
+/** Of the calendars a member shows, what their Member says, to compare. */
+const saidOf = (calendars: ShownCalendar[]): string =>
+  JSON.stringify(calendars.map(({ editors, id }) => ({ editors, id })));
+
 /** A calendar's editors as a Member says them. */
 const editorsOf = ({ everyone, people }: ShownEditors) =>
   create(CalendarEditorsSchema, {
@@ -1681,8 +1685,6 @@ export class GroupDO extends DurableObject<Env> {
     if (known === undefined || asOf <= known.shownCursor) {
       return [];
     }
-    const saysOf = (calendars: ShownCalendar[]) =>
-      JSON.stringify(calendars.map(({ editors, id }) => ({ editors, id })));
     const last = shownBy(this.db, userId);
     const before = last.map(({ id }) => id);
     const shown = shares.map(
@@ -1700,10 +1702,10 @@ export class GroupDO extends DurableObject<Env> {
         notify: notifyChanges ?? false,
       })
     );
-    const ids = shown.map(({ id }) => id);
+    const ids = new Set(shown.map(({ id }) => id));
     const told = shown.filter(({ notify }) => notify).map(({ id }) => id);
     forgetKept(this.db, userId, told);
-    const changed = saysOf(shown) !== saysOf(last);
+    const changed = saidOf(shown) !== saidOf(last);
     const row = this.db
       .update(members)
       .set({
@@ -1718,7 +1720,7 @@ export class GroupDO extends DurableObject<Env> {
       ? [
           memberChange(row),
           ...before
-            .filter((id) => !ids.includes(id))
+            .filter((id) => !ids.has(id))
             .flatMap((id) =>
               hideMemberCalendar(this.db, userId, id, () => this.nextCursor())
             ),
@@ -1902,7 +1904,8 @@ export class GroupDO extends DurableObject<Env> {
       const blockers = blockersOf(this.db, line.authorId);
       const { kind } = line.content ?? {};
       const of = kind?.case === "shifts" ? kind.value : undefined;
-      const ownerId = of?.ownerId || line.authorId;
+      const ownerId =
+        of === undefined || of.ownerId === "" ? line.authorId : of.ownerId;
       const alert = alertOfLine(line);
       const toldTo = (reader: string): LineAlert => ({
         alert,

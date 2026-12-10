@@ -614,7 +614,7 @@ const change = (kind: MessageInitShape<typeof ChangeSchema>["kind"]) =>
   create(ChangeSchema, { kind });
 
 describe("a member's calendar in their groups", () => {
-  it('shows the group the "" calendar\'s name and what its blank days mean, to protocol 3 alone', async () => {
+  it('shows the group the "" calendar\'s name, what its blank days mean and its シフトの期間, to protocol 3 alone', async () => {
     const { groupId, guest, maker, makerId } = await pair();
     const group = await syncSocket(
       `/v1/groups/${groupId}/socket`,
@@ -673,7 +673,7 @@ describe("a member's calendar in their groups", () => {
         ? kind.value.calendar?.calendar
         : undefined;
     expect(shown?.planSet).toBe("");
-    expect(shown?.periodStartDay).toBeUndefined();
+    expect(shown?.periodStartDay).toBe(15);
     // An app of protocol 2 reads every blank day as not entered, as ever.
     await expect(settled(old.socket, old.frames)).resolves.toMatchObject({
       kind: { case: "pong" },

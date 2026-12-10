@@ -2,7 +2,11 @@ import { dayRules } from "@pochical/design/days";
 import { fitsCalendarName, isId } from "@pochical/design/values";
 
 import { Calendar_Blanks } from "./gen/pochical/v1/sync_pb";
-import type { Calendar, CalendarEditors, Change } from "./gen/pochical/v1/sync_pb";
+import type {
+  Calendar,
+  CalendarEditors,
+  Change,
+} from "./gen/pochical/v1/sync_pb";
 
 // A person's calendars (#1314, spec/sync-protocol.md, Calendars). "" is
 // the id of the calendar there was before calendars, which every day,
