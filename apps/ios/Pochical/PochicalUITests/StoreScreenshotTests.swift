@@ -916,10 +916,11 @@ final class StoreScreenshotTests: XCTestCase {
       "com.apple.springboardhome.application-shortcut-item.configure-widget"]
     XCTAssertTrue(edit.waitForExistence(timeout: 5), "held, the widget can be edited")
     edit.tap()
-    // The card's one question, its button saying whom it is set to so far.
-    let whom = springboard.tables.cells.buttons.firstMatch
-    XCTAssertTrue(whom.waitForExistence(timeout: 5), "the widget asks whom")
-    whom.tap()
+    // The card's questions, カレンダー and then whom, each button saying
+    // what it is set to so far.
+    let questions = springboard.tables.cells.buttons
+    XCTAssertTrue(questions.element(boundBy: 1).waitForExistence(timeout: 5), "the widget asks whom")
+    questions.element(boundBy: 1).tap()
     let listed = springboard.buttons[choice]
     XCTAssertTrue(listed.waitForExistence(timeout: 5), "the widget's editing lists \(choice)")
     listed.tap()
