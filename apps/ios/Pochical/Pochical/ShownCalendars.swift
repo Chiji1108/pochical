@@ -47,11 +47,11 @@ import SwiftUI
   /// The calendar shown as listed.
   var shown: KeptCalendar? { bound.kept }
 
-  /// What is shown in words, 推し活 or 2つのカレンダー; nil while the person
+  /// What is shown in words, 推し活 or 2個のカレンダー; nil while the person
   /// keeps one calendar, which nothing needs to name.
   var name: String? {
     guard all.count > 1 else { return nil }
-    return sideBySide ? "\(together.count)つのカレンダー" : shown?.name
+    return sideBySide ? "\(together.count)個のカレンダー" : shown?.name
   }
 
   /// Those shown once `id` is tapped in the calendar menu.

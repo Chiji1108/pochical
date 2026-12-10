@@ -88,7 +88,7 @@ final class CalendarsPageTests: XCTestCase {
     openMenu()
     app.buttons["シフト"].tap()
     XCTAssertTrue(
-      app.buttons["カレンダー、2つのカレンダー"].waitForExistence(timeout: 5), "both are shown")
+      app.buttons["カレンダー、2個のカレンダー"].waitForExistence(timeout: 5), "both are shown")
     XCTAssertTrue(picking.exists, "the menu stays open")
     snap("menu-two", of: XCUIScreen.main)
     closeMenu()
