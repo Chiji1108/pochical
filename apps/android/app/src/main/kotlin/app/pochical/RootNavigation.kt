@@ -23,7 +23,11 @@ import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import app.pochical.design.Chat
 import app.pochical.repeat.RepeatMode
 import java.time.LocalDate
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 // The app's one navigation, as iOS's RootNavigation: every page is pushed
 // over the tabs rather than inside one, so the tab bar goes away with the
@@ -83,16 +87,16 @@ sealed interface RootPage : RootRoute, NavKey {
   /** スタイル, from 設定's 表示. */
   @Serializable data object Style : RootPage
 
-  /** カレンダー, from 設定's 表示. */
-  @Serializable data object CalendarSettings : RootPage
+  /** カレンダー, the calendars' page, from the calendar menu and from 設定's 表示. */
+  @Serializable data object Calendars : RootPage
 
-  /** カレンダーを追加, from the calendar menu. */
+  /** カレンダーを追加, from the calendar menu or カレンダー. */
   @Serializable data object NewCalendar : RootPage
 
   /** The questions カレンダーを追加's calendar of shifts, named [name], asks for its patterns, as はじめの設定's. */
   @Serializable data class NewCalendarJob(val name: String) : RootPage
 
-  /** カレンダーの設定 for the calendar [calendarId], the one shown, from the calendar menu. */
+  /** カレンダーの設定 for the calendar [calendarId], from カレンダー. */
   @Serializable data class CalendarOptions(override val calendarId: String) : RootPage
 
   /** チャット, from 設定's 通知. */
@@ -401,13 +405,32 @@ fun rememberPageNavigation(navigator: RootNavigator): PageNavigation {
 @Composable
 fun rememberRootNavigator(): RootNavigator {
   val pages =
-    rememberSerializable(serializer = NavBackStackSerializer(RootPage.serializer())) {
+    rememberSerializable(serializer = KeptPages) {
       NavBackStack<RootPage>()
     }
   val tab = rememberSaveable { mutableStateOf(RootTab.entries.first()) }
   val context = LocalContext.current
   val openGroup = remember(context) { KeptGroup(context.getSharedPreferences(KeptGroup.FILE, Context.MODE_PRIVATE)) }
   return remember(pages, tab, openGroup) { RootNavigator(pages, tab, openGroup) }
+}
+
+/**
+ * The pages as they are kept over the process's death. Those kept by the version before an update
+ * may name a page this one no longer has: the app then opens on its tabs, with none over them.
+ */
+internal object KeptPages : KSerializer<NavBackStack<RootPage>> {
+  private val pages = NavBackStackSerializer(RootPage.serializer())
+
+  override val descriptor = pages.descriptor
+
+  override fun serialize(encoder: Encoder, value: NavBackStack<RootPage>) = pages.serialize(encoder, value)
+
+  override fun deserialize(decoder: Decoder): NavBackStack<RootPage> =
+    try {
+      pages.deserialize(decoder)
+    } catch (_: SerializationException) {
+      NavBackStack()
+    }
 }
 
 /** The group open in グループ, read from the device and kept there as it is picked. */

@@ -7,7 +7,6 @@
   <string name="tab_groups_none_open">チャットを選んでください</string>
   <string name="tab_settings_none_open">項目を選んでください</string>
   <string name="settings_display">表示</string>
-  <string name="calendar_settings">カレンダー</string>
   <string name="picture">画像で保存</string>
   <string name="picture_label">%1$sのシフトの画像</string>
   <string name="picture_title">%1$sのシフト</string>
@@ -57,14 +56,13 @@
   <string name="calendar_add_denied">カレンダーへのアクセスが許可されていません。設定で、ポチカルにカレンダーへのアクセスを許可してください。</string>
   <string name="calendar_add_allow">許可する</string>
   <string name="calendar_add_open_settings">設定を開く</string>
-  <string name="calendar_settings_summary">%1$s曜はじまり・%2$s</string>
   <string name="period">シフトの期間</string>
   <string name="period_page">1ページの期間</string>
   <string name="period_month">1日〜末日</string>
   <string name="period_from">%1$d日〜翌月%2$d日</string>
   <string name="period_note">シフトが15日から翌月14日の分で出るなら「15日〜翌月14日」に。このカレンダーの1ページ、お休みの数、画像と端末カレンダーへの保存が、この期間になります。</string>
   <string name="period_question_title">シフト表は、いつからいつまでの分が出ますか？</string>
-  <string name="period_question_note">カレンダーの1ページを、この期間にします。あとからカレンダーの設定で変えられます。</string>
+  <string name="period_question_note">カレンダーの1ページを、この期間にします。あとから設定の「カレンダー」で変えられます。</string>
   <string name="period_question_month">毎月1日から末日まで</string>
   <string name="period_question_month_note">月ごとに出る</string>
   <string name="period_question_mid_month">月の途中から始まる</string>
@@ -108,7 +106,6 @@
   <string name="off_look_mark">印だけ</string>
   <string name="off_look_blank">空白</string>
   <string name="preview_week">今週と来週の見え方</string>
-  <string name="preview_this_week">今週の見え方</string>
   <string name="preview_page_calendar">カレンダー</string>
   <string name="preview_page_widget">ウィジェット</string>
   <string name="preview_page">プレビュー %1$s（%2$d/%3$d）</string>

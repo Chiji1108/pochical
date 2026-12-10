@@ -4,7 +4,8 @@ import SwiftUI
 
 // The person's calendars on the calendar's page (spec/calendar.md,
 // Calendars): the heading's trailing group, its calendar menu, and what
-// that opens, カレンダーを追加 and カレンダーの設定.
+// that opens, カレンダーを追加 and カレンダー, the calendars' page, with each
+// calendar's カレンダーの設定 over it; 設定 › カレンダー opens the same page.
 
 private func nowMs() -> Int64 {
   Int64(Date.now.timeIntervalSince1970 * 1000)
@@ -23,8 +24,9 @@ struct CalendarActions: View {
   let choosesCalendar: Bool
   let onPicture: () -> Void
   let onAddToCalendar: () -> Void
-  @State private var adding = false
-  @State private var setting = false
+  /// カレンダーを追加 and カレンダーを編集….
+  let onAddCalendar: () -> Void
+  let onEditCalendars: () -> Void
 
   var body: some View {
     HStack(spacing: 0) {
@@ -53,14 +55,6 @@ struct CalendarActions: View {
     }
     .padding(.horizontal, 4)
     .glassEffect(.regular.interactive(), in: .capsule)
-    .sheet(isPresented: $adding) {
-      CalendarAddSheet()
-    }
-    .sheet(isPresented: $setting) {
-      NavigationStack {
-        CalendarBound(calendars.bound) { CalendarSettingsPage(bound: $0) }
-      }
-    }
   }
 
   /// 〔📅 推し活 ▾〕, the name cut short past its room and whole in the menu.
@@ -84,28 +78,123 @@ struct CalendarActions: View {
     }
   }
 
-  /// It only picks: the calendars to show, then the shown one's settings
-  /// and adding one.
+  /// The calendars to pick the one shown from, once there are two, then
+  /// adding one and the calendars' page.
   @ViewBuilder private var menu: some View {
-    Section("表示するカレンダー") {
-      Picker(
-        "表示するカレンダー",
-        selection: Binding(
-          get: { calendars.id },
-          set: { settings.device.shownCalendar = $0 })
-      ) {
+    if calendars.all.count > 1 {
+      // Checked items rather than a Picker: the system leaves out an inline
+      // Picker's title in a menu, and that of a section around it.
+      Section("表示するカレンダー") {
         ForEach(calendars.all) { calendar in
-          Text(calendar.name).tag(calendar.id)
+          Toggle(
+            calendar.name,
+            isOn: Binding(
+              get: { calendar.id == calendars.id },
+              set: { _ in settings.device.shownCalendar = calendar.id }))
         }
       }
-      .pickerStyle(.inline)
+      // The menu's own, not the app's switch, which a menu cannot hold.
+      .toggleStyle(.automatic)
     }
     Section {
-      Button("カレンダーの設定", systemImage: "gearshape") { setting = true }
       if calendars.all.count < SyncLimits.calendars {
-        Button("カレンダーを追加", systemImage: "plus") { adding = true }
+        Button("カレンダーを追加", systemImage: "plus", action: onAddCalendar)
+      }
+      Button("カレンダーを編集…", systemImage: "pencil", action: onEditCalendars)
+    }
+  }
+}
+
+/// カレンダー from the calendar menu: the page in a stack of its own.
+struct CalendarsSheet: View {
+  @Environment(\.dismiss) private var dismiss
+
+  var body: some View {
+    NavigationStack {
+      CalendarsPage()
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+          ToolbarItem(placement: .cancellationAction) {
+            Button("閉じる", systemImage: "xmark", role: .close) { dismiss() }
+          }
+        }
+    }
+  }
+}
+
+/// カレンダー, the calendars' page (/design's CalendarsPage): every calendar
+/// in their order, each opening its カレンダーの設定, sorted by their handles
+/// while there are two or more, and adding one. From the calendar menu in
+/// a sheet (`CalendarsSheet`), and from 設定 pushed over it.
+struct CalendarsPage: View {
+  @Environment(\.themeColors) private var colors
+  @Environment(\.write) private var write
+  @Environment(ShownCalendars.self) private var calendars
+  /// Whether it is one of the navigator's pages (`PageLink`), rather than
+  /// in a stack of its own.
+  var onNavigator = false
+  @State private var editMode = EditMode.inactive
+  @State private var adding = false
+
+  var body: some View {
+    let all = calendars.all
+    let sorting = editMode.isEditing
+    List {
+      Section {
+        ForEach(all) { calendar in
+          if sorting {
+            name(of: calendar)
+          } else if onNavigator {
+            PageLink { CalendarSettingsPage(id: calendar.id) } label: { name(of: calendar) }
+          } else {
+            NavigationLink { CalendarSettingsPage(id: calendar.id) } label: { name(of: calendar) }
+          }
+        }
+        .onMove { from, to in
+          var ids = all.map(\.id)
+          ids.move(fromOffsets: from, toOffset: to)
+          write { try OwnValues.orderCalendars(ids, now: nowMs(), in: $0) }
+        }
+      } footer: {
+        if all.count > 1, all.contains(where: \.ofShifts) {
+          Text("いちばん上のシフトのカレンダーを、Siri やショートカットが使います")
+        }
+      }
+      .settingsRows()
+      Section {
+        if !sorting, all.count < SyncLimits.calendars {
+          Button {
+            adding = true
+          } label: {
+            Label("カレンダーを追加", systemImage: "plus")
+              .foregroundStyle(colors.accentDefault)
+          }
+          .settingsRows()
+        }
+      } footer: {
+        if sorting {
+          Text("つまみを上下に動かして並べ替えます。カレンダーのメニューも、この順に並びます。")
+        }
       }
     }
+    .settingsList()
+    .environment(\.editMode, $editMode)
+    .navigationTitle("カレンダー")
+    .toolbar {
+      // While sorting too, should the others go meanwhile, so it can end.
+      if all.count > 1 || sorting {
+        ToolbarItem(placement: .primaryAction) {
+          SortButton(editMode: $editMode)
+        }
+      }
+    }
+    .sheet(isPresented: $adding) {
+      CalendarAddSheet()
+    }
+  }
+
+  private func name(of calendar: KeptCalendar) -> some View {
+    Text(calendar.name).lineLimit(1)
   }
 }
 
@@ -221,17 +310,25 @@ struct CalendarAddSheet: View {
   }
 }
 
-/// カレンダーの設定, for the calendar shown as it opens: its name, シフトの期間
-/// and 入れていない日 for a calendar of shifts, its switches, the calendars' order while
-/// there are two or more, and deleting it, not offered for the account's
-/// last.
-struct CalendarSettingsPage: View {
-  @Environment(\.dismiss) private var dismiss
+/// カレンダーの設定, over カレンダー: bound to its calendar as it opens, so
+/// nothing of a calendar is read for a row not opened.
+private struct CalendarSettingsPage: View {
+  let id: CalendarID
+
+  var body: some View {
+    CalendarBound(BoundCalendar(id)) { CalendarSettings(bound: $0) }
+  }
+}
+
+/// A calendar's settings, titled with its name: the name, シフトの期間 and
+/// 入れていない日 for a calendar of shifts, its switches, and deleting it, not
+/// offered for the account's last.
+private struct CalendarSettings: View {
   @Environment(\.write) private var write
   @Environment(Settings.self) private var settings
   @Environment(ShownCalendars.self) private var calendars
-  /// The calendar the page opened on: another shown meanwhile does not
-  /// change what the page edits, and the page goes once it is gone.
+  /// The calendar the page opened on, which it goes with, back to カレンダー,
+  /// once it is gone.
   let bound: BoundCalendar
   @State private var name = ""
   @State private var deleting = false
@@ -315,14 +412,6 @@ struct CalendarSettingsPage: View {
         .settingsRows()
         if calendars.all.count > 1 {
           Section {
-            PageLink {
-              CalendarOrderPage()
-            } label: {
-              Text("並べ替え")
-            }
-          }
-          .settingsRows()
-          Section {
             Button("カレンダーを消す", role: .destructive) { deleting = true }
           }
           .settingsRows()
@@ -330,13 +419,8 @@ struct CalendarSettingsPage: View {
       }
     }
     .settingsList()
-    .navigationTitle("カレンダーの設定")
+    .navigationTitle(calendar?.name ?? "")
     .navigationBarTitleDisplayMode(.inline)
-    .toolbar {
-      ToolbarItem(placement: .cancellationAction) {
-        Button("閉じる", systemImage: "xmark", role: .close) { dismiss() }
-      }
-    }
     .bound(to: bound)
     .onChange(of: calendar?.id, initial: true) {
       name = calendar?.ownName ?? ""
@@ -372,29 +456,5 @@ struct CalendarSettingsPage: View {
     if settings.device.shownCalendar == id {
       settings.device.shownCalendar = nil
     }
-  }
-}
-
-/// 並べ替え: the calendars in their order, moved by their handles.
-private struct CalendarOrderPage: View {
-  @Environment(\.write) private var write
-  @Environment(ShownCalendars.self) private var calendars
-
-  var body: some View {
-    List {
-      ForEach(calendars.all) { calendar in
-        Text(calendar.name)
-      }
-      .onMove { from, to in
-        var ids = calendars.all.map(\.id)
-        ids.move(fromOffsets: from, toOffset: to)
-        write { try OwnValues.orderCalendars(ids, now: nowMs(), in: $0) }
-      }
-      .settingsRows()
-    }
-    .settingsList()
-    .environment(\.editMode, .constant(.active))
-    .navigationTitle("並べ替え")
-    .navigationBarTitleDisplayMode(.inline)
   }
 }

@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The person's calendars (spec/calendar.md, Calendars): the calendar menu, カレンダーを追加 and カレンダーの設定. -->
+<!-- The person's calendars (spec/calendar.md, Calendars): the calendar menu, カレンダー, カレンダーを追加 and カレンダーの設定. -->
 <resources>
   <string name="calendars_shown">表示するカレンダー</string>
   <string name="calendar_button">カレンダー: %1$s</string>
   <string name="calendar_unnamed_shifts">シフト</string>
   <string name="calendar_unnamed_plans">予定</string>
-  <string name="calendar_options">カレンダーの設定</string>
+  <string name="calendars_edit">カレンダーを編集…</string>
+  <string name="calendars">カレンダー</string>
+  <string name="calendars_note">いちばん上のシフトのカレンダーを、ショートカットが使います</string>
+  <string name="calendars_sort_note">つまみを上下に動かして並べ替えます。カレンダーのメニューも、この順に並びます。</string>
   <string name="calendar_new">カレンダーを追加</string>
   <string name="calendar_new_make">作る</string>
   <string name="calendar_new_name_example">推し活、けんた など</string>
@@ -18,7 +21,6 @@
   <string name="calendar_option_reminds">リマインド</string>
   <string name="calendar_option_reminds_note">オンにすると、このカレンダーのシフトもリマインドでお知らせします。</string>
   <string name="calendar_option_device_note">オンにすると、自動で反映するときにこのカレンダーの予定も入れます。</string>
-  <string name="calendar_order">並べ替え</string>
   <string name="calendar_move">%1$sを移動</string>
   <string name="calendar_delete">カレンダーを消す</string>
   <string name="calendar_delete_title">「%1$s」を消しますか？</string>

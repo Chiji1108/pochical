@@ -622,8 +622,9 @@ final class StoreScreenshotTests: XCTestCase {
       self.day(month, day, holding: shift).waitForExistence(timeout: 5), "\(day)日 is \(shift)")
   }
 
-  /// Picks `period` as the calendar's シフトの期間 in its カレンダーの設定, and
-  /// comes back to the calendar in it.
+  /// Picks `period` as the calendar's シフトの期間 in its カレンダーの設定, from
+  /// the calendar menu's カレンダーを編集…, and comes back to the calendar in
+  /// it.
   @MainActor private func pick(period: String) throws {
     app.tab("カレンダー").tap()
     // The heading's calendar button, beside the save menu on its line, not
@@ -634,8 +635,12 @@ final class StoreScreenshotTests: XCTestCase {
       .matching(NSPredicate(format: "label BEGINSWITH 'カレンダー'")).allElementsBoundByIndex
       .first { abs($0.frame.midY - save.frame.midY) < 4 && $0.frame.minX >= save.frame.maxX - 4 }
     try XCTUnwrap(calendarButton, "the calendar button is beside the save menu").tap()
-    app.buttons["カレンダーの設定"].tap()
-    let settingsBar = app.navigationBars["カレンダーの設定"]
+    app.buttons["カレンダーを編集…"].tap()
+    let calendarsBar = app.navigationBars["カレンダー"]
+    XCTAssertTrue(calendarsBar.waitForExistence(timeout: 5), "カレンダー opens")
+    // The person's one calendar, with no name of its own.
+    app.collectionViews.buttons["シフト"].tap()
+    let settingsBar = app.navigationBars["シフト"]
     XCTAssertTrue(settingsBar.waitForExistence(timeout: 5), "カレンダーの設定 opens")
     let row = app.descendants(matching: .any)
       .matching(NSPredicate(format: "label CONTAINS '1ページの期間'")).firstMatch
@@ -664,7 +669,9 @@ final class StoreScreenshotTests: XCTestCase {
     for _ in 0..<16 where !(choice.exists && choice.isHittable) { scroll(1) }
     for _ in 0..<16 where !(choice.exists && choice.isHittable) { scroll(-1) }
     choice.tap()
-    button("閉じる", of: settingsBar).tap()
+    button("BackButton", of: settingsBar).tap()
+    XCTAssertTrue(calendarsBar.waitForExistence(timeout: 5), "back is カレンダー")
+    button("閉じる", of: calendarsBar).tap()
     XCTAssertTrue(app.buttons["ポチポチ入力"].waitForExistence(timeout: 5), "the calendar shows")
   }
 
@@ -684,7 +691,7 @@ final class StoreScreenshotTests: XCTestCase {
 
   /// A look of the app, by the choices of 設定's スタイル that give it, in
   /// the page's order (シフトの見た目, テーマ, シフトの色, 休みの見せ方), and
-  /// whether カレンダー's 色をつける日 are on.
+  /// whether its 色をつける日 are on.
   private struct Style {
     let shape: String
     let theme: String
@@ -703,41 +710,40 @@ final class StoreScreenshotTests: XCTestCase {
       shape: "文字", theme: "ポチカル", colors: "色分け", off: "印だけ", coloredDays: true)
   }
 
-  /// Picks `style` in 設定, as the person would: スタイル's choices and
-  /// カレンダー's 月と曜日, in `english` or not, and 色をつける日, and comes
-  /// back to the calendar in them.
+  /// Picks `style` in 設定, as the person would: スタイル's choices, then at
+  /// its foot 月と曜日, in `english` or not, and 色をつける日, and comes back to
+  /// the calendar in them.
   @MainActor private func pick(_ style: Style, english: Bool = false) {
     app.tab("設定").tap()
     open(page: "スタイル")
+    let bar = app.navigationBars["スタイル"]
     for choice in [style.shape, style.theme, style.colors, style.off] {
       let tile = app.buttons[choice]
       if choice == style.theme {
         // テーマ's pages, a few テーマ each: turned by their dots to the one holding it.
         let dots = app.otherElements["テーマのページ"]
-        for _ in 0..<4 where !(dots.exists && dots.isHittable) { swipeUp(on: app.navigationBars["スタイル"]) }
+        for _ in 0..<4 where !(dots.exists && dots.isHittable) { swipeUp(on: bar) }
         for dot in dots.buttons.allElementsBoundByIndex where !(tile.exists && tile.isHittable) {
           dot.tap()
         }
       }
-      for _ in 0..<4 where !(tile.exists && tile.isHittable) { swipeUp(on: app.navigationBars["スタイル"]) }
+      for _ in 0..<4 where !(tile.exists && tile.isHittable) { swipeUp(on: bar) }
       tile.tap()
       XCTAssertTrue(tile.isSelected, "\(choice) is picked")
     }
-    back(from: "スタイル")
-    open(page: "カレンダー")
-    // 月と曜日, the page's first choice of two: 日本語, then 英語.
+    // 月と曜日, the page's first segments: 日本語, then 英語.
     let names = app.segmentedControls.firstMatch.buttons.element(boundBy: english ? 1 : 0)
-    XCTAssertTrue(names.waitForExistence(timeout: 5), "カレンダー has 月と曜日")
+    for _ in 0..<4 where !(names.exists && names.isHittable) { swipeUp(on: bar) }
     if !names.isSelected { names.tap() }
     XCTAssertTrue(names.isSelected, "月と曜日 is picked")
     let value = style.coloredDays ? "1" : "0"
     for day in ["土曜", "日曜", "祝日"] {
       let toggle = app.switches.matching(NSPredicate(format: "label == %@", day)).firstMatch
-      for _ in 0..<4 where !(toggle.exists && toggle.isHittable) { swipeUp(on: app.navigationBars["カレンダー"]) }
+      for _ in 0..<4 where !(toggle.exists && toggle.isHittable) { swipeUp(on: bar) }
       if toggle.value as? String != value { toggle.switches.firstMatch.tap() }
       XCTAssertEqual(toggle.value as? String, value, "\(day) is colored or not")
     }
-    back(from: "カレンダー")
+    back(from: "スタイル")
     app.tab("カレンダー").tap()
     XCTAssertTrue(app.buttons["ポチポチ入力"].waitForExistence(timeout: 5), "the calendar shows")
   }
@@ -768,7 +774,7 @@ final class StoreScreenshotTests: XCTestCase {
   }
 
   /// Opens the page 設定 lists as `name`: by the row saying its name and
-  /// what it holds (カレンダー、日曜はじまり), not a tab of the name.
+  /// what it holds (スタイル、塗り、ポチカル).
   @MainActor private func open(page name: String) {
     let row = app.collectionViews.buttons
       .matching(NSPredicate(format: "label BEGINSWITH %@", "\(name)、")).firstMatch

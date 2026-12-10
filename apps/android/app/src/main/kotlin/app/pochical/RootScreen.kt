@@ -156,7 +156,7 @@ private fun Page(route: RootRoute, navigator: RootNavigator) {
     RootPage.ChatNotifications -> ChatNotificationsPage(onBack = rememberPageNavigation(navigator)::back)
     RootPage.Reminders -> RemindersPage(rememberPageNavigation(navigator))
     is RootPage.ReminderEditor -> ReminderEditorPage(route.id, rememberPageNavigation(navigator))
-    RootPage.CalendarSettings -> CalendarSettingsPage(onBack = rememberPageNavigation(navigator)::back)
+    RootPage.Calendars -> CalendarsPage(rememberPageNavigation(navigator))
     RootPage.NewCalendar -> NewCalendarPage(rememberPageNavigation(navigator))
     is RootPage.NewCalendarJob -> NewCalendarJob(route.name, onClose = rememberPageNavigation(navigator)::back)
     is RootPage.CalendarOptions -> CalendarOptionsPage(route.calendarId, rememberPageNavigation(navigator))

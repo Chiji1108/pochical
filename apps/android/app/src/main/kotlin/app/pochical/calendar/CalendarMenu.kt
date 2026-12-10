@@ -40,8 +40,9 @@ fun calendarName(calendar: KeptCalendar): String =
 /**
  * The heading's calendar button (spec/calendar.md, Calendars): the calendar shown's name, cut short
  * past its room and whole in the menu, the icon alone while the person keeps one calendar; it opens
- * the calendar menu, which only picks: 表示するカレンダー, each calendar in their order with a check on
- * the one shown, then カレンダーの設定 and, under `syncLimits.calendars`, カレンダーを追加.
+ * the calendar menu: 表示するカレンダー, while there are two or more, each calendar in their order with
+ * a check on the one shown; then, under `syncLimits.calendars`, カレンダーを追加, and カレンダーを編集…,
+ * the calendars' page (CalendarsPage).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -73,19 +74,19 @@ internal fun CalendarButton(open: (RootPage) -> Unit) {
         Icon(painterResource(R.drawable.ic_keyboard_arrow_down), null, Modifier.size(ButtonDefaults.IconSize))
       }
     }
-    val names = calendars.map { calendarName(it) }
+    val choices =
+      if (calendars.size < 2) emptyList()
+      else calendars.map { LineMenuItem(calendarName(it), icon = null, selected = it.id == shown.id) { days.show(it.id) } }
+    val canAdd = calendars.size < SyncLimits.calendars
     GroupedMenu(
       picking,
       onDismiss = { picking = false },
-      title = stringResource(R.string.calendars_shown),
+      title = if (choices.isEmpty()) null else stringResource(R.string.calendars_shown),
       items =
-        calendars.mapIndexed { index, calendar ->
-          LineMenuItem(names[index], icon = null, selected = calendar.id == shown.id) { days.show(calendar.id) }
-        } +
+        choices +
           listOfNotNull(
-            LineMenuItem(stringResource(R.string.calendar_options), R.drawable.ic_settings, startsGroup = true) { open(RootPage.CalendarOptions(shown.id)) },
-            LineMenuItem(stringResource(R.string.calendar_new), R.drawable.ic_add) { open(RootPage.NewCalendar) }
-              .takeIf { calendars.size < SyncLimits.calendars },
+            LineMenuItem(stringResource(R.string.calendar_new), R.drawable.ic_add, startsGroup = true) { open(RootPage.NewCalendar) }.takeIf { canAdd },
+            LineMenuItem(stringResource(R.string.calendars_edit), R.drawable.ic_edit, startsGroup = !canAdd) { open(RootPage.Calendars) },
           ),
     )
   }

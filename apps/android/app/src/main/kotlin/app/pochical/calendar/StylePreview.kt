@@ -137,15 +137,14 @@ data class StylePreviewInput(val today: LocalDate, val patterns: List<Pattern>, 
 }
 
 /**
- * The preview at the top of スタイル and カレンダー (/design's StylePreview): this week and the next
- * as a made-up run of the person's own patterns in use, drawn in the settings being chosen, on a
- * card in the テーマ's colors, light or dark as [scheme] says, with ☀︎ / ☾ on its edge; swiped
- * aside, the home screen with the カレンダー widget drawn from the same fortnight, its page named at
- * the card's top end and its dots under it. Under the month's heading, as カレンダー shows it
- * [withHeading], one week is enough on the calendar's page.
+ * The preview at the top of スタイル (/design's StylePreview): under the month's heading, this week
+ * and the next as a made-up run of the person's own patterns in use, drawn in the settings being
+ * chosen, on a card in the テーマ's colors, light or dark as [scheme] says, with ☀︎ / ☾ on its edge;
+ * swiped aside, the home screen with the カレンダー widget drawn from the same fortnight, its page
+ * named at the card's top end and its dots under it.
  */
 @Composable
-fun StylePreview(scheme: PreviewScheme, today: LocalDate, modifier: Modifier = Modifier, withHeading: Boolean = false) {
+fun StylePreview(scheme: PreviewScheme, today: LocalDate, modifier: Modifier = Modifier) {
   val calendar by LocalOwnDays.current.calendar.collectAsStateWithLifecycle()
   val patterns = calendar.patterns.filterNot { it.archived }
   val device = LocalDeviceSettings.current.device
@@ -165,7 +164,7 @@ fun StylePreview(scheme: PreviewScheme, today: LocalDate, modifier: Modifier = M
         val colors = LocalThemeColors.current
         HorizontalPager(pages, Modifier.fillMaxWidth(), pageSpacing = 12.dp, verticalAlignment = Alignment.Top) { page ->
           if (page == 0) {
-            CalendarPage(input, calendar.period(device.accountPeriod), withHeading, Modifier.onSizeChanged { calendarHeight = it.height })
+            CalendarPage(input, calendar.period(device.accountPeriod), Modifier.onSizeChanged { calendarHeight = it.height })
           } else {
             HomePreview(input, dark, with(density) { calendarHeight.toDp() })
           }
@@ -196,19 +195,18 @@ fun StylePreview(scheme: PreviewScheme, today: LocalDate, modifier: Modifier = M
 }
 
 /**
- * The calendar's page of the preview: [input]'s fortnight, or its first week under the month's
- * heading [withHeading], headed as the calendar of [period] heads it.
+ * The calendar's page of the preview: [input]'s fortnight under the month's heading, as the calendar
+ * of [period] heads it.
  */
 @Composable
-private fun CalendarPage(input: StylePreviewInput, period: ShiftPeriod, withHeading: Boolean, modifier: Modifier) {
+private fun CalendarPage(input: StylePreviewInput, period: ShiftPeriod, modifier: Modifier) {
   val colors = LocalThemeColors.current
   val device = LocalDeviceSettings.current.device
   val today = input.today
   val shown = input.shown
-  val days = if (withHeading) input.fortnight.take(7) else input.fortnight
   val byId = input.patterns.associateBy { it.id }
   val shape = RoundedCornerShape(Radius.xl)
-  val label = stringResource(if (withHeading) R.string.preview_this_week else R.string.preview_week)
+  val label = stringResource(R.string.preview_week)
   Column(
     modifier
       .background(colors.backgroundCard, shape)
@@ -217,13 +215,12 @@ private fun CalendarPage(input: StylePreviewInput, period: ShiftPeriod, withHead
       .clearAndSetSemantics { contentDescription = label },
     verticalArrangement = Arrangement.spacedBy(4.dp),
   ) {
-    if (withHeading) {
-      // The page holding today, as the calendar heads it: by its days with a シフトの期間.
-      val month = period.monthHolding(today)
-      MonthName(0f, { month }, period, reduceMotion = true, Modifier.padding(start = 8.dp, bottom = 8.dp))
-    }
+    // The page holding today, as the calendar heads it: by its days with a シフトの期間.
+    val month = period.monthHolding(today)
+    // Its year clear of ☀︎ / ☾, over it on the card's edge.
+    MonthName(0f, { month }, period, reduceMotion = true, Modifier.padding(start = 8.dp, top = 8.dp, bottom = 8.dp))
     WeekdayRow(device.week, Modifier.padding(bottom = 8.dp))
-    for (row in days.chunked(7)) {
+    for (row in input.fortnight.chunked(7)) {
       Row(horizontalArrangement = Arrangement.spacedBy(Metrics.spacingStep)) {
         for (day in row) {
           val shift = shown[day]
