@@ -890,7 +890,9 @@ export class GroupDO extends DurableObject<Env> {
    * them out, none when they left themselves.
    */
   async removeMember(userId: string, by?: string): Promise<void> {
-    this.takeOut(userId, by === undefined ? { self: true } : { member: by });
+    await this.ownerChangeInTurn(() =>
+      this.takeOut(userId, by === undefined ? { self: true } : { member: by })
+    );
     await this.tellMemberships(userId);
   }
 
@@ -901,7 +903,9 @@ export class GroupDO extends DurableObject<Env> {
    * in the group now.
    */
   async removeByPochical(userId: string): Promise<boolean> {
-    const taken = this.takeOut(userId, { pochical: true });
+    const taken = await this.ownerChangeInTurn(() =>
+      this.takeOut(userId, { pochical: true })
+    );
     await this.tellMemberships(userId);
     return taken;
   }
@@ -1000,11 +1004,12 @@ export class GroupDO extends DurableObject<Env> {
   }
 
   /**
-   * Proposals, answers and leavings' passes, each taken once the one before
-   * has ended: a calendar on its way waits for its owner's User DO, and
-   * none calls off its card meanwhile.
+   * Proposals, answers, leavings' passes and members going, each taken once
+   * the one before has ended: a calendar on its way waits for its owner's
+   * User DO, and nothing calls off its card, or forgets its owner,
+   * meanwhile.
    */
-  private async ownerChangeInTurn<T>(change: () => Promise<T>): Promise<T> {
+  private async ownerChangeInTurn<T>(change: () => Promise<T> | T): Promise<T> {
     const before = this.ownerChanges;
     const taken = (async () => {
       await before;
@@ -1300,7 +1305,11 @@ export class GroupDO extends DurableObject<Env> {
    * votes taken off. Whether no one is left in the group, which then goes
    * whole (`erase`).
    */
-  deleteMember(userId: string): boolean {
+  async deleteMember(userId: string): Promise<boolean> {
+    return await this.ownerChangeInTurn(() => this.eraseMember(userId));
+  }
+
+  private eraseMember(userId: string): boolean {
     const taken = this.ctx.storage.transactionSync(() => {
       const known = this.db
         .select()
