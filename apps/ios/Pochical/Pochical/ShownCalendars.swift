@@ -32,9 +32,10 @@ import SwiftUI
   func isHidden(_ id: CalendarID) -> Bool { listed.isHidden(id) }
 
   /// The calendars shown, in their order, never none: those picked that
-  /// are on the home, else the first of it.
+  /// are on the home, whoever their owner has become since, else the first
+  /// of it.
   var together: [BoundCalendar] {
-    let shown = togetherCalendars(picked, of: home.map(\.id))
+    let shown = togetherCalendars(picked?.map(listed.followed), of: home.map(\.id))
     let ids = shown.isEmpty ? [""] : shown
     if ids != last.map(\.id) {
       last = ids.map { id in last.first { $0.id == id } ?? BoundCalendar(id) }

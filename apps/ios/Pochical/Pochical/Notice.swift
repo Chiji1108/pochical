@@ -27,6 +27,10 @@ struct NoticeCapsule: View {
     Text(words)
       .font(.footnote)
       .foregroundStyle(colors.inverseText)
+      .multilineTextAlignment(.center)
+      // All of it, in as many lines as it takes, whatever height what it
+      // is laid over has: the chat's has none (UnderPins).
+      .fixedSize(horizontal: false, vertical: true)
       .padding(.horizontal, 16)
       .padding(.vertical, 10)
       .background(colors.inverseBackground, in: Capsule())

@@ -409,6 +409,7 @@ public enum GroupSync {
         try MemberOrderRow.insert { row }.execute(db)
       }
     case .calendar(let value):
+      try CalendarMoves.keep(value, of: userID, in: db)
       try MemberCalendarRow.where { $0.groupID.eq(groupID) && $0.userID.eq(userID) }
         .where { $0.calendarID.eq(value.id) }
         .delete().execute(db)

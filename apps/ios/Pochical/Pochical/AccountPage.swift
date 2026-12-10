@@ -1,6 +1,7 @@
 import AuthenticationServices
 import PochicalDesign
 import PochicalKit
+import SQLiteData
 import SwiftUI
 
 /// 設定's アカウント row (/design's AccountRow): the provider signed in
@@ -59,6 +60,14 @@ struct AccountPage: View {
   @Environment(AccountSession.self) private var session
   @Binding var linked: LinkedAccount?
   @State private var confirmingDelete = false
+  /// The calendars others edit, which deleting the account asks new owners
+  /// for first, as they go with it otherwise.
+  @Fetch(LeavingCalendarsRequest(groupID: nil)) private var leavingCalendars =
+    LeavingCalendarsRequest.Value.unread
+  @Fetch(CalendarSharingRequest()) private var sharing = CalendarSharing.unread
+  @State private var pickingOwners = false
+  /// The new owners picked, nil until they are.
+  @State private var passes: [CalendarPass]?
   @State private var confirmingSignOut = false
   @State private var busy = false
   @State private var problem: Problem?
@@ -88,6 +97,8 @@ struct AccountPage: View {
         "Appleで確認できませんでした。もう一度お試しください。"
       case .notDeleted(.appleRefused):
         "このアカウントのApple IDか確かめられませんでした。ログインしたときと同じApple IDで、もう一度お試しください。"
+      case .notDeleted(.newOwnerFull):
+        "新しい持ち主のカレンダーがいっぱいです。ほかの人を選ぶか、「変えない」を選んでください。"
       // A session the server does not know is said in place of every page
       // (AppRoot), not here.
       case .notDeleted(.serverFailed), .notDeleted(.sessionEnded), .notSignedOut:
@@ -130,7 +141,14 @@ struct AccountPage: View {
         }
         .settingsRows()
         Section {
-          Button("アカウントを削除", role: .destructive) { confirmingDelete = true }
+          Button("アカウントを削除", role: .destructive) {
+            passes = nil
+            if leavingCalendars.calendars.isEmpty {
+              confirmingDelete = true
+            } else {
+              pickingOwners = true
+            }
+          }
             .disabled(busy || !hasSession)
         } footer: {
           if session.phase == .starting {
@@ -148,10 +166,21 @@ struct AccountPage: View {
     .alert(item: $problem) { problem in
       Alert(title: Text(problem.title), message: Text(problem.message))
     }
+    // Asked as ever once the sheet is gone: nothing is passed on before.
+    .sheet(isPresented: $pickingOwners) {
+      confirmingDelete = passes != nil
+    } content: {
+      LeavingCalendarsSheet(
+        leaving: leavingCalendars, note: "変えないカレンダーは、アカウントと一緒に消えます。",
+        action: "アカウントを削除"
+      ) { passes = $0 }
+    }
+    // Who edits them comes by those groups' sockets.
+    .holdsSockets(of: linked == nil ? [] : sharing.groupsOthersEditIn)
     .alert("アカウントを削除しますか？", isPresented: $confirmingDelete) {
       Button("キャンセル", role: .cancel) {}
       Button("アカウントとすべてのデータを削除", role: .destructive) {
-        Task { await deleteAccount() }
+        Task { await deleteAccount(passing: passes ?? []) }
       }
     } message: {
       Text("シフト、グループ、チャットがすべて削除されます。元に戻せません。")
@@ -218,12 +247,13 @@ struct AccountPage: View {
   /// Deletes the account (spec/sync-protocol.md, Deleting an account): a
   /// user linked to Apple has Apple asked once more first, for the code
   /// the server revokes Apple's tokens with; then the device holds nothing
-  /// of the user, and goes on as someone new.
-  private func deleteAccount() async {
+  /// of the user, and goes on as someone new. The calendars `passes` names
+  /// go to their new owners right before it.
+  private func deleteAccount(passing passes: [CalendarPass]) async {
     busy = true
     defer { busy = false }
     do throws(DeletionFailure) {
-      guard try await session.deleteAccount(appleCode: AppleCode.ask) else { return }
+      guard try await session.deleteAccount(passing: passes, appleCode: AppleCode.ask) else { return }
     } catch .sessionEnded {
       return
     } catch {

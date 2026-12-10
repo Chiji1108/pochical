@@ -90,7 +90,8 @@ func theChatSaysAGroupsEnd(_ vector: GroupEndVectors.Notice) throws {
   let notice = LineNotice(kind: vector.kind, endsAtMs: endsAtMs)
   let today = try #require(Day(vector.today))
   #expect(
-    notice.words(by: vector.by ?? "", subject: "", zone: zone, today: today) == vector.expected)
+    notice.words(by: vector.by ?? "", nameOf: { $0 }, zone: zone, today: today)
+      == vector.expected)
 }
 
 /// A date picker's day, in a device's own calendar and time zone, read as
@@ -167,7 +168,7 @@ private func said(
   #expect(
     words
       == line.words(
-        by: "", subject: "", zone: tokyo, today: Day(year: 2026, month: 12, day: 30)))
+        by: "", nameOf: { $0 }, zone: tokyo, today: Day(year: 2026, month: 12, day: 30)))
   #expect(
     try said("GROUP_ENDS", ["1798729200000"], zone: "Pacific/Auckland")
       == "このグループは2027年1月1日に終了し、チャットや写真も消えます")

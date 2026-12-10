@@ -46,6 +46,7 @@ private final class FakeAccountServer: AccountServer {
     var deleted: [String] = []
     /// The Apple code each deletion came with.
     var codes: [String] = []
+    var left: [Pochical_V1_LeaveGroupRequest] = []
     var me = 0
   }
 
@@ -58,6 +59,8 @@ private final class FakeAccountServer: AccountServer {
   let linkedTo = Mutex<LinkedAccount.Provider?>(.apple)
   /// How deleting the account fails, when it does.
   let deletion = Mutex<DeletionFailure?>(nil)
+  /// What leaving a group before it is answered with.
+  let leaving = Mutex<DeletionFailure?>(nil)
   /// Called as Apple's sign-in succeeds, before its answer is back.
   let whenSignedIn = Mutex<(@Sendable () -> Void)?>(nil)
   /// Each call named here waits at its gate.
@@ -103,6 +106,13 @@ private final class FakeAccountServer: AccountServer {
     asked.withLock { $0.me += 1 }
     try await reach("me")
     return ("of-\(token)", linkedTo.withLock { $0 })
+  }
+
+  func leave(_ groupID: String, passing passes: [CalendarPass], on token: String)
+    async throws(DeletionFailure)
+  {
+    if let failure = leaving.withLock({ $0 }) { throw failure }
+    asked.withLock { $0.left.append(Pochical_V1_LeaveGroupRequest(groupID, passing: passes)) }
   }
 
   func deleteAccount(_ token: String, appleAuthorizationCode: String) async throws(DeletionFailure)
@@ -452,6 +462,31 @@ private final class FakeAccountServer: AccountServer {
     #expect(asked.withLock { $0 } == (linked == .apple ? 1 : 0))
     #expect(made.server.asked.withLock(\.codes) == [code])
   }
+}
+
+/// What is passed on goes by leaving its groups, only once Apple gave its
+/// code and right before the account is deleted.
+@MainActor @Test func deletingPassesCalendarsOnByLeavingTheirGroups() async throws {
+  let made = try await Made.signedIn(as: "a", "A")
+  let passes = [
+    CalendarPass("x", to: GroupMemberRow(groupID: "g", userID: "b", displayName: "", joinedAtMs: 1))
+  ]
+  #expect(try await !made.session.deleteAccount(passing: passes, appleCode: { nil }))
+  #expect(made.server.asked.withLock(\.left).isEmpty)
+
+  made.server.leaving.withLock { $0 = .newOwnerFull }
+  await #expect(throws: DeletionFailure.newOwnerFull) {
+    try await made.session.deleteAccount(passing: passes, appleCode: { "code" })
+  }
+  #expect(made.server.asked.withLock(\.deleted).isEmpty)
+
+  made.server.leaving.withLock { $0 = nil }
+  #expect(try await made.session.deleteAccount(passing: passes, appleCode: { "code" }))
+  let left = made.server.asked.withLock(\.left)
+  #expect(left.map(\.groupID) == ["g"])
+  #expect(left.first?.passes.map(\.calendarID) == ["x"])
+  #expect(left.first?.passes.map(\.toUserID) == ["b"])
+  #expect(made.server.asked.withLock(\.deleted) == ["a"])
 }
 
 @MainActor @Test func anAnswerForTheAccountBeforeIsDropped() async throws {

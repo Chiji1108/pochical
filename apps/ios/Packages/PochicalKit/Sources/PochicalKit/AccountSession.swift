@@ -296,10 +296,13 @@ import SQLiteData
   /// are revoked with it, and any other user nothing, as nothing of
   /// Google's is revoked; the account and everything of it deleted on the
   /// server, and the device going on as someone new, holding nothing of
-  /// the user.
+  /// the user. Those of their calendars `passes` names are passed on right
+  /// before it, by leaving the groups their new owners are in, as nothing
+  /// is before the person confirmed all of it and Apple gave its code.
   /// False when the person canceled.
-  public func deleteAccount(appleCode: @MainActor () async throws -> String?)
-    async throws(DeletionFailure) -> Bool
+  public func deleteAccount(
+    passing passes: [CalendarPass] = [], appleCode: @MainActor () async throws -> String?
+  ) async throws(DeletionFailure) -> Bool
   {
     guard case .signedIn(let asking) = state else { throw whyNotSignedIn }
     var code = ""
@@ -314,6 +317,9 @@ import SQLiteData
     }
     do {
       try await change(from: asking) { [server] before in
+        for groupID in Set(passes.map(\.groupID)) {
+          try await server.leave(groupID, passing: passes, on: before.token)
+        }
         try await server.deleteAccount(before.token, appleAuthorizationCode: code)
         return .left(.deleted)
       }
@@ -341,7 +347,7 @@ import SQLiteData
     do {
       linked = try await server.me(asking.token).linked
     } catch {
-      let failure = (error as? ConnectError).map(DeletionFailure.init) ?? .serverFailed
+      let failure = (error as? ConnectError).map { DeletionFailure($0) } ?? .serverFailed
       if failure == .sessionEnded { sessionUnknown(in: asking.generation) }
       throw failure
     }

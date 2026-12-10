@@ -292,9 +292,7 @@ struct ChatRow<Icon: View>: View {
     guard let last = summary.last else { return empty }
     switch last.content {
     case .notice(let notice):
-      return notice.words(
-        by: memberName(last.authorID, in: chat.names),
-        subject: memberName(notice.subjectID, in: chat.names))
+      return notice.words(by: last.authorID, nameOf: nameOf)
     case .unsent:
       return unsentLine(
         chat.names[last.authorID], mine: last.authorID == me,
