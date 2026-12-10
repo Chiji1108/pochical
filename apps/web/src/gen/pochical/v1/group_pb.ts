@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file pochical/v1/group.proto.
  */
 export const file_pochical_v1_group: GenFile = /*@__PURE__*/
-  fileDesc("Chdwb2NoaWNhbC92MS9ncm91cC5wcm90bxILcG9jaGljYWwudjEikwEKEkNyZWF0ZUdyb3VwUmVxdWVzdBIMCgRuYW1lGAEgASgJEiQKBG1hcmsYBSABKAsyFi5wb2NoaWNhbC52MS5Hcm91cE1hcmsSFAoMZGlzcGxheV9uYW1lGAMgASgJEhIKCnJlcXVlc3RfaWQYBCABKAkSEgoKZW5kc19hdF9tcxgGIAEoA0oECAIQA1IFZW1vamkiPAoTQ3JlYXRlR3JvdXBSZXNwb25zZRIQCghncm91cF9pZBgBIAEoCRITCgtpbnZpdGVfY29kZRgCIAEoCSIoChRHZXRJbnZpdGVMaW5rUmVxdWVzdBIQCghncm91cF9pZBgBIAEoCSIsChVHZXRJbnZpdGVMaW5rUmVzcG9uc2USEwoLaW52aXRlX2NvZGUYASABKAkiKwoXUmVtYWtlSW52aXRlTGlua1JlcXVlc3QSEAoIZ3JvdXBfaWQYASABKAkiLwoYUmVtYWtlSW52aXRlTGlua1Jlc3BvbnNlEhMKC2ludml0ZV9jb2RlGAEgASgJIicKEEdldEludml0ZVJlcXVlc3QSEwoLaW52aXRlX2NvZGUYASABKAki3gEKEUdldEludml0ZVJlc3BvbnNlEhAKCGdyb3VwX2lkGAEgASgJEhIKCmdyb3VwX25hbWUYAiABKAkSKgoKZ3JvdXBfbWFyaxgHIAEoCzIWLnBvY2hpY2FsLnYxLkdyb3VwTWFyaxIqCgdtZW1iZXJzGAQgAygLMhkucG9jaGljYWwudjEuSW52aXRlTWVtYmVyEhYKDmFscmVhZHlfbWVtYmVyGAUgASgIEgwKBGZ1bGwYBiABKAgSEgoKZW5kc19hdF9tcxgIIAEoA0oECAMQBFILZ3JvdXBfZW1vamkiNgoMSW52aXRlTWVtYmVyEhQKDGRpc3BsYXlfbmFtZRgBIAEoCRIQCghwaG90b19pZBgCIAEoCSI9ChBKb2luR3JvdXBSZXF1ZXN0EhMKC2ludml0ZV9jb2RlGAEgASgJEhQKDGRpc3BsYXlfbmFtZRgCIAEoCSI9ChFKb2luR3JvdXBSZXNwb25zZRIQCghncm91cF9pZBgBIAEoCRIWCg5hbHJlYWR5X21lbWJlchgCIAEoCCJnChJSZW5hbWVHcm91cFJlcXVlc3QSEAoIZ3JvdXBfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIkCgRtYXJrGAQgASgLMhYucG9jaGljYWwudjEuR3JvdXBNYXJrSgQIAxAEUgVlbW9qaSIVChNSZW5hbWVHcm91cFJlc3BvbnNlIjoKElNldEdyb3VwRW5kUmVxdWVzdBIQCghncm91cF9pZBgBIAEoCRISCgplbmRzX2F0X21zGAIgASgDIhUKE1NldEdyb3VwRW5kUmVzcG9uc2UiSQoUU2V0R3JvdXBQaG90b1JlcXVlc3QSEAoIZ3JvdXBfaWQYASABKAkSDQoFdXN1YWwYAiABKAgSEAoIcGhvdG9faWQYAyABKAkiFwoVU2V0R3JvdXBQaG90b1Jlc3BvbnNlIj8KFVNldERpc3BsYXlOYW1lUmVxdWVzdBIQCghncm91cF9pZBgBIAEoCRIUCgxkaXNwbGF5X25hbWUYAiABKAkiGAoWU2V0RGlzcGxheU5hbWVSZXNwb25zZSIlChFMZWF2ZUdyb3VwUmVxdWVzdBIQCghncm91cF9pZBgBIAEoCSIUChJMZWF2ZUdyb3VwUmVzcG9uc2UiOAoTUmVtb3ZlTWVtYmVyUmVxdWVzdBIQCghncm91cF9pZBgBIAEoCRIPCgd1c2VyX2lkGAIgASgJIhYKFFJlbW92ZU1lbWJlclJlc3BvbnNlMrYHCgxHcm91cFNlcnZpY2USUAoLQ3JlYXRlR3JvdXASHy5wb2NoaWNhbC52MS5DcmVhdGVHcm91cFJlcXVlc3QaIC5wb2NoaWNhbC52MS5DcmVhdGVHcm91cFJlc3BvbnNlElsKDUdldEludml0ZUxpbmsSIS5wb2NoaWNhbC52MS5HZXRJbnZpdGVMaW5rUmVxdWVzdBoiLnBvY2hpY2FsLnYxLkdldEludml0ZUxpbmtSZXNwb25zZSIDkAIBEl8KEFJlbWFrZUludml0ZUxpbmsSJC5wb2NoaWNhbC52MS5SZW1ha2VJbnZpdGVMaW5rUmVxdWVzdBolLnBvY2hpY2FsLnYxLlJlbWFrZUludml0ZUxpbmtSZXNwb25zZRJPCglHZXRJbnZpdGUSHS5wb2NoaWNhbC52MS5HZXRJbnZpdGVSZXF1ZXN0Gh4ucG9jaGljYWwudjEuR2V0SW52aXRlUmVzcG9uc2UiA5ACARJKCglKb2luR3JvdXASHS5wb2NoaWNhbC52MS5Kb2luR3JvdXBSZXF1ZXN0Gh4ucG9jaGljYWwudjEuSm9pbkdyb3VwUmVzcG9uc2USUAoLUmVuYW1lR3JvdXASHy5wb2NoaWNhbC52MS5SZW5hbWVHcm91cFJlcXVlc3QaIC5wb2NoaWNhbC52MS5SZW5hbWVHcm91cFJlc3BvbnNlElAKC1NldEdyb3VwRW5kEh8ucG9jaGljYWwudjEuU2V0R3JvdXBFbmRSZXF1ZXN0GiAucG9jaGljYWwudjEuU2V0R3JvdXBFbmRSZXNwb25zZRJZCg5TZXREaXNwbGF5TmFtZRIiLnBvY2hpY2FsLnYxLlNldERpc3BsYXlOYW1lUmVxdWVzdBojLnBvY2hpY2FsLnYxLlNldERpc3BsYXlOYW1lUmVzcG9uc2USVgoNU2V0R3JvdXBQaG90bxIhLnBvY2hpY2FsLnYxLlNldEdyb3VwUGhvdG9SZXF1ZXN0GiIucG9jaGljYWwudjEuU2V0R3JvdXBQaG90b1Jlc3BvbnNlEk0KCkxlYXZlR3JvdXASHi5wb2NoaWNhbC52MS5MZWF2ZUdyb3VwUmVxdWVzdBofLnBvY2hpY2FsLnYxLkxlYXZlR3JvdXBSZXNwb25zZRJTCgxSZW1vdmVNZW1iZXISIC5wb2NoaWNhbC52MS5SZW1vdmVNZW1iZXJSZXF1ZXN0GiEucG9jaGljYWwudjEuUmVtb3ZlTWVtYmVyUmVzcG9uc2VCagoPYXBwLnBvY2hpY2FsLnYxQgpHcm91cFByb3RvUAGiAgNQWFiqAgtQb2NoaWNhbC5WMcoCC1BvY2hpY2FsXFYx4gIXUG9jaGljYWxcVjFcR1BCTWV0YWRhdGHqAgxQb2NoaWNhbDo6VjFiBnByb3RvMw", [file_pochical_v1_marks]);
+  fileDesc("Chdwb2NoaWNhbC92MS9ncm91cC5wcm90bxILcG9jaGljYWwudjEikwEKEkNyZWF0ZUdyb3VwUmVxdWVzdBIMCgRuYW1lGAEgASgJEiQKBG1hcmsYBSABKAsyFi5wb2NoaWNhbC52MS5Hcm91cE1hcmsSFAoMZGlzcGxheV9uYW1lGAMgASgJEhIKCnJlcXVlc3RfaWQYBCABKAkSEgoKZW5kc19hdF9tcxgGIAEoA0oECAIQA1IFZW1vamkiPAoTQ3JlYXRlR3JvdXBSZXNwb25zZRIQCghncm91cF9pZBgBIAEoCRITCgtpbnZpdGVfY29kZRgCIAEoCSIoChRHZXRJbnZpdGVMaW5rUmVxdWVzdBIQCghncm91cF9pZBgBIAEoCSIsChVHZXRJbnZpdGVMaW5rUmVzcG9uc2USEwoLaW52aXRlX2NvZGUYASABKAkiKwoXUmVtYWtlSW52aXRlTGlua1JlcXVlc3QSEAoIZ3JvdXBfaWQYASABKAkiLwoYUmVtYWtlSW52aXRlTGlua1Jlc3BvbnNlEhMKC2ludml0ZV9jb2RlGAEgASgJIicKEEdldEludml0ZVJlcXVlc3QSEwoLaW52aXRlX2NvZGUYASABKAki3gEKEUdldEludml0ZVJlc3BvbnNlEhAKCGdyb3VwX2lkGAEgASgJEhIKCmdyb3VwX25hbWUYAiABKAkSKgoKZ3JvdXBfbWFyaxgHIAEoCzIWLnBvY2hpY2FsLnYxLkdyb3VwTWFyaxIqCgdtZW1iZXJzGAQgAygLMhkucG9jaGljYWwudjEuSW52aXRlTWVtYmVyEhYKDmFscmVhZHlfbWVtYmVyGAUgASgIEgwKBGZ1bGwYBiABKAgSEgoKZW5kc19hdF9tcxgIIAEoA0oECAMQBFILZ3JvdXBfZW1vamkiNgoMSW52aXRlTWVtYmVyEhQKDGRpc3BsYXlfbmFtZRgBIAEoCRIQCghwaG90b19pZBgCIAEoCSI9ChBKb2luR3JvdXBSZXF1ZXN0EhMKC2ludml0ZV9jb2RlGAEgASgJEhQKDGRpc3BsYXlfbmFtZRgCIAEoCSI9ChFKb2luR3JvdXBSZXNwb25zZRIQCghncm91cF9pZBgBIAEoCRIWCg5hbHJlYWR5X21lbWJlchgCIAEoCCJnChJSZW5hbWVHcm91cFJlcXVlc3QSEAoIZ3JvdXBfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIkCgRtYXJrGAQgASgLMhYucG9jaGljYWwudjEuR3JvdXBNYXJrSgQIAxAEUgVlbW9qaSIVChNSZW5hbWVHcm91cFJlc3BvbnNlIjoKElNldEdyb3VwRW5kUmVxdWVzdBIQCghncm91cF9pZBgBIAEoCRISCgplbmRzX2F0X21zGAIgASgDIhUKE1NldEdyb3VwRW5kUmVzcG9uc2UiSQoUU2V0R3JvdXBQaG90b1JlcXVlc3QSEAoIZ3JvdXBfaWQYASABKAkSDQoFdXN1YWwYAiABKAgSEAoIcGhvdG9faWQYAyABKAkiFwoVU2V0R3JvdXBQaG90b1Jlc3BvbnNlIj8KFVNldERpc3BsYXlOYW1lUmVxdWVzdBIQCghncm91cF9pZBgBIAEoCRIUCgxkaXNwbGF5X25hbWUYAiABKAkiGAoWU2V0RGlzcGxheU5hbWVSZXNwb25zZSJQChFMZWF2ZUdyb3VwUmVxdWVzdBIQCghncm91cF9pZBgBIAEoCRIpCgZwYXNzZXMYAiADKAsyGS5wb2NoaWNhbC52MS5DYWxlbmRhclBhc3MiNwoMQ2FsZW5kYXJQYXNzEhMKC2NhbGVuZGFyX2lkGAEgASgJEhIKCnRvX3VzZXJfaWQYAiABKAkiaAoZUHJvcG9zZU93bmVyQ2hhbmdlUmVxdWVzdBIQCghncm91cF9pZBgBIAEoCRIQCghvd25lcl9pZBgCIAEoCRITCgtjYWxlbmRhcl9pZBgDIAEoCRISCgp0b191c2VyX2lkGAQgASgJIhwKGlByb3Bvc2VPd25lckNoYW5nZVJlc3BvbnNlIkwKGEFuc3dlck93bmVyQ2hhbmdlUmVxdWVzdBIQCghncm91cF9pZBgBIAEoCRILCgNzZXEYAiABKAQSEQoJY29uZmlybWVkGAMgASgIIhsKGUFuc3dlck93bmVyQ2hhbmdlUmVzcG9uc2UiFAoSTGVhdmVHcm91cFJlc3BvbnNlIjgKE1JlbW92ZU1lbWJlclJlcXVlc3QSEAoIZ3JvdXBfaWQYASABKAkSDwoHdXNlcl9pZBgCIAEoCSIWChRSZW1vdmVNZW1iZXJSZXNwb25zZTKBCQoMR3JvdXBTZXJ2aWNlElAKC0NyZWF0ZUdyb3VwEh8ucG9jaGljYWwudjEuQ3JlYXRlR3JvdXBSZXF1ZXN0GiAucG9jaGljYWwudjEuQ3JlYXRlR3JvdXBSZXNwb25zZRJbCg1HZXRJbnZpdGVMaW5rEiEucG9jaGljYWwudjEuR2V0SW52aXRlTGlua1JlcXVlc3QaIi5wb2NoaWNhbC52MS5HZXRJbnZpdGVMaW5rUmVzcG9uc2UiA5ACARJfChBSZW1ha2VJbnZpdGVMaW5rEiQucG9jaGljYWwudjEuUmVtYWtlSW52aXRlTGlua1JlcXVlc3QaJS5wb2NoaWNhbC52MS5SZW1ha2VJbnZpdGVMaW5rUmVzcG9uc2USTwoJR2V0SW52aXRlEh0ucG9jaGljYWwudjEuR2V0SW52aXRlUmVxdWVzdBoeLnBvY2hpY2FsLnYxLkdldEludml0ZVJlc3BvbnNlIgOQAgESSgoJSm9pbkdyb3VwEh0ucG9jaGljYWwudjEuSm9pbkdyb3VwUmVxdWVzdBoeLnBvY2hpY2FsLnYxLkpvaW5Hcm91cFJlc3BvbnNlElAKC1JlbmFtZUdyb3VwEh8ucG9jaGljYWwudjEuUmVuYW1lR3JvdXBSZXF1ZXN0GiAucG9jaGljYWwudjEuUmVuYW1lR3JvdXBSZXNwb25zZRJQCgtTZXRHcm91cEVuZBIfLnBvY2hpY2FsLnYxLlNldEdyb3VwRW5kUmVxdWVzdBogLnBvY2hpY2FsLnYxLlNldEdyb3VwRW5kUmVzcG9uc2USWQoOU2V0RGlzcGxheU5hbWUSIi5wb2NoaWNhbC52MS5TZXREaXNwbGF5TmFtZVJlcXVlc3QaIy5wb2NoaWNhbC52MS5TZXREaXNwbGF5TmFtZVJlc3BvbnNlElYKDVNldEdyb3VwUGhvdG8SIS5wb2NoaWNhbC52MS5TZXRHcm91cFBob3RvUmVxdWVzdBoiLnBvY2hpY2FsLnYxLlNldEdyb3VwUGhvdG9SZXNwb25zZRJNCgpMZWF2ZUdyb3VwEh4ucG9jaGljYWwudjEuTGVhdmVHcm91cFJlcXVlc3QaHy5wb2NoaWNhbC52MS5MZWF2ZUdyb3VwUmVzcG9uc2USUwoMUmVtb3ZlTWVtYmVyEiAucG9jaGljYWwudjEuUmVtb3ZlTWVtYmVyUmVxdWVzdBohLnBvY2hpY2FsLnYxLlJlbW92ZU1lbWJlclJlc3BvbnNlEmUKElByb3Bvc2VPd25lckNoYW5nZRImLnBvY2hpY2FsLnYxLlByb3Bvc2VPd25lckNoYW5nZVJlcXVlc3QaJy5wb2NoaWNhbC52MS5Qcm9wb3NlT3duZXJDaGFuZ2VSZXNwb25zZRJiChFBbnN3ZXJPd25lckNoYW5nZRIlLnBvY2hpY2FsLnYxLkFuc3dlck93bmVyQ2hhbmdlUmVxdWVzdBomLnBvY2hpY2FsLnYxLkFuc3dlck93bmVyQ2hhbmdlUmVzcG9uc2VCagoPYXBwLnBvY2hpY2FsLnYxQgpHcm91cFByb3RvUAGiAgNQWFiqAgtQb2NoaWNhbC5WMcoCC1BvY2hpY2FsXFYx4gIXUG9jaGljYWxcVjFcR1BCTWV0YWRhdGHqAgxQb2NoaWNhbDo6VjFiBnByb3RvMw", [file_pochical_v1_marks]);
 
 /**
  * @generated from message pochical.v1.CreateGroupRequest
@@ -479,6 +479,17 @@ export type LeaveGroupRequest = Message<"pochical.v1.LeaveGroupRequest"> & {
    * @generated from field: string group_id = 1;
    */
   groupId: string;
+
+  /**
+   * The caller's calendars to change the owner of first, at once, each to
+   * a member who may edit it there already (spec/sync-protocol.md, Passing
+   * a calendar on). One that cannot be is answered as AnswerOwnerChange
+   * answers it, the caller then still in the group; PERMISSION_DENIED for
+   * a member who may not edit it.
+   *
+   * @generated from field: repeated pochical.v1.CalendarPass passes = 2;
+   */
+  passes: CalendarPass[];
 };
 
 /**
@@ -487,6 +498,121 @@ export type LeaveGroupRequest = Message<"pochical.v1.LeaveGroupRequest"> & {
  */
 export const LeaveGroupRequestSchema: GenMessage<LeaveGroupRequest> = /*@__PURE__*/
   messageDesc(file_pochical_v1_group, 19);
+
+/**
+ * @generated from message pochical.v1.CalendarPass
+ */
+export type CalendarPass = Message<"pochical.v1.CalendarPass"> & {
+  /**
+   * @generated from field: string calendar_id = 1;
+   */
+  calendarId: string;
+
+  /**
+   * @generated from field: string to_user_id = 2;
+   */
+  toUserId: string;
+};
+
+/**
+ * Describes the message pochical.v1.CalendarPass.
+ * Use `create(CalendarPassSchema)` to create a new message.
+ */
+export const CalendarPassSchema: GenMessage<CalendarPass> = /*@__PURE__*/
+  messageDesc(file_pochical_v1_group, 20);
+
+/**
+ * @generated from message pochical.v1.ProposeOwnerChangeRequest
+ */
+export type ProposeOwnerChangeRequest = Message<"pochical.v1.ProposeOwnerChangeRequest"> & {
+  /**
+   * @generated from field: string group_id = 1;
+   */
+  groupId: string;
+
+  /**
+   * @generated from field: string owner_id = 2;
+   */
+  ownerId: string;
+
+  /**
+   * As the owner's.
+   *
+   * @generated from field: string calendar_id = 3;
+   */
+  calendarId: string;
+
+  /**
+   * Who is to own it: the caller, unless they are its owner.
+   *
+   * @generated from field: string to_user_id = 4;
+   */
+  toUserId: string;
+};
+
+/**
+ * Describes the message pochical.v1.ProposeOwnerChangeRequest.
+ * Use `create(ProposeOwnerChangeRequestSchema)` to create a new message.
+ */
+export const ProposeOwnerChangeRequestSchema: GenMessage<ProposeOwnerChangeRequest> = /*@__PURE__*/
+  messageDesc(file_pochical_v1_group, 21);
+
+/**
+ * @generated from message pochical.v1.ProposeOwnerChangeResponse
+ */
+export type ProposeOwnerChangeResponse = Message<"pochical.v1.ProposeOwnerChangeResponse"> & {
+};
+
+/**
+ * Describes the message pochical.v1.ProposeOwnerChangeResponse.
+ * Use `create(ProposeOwnerChangeResponseSchema)` to create a new message.
+ */
+export const ProposeOwnerChangeResponseSchema: GenMessage<ProposeOwnerChangeResponse> = /*@__PURE__*/
+  messageDesc(file_pochical_v1_group, 22);
+
+/**
+ * @generated from message pochical.v1.AnswerOwnerChangeRequest
+ */
+export type AnswerOwnerChangeRequest = Message<"pochical.v1.AnswerOwnerChangeRequest"> & {
+  /**
+   * @generated from field: string group_id = 1;
+   */
+  groupId: string;
+
+  /**
+   * The card's line in the group's chat (ChatLine.seq).
+   *
+   * @generated from field: uint64 seq = 2;
+   */
+  seq: bigint;
+
+  /**
+   * Confirmed; else called off.
+   *
+   * @generated from field: bool confirmed = 3;
+   */
+  confirmed: boolean;
+};
+
+/**
+ * Describes the message pochical.v1.AnswerOwnerChangeRequest.
+ * Use `create(AnswerOwnerChangeRequestSchema)` to create a new message.
+ */
+export const AnswerOwnerChangeRequestSchema: GenMessage<AnswerOwnerChangeRequest> = /*@__PURE__*/
+  messageDesc(file_pochical_v1_group, 23);
+
+/**
+ * @generated from message pochical.v1.AnswerOwnerChangeResponse
+ */
+export type AnswerOwnerChangeResponse = Message<"pochical.v1.AnswerOwnerChangeResponse"> & {
+};
+
+/**
+ * Describes the message pochical.v1.AnswerOwnerChangeResponse.
+ * Use `create(AnswerOwnerChangeResponseSchema)` to create a new message.
+ */
+export const AnswerOwnerChangeResponseSchema: GenMessage<AnswerOwnerChangeResponse> = /*@__PURE__*/
+  messageDesc(file_pochical_v1_group, 24);
 
 /**
  * @generated from message pochical.v1.LeaveGroupResponse
@@ -499,7 +625,7 @@ export type LeaveGroupResponse = Message<"pochical.v1.LeaveGroupResponse"> & {
  * Use `create(LeaveGroupResponseSchema)` to create a new message.
  */
 export const LeaveGroupResponseSchema: GenMessage<LeaveGroupResponse> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_group, 20);
+  messageDesc(file_pochical_v1_group, 25);
 
 /**
  * @generated from message pochical.v1.RemoveMemberRequest
@@ -521,7 +647,7 @@ export type RemoveMemberRequest = Message<"pochical.v1.RemoveMemberRequest"> & {
  * Use `create(RemoveMemberRequestSchema)` to create a new message.
  */
 export const RemoveMemberRequestSchema: GenMessage<RemoveMemberRequest> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_group, 21);
+  messageDesc(file_pochical_v1_group, 26);
 
 /**
  * @generated from message pochical.v1.RemoveMemberResponse
@@ -534,7 +660,7 @@ export type RemoveMemberResponse = Message<"pochical.v1.RemoveMemberResponse"> &
  * Use `create(RemoveMemberResponseSchema)` to create a new message.
  */
 export const RemoveMemberResponseSchema: GenMessage<RemoveMemberResponse> = /*@__PURE__*/
-  messageDesc(file_pochical_v1_group, 22);
+  messageDesc(file_pochical_v1_group, 27);
 
 /**
  * Making groups and getting into them. Every call needs the session token
@@ -675,6 +801,39 @@ export const GroupService: GenService<{
     methodKind: "unary";
     input: typeof RemoveMemberRequestSchema;
     output: typeof RemoveMemberResponseSchema;
+  },
+  /**
+   * Proposes, as a card in the group's chat, that a calendar the group is
+   * shown changes its owner (持ち主を変える, spec/sync-protocol.md, Passing a
+   * calendar on): its owner, to another member; or another member, to
+   * themselves. The same proposal still waiting is left as it is.
+   * NOT_FOUND for a calendar the group is not shown or someone not in it;
+   * PERMISSION_DENIED for anyone else's proposal; FAILED_PRECONDITION for
+   * its owner's only calendar.
+   *
+   * @generated from rpc pochical.v1.GroupService.ProposeOwnerChange
+   */
+  proposeOwnerChange: {
+    methodKind: "unary";
+    input: typeof ProposeOwnerChangeRequestSchema;
+    output: typeof ProposeOwnerChangeResponseSchema;
+  },
+  /**
+   * Confirms a card's change of owner, as the one it waits for, the
+   * calendar being the new owner's once it returns; or calls it off, as
+   * either of the two. The same answer again changes nothing. NOT_FOUND
+   * for no such card, or a calendar the group is shown no more, its card
+   * then called off; PERMISSION_DENIED for anyone else's;
+   * FAILED_PRECONDITION for its owner's only calendar, or a card answered
+   * the other way; RESOURCE_EXHAUSTED for a new owner with
+   * syncLimits.calendars of them.
+   *
+   * @generated from rpc pochical.v1.GroupService.AnswerOwnerChange
+   */
+  answerOwnerChange: {
+    methodKind: "unary";
+    input: typeof AnswerOwnerChangeRequestSchema;
+    output: typeof AnswerOwnerChangeResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_pochical_v1_group, 0);

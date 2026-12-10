@@ -441,14 +441,14 @@ const clearedClock = (deleted: Clock, stored: ClockColumns): Clock => {
 };
 
 /**
- * Clears what a calendar deleted holds, each value at a cursor of its own
+ * Clears what a calendar deleted or passed on holds, each value at a cursor of its own
  * and a clock past what it held (clearedClock), so every device and group
  * drops it as any value cleared: its days' fields but their memos, which are
  * no calendar's (dayCalendarOf), its patterns, their order and its
  * repeating orders. Where its orders cleared days is let go with
  * them.
  */
-const clearCalendar = (
+export const clearCalendar = (
   db: DrizzleSqliteDODatabase,
   calendarId: string,
   clock: Clock,
@@ -560,7 +560,7 @@ const takesCalendar = (
   stored: CalendarRow | undefined
 ): boolean => {
   const gone = !live.has(edit.id) && stored !== undefined;
-  if (gone || edit.movedToGroup !== "" || edit.movedToUser !== "") {
+  if (gone || edit.movedToUser !== "" || edit.movedToCalendar !== "") {
     return false;
   }
   if (edit.calendar === undefined) {
@@ -635,7 +635,8 @@ export const applyCalendar = (
     cursor: nextCursor(),
     data,
     id: edit.id,
-    movedToGroup: stored?.movedToGroup ?? null,
+    movedToCalendar: stored?.movedToCalendar ?? null,
+    movedToUser: stored?.movedToUser ?? null,
   };
   db.insert(calendars)
     .values(row)

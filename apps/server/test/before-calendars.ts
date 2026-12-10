@@ -35,7 +35,7 @@ export const userBeforeCalendars = (sql: SqlStorage): void => {
     "calendar_order",
     "calendar_shares",
     "calendar_pushes",
-    "calendar_moves",
+    "calendar_passes",
     "hidden_calendars",
   ]) {
     sql.exec(`DROP TABLE ${table}`);

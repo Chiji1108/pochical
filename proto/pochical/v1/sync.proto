@@ -380,15 +380,18 @@ message CalendarValue {
   // An id (syncLimits.idLength), or "" for the calendar there was before
   // calendars.
   string id = 1;
-  // Unset: deleted, or passed on (moved_to_group, moved_to_user); either
-  // is for good, its days, patterns and orders cleared with it.
+  // Unset: deleted, or passed on (moved_to_user); either is for good, its
+  // days, patterns and orders cleared with it.
   optional Calendar calendar = 2;
   Hlc hlc = 3;
-  // Set by the server alone, as it passes the calendar on
-  // (spec/sync-protocol.md, Calendars): the group it went to.
-  string moved_to_group = 4;
-  // Set by the server alone: the person it went to.
+  // A group's, which no calendar ever was.
+  reserved 4;
+  reserved "moved_to_group";
+  // Set by the server alone, once its owner changed (持ち主を変える,
+  // spec/sync-protocol.md, Passing a calendar on): the new owner, and the
+  // id it has as theirs.
   string moved_to_user = 5;
+  string moved_to_calendar = 6;
 }
 
 // The order the user's calendars are shown in: one last-writer-wins value,
@@ -959,6 +962,10 @@ message ChatNotice {
     // nearer than that is set, with no author; the one notice that
     // notifies (spec/sync-protocol.md, A group's end).
     KIND_ENDS_SOON = 9;
+    // The card by which a calendar's owner changes, or the line it ends as
+    // (spec/chat.md, Changing a calendar's owner): owner_change; the
+    // line's writer is who proposed it.
+    KIND_OWNER_CHANGE = 10;
   }
   Kind kind = 1;
   // REMOVED: who was taken out.
@@ -971,6 +978,31 @@ message ChatNotice {
   // END_SET, ENDS_SOON: when the group ends, as GroupProfile.ends_at_ms,
   // which each device words as a day by its own clock.
   int64 ends_at_ms = 5;
+  // OWNER_CHANGE.
+  OwnerChange owner_change = 6;
+}
+
+// A calendar's owner changing, from one member to another: one of the two
+// proposes it, the other confirms it, and either calls it off before.
+message OwnerChange {
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    STATE_WAITING = 1;
+    STATE_DONE = 2;
+    STATE_CANCELLED = 3;
+  }
+  // Whose it is, or was once DONE, and who is to own it.
+  string from_user_id = 1;
+  string to_user_id = 2;
+  // Its id as from_user_id's, and its name when the line was written, as
+  // the apps say one with none; empty on a card called off whose
+  // from_user_id deleted their account.
+  string calendar_id = 3;
+  string calendar_name = 4;
+  // to_user_id asked for it, for from_user_id to confirm; else the other
+  // way round.
+  bool asked = 5;
+  State state = 6;
 }
 
 // A photo in a chat (spec/chat.md, Photos): uploaded by its sender to the

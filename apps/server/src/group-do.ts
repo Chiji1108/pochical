@@ -13,7 +13,8 @@ import { migrate } from "drizzle-orm/durable-sqlite/migrator";
 import { Alarm } from "./alarm";
 import { deleteGroupOrphans, groupReferences } from "./bucket-audit";
 import type { GroupReferences, Orphan, OwnerCleanup } from "./bucket-audit";
-import { calendarOf, mayEdit } from "./calendars";
+import type { Joinings, PassRefusal } from "./calendar-passing";
+import { calendarName, calendarOf, mayEdit } from "./calendars";
 import type { Notice } from "./chat-content";
 import { mentions } from "./chat-links";
 import { clocksOf, opIdsOf } from "./editor-edits";
@@ -54,6 +55,7 @@ import {
   moveReadMark,
   NO_AUTHOR,
   otherIn,
+  ownerChangeAlertOf,
   pageToRead,
   photosPage,
   seenBy,
@@ -101,10 +103,12 @@ import type { PhotoNote } from "./group-photos";
 import {
   hideMemberCalendar,
   memberCalendarChange,
+  memberCalendarOf,
   memberDayChange,
   memberPatternChange,
   memberPatternOrderChange,
   memberRepeatOrdersChange,
+  passMemberCalendar,
   shownBy,
   takeMemberCalendar,
   takeMemberDay,
@@ -115,6 +119,15 @@ import {
 import { dropInviteCode } from "./invite-codes";
 import { linkPreview } from "./link-preview";
 import { errorFields } from "./log";
+import {
+  cancelCard,
+  cancelCardsOf,
+  cardAt,
+  eraseCardNames,
+  sayChanged,
+  settleChanged,
+  writeProposal,
+} from "./owner-changes";
 import {
   copyPersonPhoto,
   CREATE_ONLY,
@@ -334,6 +347,8 @@ export class GroupDO extends DurableObject<Env> {
   private readonly storing = new Set<Promise<unknown>>();
   /** Each socket's editor's edits being passed on, the last of them. */
   private readonly passing = new WeakMap<WebSocket, Promise<void>>();
+  /** The last of the changes of owner asked for, each taken in its turn. */
+  private ownerChanges: Promise<unknown> = Promise.resolve();
   // Set while the group is erased: no photo is noted meanwhile, so none is
   // stored after its photos are deleted.
   private erasing = false;
@@ -875,7 +890,9 @@ export class GroupDO extends DurableObject<Env> {
    * them out, none when they left themselves.
    */
   async removeMember(userId: string, by?: string): Promise<void> {
-    this.takeOut(userId, by === undefined ? { self: true } : { member: by });
+    await this.ownerChangeInTurn(() =>
+      this.takeOut(userId, by === undefined ? { self: true } : { member: by })
+    );
     await this.tellMemberships(userId);
   }
 
@@ -886,7 +903,9 @@ export class GroupDO extends DurableObject<Env> {
    * in the group now.
    */
   async removeByPochical(userId: string): Promise<boolean> {
-    const taken = this.takeOut(userId, { pochical: true });
+    const taken = await this.ownerChangeInTurn(() =>
+      this.takeOut(userId, { pochical: true })
+    );
     await this.tellMemberships(userId);
     return taken;
   }
@@ -909,9 +928,15 @@ export class GroupDO extends DurableObject<Env> {
       .delete(memberRepeatOrders)
       .where(eq(memberRepeatOrders.userId, userId))
       .run();
+    // Where one passed on went stays, for who had it on their screens.
     this.db
       .delete(memberCalendars)
-      .where(eq(memberCalendars.userId, userId))
+      .where(
+        and(
+          eq(memberCalendars.userId, userId),
+          isNull(memberCalendars.movedToUser)
+        )
+      )
       .run();
     forgetKept(this.db, userId);
   }
@@ -950,15 +975,327 @@ export class GroupDO extends DurableObject<Env> {
       // The photos the group showed of them, unless it shows them still.
       const gone = forgetUnshown(this.db, [known.usualPhoto, known.ownPhoto]);
       this.queueNews(userId, false);
-      return row === undefined ? undefined : { gone, notice, row };
+      const cards = cancelCardsOf(this.db, userId, () => this.nextCursor());
+      return row === undefined ? undefined : { cards, gone, notice, row };
     });
     if (left === undefined) {
       return false;
     }
     this.sweepIf(left.gone);
     closeUserSockets(this.ctx, userId);
-    broadcastChanges(this.ctx, [memberChange(left.row), left.notice]);
+    broadcastChanges(this.ctx, [
+      memberChange(left.row),
+      left.notice,
+      ...left.cards,
+    ]);
     return true;
+  }
+
+  /** When each of `userIds` in the group joined it (Member.joined_at_ms). */
+  joinings(userIds: string[]): Joinings {
+    const here = this.hasEnded()
+      ? []
+      : this.db.select().from(members).where(inGroup()).all();
+    return Object.fromEntries(
+      here
+        .filter(({ userId }) => userIds.includes(userId))
+        .map(({ joinedAt, userId }) => [userId, joinedAt.getTime()])
+    );
+  }
+
+  /**
+   * Proposals, answers, leavings' passes and members going, each taken once
+   * the one before has ended: a calendar on its way waits for its owner's
+   * User DO, and nothing calls off its card, or forgets its owner,
+   * meanwhile.
+   */
+  private async ownerChangeInTurn<T>(change: () => Promise<T> | T): Promise<T> {
+    const before = this.ownerChanges;
+    const taken = (async () => {
+      await before;
+      return await change();
+    })();
+    this.ownerChanges = Promise.allSettled([taken]);
+    return await taken;
+  }
+
+  /**
+   * A member's proposal that a calendar shown here changes its owner, its
+   * card put in the chat and its confirmer notified; why not, when it
+   * cannot (GroupService.ProposeOwnerChange).
+   */
+  async proposeOwnerChange(
+    by: string,
+    proposed: { calendarId: string; from: string; to: string }
+  ): Promise<PassRefusal | null> {
+    return await this.ownerChangeInTurn(
+      async () => await this.takeProposal(by, proposed)
+    );
+  }
+
+  private async takeProposal(
+    by: string,
+    proposed: { calendarId: string; from: string; to: string }
+  ): Promise<PassRefusal | null> {
+    const { calendarId, from, to } = proposed;
+    if (from === to || (by !== from && by !== to)) {
+      return "denied";
+    }
+    const isHere = () => this.isMember(from) && this.isMember(to);
+    const groupId = this.ctx.id.name;
+    if (groupId === undefined || !isHere()) {
+      return "gone";
+    }
+    const refused = await this.env.USERS.getByName(from).refusesPass(
+      groupId,
+      calendarId
+    );
+    if (refused !== null) {
+      return refused;
+    }
+    const asked = by === to;
+    const name = calendarName(memberCalendarOf(this.db, from, calendarId));
+    const said = this.ctx.storage.transactionSync(() =>
+      isHere()
+        ? writeProposal(
+            this.db,
+            { asked, calendarId, calendarName: name, from, to },
+            () => this.nextCursor()
+          )
+        : undefined
+    );
+    if (said === undefined) {
+      return "gone";
+    }
+    broadcastChanges(this.ctx, said);
+    if (said.length > 0) {
+      this.ctx.waitUntil(
+        this.tellOwnerChange(
+          asked ? from : to,
+          by,
+          asked ? "OWNER_ASKED" : "OWNER_OFFERED",
+          [this.nameOf(by), name]
+        )
+      );
+    }
+    return null;
+  }
+
+  /**
+   * A member's answer to a change of owner's card: confirmed by the one it
+   * waits for, its calendar then passed on, or called off by either of the
+   * two; why not, when it cannot (GroupService.AnswerOwnerChange).
+   */
+  async answerOwnerChange(
+    by: string,
+    seq: number,
+    confirmed: boolean
+  ): Promise<PassRefusal | "settled" | null> {
+    return await this.ownerChangeInTurn(
+      async () => await this.takeAnswer(by, seq, confirmed)
+    );
+  }
+
+  private async takeAnswer(
+    by: string,
+    seq: number,
+    confirmed: boolean
+  ): Promise<PassRefusal | "settled" | null> {
+    const card = cardAt(this.db, seq);
+    if (card === undefined) {
+      return "gone";
+    }
+    const { asked, calendarId, from, state, to } = card;
+    const confirmer = asked ? from : to;
+    if (confirmed ? by !== confirmer : by !== from && by !== to) {
+      return "denied";
+    }
+    if (state !== "waiting") {
+      return state === (confirmed ? "done" : "cancelled") ? null : "settled";
+    }
+    const refused = confirmed
+      ? await this.passCalendar({ by, calendarId, from, to })
+      : null;
+    if (!confirmed || refused === "gone") {
+      broadcastChanges(
+        this.ctx,
+        this.ctx.storage.transactionSync(() =>
+          cancelCard(this.db, seq, () => this.nextCursor())
+        )
+      );
+    }
+    return refused;
+  }
+
+  /**
+   * A calendar of a member's leaving passed on at once to someone who may
+   * edit it here (GroupService.LeaveGroup); why not, when it cannot.
+   */
+  async passAsLeaving(
+    from: string,
+    calendarId: string,
+    to: string
+  ): Promise<PassRefusal | null> {
+    return from === to
+      ? "denied"
+      : await this.ownerChangeInTurn(
+          async () =>
+            await this.passCalendar({
+              by: from,
+              calendarId,
+              from,
+              to,
+              toEditor: true,
+            })
+        );
+  }
+
+  /**
+   * A calendar shown here passed on by its owner's User DO, which holds it
+   * and decides, then said in the chat and no longer shown as theirs; the
+   * new owner is notified unless they are who made it so, `by`.
+   */
+  private async passCalendar({
+    by,
+    calendarId,
+    from,
+    to,
+    toEditor = false,
+  }: {
+    by: string;
+    calendarId: string;
+    from: string;
+    to: string;
+    toEditor?: boolean;
+  }): Promise<PassRefusal | null> {
+    const groupId = this.ctx.id.name;
+    if (groupId === undefined) {
+      return "gone";
+    }
+    // Read first, as the owner's next push takes it away.
+    const name = calendarName(memberCalendarOf(this.db, from, calendarId));
+    const passed = await this.env.USERS.getByName(from).passCalendar(
+      groupId,
+      calendarId,
+      to,
+      toEditor
+    );
+    if ("refused" in passed) {
+      return passed.refused;
+    }
+    const nextCursor = () => this.nextCursor();
+    const changes = this.ctx.storage.transactionSync(() => [
+      ...this.takePassedOn(from, calendarId, {
+        calendarId: passed.calendarId,
+        userId: to,
+      }),
+      ...sayChanged(
+        this.db,
+        { calendarId, calendarName: name, from, to },
+        nextCursor
+      ),
+    ]);
+    broadcastChanges(this.ctx, changes);
+    if (passed.isNew && by !== to) {
+      this.ctx.waitUntil(this.tellOwnerChange(to, by, "OWNER_CHANGED", [name]));
+    }
+    return null;
+  }
+
+  /**
+   * A member's calendar the group was shown passed on to `to`, as its
+   * owner's User DO answers or pushes it, whichever comes first: no longer
+   * shown as theirs, where it went kept while its new owner is here too
+   * (passMemberCalendar), and its cards settled. Heard again, it changes
+   * nothing.
+   */
+  private takePassedOn(
+    from: string,
+    calendarId: string,
+    to: { calendarId: string; userId: string }
+  ): Change[] {
+    const nextCursor = () => this.nextCursor();
+    const cards = settleChanged(
+      this.db,
+      { calendarId, from, to: to.userId },
+      nextCursor
+    );
+    const known = this.db
+      .select({ movedToUser: memberCalendars.movedToUser })
+      .from(memberCalendars)
+      .where(
+        and(
+          eq(memberCalendars.userId, from),
+          eq(memberCalendars.calendarId, calendarId)
+        )
+      )
+      .get();
+    const shown = shownBy(this.db, from);
+    const left = shown.filter(({ id }) => id !== calendarId);
+    const isShown = left.length < shown.length;
+    if (
+      !this.isMember(to.userId) ||
+      (known === undefined ? !isShown : known.movedToUser !== null)
+    ) {
+      return cards;
+    }
+    const row = isShown
+      ? this.db
+          .update(members)
+          .set({ cursor: nextCursor(), shownCalendars: left })
+          .where(inGroup(from))
+          .returning()
+          .get()
+      : undefined;
+    return [
+      ...cards,
+      ...(row === undefined ? [] : [memberChange(row)]),
+      ...passMemberCalendar(
+        this.db,
+        { calendarId, userId: from },
+        to,
+        nextCursor
+      ),
+    ];
+  }
+
+  /** A member's name here, as a notification says it. */
+  private nameOf(userId: string): string {
+    const name = this.db
+      .select({ name: members.displayName })
+      .from(members)
+      .where(eq(members.userId, userId))
+      .get()?.name;
+    return name === undefined || name === "" ? "メンバー" : name;
+  }
+
+  /**
+   * Notifies `reader` alone of a calendar's change of owner, unless they
+   * blocked who made it, `by`: what waits for them is told as a mention is,
+   * so a chat turned off tells it while mentions notify.
+   */
+  private async tellOwnerChange(
+    reader: string,
+    by: string,
+    key: Parameters<typeof ownerChangeAlertOf>[1],
+    args: string[]
+  ): Promise<void> {
+    if (blockersOf(this.db, by).has(reader)) {
+      return;
+    }
+    const group = {
+      id: this.placeId() ?? "",
+      name: this.getProfile()?.name ?? "",
+    };
+    await this.tellUnread(
+      new Map([[GROUP_THREAD, new Set([reader])]]),
+      new Map([
+        [
+          readerKey(GROUP_THREAD, reader),
+          { alert: ownerChangeAlertOf(group, key, args), mentioned: true },
+        ],
+      ])
+    );
   }
 
   /**
@@ -968,7 +1305,11 @@ export class GroupDO extends DurableObject<Env> {
    * votes taken off. Whether no one is left in the group, which then goes
    * whole (`erase`).
    */
-  deleteMember(userId: string): boolean {
+  async deleteMember(userId: string): Promise<boolean> {
+    return await this.ownerChangeInTurn(() => this.eraseMember(userId));
+  }
+
+  private eraseMember(userId: string): boolean {
     const taken = this.ctx.storage.transactionSync(() => {
       const known = this.db
         .select()
@@ -989,6 +1330,10 @@ export class GroupDO extends DurableObject<Env> {
         .where(eq(endNoticeOutbox.userId, userId))
         .run();
       const chat = eraseMemberChat(this.db, userId, () => this.nextCursor());
+      chat.changes.push(
+        ...cancelCardsOf(this.db, userId, () => this.nextCursor()),
+        ...eraseCardNames(this.db, userId, () => this.nextCursor())
+      );
       const row = this.db
         .update(members)
         .set({
@@ -1769,6 +2114,17 @@ export class GroupDO extends DurableObject<Env> {
         if (kind.case === "calendarShares") {
           kept.push(
             ...this.takeShown(userId, Number(cursor), kind.value.calendars)
+          );
+          shown = shownBy(this.db, userId);
+          continue;
+        }
+        if (kind.case === "calendar" && kind.value.movedToUser !== "") {
+          const { id, movedToCalendar, movedToUser } = kind.value;
+          kept.push(
+            ...this.takePassedOn(userId, id, {
+              calendarId: movedToCalendar,
+              userId: movedToUser,
+            })
           );
           shown = shownBy(this.db, userId);
           continue;

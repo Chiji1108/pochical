@@ -109,6 +109,16 @@ public  final class ChatNotice extends
      * <code>KIND_ENDS_SOON = 9;</code>
      */
     KIND_ENDS_SOON(9),
+    /**
+     * <pre>
+     * The card by which a calendar's owner changes, or the line it ends as
+     * (spec/chat.md, Changing a calendar's owner): owner_change; the
+     * line's writer is who proposed it.
+     * </pre>
+     *
+     * <code>KIND_OWNER_CHANGE = 10;</code>
+     */
+    KIND_OWNER_CHANGE(10),
     UNRECOGNIZED(-1),
     ;
 
@@ -193,6 +203,16 @@ public  final class ChatNotice extends
      * <code>KIND_ENDS_SOON = 9;</code>
      */
     public static final int KIND_ENDS_SOON_VALUE = 9;
+    /**
+     * <pre>
+     * The card by which a calendar's owner changes, or the line it ends as
+     * (spec/chat.md, Changing a calendar's owner): owner_change; the
+     * line's writer is who proposed it.
+     * </pre>
+     *
+     * <code>KIND_OWNER_CHANGE = 10;</code>
+     */
+    public static final int KIND_OWNER_CHANGE_VALUE = 10;
 
 
     @java.lang.Override
@@ -225,6 +245,7 @@ public  final class ChatNotice extends
         case 7: return KIND_END_SET;
         case 8: return KIND_END_CLEARED;
         case 9: return KIND_ENDS_SOON;
+        case 10: return KIND_OWNER_CHANGE;
         default: return null;
       }
     }
@@ -266,6 +287,7 @@ public  final class ChatNotice extends
     // @@protoc_insertion_point(enum_scope:pochical.v1.ChatNotice.Kind)
   }
 
+  private int bitField0_;
   public static final int KIND_FIELD_NUMBER = 1;
   private int kind_;
   /**
@@ -525,6 +547,73 @@ public  final class ChatNotice extends
   private void clearEndsAtMs() {
 
     endsAtMs_ = 0L;
+  }
+
+  public static final int OWNER_CHANGE_FIELD_NUMBER = 6;
+  private app.pochical.v1.OwnerChange ownerChange_;
+  /**
+   * <pre>
+   * OWNER_CHANGE.
+   * </pre>
+   *
+   * <code>.pochical.v1.OwnerChange owner_change = 6 [json_name = "ownerChange"];</code>
+   */
+  @java.lang.Override
+  public boolean hasOwnerChange() {
+    return ((bitField0_ & 0x00000001) != 0);
+  }
+  /**
+   * <pre>
+   * OWNER_CHANGE.
+   * </pre>
+   *
+   * <code>.pochical.v1.OwnerChange owner_change = 6 [json_name = "ownerChange"];</code>
+   */
+  @java.lang.Override
+  public app.pochical.v1.OwnerChange getOwnerChange() {
+    return ownerChange_ == null ? app.pochical.v1.OwnerChange.getDefaultInstance() : ownerChange_;
+  }
+  /**
+   * <pre>
+   * OWNER_CHANGE.
+   * </pre>
+   *
+   * <code>.pochical.v1.OwnerChange owner_change = 6 [json_name = "ownerChange"];</code>
+   */
+  private void setOwnerChange(app.pochical.v1.OwnerChange value) {
+    java.util.Objects.requireNonNull(value);
+    ownerChange_ = value;
+    bitField0_ |= 0x00000001;
+  }
+  /**
+   * <pre>
+   * OWNER_CHANGE.
+   * </pre>
+   *
+   * <code>.pochical.v1.OwnerChange owner_change = 6 [json_name = "ownerChange"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeOwnerChange(app.pochical.v1.OwnerChange value) {
+    java.util.Objects.requireNonNull(value);
+    if (ownerChange_ != null &&
+        ownerChange_ != app.pochical.v1.OwnerChange.getDefaultInstance()) {
+      ownerChange_ =
+        app.pochical.v1.OwnerChange.newBuilder(ownerChange_).mergeFrom(value).buildPartial();
+    } else {
+      ownerChange_ = value;
+    }
+    bitField0_ |= 0x00000001;
+  }
+  /**
+   * <pre>
+   * OWNER_CHANGE.
+   * </pre>
+   *
+   * <code>.pochical.v1.OwnerChange owner_change = 6 [json_name = "ownerChange"];</code>
+   */
+  private void clearOwnerChange() {
+    ownerChange_ = null;
+    bitField0_ = (bitField0_ & ~0x00000001);
   }
 
   public static app.pochical.v1.ChatNotice parseFrom(
@@ -902,6 +991,77 @@ public  final class ChatNotice extends
       return this;
     }
 
+    /**
+     * <pre>
+     * OWNER_CHANGE.
+     * </pre>
+     *
+     * <code>.pochical.v1.OwnerChange owner_change = 6 [json_name = "ownerChange"];</code>
+     */
+    @java.lang.Override
+    public boolean hasOwnerChange() {
+      return instance.hasOwnerChange();
+    }
+    /**
+     * <pre>
+     * OWNER_CHANGE.
+     * </pre>
+     *
+     * <code>.pochical.v1.OwnerChange owner_change = 6 [json_name = "ownerChange"];</code>
+     */
+    @java.lang.Override
+    public app.pochical.v1.OwnerChange getOwnerChange() {
+      return instance.getOwnerChange();
+    }
+    /**
+     * <pre>
+     * OWNER_CHANGE.
+     * </pre>
+     *
+     * <code>.pochical.v1.OwnerChange owner_change = 6 [json_name = "ownerChange"];</code>
+     */
+    public Builder setOwnerChange(app.pochical.v1.OwnerChange value) {
+      copyOnWrite();
+      instance.setOwnerChange(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * OWNER_CHANGE.
+     * </pre>
+     *
+     * <code>.pochical.v1.OwnerChange owner_change = 6 [json_name = "ownerChange"];</code>
+     */
+    public Builder setOwnerChange(
+        app.pochical.v1.OwnerChange.Builder builderForValue) {
+      copyOnWrite();
+      instance.setOwnerChange(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * OWNER_CHANGE.
+     * </pre>
+     *
+     * <code>.pochical.v1.OwnerChange owner_change = 6 [json_name = "ownerChange"];</code>
+     */
+    public Builder mergeOwnerChange(app.pochical.v1.OwnerChange value) {
+      copyOnWrite();
+      instance.mergeOwnerChange(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * OWNER_CHANGE.
+     * </pre>
+     *
+     * <code>.pochical.v1.OwnerChange owner_change = 6 [json_name = "ownerChange"];</code>
+     */
+    public Builder clearOwnerChange() {  copyOnWrite();
+      instance.clearOwnerChange();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:pochical.v1.ChatNotice)
   }
   @java.lang.Override
@@ -918,15 +1078,17 @@ public  final class ChatNotice extends
       }
       case BUILD_MESSAGE_INFO: {
           java.lang.Object[] objects = new java.lang.Object[] {
+            "bitField0_",
             "kind_",
             "subjectId_",
             "name_",
             "markChanged_",
             "endsAtMs_",
+            "ownerChange_",
           };
           java.lang.String info =
-              "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0000\u0000\u0001\f\u0002\u0208" +
-              "\u0003\u0208\u0004\u0007\u0005\u0002";
+              "\u0000\u0006\u0000\u0001\u0001\u0006\u0006\u0000\u0000\u0000\u0001\f\u0002\u0208" +
+              "\u0003\u0208\u0004\u0007\u0005\u0002\u0006\u1009\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -64,8 +64,8 @@ public object CalendarValueKt {
 
     /**
      * ```
-     * Unset: deleted, or passed on (moved_to_group, moved_to_user); either
-     * is for good, its days, patterns and orders cleared with it.
+     * Unset: deleted, or passed on (moved_to_user); either is for good, its
+     * days, patterns and orders cleared with it.
      * ```
      *
      * `optional .pochical.v1.Calendar calendar = 2 [json_name = "calendar"];`
@@ -79,8 +79,8 @@ public object CalendarValueKt {
       }
     /**
      * ```
-     * Unset: deleted, or passed on (moved_to_group, moved_to_user); either
-     * is for good, its days, patterns and orders cleared with it.
+     * Unset: deleted, or passed on (moved_to_user); either is for good, its
+     * days, patterns and orders cleared with it.
      * ```
      *
      * `optional .pochical.v1.Calendar calendar = 2 [json_name = "calendar"];`
@@ -90,8 +90,8 @@ public object CalendarValueKt {
     }
     /**
      * ```
-     * Unset: deleted, or passed on (moved_to_group, moved_to_user); either
-     * is for good, its days, patterns and orders cleared with it.
+     * Unset: deleted, or passed on (moved_to_user); either is for good, its
+     * days, patterns and orders cleared with it.
      * ```
      *
      * `optional .pochical.v1.Calendar calendar = 2 [json_name = "calendar"];`
@@ -133,34 +133,9 @@ public object CalendarValueKt {
 
     /**
      * ```
-     * Set by the server alone, as it passes the calendar on
-     * (spec/sync-protocol.md, Calendars): the group it went to.
-     * ```
-     *
-     * `string moved_to_group = 4 [json_name = "movedToGroup"];`
-     */
-    public var movedToGroup: kotlin.String
-      @kotlin.jvm.JvmName("getMovedToGroup")
-        get() = _builder.movedToGroup
-      @kotlin.jvm.JvmName("setMovedToGroup")
-        set(value) {
-        _builder.movedToGroup = value
-      }
-    /**
-     * ```
-     * Set by the server alone, as it passes the calendar on
-     * (spec/sync-protocol.md, Calendars): the group it went to.
-     * ```
-     *
-     * `string moved_to_group = 4 [json_name = "movedToGroup"];`
-     */
-    public fun clearMovedToGroup() {
-      _builder.clearMovedToGroup()
-    }
-
-    /**
-     * ```
-     * Set by the server alone: the person it went to.
+     * Set by the server alone, once its owner changed (持ち主を変える,
+     * spec/sync-protocol.md, Passing a calendar on): the new owner, and the
+     * id it has as theirs.
      * ```
      *
      * `string moved_to_user = 5 [json_name = "movedToUser"];`
@@ -174,13 +149,32 @@ public object CalendarValueKt {
       }
     /**
      * ```
-     * Set by the server alone: the person it went to.
+     * Set by the server alone, once its owner changed (持ち主を変える,
+     * spec/sync-protocol.md, Passing a calendar on): the new owner, and the
+     * id it has as theirs.
      * ```
      *
      * `string moved_to_user = 5 [json_name = "movedToUser"];`
      */
     public fun clearMovedToUser() {
       _builder.clearMovedToUser()
+    }
+
+    /**
+     * `string moved_to_calendar = 6 [json_name = "movedToCalendar"];`
+     */
+    public var movedToCalendar: kotlin.String
+      @kotlin.jvm.JvmName("getMovedToCalendar")
+        get() = _builder.movedToCalendar
+      @kotlin.jvm.JvmName("setMovedToCalendar")
+        set(value) {
+        _builder.movedToCalendar = value
+      }
+    /**
+     * `string moved_to_calendar = 6 [json_name = "movedToCalendar"];`
+     */
+    public fun clearMovedToCalendar() {
+      _builder.clearMovedToCalendar()
     }
   }
 }

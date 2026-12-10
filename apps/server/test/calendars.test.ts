@@ -453,10 +453,10 @@ describe("calendars on the wire", () => {
             kind: {
               case: "calendar",
               value: {
-                calendar: { name: "グループへ" },
+                calendar: { name: "ほかの人へ" },
                 hlc: clock(5000),
                 id: "",
-                movedToGroup: "g",
+                movedToUser: "someone",
               },
             },
             opId: "moved",
@@ -469,7 +469,7 @@ describe("calendars on the wire", () => {
       calendar: { name: "シフト", periodStartDay: 15 },
       hlc: { deviceId: "server" },
       id: "",
-      movedToGroup: "",
+      movedToUser: "",
     };
     expect(changes.map(({ kind }) => kind.value)).toMatchObject([
       {
@@ -507,7 +507,7 @@ describe("calendars on the wire", () => {
     ]);
   });
 
-  it("answers an edit of a calendar moved away with it as kept", async () => {
+  it("answers an edit of a calendar passed on with it as kept", async () => {
     const token = await signInAnonymously();
     const user = env.USERS.getByName(await userIdOf(token));
     await runInDurableObject(user, (_, state) => {
@@ -517,7 +517,7 @@ describe("calendars on the wire", () => {
           .exec<{ cursor: number }>("select cursor from log_head")
           .toArray()[0]?.cursor ?? 0) + 1;
       sql.exec(
-        "insert into calendars (id, cursor, data, hlc_counter, hlc_device, hlc_ms, moved_to_group) values ('', ?, null, 0, 'server', 1000, 'g')",
+        "insert into calendars (id, cursor, data, hlc_counter, hlc_device, hlc_ms, moved_to_calendar, moved_to_user) values ('', ?, null, 0, 'server', 1000, 'c', 'someone')",
         cursor
       );
       sql.exec(
@@ -536,7 +536,7 @@ describe("calendars on the wire", () => {
       {
         kind: {
           case: "calendar",
-          value: { id: "", movedToGroup: "g" },
+          value: { id: "", movedToCalendar: "c", movedToUser: "someone" },
         },
       },
     ]);

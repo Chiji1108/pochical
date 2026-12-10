@@ -14,6 +14,7 @@ import {
   PatternValueSchema,
 } from "./gen/pochical/v1/sync_pb";
 import type {
+  Calendar,
   CalendarValue,
   Change,
   DayValue,
@@ -334,6 +335,8 @@ export const memberCalendarChange = (row: CalendarRow): Change =>
               : fromJsonString(CalendarSchema, row.data),
           hlc: hlcOf(row),
           id: row.calendarId,
+          movedToCalendar: row.movedToCalendar ?? "",
+          movedToUser: row.movedToUser ?? "",
         }),
         userId: row.userId,
       },
@@ -357,8 +360,7 @@ const writeCalendar = (
 /**
  * A member's calendar, its value alone (its name, what its blank days
  * mean and its シフトの期間), at the next cursor when it is newer, or the
- * same with more of it said than the group was sent before; where it went,
- * should it move, is the member's own to know.
+ * same with more of it said than the group was sent before.
  */
 export const takeMemberCalendar = (
   db: DrizzleSqliteDODatabase,
@@ -381,6 +383,10 @@ export const takeMemberCalendar = (
     value.calendar === undefined
       ? null
       : toJsonString(CalendarSchema, value.calendar);
+  // One passed on is the member's no more, whatever push comes late.
+  if (stored !== undefined && stored.movedToUser !== null) {
+    return undefined;
+  }
   const same =
     stored !== undefined && compareClocks(clock, clockOfRow(stored)) === 0;
   if (!(isNewer(clock, stored) || (same && stored.data !== data))) {
@@ -391,9 +397,32 @@ export const takeMemberCalendar = (
     calendarId: value.id,
     cursor: nextCursor(),
     data,
+    movedToCalendar: null,
+    movedToUser: null,
     userId,
   };
   return writeCalendar(db, row);
+};
+
+/** A member's calendar as the group holds it, one with nothing set for none. */
+export const memberCalendarOf = (
+  db: DrizzleSqliteDODatabase,
+  userId: string,
+  calendarId: string
+): Calendar => {
+  const data = db
+    .select({ data: memberCalendars.data })
+    .from(memberCalendars)
+    .where(
+      and(
+        eq(memberCalendars.userId, userId),
+        eq(memberCalendars.calendarId, calendarId)
+      )
+    )
+    .get()?.data;
+  return data === null || data === undefined
+    ? create(CalendarSchema)
+    : fromJsonString(CalendarSchema, data);
 };
 
 /** The calendars a member shows the group, as last pushed. */
@@ -498,3 +527,26 @@ export const hideMemberCalendar = (
     ),
   ];
 };
+
+/**
+ * A member's calendar now `to`'s, under the id it has as theirs: the group
+ * shows it as the member's no more, and keeps where it went, for whoever
+ * had it on their screens to find it there.
+ */
+export const passMemberCalendar = (
+  db: DrizzleSqliteDODatabase,
+  { calendarId, userId }: { calendarId: string; userId: string },
+  to: { calendarId: string; userId: string },
+  nextCursor: () => number
+): Change[] => [
+  ...hideMemberCalendar(db, userId, calendarId, nextCursor),
+  writeCalendar(db, {
+    ...NO_CLOCK,
+    calendarId,
+    cursor: nextCursor(),
+    data: null,
+    movedToCalendar: to.calendarId,
+    movedToUser: to.userId,
+    userId,
+  }),
+];

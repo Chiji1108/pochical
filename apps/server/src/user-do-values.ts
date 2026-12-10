@@ -211,7 +211,8 @@ export const calendarChange = (row: CalendarRow): Change =>
             : fromJsonString(CalendarSchema, row.data),
         hlc: hlcOf(row),
         id: row.id,
-        movedToGroup: row.movedToGroup ?? "",
+        movedToCalendar: row.movedToCalendar ?? "",
+        movedToUser: row.movedToUser ?? "",
       }),
     },
   });

@@ -22,8 +22,8 @@ public  final class CalendarValue extends
     CalendarValueOrBuilder {
   private CalendarValue() {
     id_ = "";
-    movedToGroup_ = "";
     movedToUser_ = "";
+    movedToCalendar_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -102,8 +102,8 @@ public  final class CalendarValue extends
   private app.pochical.v1.Calendar calendar_;
   /**
    * <pre>
-   * Unset: deleted, or passed on (moved_to_group, moved_to_user); either
-   * is for good, its days, patterns and orders cleared with it.
+   * Unset: deleted, or passed on (moved_to_user); either is for good, its
+   * days, patterns and orders cleared with it.
    * </pre>
    *
    * <code>optional .pochical.v1.Calendar calendar = 2 [json_name = "calendar"];</code>
@@ -114,8 +114,8 @@ public  final class CalendarValue extends
   }
   /**
    * <pre>
-   * Unset: deleted, or passed on (moved_to_group, moved_to_user); either
-   * is for good, its days, patterns and orders cleared with it.
+   * Unset: deleted, or passed on (moved_to_user); either is for good, its
+   * days, patterns and orders cleared with it.
    * </pre>
    *
    * <code>optional .pochical.v1.Calendar calendar = 2 [json_name = "calendar"];</code>
@@ -126,8 +126,8 @@ public  final class CalendarValue extends
   }
   /**
    * <pre>
-   * Unset: deleted, or passed on (moved_to_group, moved_to_user); either
-   * is for good, its days, patterns and orders cleared with it.
+   * Unset: deleted, or passed on (moved_to_user); either is for good, its
+   * days, patterns and orders cleared with it.
    * </pre>
    *
    * <code>optional .pochical.v1.Calendar calendar = 2 [json_name = "calendar"];</code>
@@ -139,8 +139,8 @@ public  final class CalendarValue extends
   }
   /**
    * <pre>
-   * Unset: deleted, or passed on (moved_to_group, moved_to_user); either
-   * is for good, its days, patterns and orders cleared with it.
+   * Unset: deleted, or passed on (moved_to_user); either is for good, its
+   * days, patterns and orders cleared with it.
    * </pre>
    *
    * <code>optional .pochical.v1.Calendar calendar = 2 [json_name = "calendar"];</code>
@@ -159,8 +159,8 @@ public  final class CalendarValue extends
   }
   /**
    * <pre>
-   * Unset: deleted, or passed on (moved_to_group, moved_to_user); either
-   * is for good, its days, patterns and orders cleared with it.
+   * Unset: deleted, or passed on (moved_to_user); either is for good, its
+   * days, patterns and orders cleared with it.
    * </pre>
    *
    * <code>optional .pochical.v1.Calendar calendar = 2 [json_name = "calendar"];</code>
@@ -217,83 +217,13 @@ public  final class CalendarValue extends
     bitField0_ = (bitField0_ & ~0x00000002);
   }
 
-  public static final int MOVED_TO_GROUP_FIELD_NUMBER = 4;
-  private java.lang.String movedToGroup_;
-  /**
-   * <pre>
-   * Set by the server alone, as it passes the calendar on
-   * (spec/sync-protocol.md, Calendars): the group it went to.
-   * </pre>
-   *
-   * <code>string moved_to_group = 4 [json_name = "movedToGroup"];</code>
-   * @return The movedToGroup.
-   */
-  @java.lang.Override
-  public java.lang.String getMovedToGroup() {
-    return movedToGroup_;
-  }
-  /**
-   * <pre>
-   * Set by the server alone, as it passes the calendar on
-   * (spec/sync-protocol.md, Calendars): the group it went to.
-   * </pre>
-   *
-   * <code>string moved_to_group = 4 [json_name = "movedToGroup"];</code>
-   * @return The bytes for movedToGroup.
-   */
-  @java.lang.Override
-  public com.google.protobuf.ByteString
-      getMovedToGroupBytes() {
-    return com.google.protobuf.ByteString.copyFromUtf8(movedToGroup_);
-  }
-  /**
-   * <pre>
-   * Set by the server alone, as it passes the calendar on
-   * (spec/sync-protocol.md, Calendars): the group it went to.
-   * </pre>
-   *
-   * <code>string moved_to_group = 4 [json_name = "movedToGroup"];</code>
-   * @param value The movedToGroup to set.
-   */
-  private void setMovedToGroup(
-      java.lang.String value) {
-    java.util.Objects.requireNonNull(value);
-
-    movedToGroup_ = value;
-  }
-  /**
-   * <pre>
-   * Set by the server alone, as it passes the calendar on
-   * (spec/sync-protocol.md, Calendars): the group it went to.
-   * </pre>
-   *
-   * <code>string moved_to_group = 4 [json_name = "movedToGroup"];</code>
-   */
-  private void clearMovedToGroup() {
-
-    movedToGroup_ = getDefaultInstance().getMovedToGroup();
-  }
-  /**
-   * <pre>
-   * Set by the server alone, as it passes the calendar on
-   * (spec/sync-protocol.md, Calendars): the group it went to.
-   * </pre>
-   *
-   * <code>string moved_to_group = 4 [json_name = "movedToGroup"];</code>
-   * @param value The bytes for movedToGroup to set.
-   */
-  private void setMovedToGroupBytes(
-      com.google.protobuf.ByteString value) {
-    checkByteStringIsUtf8(value);
-    movedToGroup_ = value.toStringUtf8();
-
-  }
-
   public static final int MOVED_TO_USER_FIELD_NUMBER = 5;
   private java.lang.String movedToUser_;
   /**
    * <pre>
-   * Set by the server alone: the person it went to.
+   * Set by the server alone, once its owner changed (持ち主を変える,
+   * spec/sync-protocol.md, Passing a calendar on): the new owner, and the
+   * id it has as theirs.
    * </pre>
    *
    * <code>string moved_to_user = 5 [json_name = "movedToUser"];</code>
@@ -305,7 +235,9 @@ public  final class CalendarValue extends
   }
   /**
    * <pre>
-   * Set by the server alone: the person it went to.
+   * Set by the server alone, once its owner changed (持ち主を変える,
+   * spec/sync-protocol.md, Passing a calendar on): the new owner, and the
+   * id it has as theirs.
    * </pre>
    *
    * <code>string moved_to_user = 5 [json_name = "movedToUser"];</code>
@@ -318,7 +250,9 @@ public  final class CalendarValue extends
   }
   /**
    * <pre>
-   * Set by the server alone: the person it went to.
+   * Set by the server alone, once its owner changed (持ち主を変える,
+   * spec/sync-protocol.md, Passing a calendar on): the new owner, and the
+   * id it has as theirs.
    * </pre>
    *
    * <code>string moved_to_user = 5 [json_name = "movedToUser"];</code>
@@ -332,7 +266,9 @@ public  final class CalendarValue extends
   }
   /**
    * <pre>
-   * Set by the server alone: the person it went to.
+   * Set by the server alone, once its owner changed (持ち主を変える,
+   * spec/sync-protocol.md, Passing a calendar on): the new owner, and the
+   * id it has as theirs.
    * </pre>
    *
    * <code>string moved_to_user = 5 [json_name = "movedToUser"];</code>
@@ -343,7 +279,9 @@ public  final class CalendarValue extends
   }
   /**
    * <pre>
-   * Set by the server alone: the person it went to.
+   * Set by the server alone, once its owner changed (持ち主を変える,
+   * spec/sync-protocol.md, Passing a calendar on): the new owner, and the
+   * id it has as theirs.
    * </pre>
    *
    * <code>string moved_to_user = 5 [json_name = "movedToUser"];</code>
@@ -353,6 +291,53 @@ public  final class CalendarValue extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     movedToUser_ = value.toStringUtf8();
+
+  }
+
+  public static final int MOVED_TO_CALENDAR_FIELD_NUMBER = 6;
+  private java.lang.String movedToCalendar_;
+  /**
+   * <code>string moved_to_calendar = 6 [json_name = "movedToCalendar"];</code>
+   * @return The movedToCalendar.
+   */
+  @java.lang.Override
+  public java.lang.String getMovedToCalendar() {
+    return movedToCalendar_;
+  }
+  /**
+   * <code>string moved_to_calendar = 6 [json_name = "movedToCalendar"];</code>
+   * @return The bytes for movedToCalendar.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getMovedToCalendarBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(movedToCalendar_);
+  }
+  /**
+   * <code>string moved_to_calendar = 6 [json_name = "movedToCalendar"];</code>
+   * @param value The movedToCalendar to set.
+   */
+  private void setMovedToCalendar(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    movedToCalendar_ = value;
+  }
+  /**
+   * <code>string moved_to_calendar = 6 [json_name = "movedToCalendar"];</code>
+   */
+  private void clearMovedToCalendar() {
+
+    movedToCalendar_ = getDefaultInstance().getMovedToCalendar();
+  }
+  /**
+   * <code>string moved_to_calendar = 6 [json_name = "movedToCalendar"];</code>
+   * @param value The bytes for movedToCalendar to set.
+   */
+  private void setMovedToCalendarBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    movedToCalendar_ = value.toStringUtf8();
 
   }
 
@@ -535,8 +520,8 @@ public  final class CalendarValue extends
 
     /**
      * <pre>
-     * Unset: deleted, or passed on (moved_to_group, moved_to_user); either
-     * is for good, its days, patterns and orders cleared with it.
+     * Unset: deleted, or passed on (moved_to_user); either is for good, its
+     * days, patterns and orders cleared with it.
      * </pre>
      *
      * <code>optional .pochical.v1.Calendar calendar = 2 [json_name = "calendar"];</code>
@@ -547,8 +532,8 @@ public  final class CalendarValue extends
     }
     /**
      * <pre>
-     * Unset: deleted, or passed on (moved_to_group, moved_to_user); either
-     * is for good, its days, patterns and orders cleared with it.
+     * Unset: deleted, or passed on (moved_to_user); either is for good, its
+     * days, patterns and orders cleared with it.
      * </pre>
      *
      * <code>optional .pochical.v1.Calendar calendar = 2 [json_name = "calendar"];</code>
@@ -559,8 +544,8 @@ public  final class CalendarValue extends
     }
     /**
      * <pre>
-     * Unset: deleted, or passed on (moved_to_group, moved_to_user); either
-     * is for good, its days, patterns and orders cleared with it.
+     * Unset: deleted, or passed on (moved_to_user); either is for good, its
+     * days, patterns and orders cleared with it.
      * </pre>
      *
      * <code>optional .pochical.v1.Calendar calendar = 2 [json_name = "calendar"];</code>
@@ -572,8 +557,8 @@ public  final class CalendarValue extends
       }
     /**
      * <pre>
-     * Unset: deleted, or passed on (moved_to_group, moved_to_user); either
-     * is for good, its days, patterns and orders cleared with it.
+     * Unset: deleted, or passed on (moved_to_user); either is for good, its
+     * days, patterns and orders cleared with it.
      * </pre>
      *
      * <code>optional .pochical.v1.Calendar calendar = 2 [json_name = "calendar"];</code>
@@ -586,8 +571,8 @@ public  final class CalendarValue extends
     }
     /**
      * <pre>
-     * Unset: deleted, or passed on (moved_to_group, moved_to_user); either
-     * is for good, its days, patterns and orders cleared with it.
+     * Unset: deleted, or passed on (moved_to_user); either is for good, its
+     * days, patterns and orders cleared with it.
      * </pre>
      *
      * <code>optional .pochical.v1.Calendar calendar = 2 [json_name = "calendar"];</code>
@@ -599,8 +584,8 @@ public  final class CalendarValue extends
     }
     /**
      * <pre>
-     * Unset: deleted, or passed on (moved_to_group, moved_to_user); either
-     * is for good, its days, patterns and orders cleared with it.
+     * Unset: deleted, or passed on (moved_to_user); either is for good, its
+     * days, patterns and orders cleared with it.
      * </pre>
      *
      * <code>optional .pochical.v1.Calendar calendar = 2 [json_name = "calendar"];</code>
@@ -659,81 +644,9 @@ public  final class CalendarValue extends
 
     /**
      * <pre>
-     * Set by the server alone, as it passes the calendar on
-     * (spec/sync-protocol.md, Calendars): the group it went to.
-     * </pre>
-     *
-     * <code>string moved_to_group = 4 [json_name = "movedToGroup"];</code>
-     * @return The movedToGroup.
-     */
-    @java.lang.Override
-    public java.lang.String getMovedToGroup() {
-      return instance.getMovedToGroup();
-    }
-    /**
-     * <pre>
-     * Set by the server alone, as it passes the calendar on
-     * (spec/sync-protocol.md, Calendars): the group it went to.
-     * </pre>
-     *
-     * <code>string moved_to_group = 4 [json_name = "movedToGroup"];</code>
-     * @return The bytes for movedToGroup.
-     */
-    @java.lang.Override
-    public com.google.protobuf.ByteString
-        getMovedToGroupBytes() {
-      return instance.getMovedToGroupBytes();
-    }
-    /**
-     * <pre>
-     * Set by the server alone, as it passes the calendar on
-     * (spec/sync-protocol.md, Calendars): the group it went to.
-     * </pre>
-     *
-     * <code>string moved_to_group = 4 [json_name = "movedToGroup"];</code>
-     * @param value The movedToGroup to set.
-     * @return This builder for chaining.
-     */
-    public Builder setMovedToGroup(
-        java.lang.String value) {
-      copyOnWrite();
-      instance.setMovedToGroup(value);
-      return this;
-    }
-    /**
-     * <pre>
-     * Set by the server alone, as it passes the calendar on
-     * (spec/sync-protocol.md, Calendars): the group it went to.
-     * </pre>
-     *
-     * <code>string moved_to_group = 4 [json_name = "movedToGroup"];</code>
-     * @return This builder for chaining.
-     */
-    public Builder clearMovedToGroup() {
-      copyOnWrite();
-      instance.clearMovedToGroup();
-      return this;
-    }
-    /**
-     * <pre>
-     * Set by the server alone, as it passes the calendar on
-     * (spec/sync-protocol.md, Calendars): the group it went to.
-     * </pre>
-     *
-     * <code>string moved_to_group = 4 [json_name = "movedToGroup"];</code>
-     * @param value The bytes for movedToGroup to set.
-     * @return This builder for chaining.
-     */
-    public Builder setMovedToGroupBytes(
-        com.google.protobuf.ByteString value) {
-      copyOnWrite();
-      instance.setMovedToGroupBytes(value);
-      return this;
-    }
-
-    /**
-     * <pre>
-     * Set by the server alone: the person it went to.
+     * Set by the server alone, once its owner changed (持ち主を変える,
+     * spec/sync-protocol.md, Passing a calendar on): the new owner, and the
+     * id it has as theirs.
      * </pre>
      *
      * <code>string moved_to_user = 5 [json_name = "movedToUser"];</code>
@@ -745,7 +658,9 @@ public  final class CalendarValue extends
     }
     /**
      * <pre>
-     * Set by the server alone: the person it went to.
+     * Set by the server alone, once its owner changed (持ち主を変える,
+     * spec/sync-protocol.md, Passing a calendar on): the new owner, and the
+     * id it has as theirs.
      * </pre>
      *
      * <code>string moved_to_user = 5 [json_name = "movedToUser"];</code>
@@ -758,7 +673,9 @@ public  final class CalendarValue extends
     }
     /**
      * <pre>
-     * Set by the server alone: the person it went to.
+     * Set by the server alone, once its owner changed (持ち主を変える,
+     * spec/sync-protocol.md, Passing a calendar on): the new owner, and the
+     * id it has as theirs.
      * </pre>
      *
      * <code>string moved_to_user = 5 [json_name = "movedToUser"];</code>
@@ -773,7 +690,9 @@ public  final class CalendarValue extends
     }
     /**
      * <pre>
-     * Set by the server alone: the person it went to.
+     * Set by the server alone, once its owner changed (持ち主を変える,
+     * spec/sync-protocol.md, Passing a calendar on): the new owner, and the
+     * id it has as theirs.
      * </pre>
      *
      * <code>string moved_to_user = 5 [json_name = "movedToUser"];</code>
@@ -786,7 +705,9 @@ public  final class CalendarValue extends
     }
     /**
      * <pre>
-     * Set by the server alone: the person it went to.
+     * Set by the server alone, once its owner changed (持ち主を変える,
+     * spec/sync-protocol.md, Passing a calendar on): the new owner, and the
+     * id it has as theirs.
      * </pre>
      *
      * <code>string moved_to_user = 5 [json_name = "movedToUser"];</code>
@@ -797,6 +718,55 @@ public  final class CalendarValue extends
         com.google.protobuf.ByteString value) {
       copyOnWrite();
       instance.setMovedToUserBytes(value);
+      return this;
+    }
+
+    /**
+     * <code>string moved_to_calendar = 6 [json_name = "movedToCalendar"];</code>
+     * @return The movedToCalendar.
+     */
+    @java.lang.Override
+    public java.lang.String getMovedToCalendar() {
+      return instance.getMovedToCalendar();
+    }
+    /**
+     * <code>string moved_to_calendar = 6 [json_name = "movedToCalendar"];</code>
+     * @return The bytes for movedToCalendar.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getMovedToCalendarBytes() {
+      return instance.getMovedToCalendarBytes();
+    }
+    /**
+     * <code>string moved_to_calendar = 6 [json_name = "movedToCalendar"];</code>
+     * @param value The movedToCalendar to set.
+     * @return This builder for chaining.
+     */
+    public Builder setMovedToCalendar(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setMovedToCalendar(value);
+      return this;
+    }
+    /**
+     * <code>string moved_to_calendar = 6 [json_name = "movedToCalendar"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearMovedToCalendar() {
+      copyOnWrite();
+      instance.clearMovedToCalendar();
+      return this;
+    }
+    /**
+     * <code>string moved_to_calendar = 6 [json_name = "movedToCalendar"];</code>
+     * @param value The bytes for movedToCalendar to set.
+     * @return This builder for chaining.
+     */
+    public Builder setMovedToCalendarBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setMovedToCalendarBytes(value);
       return this;
     }
 
@@ -820,12 +790,12 @@ public  final class CalendarValue extends
             "id_",
             "calendar_",
             "hlc_",
-            "movedToGroup_",
             "movedToUser_",
+            "movedToCalendar_",
           };
           java.lang.String info =
-              "\u0000\u0005\u0000\u0001\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u0208\u0002\u1009" +
-              "\u0000\u0003\u1009\u0001\u0004\u0208\u0005\u0208";
+              "\u0000\u0005\u0000\u0001\u0001\u0006\u0005\u0000\u0000\u0000\u0001\u0208\u0002\u1009" +
+              "\u0000\u0003\u1009\u0001\u0005\u0208\u0006\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

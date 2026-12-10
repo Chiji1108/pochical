@@ -42,7 +42,7 @@ import {
   parseIds,
   sharesOfRow,
 } from "./user-do-values";
-import type { CalendarSharesRow } from "./user-do-values";
+import type { CalendarSharesRow, ClockColumns } from "./user-do-values";
 
 // Which of the user's calendars each group is shown, as the User DO keeps
 // it and says it to the group (spec/sync-protocol.md, Calendars; Group
@@ -100,6 +100,18 @@ const keptEditors = (
       });
 };
 
+/** Notes a calendar to go whole to a group (calendar_pushes). */
+const pushWhole = (
+  db: DrizzleSqliteDODatabase,
+  groupId: string,
+  calendarId: string
+): void => {
+  db.insert(calendarPushes)
+    .values({ calendarId, groupId })
+    .onConflictDoNothing()
+    .run();
+};
+
 /**
  * What a group the user is in is shown, taken as an order is: each
  * calendar once, and only those kept, so never more than
@@ -136,10 +148,7 @@ export const applyCalendarShares = (
   );
   for (const { calendarId } of shares) {
     if (!before.has(calendarId)) {
-      db.insert(calendarPushes)
-        .values({ calendarId, groupId })
-        .onConflictDoNothing()
-        .run();
+      pushWhole(db, groupId, calendarId);
     }
   }
   const fits = encodeShares(shares) === encodeShares(edit.calendars);
@@ -147,6 +156,44 @@ export const applyCalendarShares = (
     ...clockColumns(writtenClock(clock, fits)),
     cursor: nextCursor(),
     data: encodeShares(shares),
+    groupId,
+  });
+};
+
+/** How a group the user shows a calendar to is shown it; none if it is not. */
+export const shareIn = (
+  db: DrizzleSqliteDODatabase,
+  groupId: string,
+  calendarId: string
+): CalendarShare | undefined =>
+  sharesKept(storedFor(db, groupId)).find(
+    (share) => share.calendarId === calendarId
+  );
+
+/** A clock for the server's own choice: now, or past the one kept. */
+export const clockOver = (stored: ClockColumns | undefined): Clock => {
+  const now: Clock = { counter: 0, device: SERVER_DEVICE, ms: Date.now() };
+  return stored === undefined || isNewer(now, stored)
+    ? now
+    : clockAfter(clockOfRow(stored));
+};
+
+/**
+ * A calendar passed on to the user shown to a group they are in, beside
+ * what they show it already.
+ */
+export const showPassed = (
+  db: DrizzleSqliteDODatabase,
+  groupId: string,
+  share: CalendarShare,
+  nextCursor: () => number
+): Change => {
+  const stored = storedFor(db, groupId);
+  pushWhole(db, groupId, share.calendarId);
+  return writeShares(db, {
+    ...clockColumns(clockOver(stored)),
+    cursor: nextCursor(),
+    data: encodeShares([...sharesKept(stored), share]),
     groupId,
   });
 };
@@ -164,14 +211,8 @@ export const dropCalendarShares = (
   nextCursor: () => number
 ): Change => {
   db.delete(calendarPushes).where(eq(calendarPushes.groupId, groupId)).run();
-  const stored = storedFor(db, groupId);
-  const now: Clock = { counter: 0, device: SERVER_DEVICE, ms: Date.now() };
-  const clock =
-    stored === undefined || isNewer(now, stored)
-      ? now
-      : clockAfter(clockOfRow(stored));
   return writeShares(db, {
-    ...clockColumns(clock),
+    ...clockColumns(clockOver(storedFor(db, groupId))),
     cursor: nextCursor(),
     data: encodeShares(unset()),
     groupId,
@@ -189,9 +230,7 @@ export const editorMayEdit = (
   editor: { joinedAtMs: number; userId: string }
 ): boolean =>
   keptCalendars(db).has(calendarId) &&
-  sharesKept(storedFor(db, groupId)).some(
-    (share) => share.calendarId === calendarId && mayEdit(share.editors, editor)
-  );
+  mayEdit(shareIn(db, groupId, calendarId)?.editors, editor);
 
 /**
  * What a group is shown now, as a push to it says first: the calendars

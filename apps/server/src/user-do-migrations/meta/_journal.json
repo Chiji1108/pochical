@@ -246,6 +246,20 @@
       "when": 1796892105769,
       "tag": "0034_editors_need",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "6",
+      "when": 1796903326619,
+      "tag": "0035_no_calendars_to_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "6",
+      "when": 1796903326870,
+      "tag": "0036_calendars_passed",
+      "breakpoints": true
     }
   ]
 }

@@ -34,8 +34,8 @@ public interface CalendarValueOrBuilder extends
 
   /**
    * <pre>
-   * Unset: deleted, or passed on (moved_to_group, moved_to_user); either
-   * is for good, its days, patterns and orders cleared with it.
+   * Unset: deleted, or passed on (moved_to_user); either is for good, its
+   * days, patterns and orders cleared with it.
    * </pre>
    *
    * <code>optional .pochical.v1.Calendar calendar = 2 [json_name = "calendar"];</code>
@@ -44,8 +44,8 @@ public interface CalendarValueOrBuilder extends
   boolean hasCalendar();
   /**
    * <pre>
-   * Unset: deleted, or passed on (moved_to_group, moved_to_user); either
-   * is for good, its days, patterns and orders cleared with it.
+   * Unset: deleted, or passed on (moved_to_user); either is for good, its
+   * days, patterns and orders cleared with it.
    * </pre>
    *
    * <code>optional .pochical.v1.Calendar calendar = 2 [json_name = "calendar"];</code>
@@ -66,29 +66,9 @@ public interface CalendarValueOrBuilder extends
 
   /**
    * <pre>
-   * Set by the server alone, as it passes the calendar on
-   * (spec/sync-protocol.md, Calendars): the group it went to.
-   * </pre>
-   *
-   * <code>string moved_to_group = 4 [json_name = "movedToGroup"];</code>
-   * @return The movedToGroup.
-   */
-  java.lang.String getMovedToGroup();
-  /**
-   * <pre>
-   * Set by the server alone, as it passes the calendar on
-   * (spec/sync-protocol.md, Calendars): the group it went to.
-   * </pre>
-   *
-   * <code>string moved_to_group = 4 [json_name = "movedToGroup"];</code>
-   * @return The bytes for movedToGroup.
-   */
-  com.google.protobuf.ByteString
-      getMovedToGroupBytes();
-
-  /**
-   * <pre>
-   * Set by the server alone: the person it went to.
+   * Set by the server alone, once its owner changed (持ち主を変える,
+   * spec/sync-protocol.md, Passing a calendar on): the new owner, and the
+   * id it has as theirs.
    * </pre>
    *
    * <code>string moved_to_user = 5 [json_name = "movedToUser"];</code>
@@ -97,7 +77,9 @@ public interface CalendarValueOrBuilder extends
   java.lang.String getMovedToUser();
   /**
    * <pre>
-   * Set by the server alone: the person it went to.
+   * Set by the server alone, once its owner changed (持ち主を変える,
+   * spec/sync-protocol.md, Passing a calendar on): the new owner, and the
+   * id it has as theirs.
    * </pre>
    *
    * <code>string moved_to_user = 5 [json_name = "movedToUser"];</code>
@@ -105,4 +87,16 @@ public interface CalendarValueOrBuilder extends
    */
   com.google.protobuf.ByteString
       getMovedToUserBytes();
+
+  /**
+   * <code>string moved_to_calendar = 6 [json_name = "movedToCalendar"];</code>
+   * @return The movedToCalendar.
+   */
+  java.lang.String getMovedToCalendar();
+  /**
+   * <code>string moved_to_calendar = 6 [json_name = "movedToCalendar"];</code>
+   * @return The bytes for movedToCalendar.
+   */
+  com.google.protobuf.ByteString
+      getMovedToCalendarBytes();
 }

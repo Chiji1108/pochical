@@ -79,6 +79,27 @@ public protocol Pochical_V1_GroupServiceClientInterface: Sendable {
     /// INVALID_ARGUMENT for the caller themselves, who leaves instead.
     @available(iOS 13, *)
     func `removeMember`(request: Pochical_V1_RemoveMemberRequest, headers: Connect.Headers) async -> ResponseMessage<Pochical_V1_RemoveMemberResponse>
+
+    /// Proposes, as a card in the group's chat, that a calendar the group is
+    /// shown changes its owner (持ち主を変える, spec/sync-protocol.md, Passing a
+    /// calendar on): its owner, to another member; or another member, to
+    /// themselves. The same proposal still waiting is left as it is.
+    /// NOT_FOUND for a calendar the group is not shown or someone not in it;
+    /// PERMISSION_DENIED for anyone else's proposal; FAILED_PRECONDITION for
+    /// its owner's only calendar.
+    @available(iOS 13, *)
+    func `proposeOwnerChange`(request: Pochical_V1_ProposeOwnerChangeRequest, headers: Connect.Headers) async -> ResponseMessage<Pochical_V1_ProposeOwnerChangeResponse>
+
+    /// Confirms a card's change of owner, as the one it waits for, the
+    /// calendar being the new owner's once it returns; or calls it off, as
+    /// either of the two. The same answer again changes nothing. NOT_FOUND
+    /// for no such card, or a calendar the group is shown no more, its card
+    /// then called off; PERMISSION_DENIED for anyone else's;
+    /// FAILED_PRECONDITION for its owner's only calendar, or a card answered
+    /// the other way; RESOURCE_EXHAUSTED for a new owner with
+    /// syncLimits.calendars of them.
+    @available(iOS 13, *)
+    func `answerOwnerChange`(request: Pochical_V1_AnswerOwnerChangeRequest, headers: Connect.Headers) async -> ResponseMessage<Pochical_V1_AnswerOwnerChangeResponse>
 }
 
 /// Concrete implementation of `Pochical_V1_GroupServiceClientInterface`.
@@ -144,6 +165,16 @@ public final class Pochical_V1_GroupServiceClient: Pochical_V1_GroupServiceClien
         return await self.client.unary(path: "/pochical.v1.GroupService/RemoveMember", idempotencyLevel: .unknown, request: request, headers: headers)
     }
 
+    @available(iOS 13, *)
+    public func `proposeOwnerChange`(request: Pochical_V1_ProposeOwnerChangeRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Pochical_V1_ProposeOwnerChangeResponse> {
+        return await self.client.unary(path: "/pochical.v1.GroupService/ProposeOwnerChange", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `answerOwnerChange`(request: Pochical_V1_AnswerOwnerChangeRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Pochical_V1_AnswerOwnerChangeResponse> {
+        return await self.client.unary(path: "/pochical.v1.GroupService/AnswerOwnerChange", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
     public enum Metadata {
         public enum Methods {
             public static let createGroup = Connect.MethodSpec(name: "CreateGroup", service: "pochical.v1.GroupService", type: .unary)
@@ -157,6 +188,8 @@ public final class Pochical_V1_GroupServiceClient: Pochical_V1_GroupServiceClien
             public static let setGroupPhoto = Connect.MethodSpec(name: "SetGroupPhoto", service: "pochical.v1.GroupService", type: .unary)
             public static let leaveGroup = Connect.MethodSpec(name: "LeaveGroup", service: "pochical.v1.GroupService", type: .unary)
             public static let removeMember = Connect.MethodSpec(name: "RemoveMember", service: "pochical.v1.GroupService", type: .unary)
+            public static let proposeOwnerChange = Connect.MethodSpec(name: "ProposeOwnerChange", service: "pochical.v1.GroupService", type: .unary)
+            public static let answerOwnerChange = Connect.MethodSpec(name: "AnswerOwnerChange", service: "pochical.v1.GroupService", type: .unary)
         }
     }
 }

@@ -16,6 +16,7 @@ public  final class LeaveGroupRequest extends
     LeaveGroupRequestOrBuilder {
   private LeaveGroupRequest() {
     groupId_ = "";
+    passes_ = emptyProtobufList();
   }
   public static final int GROUP_ID_FIELD_NUMBER = 1;
   private java.lang.String groupId_;
@@ -62,6 +63,188 @@ public  final class LeaveGroupRequest extends
     checkByteStringIsUtf8(value);
     groupId_ = value.toStringUtf8();
 
+  }
+
+  public static final int PASSES_FIELD_NUMBER = 2;
+  private com.google.protobuf.Internal.ProtobufList<app.pochical.v1.CalendarPass> passes_;
+  /**
+   * <pre>
+   * The caller's calendars to change the owner of first, at once, each to
+   * a member who may edit it there already (spec/sync-protocol.md, Passing
+   * a calendar on). One that cannot be is answered as AnswerOwnerChange
+   * answers it, the caller then still in the group; PERMISSION_DENIED for
+   * a member who may not edit it.
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<app.pochical.v1.CalendarPass> getPassesList() {
+    return passes_;
+  }
+  /**
+   * <pre>
+   * The caller's calendars to change the owner of first, at once, each to
+   * a member who may edit it there already (spec/sync-protocol.md, Passing
+   * a calendar on). One that cannot be is answered as AnswerOwnerChange
+   * answers it, the caller then still in the group; PERMISSION_DENIED for
+   * a member who may not edit it.
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];</code>
+   */
+  public java.util.List<? extends app.pochical.v1.CalendarPassOrBuilder> 
+      getPassesOrBuilderList() {
+    return passes_;
+  }
+  /**
+   * <pre>
+   * The caller's calendars to change the owner of first, at once, each to
+   * a member who may edit it there already (spec/sync-protocol.md, Passing
+   * a calendar on). One that cannot be is answered as AnswerOwnerChange
+   * answers it, the caller then still in the group; PERMISSION_DENIED for
+   * a member who may not edit it.
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];</code>
+   */
+  @java.lang.Override
+  public int getPassesCount() {
+    return passes_.size();
+  }
+  /**
+   * <pre>
+   * The caller's calendars to change the owner of first, at once, each to
+   * a member who may edit it there already (spec/sync-protocol.md, Passing
+   * a calendar on). One that cannot be is answered as AnswerOwnerChange
+   * answers it, the caller then still in the group; PERMISSION_DENIED for
+   * a member who may not edit it.
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];</code>
+   */
+  @java.lang.Override
+  public app.pochical.v1.CalendarPass getPasses(int index) {
+    return passes_.get(index);
+  }
+  /**
+   * <pre>
+   * The caller's calendars to change the owner of first, at once, each to
+   * a member who may edit it there already (spec/sync-protocol.md, Passing
+   * a calendar on). One that cannot be is answered as AnswerOwnerChange
+   * answers it, the caller then still in the group; PERMISSION_DENIED for
+   * a member who may not edit it.
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];</code>
+   */
+  public app.pochical.v1.CalendarPassOrBuilder getPassesOrBuilder(
+      int index) {
+    return passes_.get(index);
+  }
+  private void ensurePassesIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<app.pochical.v1.CalendarPass> tmp = passes_;
+    if (!tmp.isModifiable()) {
+      passes_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * The caller's calendars to change the owner of first, at once, each to
+   * a member who may edit it there already (spec/sync-protocol.md, Passing
+   * a calendar on). One that cannot be is answered as AnswerOwnerChange
+   * answers it, the caller then still in the group; PERMISSION_DENIED for
+   * a member who may not edit it.
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];</code>
+   */
+  private void setPasses(
+      int index, app.pochical.v1.CalendarPass value) {
+    java.util.Objects.requireNonNull(value);
+    ensurePassesIsMutable();
+    passes_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The caller's calendars to change the owner of first, at once, each to
+   * a member who may edit it there already (spec/sync-protocol.md, Passing
+   * a calendar on). One that cannot be is answered as AnswerOwnerChange
+   * answers it, the caller then still in the group; PERMISSION_DENIED for
+   * a member who may not edit it.
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];</code>
+   */
+  private void addPasses(app.pochical.v1.CalendarPass value) {
+    java.util.Objects.requireNonNull(value);
+    ensurePassesIsMutable();
+    passes_.add(value);
+  }
+  /**
+   * <pre>
+   * The caller's calendars to change the owner of first, at once, each to
+   * a member who may edit it there already (spec/sync-protocol.md, Passing
+   * a calendar on). One that cannot be is answered as AnswerOwnerChange
+   * answers it, the caller then still in the group; PERMISSION_DENIED for
+   * a member who may not edit it.
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];</code>
+   */
+  private void addPasses(
+      int index, app.pochical.v1.CalendarPass value) {
+    java.util.Objects.requireNonNull(value);
+    ensurePassesIsMutable();
+    passes_.add(index, value);
+  }
+  /**
+   * <pre>
+   * The caller's calendars to change the owner of first, at once, each to
+   * a member who may edit it there already (spec/sync-protocol.md, Passing
+   * a calendar on). One that cannot be is answered as AnswerOwnerChange
+   * answers it, the caller then still in the group; PERMISSION_DENIED for
+   * a member who may not edit it.
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];</code>
+   */
+  private void addAllPasses(
+      java.lang.Iterable<? extends app.pochical.v1.CalendarPass> values) {
+    ensurePassesIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, passes_);
+  }
+  /**
+   * <pre>
+   * The caller's calendars to change the owner of first, at once, each to
+   * a member who may edit it there already (spec/sync-protocol.md, Passing
+   * a calendar on). One that cannot be is answered as AnswerOwnerChange
+   * answers it, the caller then still in the group; PERMISSION_DENIED for
+   * a member who may not edit it.
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];</code>
+   */
+  private void clearPasses() {
+    passes_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The caller's calendars to change the owner of first, at once, each to
+   * a member who may edit it there already (spec/sync-protocol.md, Passing
+   * a calendar on). One that cannot be is answered as AnswerOwnerChange
+   * answers it, the caller then still in the group; PERMISSION_DENIED for
+   * a member who may not edit it.
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];</code>
+   */
+  private void removePasses(int index) {
+    ensurePassesIsMutable();
+    passes_.remove(index);
   }
 
   public static app.pochical.v1.LeaveGroupRequest parseFrom(
@@ -210,6 +393,204 @@ public  final class LeaveGroupRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The caller's calendars to change the owner of first, at once, each to
+     * a member who may edit it there already (spec/sync-protocol.md, Passing
+     * a calendar on). One that cannot be is answered as AnswerOwnerChange
+     * answers it, the caller then still in the group; PERMISSION_DENIED for
+     * a member who may not edit it.
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<app.pochical.v1.CalendarPass> getPassesList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getPassesList());
+    }
+    /**
+     * <pre>
+     * The caller's calendars to change the owner of first, at once, each to
+     * a member who may edit it there already (spec/sync-protocol.md, Passing
+     * a calendar on). One that cannot be is answered as AnswerOwnerChange
+     * answers it, the caller then still in the group; PERMISSION_DENIED for
+     * a member who may not edit it.
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];</code>
+     */
+    @java.lang.Override
+    public int getPassesCount() {
+      return instance.getPassesCount();
+    }/**
+     * <pre>
+     * The caller's calendars to change the owner of first, at once, each to
+     * a member who may edit it there already (spec/sync-protocol.md, Passing
+     * a calendar on). One that cannot be is answered as AnswerOwnerChange
+     * answers it, the caller then still in the group; PERMISSION_DENIED for
+     * a member who may not edit it.
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];</code>
+     */
+    @java.lang.Override
+    public app.pochical.v1.CalendarPass getPasses(int index) {
+      return instance.getPasses(index);
+    }
+    /**
+     * <pre>
+     * The caller's calendars to change the owner of first, at once, each to
+     * a member who may edit it there already (spec/sync-protocol.md, Passing
+     * a calendar on). One that cannot be is answered as AnswerOwnerChange
+     * answers it, the caller then still in the group; PERMISSION_DENIED for
+     * a member who may not edit it.
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];</code>
+     */
+    public Builder setPasses(
+        int index, app.pochical.v1.CalendarPass value) {
+      copyOnWrite();
+      instance.setPasses(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The caller's calendars to change the owner of first, at once, each to
+     * a member who may edit it there already (spec/sync-protocol.md, Passing
+     * a calendar on). One that cannot be is answered as AnswerOwnerChange
+     * answers it, the caller then still in the group; PERMISSION_DENIED for
+     * a member who may not edit it.
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];</code>
+     */
+    public Builder setPasses(
+        int index, app.pochical.v1.CalendarPass.Builder builderForValue) {
+      copyOnWrite();
+      instance.setPasses(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The caller's calendars to change the owner of first, at once, each to
+     * a member who may edit it there already (spec/sync-protocol.md, Passing
+     * a calendar on). One that cannot be is answered as AnswerOwnerChange
+     * answers it, the caller then still in the group; PERMISSION_DENIED for
+     * a member who may not edit it.
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];</code>
+     */
+    public Builder addPasses(app.pochical.v1.CalendarPass value) {
+      copyOnWrite();
+      instance.addPasses(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The caller's calendars to change the owner of first, at once, each to
+     * a member who may edit it there already (spec/sync-protocol.md, Passing
+     * a calendar on). One that cannot be is answered as AnswerOwnerChange
+     * answers it, the caller then still in the group; PERMISSION_DENIED for
+     * a member who may not edit it.
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];</code>
+     */
+    public Builder addPasses(
+        int index, app.pochical.v1.CalendarPass value) {
+      copyOnWrite();
+      instance.addPasses(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The caller's calendars to change the owner of first, at once, each to
+     * a member who may edit it there already (spec/sync-protocol.md, Passing
+     * a calendar on). One that cannot be is answered as AnswerOwnerChange
+     * answers it, the caller then still in the group; PERMISSION_DENIED for
+     * a member who may not edit it.
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];</code>
+     */
+    public Builder addPasses(
+        app.pochical.v1.CalendarPass.Builder builderForValue) {
+      copyOnWrite();
+      instance.addPasses(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The caller's calendars to change the owner of first, at once, each to
+     * a member who may edit it there already (spec/sync-protocol.md, Passing
+     * a calendar on). One that cannot be is answered as AnswerOwnerChange
+     * answers it, the caller then still in the group; PERMISSION_DENIED for
+     * a member who may not edit it.
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];</code>
+     */
+    public Builder addPasses(
+        int index, app.pochical.v1.CalendarPass.Builder builderForValue) {
+      copyOnWrite();
+      instance.addPasses(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The caller's calendars to change the owner of first, at once, each to
+     * a member who may edit it there already (spec/sync-protocol.md, Passing
+     * a calendar on). One that cannot be is answered as AnswerOwnerChange
+     * answers it, the caller then still in the group; PERMISSION_DENIED for
+     * a member who may not edit it.
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];</code>
+     */
+    public Builder addAllPasses(
+        java.lang.Iterable<? extends app.pochical.v1.CalendarPass> values) {
+      copyOnWrite();
+      instance.addAllPasses(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The caller's calendars to change the owner of first, at once, each to
+     * a member who may edit it there already (spec/sync-protocol.md, Passing
+     * a calendar on). One that cannot be is answered as AnswerOwnerChange
+     * answers it, the caller then still in the group; PERMISSION_DENIED for
+     * a member who may not edit it.
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];</code>
+     */
+    public Builder clearPasses() {
+      copyOnWrite();
+      instance.clearPasses();
+      return this;
+    }
+    /**
+     * <pre>
+     * The caller's calendars to change the owner of first, at once, each to
+     * a member who may edit it there already (spec/sync-protocol.md, Passing
+     * a calendar on). One that cannot be is answered as AnswerOwnerChange
+     * answers it, the caller then still in the group; PERMISSION_DENIED for
+     * a member who may not edit it.
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];</code>
+     */
+    public Builder removePasses(int index) {
+      copyOnWrite();
+      instance.removePasses(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:pochical.v1.LeaveGroupRequest)
   }
   @java.lang.Override
@@ -227,9 +608,12 @@ public  final class LeaveGroupRequest extends
       case BUILD_MESSAGE_INFO: {
           java.lang.Object[] objects = new java.lang.Object[] {
             "groupId_",
+            "passes_",
+            app.pochical.v1.CalendarPass.class,
           };
           java.lang.String info =
-              "\u0000\u0001\u0000\u0000\u0001\u0001\u0001\u0000\u0000\u0000\u0001\u0208";
+              "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0001\u0000\u0001\u0208\u0002\u001b" +
+              "";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

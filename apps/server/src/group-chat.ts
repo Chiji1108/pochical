@@ -39,6 +39,7 @@ import type {
   LineContent,
   LineKind,
   Notice,
+  OwnerChange,
   SentContent,
 } from "./chat-content";
 import { MENTION, mentionOf, mentions, previewLinkOf } from "./chat-links";
@@ -48,6 +49,7 @@ import { isDate } from "./day-values";
 import type { LinkPreview } from "./gen/pochical/v1/chat_pb";
 import {
   ChangeSchema,
+  OwnerChange_State,
   ChatLineSchema,
   ChatNotice_Kind,
   PatternSchema,
@@ -69,6 +71,8 @@ import type {
   ChatSend,
   ChatShiftChange,
   ChatVote,
+  ChatNoticeSchema,
+  OwnerChangeSchema,
   Pattern,
   ShiftChangeDay,
 } from "./gen/pochical/v1/sync_pb";
@@ -315,10 +319,46 @@ const noticeKinds = {
   inviteRemade: ChatNotice_Kind.INVITE_REMADE,
   joined: ChatNotice_Kind.JOINED,
   left: ChatNotice_Kind.LEFT,
+  ownerChange: ChatNotice_Kind.OWNER_CHANGE,
   profileChanged: ChatNotice_Kind.PROFILE_CHANGED,
   removed: ChatNotice_Kind.REMOVED,
   removedByPochical: ChatNotice_Kind.REMOVED_BY_POCHICAL,
 } as const;
+
+const changeStates = {
+  cancelled: OwnerChange_State.CANCELLED,
+  done: OwnerChange_State.DONE,
+  waiting: OwnerChange_State.WAITING,
+} as const;
+
+/** A calendar's change of owner as the wire carries it. */
+const ownerChangeWire = ({
+  asked,
+  calendarId,
+  calendarName,
+  from,
+  state,
+  to,
+}: OwnerChange): MessageInitShape<typeof OwnerChangeSchema> => ({
+  asked,
+  calendarId,
+  calendarName,
+  fromUserId: from,
+  state: changeStates[state],
+  toUserId: to,
+});
+
+/** A notice as the wire carries it. */
+const noticeWire = (
+  notice: Notice
+): MessageInitShape<typeof ChatNoticeSchema> => ({
+  endsAtMs: BigInt(notice.endsAt ?? 0),
+  kind: noticeKinds[notice.kind],
+  markChanged: notice.markChanged ?? false,
+  name: notice.name ?? "",
+  ownerChange: notice.ownerChange && ownerChangeWire(notice.ownerChange),
+  subjectId: notice.subjectId ?? "",
+});
 
 type OnLine = ReturnType<ReturnType<typeof onLines>>;
 
@@ -379,19 +419,7 @@ const contentWire = (
       };
     }
     case "notice": {
-      const { notice } = content;
-      return {
-        kind: {
-          case: "notice",
-          value: {
-            endsAtMs: BigInt(notice.endsAt ?? 0),
-            kind: noticeKinds[notice.kind],
-            markChanged: notice.markChanged ?? false,
-            name: notice.name ?? "",
-            subjectId: notice.subjectId ?? "",
-          },
-        },
-      };
+      return { kind: { case: "notice", value: noticeWire(content.notice) } };
     }
     case "unsent": {
       return { kind: { case: "unsent", value: {} } };
@@ -2048,6 +2076,22 @@ export const endAlertOf = (
   endsAt: number
 ): Alert => ({
   body: { args: [String(endsAt)], key: "GROUP_ENDS" },
+  groupId: group.id,
+  threadId: GROUP_THREAD,
+  title: { args: [group.name], key: "CHAT_TITLE" },
+});
+
+/**
+ * The notification of a calendar's change of owner (spec/sync-protocol.md,
+ * Push), for the one it waits for, or the new owner once another made it
+ * theirs. It is of no line, as a group's end is: the card is a notice.
+ */
+export const ownerChangeAlertOf = (
+  group: { id: string; name: string },
+  key: "OWNER_ASKED" | "OWNER_CHANGED" | "OWNER_OFFERED",
+  args: string[]
+): Alert => ({
+  body: { args, key },
   groupId: group.id,
   threadId: GROUP_THREAD,
   title: { args: [group.name], key: "CHAT_TITLE" },

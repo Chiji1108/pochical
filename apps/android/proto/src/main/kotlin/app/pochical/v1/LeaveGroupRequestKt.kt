@@ -45,6 +45,133 @@ public object LeaveGroupRequestKt {
     public fun clearGroupId() {
       _builder.clearGroupId()
     }
+
+    /**
+     * An uninstantiable, behaviorless type to represent the field in
+     * generics.
+     */
+    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
+    public class PassesProxy private constructor() : com.google.protobuf.kotlin.DslProxy()
+    /**
+     * ```
+     * The caller's calendars to change the owner of first, at once, each to
+     * a member who may edit it there already (spec/sync-protocol.md, Passing
+     * a calendar on). One that cannot be is answered as AnswerOwnerChange
+     * answers it, the caller then still in the group; PERMISSION_DENIED for
+     * a member who may not edit it.
+     * ```
+     *
+     * `repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];`
+     */
+     public val passes: com.google.protobuf.kotlin.DslList<app.pochical.v1.CalendarPass, PassesProxy>
+      @kotlin.jvm.JvmSynthetic
+  get() = com.google.protobuf.kotlin.DslList(
+        _builder.passesList
+      )
+    /**
+     * ```
+     * The caller's calendars to change the owner of first, at once, each to
+     * a member who may edit it there already (spec/sync-protocol.md, Passing
+     * a calendar on). One that cannot be is answered as AnswerOwnerChange
+     * answers it, the caller then still in the group; PERMISSION_DENIED for
+     * a member who may not edit it.
+     * ```
+     *
+     * `repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];`
+     * @param value The passes to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addPasses")
+    public fun com.google.protobuf.kotlin.DslList<app.pochical.v1.CalendarPass, PassesProxy>.add(value: app.pochical.v1.CalendarPass) {
+      _builder.addPasses(value)
+    }
+    /**
+     * ```
+     * The caller's calendars to change the owner of first, at once, each to
+     * a member who may edit it there already (spec/sync-protocol.md, Passing
+     * a calendar on). One that cannot be is answered as AnswerOwnerChange
+     * answers it, the caller then still in the group; PERMISSION_DENIED for
+     * a member who may not edit it.
+     * ```
+     *
+     * `repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];`
+     * @param value The passes to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignPasses")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<app.pochical.v1.CalendarPass, PassesProxy>.plusAssign(value: app.pochical.v1.CalendarPass) {
+      add(value)
+    }
+    /**
+     * ```
+     * The caller's calendars to change the owner of first, at once, each to
+     * a member who may edit it there already (spec/sync-protocol.md, Passing
+     * a calendar on). One that cannot be is answered as AnswerOwnerChange
+     * answers it, the caller then still in the group; PERMISSION_DENIED for
+     * a member who may not edit it.
+     * ```
+     *
+     * `repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];`
+     * @param values The passes to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addAllPasses")
+    public fun com.google.protobuf.kotlin.DslList<app.pochical.v1.CalendarPass, PassesProxy>.addAll(values: kotlin.collections.Iterable<app.pochical.v1.CalendarPass>) {
+      _builder.addAllPasses(values)
+    }
+    /**
+     * ```
+     * The caller's calendars to change the owner of first, at once, each to
+     * a member who may edit it there already (spec/sync-protocol.md, Passing
+     * a calendar on). One that cannot be is answered as AnswerOwnerChange
+     * answers it, the caller then still in the group; PERMISSION_DENIED for
+     * a member who may not edit it.
+     * ```
+     *
+     * `repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];`
+     * @param values The passes to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignAllPasses")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<app.pochical.v1.CalendarPass, PassesProxy>.plusAssign(values: kotlin.collections.Iterable<app.pochical.v1.CalendarPass>) {
+      addAll(values)
+    }
+    /**
+     * ```
+     * The caller's calendars to change the owner of first, at once, each to
+     * a member who may edit it there already (spec/sync-protocol.md, Passing
+     * a calendar on). One that cannot be is answered as AnswerOwnerChange
+     * answers it, the caller then still in the group; PERMISSION_DENIED for
+     * a member who may not edit it.
+     * ```
+     *
+     * `repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];`
+     * @param index The index to set the value at.
+     * @param value The passes to set.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("setPasses")
+    public operator fun com.google.protobuf.kotlin.DslList<app.pochical.v1.CalendarPass, PassesProxy>.set(index: kotlin.Int, value: app.pochical.v1.CalendarPass) {
+      _builder.setPasses(index, value)
+    }
+    /**
+     * ```
+     * The caller's calendars to change the owner of first, at once, each to
+     * a member who may edit it there already (spec/sync-protocol.md, Passing
+     * a calendar on). One that cannot be is answered as AnswerOwnerChange
+     * answers it, the caller then still in the group; PERMISSION_DENIED for
+     * a member who may not edit it.
+     * ```
+     *
+     * `repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];`
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("clearPasses")
+    public fun com.google.protobuf.kotlin.DslList<app.pochical.v1.CalendarPass, PassesProxy>.clear() {
+      _builder.clearPasses()
+    }
   }
 }
 public inline fun app.pochical.v1.LeaveGroupRequest.copy(block: `app.pochical.v1`.LeaveGroupRequestKt.Dsl.() -> kotlin.Unit): app.pochical.v1.LeaveGroupRequest =
