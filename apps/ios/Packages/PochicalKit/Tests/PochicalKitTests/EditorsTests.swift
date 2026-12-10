@@ -218,7 +218,7 @@ let ayas = CalendarID("", of: .init(groupID: "g", userID: "aya"))
 
 private func day(_ key: String) -> Day { Day(key)! }
 
-private func dayValue(_ date: String, _ shift: String?, at clock: Pochical_V1_Hlc)
+func dayValue(_ date: String, _ shift: String?, at clock: Pochical_V1_Hlc)
   -> Pochical_V1_Change
 {
   .with {
@@ -230,7 +230,7 @@ private func dayValue(_ date: String, _ shift: String?, at clock: Pochical_V1_Hl
   }
 }
 
-private func shift(_ date: String, in db: Database) throws -> PatternID? {
+func shift(_ date: String, in db: Database) throws -> PatternID? {
   try MemberDayRow.where { $0.date.eq(date) }.fetchOne(db)?.pattern
 }
 
@@ -328,6 +328,7 @@ private func shift(_ date: String, in db: Database) throws -> PatternID? {
     try OwnValues.enter("day", on: day("2026-10-05"), of: ayas, now: 1_000, in: db)
     try GroupSync.reset("g", in: db)
     #expect(try shift("2026-10-05", in: db) == "day")
+    #expect(try OwnValues.listedCalendars(in: db).home.map(\.id) == ["", ayas])
     try GroupSync.take(
       ayasChanges() + [dayValue("2026-10-05", "night", at: clock(20))], of: "g", in: db)
     #expect(try shift("2026-10-05", in: db) == "day")
@@ -335,6 +336,52 @@ private func shift(_ date: String, in db: Database) throws -> PatternID? {
     try Groups.leave("g", in: db)
     #expect(try EditorOutboxRow.fetchCount(db) == 0)
     #expect(try MemberDayRow.fetchCount(db) == 0)
+  }
+}
+
+/// A group with an edit of a member's calendar waiting is one to hold the
+/// socket of, whatever is on home, until the edit is acknowledged.
+@Test func aGroupWithEditsWaitingIsHeld() throws {
+  let database = try groupWithAnEditableCalendar()
+  try database.write { db in
+    try OwnValues.setHidden(true, ayas, now: 900, in: db)
+    let request = WaitingEditorGroupsRequest()
+    #expect(try request.fetch(db) == [])
+    try OwnValues.enter("day", on: day("2026-10-05"), of: ayas, now: 1_000, in: db)
+    #expect(try request.fetch(db) == ["g"])
+    let sent = try EditorOutboxRow.fetchAll(db).map(\.opID)
+    #expect(try !EditorEdits.acknowledge(sent, refused: [], of: "g", in: db))
+    #expect(try request.fetch(db) == [])
+  }
+}
+
+/// The person's own row entered from a group's table shows in it at once:
+/// the day and the next one the shift fills, and the day entered again.
+@Test func onesOwnRowEnteredFromAGroupsTableShowsAtOnce() throws {
+  let database = try groupWithAnEditableCalendar()
+  try database.write { db in
+    for (id, next) in [("night", "after"), ("after", nil)] {
+      try PatternRow.insert {
+        PatternRow(
+          id: id, name: id, emoji: "", symbol: "夜", icon: "moon", color: 1, countsAsOff: false,
+          nextDay: next, calendarID: "")
+      }
+      .execute(db)
+    }
+    func mine() throws -> [String: String?] {
+      let rows = try MemberDayRow.where { $0.groupID.eq("g") && $0.userID.eq("me") }.fetchAll(db)
+      return Dictionary(uniqueKeysWithValues: rows.map { ($0.date, $0.pattern) })
+    }
+    func enter(_ shift: PatternID?) throws {
+      try OwnValues.enter(
+        shift, on: day("2026-10-05"), of: "", fromTableOf: "g", today: day("2026-10-01"),
+        now: 1_000, in: db)
+    }
+    try enter("night")
+    #expect(try mine() == ["2026-10-05": "night", "2026-10-06": "after"])
+    try enter("after")
+    #expect(try mine()["2026-10-05"] == "after")
+    #expect(try MemberDayRow.where { $0.userID.eq("aya") }.fetchCount(db) == 0)
   }
 }
 
@@ -352,6 +399,7 @@ private func shift(_ date: String, in db: Database) throws -> PatternID? {
     #expect(try EditorEdits.acknowledge(refused, refused: refused, of: "g", in: db))
     #expect(try EditorOutboxRow.fetchCount(db) == 0)
     #expect(try GroupSync.cursor(of: "g", in: db) == 0)
+    #expect(try OwnValues.listedCalendars(in: db).home.map(\.id) == ["", ayas])
     #expect(try !EditorEdits.acknowledge(refused, refused: refused, of: "g", in: db))
 
     // They come as they are without them, and no edit is taken.

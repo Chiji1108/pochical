@@ -46,6 +46,16 @@ struct MemberValue {
 /// 編集できなくなりました.
 public let editingRefused = Notification.Name("EditorEdits.refused")
 
+/// The groups whose sockets have edits of their members' calendars to send,
+/// read again as they come to wait and go.
+public struct WaitingEditorGroupsRequest: FetchKeyRequest, Hashable {
+  public init() {}
+
+  public func fetch(_ db: Database) throws -> Set<String> {
+    try EditorEdits.waitingGroups(in: db)
+  }
+}
+
 enum EditorEdits {
   /// An edit of `calendar`, as `OwnValues.edit` takes one of the person's
   /// own.
@@ -77,7 +87,7 @@ enum EditorEdits {
   }
 
   /// Puts the group's waiting edits into what it holds again, in their
-  /// order, as a Reset emptied it.
+  /// order, as a catch-up from the start empties it.
   static func showWaiting(of groupID: String, in db: Database) throws {
     for row in try waiting(of: groupID, in: db) {
       guard let owner = row.calendar.owner else { continue }
@@ -103,6 +113,11 @@ enum EditorEdits {
     }
     try GroupSync.reset(groupID, in: db)
     return true
+  }
+
+  /// The groups with an edit waiting.
+  static func waitingGroups(in db: Database) throws -> Set<String> {
+    Set(try EditorOutboxRow.select(\.groupID).distinct().fetchAll(db))
   }
 
   /// A group left takes the edits of its members' calendars with it.

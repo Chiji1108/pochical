@@ -693,9 +693,8 @@ private struct DaySheet: View {
     } set: { picked in
       write { db in
         let now = Int64(Date.now.timeIntervalSince1970 * 1000)
-        if try OwnValues.enter(picked, on: day, of: calendar.id, now: now, in: db) {
-          try OwnValues.finishEntering(today: .today, of: calendar.id, in: db)
-        }
+        try OwnValues.enter(
+          picked, on: day, of: calendar.id, fromTableOf: groupID, today: .today, now: now, in: db)
       }
     }
   }

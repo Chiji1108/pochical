@@ -66,9 +66,16 @@ private func change(_ cursor: UInt64, _ fill: (inout Pochical_V1_Change) -> Void
     #expect(shown[Day(year: 2026, month: 10, day: 1)]?.shift == "night")
     #expect(shown[Day(year: 2026, month: 10, day: 3)] == nil)
 
+    // A Reset keeps what is held until everything comes again in its place.
     try GroupSync.reset("g1", in: db)
-    #expect(try GroupSync.members(of: "g1", from: october.0, through: october.1, in: db).isEmpty)
     #expect(try GroupSync.cursor(of: "g1", in: db) == 0)
+    #expect(try GroupSync.members(of: "g1", from: october.0, through: october.1, in: db) == members)
+    try GroupSync.take(
+      [change(3) { $0.member.userID = "u2"; $0.member.displayName = "まい" }], of: "g1", in: db)
+    #expect(
+      try GroupSync.members(of: "g1", from: october.0, through: october.1, in: db).map(\.name)
+        == ["まい"])
+    #expect(try MemberDayRow.fetchCount(db) == 0)
   }
 }
 

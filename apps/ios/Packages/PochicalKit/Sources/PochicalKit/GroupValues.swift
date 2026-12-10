@@ -238,11 +238,17 @@ public enum GroupSync {
 
   /// Changes, in cursor order: each the group's value from now on, but a
   /// member's the person has a newer edit of waiting. The device's clock
-  /// goes past each, so its next edit of one orders after it.
+  /// goes past each, so its next edit of one orders after it. Those taken
+  /// from the start are everything the group has, and take the place of
+  /// what the device held of it.
   public static func take(_ changes: [Pochical_V1_Change], of groupID: String, in db: Database)
     throws
   {
     var cursor = Int64(try Self.cursor(of: groupID, in: db))
+    if cursor == 0 {
+      try drop(groupID, in: db)
+      try EditorEdits.showWaiting(of: groupID, in: db)
+    }
     let waiting = try WaitingEditorEdits(of: groupID, in: db)
     for change in changes {
       if let value = change.memberValue {
@@ -259,10 +265,15 @@ public enum GroupSync {
     try GroupCursorRow.upsert { row }.execute(db)
   }
 
-  /// Reset: the group's values go, but for the person's waiting edits of
-  /// them, and its cursor goes back to the start for the Changes with
-  /// everything that follow.
-  public static func reset(_ groupID: String, in db: Database) throws {
+  /// Reset: the group's cursor goes back to the start, for the Changes with
+  /// everything that follow. What the device holds stays until they take
+  /// its place, so no screen loses the group meanwhile.
+  static func reset(_ groupID: String, in db: Database) throws {
+    try GroupCursorRow.find(groupID).delete().execute(db)
+  }
+
+  /// Lets go of everything the group's socket brought, but its cursor.
+  static func drop(_ groupID: String, in db: Database) throws {
     try GroupEndRow.find(groupID).delete().execute(db)
     try GroupMemberRow.where { $0.groupID.eq(groupID) }.delete().execute(db)
     try MemberDayRow.where { $0.groupID.eq(groupID) }.delete().execute(db)
@@ -270,9 +281,27 @@ public enum GroupSync {
     try MemberPatternOrderRow.where { $0.groupID.eq(groupID) }.delete().execute(db)
     try MemberOrderRow.where { $0.groupID.eq(groupID) }.delete().execute(db)
     try MemberCalendarRow.where { $0.groupID.eq(groupID) }.delete().execute(db)
-    try GroupCursorRow.find(groupID).delete().execute(db)
     try Chats.reset(groupID, in: db)
-    try EditorEdits.showWaiting(of: groupID, in: db)
+  }
+
+  /// Puts `days` of the person's own calendar, as they are now, into what
+  /// the device holds of the group, as the group will send them.
+  static func showOwn(_ days: [Day], of calendar: CalendarID, in groupID: String, db: Database)
+    throws
+  {
+    let me = try SyncState.current(in: db).owner
+    let dates = days.map(\.key)
+    try MemberDayRow.where { $0.groupID.eq(groupID) && $0.userID.eq(me) }
+      .where { $0.calendarID.eq(calendar.id) && $0.date.in(dates) }
+      .delete().execute(db)
+    let rows = try DayRow.where { $0.calendarID.eq(calendar.id) && $0.date.in(dates) }.fetchAll(db)
+    for own in rows
+    where own.pattern != nil || own.start != nil || own.end != nil {
+      let row = MemberDayRow(
+        groupID: groupID, userID: me, date: own.date, pattern: own.pattern, start: own.start,
+        end: own.end, calendarID: own.calendarID)
+      try MemberDayRow.insert { row }.execute(db)
+    }
   }
 
   private static func take(_ change: Pochical_V1_Change, of groupID: String, in db: Database)

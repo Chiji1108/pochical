@@ -116,6 +116,7 @@ private struct CalendarShareSwitches: View {
       }
     }
     .settingsList()
+    .holdsSocket(of: groupID)
     .bound(to: bound)
   }
 }
@@ -191,6 +192,7 @@ private struct CalendarEditorsPage: View {
     .settingsList()
     .navigationTitle("編集できる人")
     .navigationBarTitleDisplayMode(.inline)
+    .holdsSocket(of: groupID)
     .bound(to: bound)
   }
 

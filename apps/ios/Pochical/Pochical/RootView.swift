@@ -31,6 +31,8 @@ struct RootView: View {
   @State private var navigator = RootNavigator()
   /// The calendars on the person's home and those カレンダー shows.
   @State private var calendars = ShownCalendars()
+  /// The groups with edits of their members' calendars still to send.
+  @Fetch(WaitingEditorGroupsRequest()) private var editedGroupIDs: Set<String> = []
   /// A group just made, whose メンバーを招待 takes the place of グループを作る
   /// once the group has come, as /design goes on to it.
   @State private var inviting: String?
@@ -56,12 +58,13 @@ struct RootView: View {
   }
 
   /// The places whose sockets are held (spec/sync-protocol.md, Sockets):
-  /// the one on screen and each group that has someone else's calendar on
-  /// the home, as its socket is where that one's changes come (Editors);
-  /// none in the background.
+  /// the one on screen, each group that has someone else's calendar on the
+  /// home, as its socket is where that one's changes come, and each with
+  /// edits of such a calendar to send (Editors); none in the background.
   private var heldPlaceIDs: Set<String> {
     guard scenePhase == .active else { return [] }
     return Set([openPlaceID].compactMap(\.self) + calendars.home.compactMap(\.owner?.groupID))
+      .union(editedGroupIDs)
   }
 
   /// The signed-in user, as the session says.
