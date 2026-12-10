@@ -213,6 +213,22 @@ struct GroupWeek: View, @MainActor Equatable {
   }
 }
 
+/// In place of a group's tables while no one shows it a calendar: on the
+/// hub's card and the month's page alike (spec/shift-patterns.md, Calendars
+/// in a group).
+struct NoCalendarShown: View {
+  @Environment(\.themeColors) private var colors
+
+  var body: some View {
+    Text("まだ誰もカレンダーを見せていません")
+      .font(.subheadline)
+      .foregroundStyle(colors.textSecondary)
+      .multilineTextAlignment(.center)
+      .padding(16)
+      .frame(maxWidth: .infinity)
+  }
+}
+
 /// The next seven days for everyone in the group on the hub's card
 /// (/design's MemberTable, compact), then the next day everyone is off.
 struct MemberWeek: View {
@@ -225,32 +241,39 @@ struct MemberWeek: View {
   let onOpen: (Day?) -> Void
 
   var body: some View {
-    let today = Day.today
-    let days = upcomingWeek()
     VStack(spacing: 4) {
-      Button {
-        onOpen(nil)
-      } label: {
-        VStack(spacing: 4) {
-          GroupWeekdays(compact: true, days: days)
-          GroupWeek(
-            days: days, members: members, compact: true, marksToday: false, drawing: drawing
-          )
-          .equatable()
-        }
-        .contentShape(.rect)
+      if members.showNoCalendar {
+        NoCalendarShown()
+      } else {
+        week
+        next(today: Day.today)
       }
-      .buttonStyle(.plain)
-      // Its days are read one at a time, each with who has which shift;
-      // 月で見る by the heading opens the month for a screen reader.
-      .accessibilityElement(children: .contain)
-      next(today: today)
     }
     // Only a frame on the screen's own ground: the card's ground is lifted
     // in dark mode, where the week would float.
     .padding(EdgeInsets(top: 8, leading: 4, bottom: 12, trailing: 8))
     .background(colors.backgroundBase, in: RoundedRectangle(cornerRadius: Radius.xxl))
     .overlay(RoundedRectangle(cornerRadius: Radius.xxl).strokeBorder(colors.separator))
+  }
+
+  private var week: some View {
+    let days = upcomingWeek()
+    return Button {
+      onOpen(nil)
+    } label: {
+      VStack(spacing: 4) {
+        GroupWeekdays(compact: true, days: days)
+        GroupWeek(
+          days: days, members: members, compact: true, marksToday: false, drawing: drawing
+        )
+        .equatable()
+      }
+      .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    // Its days are read one at a time, each with who has which shift;
+    // 月で見る by the heading opens the month for a screen reader.
+    .accessibilityElement(children: .contain)
   }
 
   /// What the days are drawn with, for the rows and weeks to compare.

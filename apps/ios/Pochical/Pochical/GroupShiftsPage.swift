@@ -29,10 +29,10 @@ enum ShiftsLayout: Hashable, CaseIterable {
 /// months): each month under its heading with its みんな休み, then its days
 /// a row each (一覧) or its weeks a block each (週ごと), two years either
 /// side of today, drawn as they come into sight; or 1人ずつ. A group of up
-/// to seven opens on 一覧, which shows everyone across; a bigger one on
-/// 週ごと, and 一覧 for it, scrolling sideways, comes later. It opens on the
-/// day asked for, else today. A day pressed shows everyone's that day in a sheet
-/// along the bottom, the table left live above it.
+/// to seven rows opens on 一覧, which shows them all across; a bigger one on
+/// 週ごと. It opens on the day asked for, else today. A day pressed shows
+/// everyone's that day in a sheet along the bottom, the table left live
+/// above it.
 struct GroupShiftsPage: View {
   @Environment(\.english) private var english
   @Environment(Settings.self) private var settings
@@ -122,7 +122,9 @@ struct GroupShiftsPage: View {
       // Laid out once the members are read: they decide the layout and
       // the rows' heights, and a list laid out without them, then made
       // anew, lands where the heights it guessed put it.
-      if membersRead {
+      if membersRead, members.showNoCalendar {
+        NoCalendarShown()
+      } else if membersRead {
         if layout != .person {
           // The month in sight, pinned over the list, which opens 月を選ぶ,
           // and 今日 while today is out of sight (/design's MonthRow).
@@ -203,6 +205,7 @@ struct GroupShiftsPage: View {
               let first = rows.first { $0.member.userID != meID } ?? rows.first
               if let first { legendOf = LegendOf(id: first.id) }
             }
+            .disabled(members.showNoCalendar)
           } label: {
             HStack(spacing: 4) {
               Text(layout.name)

@@ -129,3 +129,14 @@ func daysEveryoneIsOff(_ vector: TogetherVectors.Case) throws {
   #expect(Together.days(of: [off("aya"), plans, looks], from: day, through: day) == ([], false))
   #expect([plans, looks].rows.map(\.name) == ["推し活"])
 }
+
+/// A group no one shows a calendar is told from one whose members are not
+/// read yet.
+@Test func aGroupNoOneShowsACalendarHasNoRows() {
+  let calendar = MemberCalendar(id: "", name: nil, patterns: [], days: [:])
+  let looks = GroupMember(userID: "a", name: "あや", calendars: [])
+  let shows = GroupMember(userID: "b", name: "みき", calendars: [calendar])
+  #expect([looks].showNoCalendar)
+  #expect(![looks, shows].showNoCalendar)
+  #expect(![GroupMember]().showNoCalendar)
+}

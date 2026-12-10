@@ -39,18 +39,24 @@ public struct SpokenShift: Sendable {
   /// しんご：日勤 早出, しんご：未入力, しんご：休み; the name alone for a
   /// blank day of a calendar of plans.
   public var text: String {
-    let words = [pattern ?? blank.words, change?.spokenText].compactMap(\.self)
-    return words.isEmpty ? member : "\(member)：\(words.joined(separator: " "))"
+    saysNothing
+      ? member
+      : "\(member)：\([pattern ?? blank.words, change?.spokenText].compactMap(\.self).joined(separator: " "))"
   }
+
+  /// A blank day of a calendar of plans, which no words say.
+  fileprivate var saysNothing: Bool { pattern == nil && blank.words == nil }
 }
 
 /// A group's day read whole, since its row or column is one element: the
-/// date, みんな休み, then who has which shift, in the table's order.
+/// date, みんな休み, then who has which shift, in the table's order, a
+/// calendar with nothing on the day to say left out.
 ///
 ///     今日、11月12日(木)、みんな休み、しんご：休み、お母さん：有休
 public func spokenGroupDay(
   _ day: Day, isToday: Bool, holiday: String?, together: Bool, shifts: [SpokenShift]
 ) -> String {
-  ([day.spokenText(isToday: isToday, holiday: holiday), together ? "みんな休み" : nil] + shifts.map(\.text))
+  ([day.spokenText(isToday: isToday, holiday: holiday), together ? "みんな休み" : nil] 
+    + shifts.filter { !$0.saysNothing }.map(\.text))
     .compactMap(\.self).joined(separator: "、")
 }

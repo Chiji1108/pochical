@@ -476,6 +476,10 @@ public struct MemberRow: Sendable, Identifiable {
 extension [GroupMember] {
   /// Everyone's rows in the group's tables, a member's together.
   public var rows: [MemberRow] { flatMap(\.rows) }
+
+  /// Their group is shown no calendar by anyone, so its tables have no
+  /// row; false until its members are read, the person always among them.
+  public var showNoCalendar: Bool { !isEmpty && allSatisfy(\.calendars.isEmpty) }
 }
 
 /// The rows a member has in a group's tables, `shown` the calendars they
