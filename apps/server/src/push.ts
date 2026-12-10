@@ -12,10 +12,16 @@ import type { Device } from "./push-tokens";
 /**
  * Words an app puts together itself, from a key in its strings and the
  * arguments; `calendar` the name of the calendar a line of shifts changed
- * is of, where it has one of its own, beside the arguments so that an app
- * from before calendars still reads them.
+ * is of, where it has one of its own, and `owner` whose it is, where an
+ * editor changed it, both beside the arguments so that an app from before
+ * them still reads those.
  */
-export type Localized = { key: string; args: string[]; calendar?: string };
+export type Localized = {
+  key: string;
+  args: string[];
+  calendar?: string;
+  owner?: { id: string; name: string };
+};
 
 /** A notification as the app words it (spec/sync-protocol.md, Push). */
 export type Alert = {

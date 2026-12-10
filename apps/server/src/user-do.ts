@@ -1,4 +1,4 @@
-import { create, toBinary } from "@bufbuild/protobuf";
+import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import { chatRules } from "@pochical/design/chat";
 import { syncLimits } from "@pochical/design/limits";
 import { isId } from "@pochical/design/values";
@@ -28,12 +28,15 @@ import type { Orphan, OwnerCleanup } from "./bucket-audit";
 import {
   applyCalendarShares,
   dropCalendarShares,
+  editorMayEdit,
   shownTo,
 } from "./calendar-shares";
-import { hasKey, isDate, SHARED_DAY_FIELDS } from "./day-values";
+import { SHARED_DAY_FIELDS } from "./day-values";
+import { applyEditorEdits } from "./editor-edits";
 import {
   ChangesSchema,
   DayField,
+  EditorEditsSchema,
   ServerError_Code,
 } from "./gen/pochical/v1/sync_pb";
 import type {
@@ -49,8 +52,8 @@ import type {
 } from "./gen/pochical/v1/sync_pb";
 import type { GroupProfile } from "./group-do";
 import { markColumns } from "./group-marks";
-import { isAhead } from "./hlc";
 import { errorFields } from "./log";
+import { takeDay, takeFinish, takeOrders, takePattern } from "./own-edits";
 import {
   deleteBatchesOf,
   deletePhotosUnder,
@@ -76,7 +79,7 @@ import {
   byCursor,
   closeSessionSockets,
   handleSyncMessage,
-  rejectAndClose,
+  refusesEdits,
   send,
   welcome,
 } from "./sync-socket";
@@ -85,13 +88,8 @@ import {
   applyCalendarOrder,
   applyCoworker,
   applyCoworkerOrder,
-  applyDay,
-  applyPattern,
-  applyPatternOrder,
+  applyHiddenCalendars,
   applyPreference,
-  applyRepeatOrders,
-  heldCalendarsOf,
-  orderFloorsOf,
 } from "./user-do-edits";
 import migrations from "./user-do-migrations/migrations.js";
 import {
@@ -103,6 +101,7 @@ import {
   coworkers,
   dayFields,
   goingPhotos,
+  hiddenCalendars,
   groupRequests,
   knownGroups,
   logHead,
@@ -124,16 +123,18 @@ import {
   calendarChange,
   calendarOrderChange,
   calendarSharesChange,
-  clockOfHlc,
   coworkerChange,
   coworkerOrderChange,
   dayChange,
+  hiddenCalendarsChange,
+  hiddenOfRow,
   membershipChange,
   orderChange,
   patternChange,
   preferenceChange,
   repeatOrdersChange,
   sharedCalendarChange,
+  sharedDayChange,
   blockChange,
   chatMuteChange,
   chatSettingsChange,
@@ -614,6 +615,8 @@ export class UserDO extends DurableObject<Env> {
       alert: Alert;
       mentioned: boolean;
       shifts?: boolean;
+      // The calendar of shifts changed, `ownerId` empty for the user's own.
+      calendar?: { calendarId: string; ownerId: string };
       owed?: boolean;
     },
     // Where the user's read mark in the chat is, when they read.
@@ -702,16 +705,28 @@ export class UserDO extends DurableObject<Env> {
    * Whether a new line in a chat notifies (spec/chat.md, Notifications):
    * in a group the user is in, a chat that is on, or one turned off when
    * the line mentions them and mentions notify, or is a member's shifts
-   * changed and those notify.
+   * changed and those notify; but none of shifts changed in a calendar the
+   * user keeps off their home (spec/calendar.md, Calendars).
    */
   private notifies(
     groupId: string,
     threadId: string,
-    { mentioned, shifts = false }: { mentioned: boolean; shifts?: boolean }
+    {
+      calendar,
+      mentioned,
+      shifts = false,
+    }: {
+      calendar?: { calendarId: string; ownerId: string };
+      mentioned: boolean;
+      shifts?: boolean;
+    }
   ): boolean {
     // Any of the user's places: their groups, and their chat with
     // Pochical's people, whose answers notify as any line does.
-    if (!this.hasPlace(groupId)) {
+    if (
+      !this.hasPlace(groupId) ||
+      (calendar !== undefined && this.hides(calendar))
+    ) {
       return false;
     }
     return (
@@ -720,6 +735,18 @@ export class UserDO extends DurableObject<Env> {
         this.isMuted(groupId, threadId),
         this.whenMuted()
       ) > 0
+    );
+  }
+
+  /** Whether the user keeps the calendar off their home. */
+  private hides(calendar: { calendarId: string; ownerId: string }): boolean {
+    const row = this.db.select().from(hiddenCalendars).get();
+    return (
+      row !== undefined &&
+      hiddenOfRow(row).some(
+        ({ calendarId, ownerId }) =>
+          calendarId === calendar.calendarId && ownerId === calendar.ownerId
+      )
     );
   }
 
@@ -1431,7 +1458,7 @@ export class UserDO extends DurableObject<Env> {
   /**
    * Every kind of value the user owns, in one list so catch-up and the
    * pushes to groups cover the same ones. Groups see the value, days,
-   * patterns and orders of the calendars they are shown, and no others'
+   * patterns, their order and orders of the calendars they are shown, and no others'
    * (spec/sync-protocol.md, Group projection).
    */
   private logs(): SyncedLog[] {
@@ -1456,7 +1483,7 @@ export class UserDO extends DurableObject<Env> {
               )
             )
             .all()
-            .map(dayChange),
+            .map(shownOf === undefined ? dayChange : sharedDayChange),
         shared: "calendar",
       },
       {
@@ -1477,14 +1504,21 @@ export class UserDO extends DurableObject<Env> {
         shared: "calendar",
       },
       {
-        after: (cursor) =>
+        after: (cursor, shownOf) =>
           db
             .select()
             .from(patternOrder)
-            .where(gt(patternOrder.cursor, cursor))
+            .where(
+              and(
+                gt(patternOrder.cursor, cursor),
+                shownOf === undefined
+                  ? undefined
+                  : eq(patternOrder.calendarId, shownOf)
+              )
+            )
             .all()
             .map(orderChange),
-        shared: "none",
+        shared: "calendar",
       },
       {
         after: (cursor, shownOf) =>
@@ -1536,6 +1570,16 @@ export class UserDO extends DurableObject<Env> {
             .where(gt(calendarShares.cursor, cursor))
             .all()
             .map(calendarSharesChange),
+        shared: "none",
+      },
+      {
+        after: (cursor) =>
+          db
+            .select()
+            .from(hiddenCalendars)
+            .where(gt(hiddenCalendars.cursor, cursor))
+            .all()
+            .map(hiddenCalendarsChange),
         shared: "none",
       },
       {
@@ -1797,21 +1841,7 @@ export class UserDO extends DurableObject<Env> {
       nextCursor: () => number
     ) => Change | Change[] | undefined
   ): void {
-    if (edits.length > syncLimits.editsPerFrame) {
-      rejectAndClose(
-        ws,
-        ServerError_Code.BAD_FRAME,
-        `At most ${syncLimits.editsPerFrame} edits a frame`
-      );
-      return;
-    }
-    const now = Date.now();
-    if (edits.some((edit) => isAhead(clockOfHlc(clockOf(edit)), now))) {
-      rejectAndClose(
-        ws,
-        ServerError_Code.CLOCK_AHEAD,
-        `A clock runs more than ${syncLimits.clockAheadMs} ms past the server's`
-      );
+    if (refusesEdits(ws, edits.length, edits.map(clockOf))) {
       return;
     }
     const changed = this.ctx.storage.transactionSync(() => {
@@ -1833,46 +1863,18 @@ export class UserDO extends DurableObject<Env> {
     });
   }
 
-  /**
-   * The owner's day edits: each field taken when its clock is newer than
-   * the one stored. An edit whose value does not fit its field is answered
-   * with the stored value under a newer clock, so the device that made it
-   * is corrected; one for no real day or field, or of a calendar the user
-   * does not hold (heldCalendarsOf), is only acknowledged, as are patterns
-   * and orders of such a calendar. A memo is of no calendar, so whichever
-   * it names, it is taken (dayCalendarOf).
-   */
+  /** The owner's day edits (takeDay). */
   private takeDayEdits(ws: WebSocket, { edits }: DayEdits): void {
-    const floorsOf = orderFloorsOf(this.db);
-    const holds = heldCalendarsOf(this.db);
-    this.takeEdits(
-      ws,
-      edits,
-      ({ value }) => value?.hlc,
-      ({ value }, nextCursor) =>
-        hasKey(value) &&
-        (value.field === DayField.NOTE || holds(value.calendarId))
-          ? applyDay(this.db, value, nextCursor, floorsOf)
-          : undefined
-    );
+    this.takeEdits(ws, edits, ({ value }) => value?.hlc, takeDay(this.db));
   }
 
   /** The owner's pattern edits, taken as their days are. */
   private takePatternEdits(ws: WebSocket, { edits }: PatternEdits): void {
-    const holds = heldCalendarsOf(this.db);
     this.takeEdits(
       ws,
       edits,
       ({ kind }) => kind.value?.hlc,
-      ({ kind }, nextCursor) => {
-        if (kind.value === undefined || !holds(kind.value.calendarId)) {
-          return undefined;
-        }
-        if (kind.case === "pattern") {
-          return applyPattern(this.db, kind.value, nextCursor);
-        }
-        return applyPatternOrder(this.db, kind.value, nextCursor);
-      }
+      takePattern(this.db)
     );
   }
 
@@ -1881,21 +1883,52 @@ export class UserDO extends DurableObject<Env> {
     ws: WebSocket,
     { edits }: RepeatOrdersEdits
   ): void {
-    const holds = heldCalendarsOf(this.db);
-    this.takeEdits(
-      ws,
-      edits,
-      ({ orders }) => orders?.hlc,
-      (edit, nextCursor) =>
-        edit.orders !== undefined && holds(edit.orders.calendarId)
-          ? applyRepeatOrders(this.db, edit, nextCursor)
-          : []
-    );
+    this.takeEdits(ws, edits, ({ orders }) => orders?.hlc, takeOrders(this.db));
   }
 
   /**
-   * The owner's calendars, each taken as a pattern is, their order, and
-   * which a group is shown; of a group the user is not in, the last is
+   * An editor's edits of one of the user's calendars, as `groupId`, where
+   * they are `editor`, passes them on (spec/sync-protocol.md, Editors):
+   * taken as the user's own, sent to their devices and pushed to their
+   * groups alike. What they changed as that group is pushed it,
+   * pochical.v1.Changes' bytes, for it to show before its push comes; null
+   * when they may not edit it there.
+   */
+  takeEditorEdits(
+    groupId: string,
+    editor: { joinedAtMs: number; userId: string },
+    sent: Uint8Array
+  ): Uint8Array | null {
+    const edits = fromBinary(EditorEditsSchema, sent);
+    const { calendarId } = edits;
+    if (
+      !(
+        this.isMember(groupId) &&
+        editorMayEdit(this.db, groupId, calendarId, editor)
+      )
+    ) {
+      return null;
+    }
+    const before = this.head();
+    this.ctx.storage.transactionSync(() => {
+      applyEditorEdits(this.db, editor.userId, edits, () => this.nextCursor());
+    });
+    const changed = this.changesAfter(before);
+    if (changed.length > 0) {
+      this.schedulePush();
+    }
+    broadcastChanges(this.ctx, changed);
+    const changes = byCursor(
+      this.logs().flatMap(({ after, shared }) =>
+        shared === "calendar" ? after(before, calendarId) : []
+      )
+    );
+    return toBinary(ChangesSchema, create(ChangesSchema, { changes }));
+  }
+
+  /**
+   * The owner's calendars, each taken as a pattern is, their order, those
+   * kept off their home, and which a group is shown; of a group the user is not in, the last is
    * only acknowledged (spec/sync-protocol.md, Calendars).
    */
   private takeCalendarEdits(ws: WebSocket, { edits }: CalendarEdits): void {
@@ -1912,6 +1945,9 @@ export class UserDO extends DurableObject<Env> {
         }
         if (kind.case === "shares" && this.isMember(kind.value.groupId)) {
           return applyCalendarShares(this.db, kind.value, nextCursor);
+        }
+        if (kind.case === "hidden") {
+          return applyHiddenCalendars(this.db, kind.value, nextCursor);
         }
         return undefined;
       }
@@ -1936,35 +1972,9 @@ export class UserDO extends DurableObject<Env> {
     );
   }
 
-  /**
-   * The owner finished entering their days (spec/chat.md, Shifts changed):
-   * kept at the next cursor, after the day edits before it in the same
-   * outbox, and pushed to their groups after them. One whose today is no
-   * day is only acknowledged.
-   */
+  /** The owner finished entering their days (takeFinish). */
   private takeEntryFinished(ws: WebSocket, edit: EntryFinishedEdit): void {
-    this.takeEdits(
-      ws,
-      [edit],
-      () => undefined,
-      ({ finished }, nextCursor) => {
-        if (finished === undefined || !isDate(finished.today)) {
-          return undefined;
-        }
-        const row = { cursor: nextCursor(), id: 1, today: finished.today };
-        return entryFinishedChange(
-          this.db
-            .insert(entryFinished)
-            .values(row)
-            .onConflictDoUpdate({
-              set: { cursor: row.cursor, today: row.today },
-              target: entryFinished.id,
-            })
-            .returning()
-            .get()
-        );
-      }
-    );
+    this.takeEdits(ws, [edit], () => undefined, takeFinish(this.db));
   }
 
   /** The owner's preferences, taken as their coworkers are. */

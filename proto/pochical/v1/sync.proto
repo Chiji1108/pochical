@@ -42,6 +42,27 @@ message ClientFrame {
     // from the same outbox; User DO socket only, protocol 3 on
     // (spec/sync-protocol.md, Calendars).
     CalendarEdits calendar_edits = 14;
+    // Edits of a member's calendar by someone who may edit it in the
+    // group, its owner's own frames with whose it is; Group DO socket only
+    // (spec/sync-protocol.md, Editors).
+    EditorEdits editor_edits = 15;
+  }
+}
+
+// What an editor changes of someone else's calendar, as its owner would on
+// their own socket: the same frames, every value in them of calendar_id.
+// Others' values are dropped, and so are a day's memo and people, which
+// stay their owner's.
+message EditorEdits {
+  // The calendar's owner, a member of the group.
+  string owner_id = 1;
+  string calendar_id = 2;
+  oneof kind {
+    DayEdits day_edits = 3;
+    PatternEdits pattern_edits = 4;
+    RepeatOrdersEdits repeat_orders_edits = 5;
+    // The editor finished entering, their today in it.
+    EntryFinishedEdit entry_finished = 6;
   }
 }
 
@@ -192,6 +213,10 @@ message DayValue {
   // all an app of protocol 2 sends or is sent (spec/sync-protocol.md,
   // Calendars).
   string calendar_id = 5;
+  // Set by the User DO alone, as it pushes the day to a group: who set it,
+  // when that was an editor and not the calendar's owner, for the line of
+  // shifts changed to be theirs (spec/chat.md, Shifts changed).
+  string edited_by = 6;
 }
 
 // Edits from the owner's outbox, in the order they were made.
@@ -209,10 +234,11 @@ message Acked {
   // Every edit of the frame, taken or not: the client deletes them from
   // its outbox.
   repeated string op_ids = 1;
-  // Of those, the chat sends the group did not take, each with why; the
-  // device keeps their lines as not sent (spec/chat.md, Lines on their
-  // way). Group DO socket only. A send to someone who blocked the sender is
-  // taken as any other, so none tells a block.
+  // Of those, the chat sends and an editor's edits (EditorEdits) the group
+  // did not take, each with why; the device keeps the lines as not sent
+  // (spec/chat.md, Lines on their way). Group DO socket only. A send to
+  // someone who blocked the sender is taken as any other, so none tells a
+  // block.
   repeated RefusedSend refused = 2;
 }
 
@@ -229,6 +255,9 @@ message RefusedSend {
     REASON_DOES_NOT_FIT = 1;
     // The other of a one-to-one chat is no longer in the group.
     REASON_NOT_IN_GROUP = 2;
+    // The sender may not edit the calendar, or no longer
+    // (spec/sync-protocol.md, Editors).
+    REASON_NOT_AN_EDITOR = 3;
   }
 }
 
@@ -295,6 +324,11 @@ message Change {
     CalendarShares calendar_shares = 25;
     // On a Group DO socket: one of a member's calendars the group is shown.
     MemberCalendar member_calendar = 26;
+    // On a Group DO socket: the order of the patterns of a member's
+    // calendar, for those who may edit it.
+    MemberPatternOrder member_pattern_order = 27;
+    // On the User DO socket: the calendars the user keeps off their home.
+    HiddenCalendars hidden_calendars = 28;
   }
 }
 
@@ -389,10 +423,46 @@ message CalendarShare {
   // but for a calendar of blanks NONE, off (spec/vectors/calendars.json,
   // notify).
   optional bool notify_changes = 2;
+  // Who of the group edits it besides its owner (spec/sync-protocol.md,
+  // Editors). Unset: no one.
+  CalendarEditors editors = 3;
 }
 
-// One of a member's calendars, as the group is shown it: its name and what
-// its blank days mean, the rest of it staying its owner's.
+// 編集できる人: who of a group edits a calendar, besides its owner.
+message CalendarEditors {
+  // このグループのみんな: whoever is in the group, people then empty.
+  bool everyone = 1;
+  // Each once, never the owner; GROUP_MAX_MEMBERS (design/src/limits.ts) at
+  // most.
+  repeated CalendarEditor people = 2;
+}
+
+message CalendarEditor {
+  string user_id = 1;
+  // Their Member.joined_at_ms as they were picked: they are an editor as
+  // of that joining, so one who leaves and comes back is not one again
+  // until picked anew.
+  int64 joined_at_ms = 2;
+}
+
+// The calendars, their own and those they may edit, the user keeps off
+// their home (ホームに表示しない; spec/calendar.md, Calendars): one
+// last-writer-wins value, each calendar once, syncLimits.hiddenCalendars at
+// most. One no longer there is read as not named.
+message HiddenCalendars {
+  repeated HiddenCalendar calendars = 1;
+  Hlc hlc = 2;
+}
+
+message HiddenCalendar {
+  // Whose it is; empty for the user's own.
+  string owner_id = 1;
+  string calendar_id = 2;
+}
+
+// One of a member's calendars, as the group is shown it: its name, what
+// its blank days mean and its シフトの期間, which those who may edit it page
+// by, the rest of it staying its owner's.
 message MemberCalendar {
   string user_id = 1;
   CalendarValue calendar = 2;
@@ -414,6 +484,7 @@ message CalendarEdit {
     CalendarValue calendar = 2;
     CalendarOrder order = 3;
     CalendarShares shares = 4;
+    HiddenCalendars hidden = 5;
   }
 }
 
@@ -538,6 +609,9 @@ message Member {
   // The ids of their calendars they show the group (CalendarShares), in
   // their order (CalendarOrder); unset, the "" calendar alone.
   CalendarIds shown_calendars = 11;
+  // Of those, each one others may edit, with its editors alone
+  // (CalendarShare.editors).
+  repeated CalendarShare edited_calendars = 12;
 }
 
 // One field of a member's day, as the group sees it: pattern and times,
@@ -551,6 +625,12 @@ message MemberDay {
 message MemberPattern {
   string user_id = 1;
   PatternValue pattern = 2;
+}
+
+// The order of the patterns of a member's calendar (PatternOrder).
+message MemberPatternOrder {
+  string user_id = 1;
+  PatternOrder order = 2;
 }
 
 // A shift pattern, as spec/shift-patterns.md has it.
@@ -802,6 +882,9 @@ message ChatShiftChange {
   // they say it by its own name; empty for one said as the member's
   // shifts (spec/shift-patterns.md, Calendars in a group).
   string calendar_name = 3;
+  // Whose days they are, when the line's writer is an editor of the
+  // calendar and not its owner; empty for the writer's own.
+  string owner_id = 4;
 }
 
 message ShiftChangeDay {

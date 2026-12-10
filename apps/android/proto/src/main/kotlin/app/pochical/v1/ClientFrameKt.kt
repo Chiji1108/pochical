@@ -536,6 +536,48 @@ public object ClientFrameKt {
     public fun hasCalendarEdits(): kotlin.Boolean {
       return _builder.hasCalendarEdits()
     }
+
+    /**
+     * ```
+     * Edits of a member's calendar by someone who may edit it in the
+     * group, its owner's own frames with whose it is; Group DO socket only
+     * (spec/sync-protocol.md, Editors).
+     * ```
+     *
+     * `.pochical.v1.EditorEdits editor_edits = 15 [json_name = "editorEdits"];`
+     */
+    public var editorEdits: app.pochical.v1.EditorEdits
+      @kotlin.jvm.JvmName("getEditorEdits")
+        get() = _builder.editorEdits
+      @kotlin.jvm.JvmName("setEditorEdits")
+        set(value) {
+        _builder.editorEdits = value
+      }
+    /**
+     * ```
+     * Edits of a member's calendar by someone who may edit it in the
+     * group, its owner's own frames with whose it is; Group DO socket only
+     * (spec/sync-protocol.md, Editors).
+     * ```
+     *
+     * `.pochical.v1.EditorEdits editor_edits = 15 [json_name = "editorEdits"];`
+     */
+    public fun clearEditorEdits() {
+      _builder.clearEditorEdits()
+    }
+    /**
+     * ```
+     * Edits of a member's calendar by someone who may edit it in the
+     * group, its owner's own frames with whose it is; Group DO socket only
+     * (spec/sync-protocol.md, Editors).
+     * ```
+     *
+     * `.pochical.v1.EditorEdits editor_edits = 15 [json_name = "editorEdits"];`
+     * @return Whether the editorEdits field is set.
+     */
+    public fun hasEditorEdits(): kotlin.Boolean {
+      return _builder.hasEditorEdits()
+    }
     public val kindCase: app.pochical.v1.ClientFrame.KindCase
     @kotlin.jvm.JvmName("getKindCase")
       get() = _builder.kindCase
@@ -589,4 +631,7 @@ public val app.pochical.v1.ClientFrameOrBuilder.chatShiftsRequestOrNull: app.poc
 
 public val app.pochical.v1.ClientFrameOrBuilder.calendarEditsOrNull: app.pochical.v1.CalendarEdits?
   get() = if (hasCalendarEdits()) getCalendarEdits() else null
+
+public val app.pochical.v1.ClientFrameOrBuilder.editorEditsOrNull: app.pochical.v1.EditorEdits?
+  get() = if (hasEditorEdits()) getEditorEdits() else null
 

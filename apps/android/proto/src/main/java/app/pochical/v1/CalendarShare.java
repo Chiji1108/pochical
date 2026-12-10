@@ -127,6 +127,78 @@ public  final class CalendarShare extends
     notifyChanges_ = false;
   }
 
+  public static final int EDITORS_FIELD_NUMBER = 3;
+  private app.pochical.v1.CalendarEditors editors_;
+  /**
+   * <pre>
+   * Who of the group edits it besides its owner (spec/sync-protocol.md,
+   * Editors). Unset: no one.
+   * </pre>
+   *
+   * <code>.pochical.v1.CalendarEditors editors = 3 [json_name = "editors"];</code>
+   */
+  @java.lang.Override
+  public boolean hasEditors() {
+    return ((bitField0_ & 0x00000002) != 0);
+  }
+  /**
+   * <pre>
+   * Who of the group edits it besides its owner (spec/sync-protocol.md,
+   * Editors). Unset: no one.
+   * </pre>
+   *
+   * <code>.pochical.v1.CalendarEditors editors = 3 [json_name = "editors"];</code>
+   */
+  @java.lang.Override
+  public app.pochical.v1.CalendarEditors getEditors() {
+    return editors_ == null ? app.pochical.v1.CalendarEditors.getDefaultInstance() : editors_;
+  }
+  /**
+   * <pre>
+   * Who of the group edits it besides its owner (spec/sync-protocol.md,
+   * Editors). Unset: no one.
+   * </pre>
+   *
+   * <code>.pochical.v1.CalendarEditors editors = 3 [json_name = "editors"];</code>
+   */
+  private void setEditors(app.pochical.v1.CalendarEditors value) {
+    java.util.Objects.requireNonNull(value);
+    editors_ = value;
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * Who of the group edits it besides its owner (spec/sync-protocol.md,
+   * Editors). Unset: no one.
+   * </pre>
+   *
+   * <code>.pochical.v1.CalendarEditors editors = 3 [json_name = "editors"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeEditors(app.pochical.v1.CalendarEditors value) {
+    java.util.Objects.requireNonNull(value);
+    if (editors_ != null &&
+        editors_ != app.pochical.v1.CalendarEditors.getDefaultInstance()) {
+      editors_ =
+        app.pochical.v1.CalendarEditors.newBuilder(editors_).mergeFrom(value).buildPartial();
+    } else {
+      editors_ = value;
+    }
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * Who of the group edits it besides its owner (spec/sync-protocol.md,
+   * Editors). Unset: no one.
+   * </pre>
+   *
+   * <code>.pochical.v1.CalendarEditors editors = 3 [json_name = "editors"];</code>
+   */
+  private void clearEditors() {
+    editors_ = null;
+    bitField0_ = (bitField0_ & ~0x00000002);
+  }
+
   public static app.pochical.v1.CalendarShare parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -337,6 +409,83 @@ public  final class CalendarShare extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Who of the group edits it besides its owner (spec/sync-protocol.md,
+     * Editors). Unset: no one.
+     * </pre>
+     *
+     * <code>.pochical.v1.CalendarEditors editors = 3 [json_name = "editors"];</code>
+     */
+    @java.lang.Override
+    public boolean hasEditors() {
+      return instance.hasEditors();
+    }
+    /**
+     * <pre>
+     * Who of the group edits it besides its owner (spec/sync-protocol.md,
+     * Editors). Unset: no one.
+     * </pre>
+     *
+     * <code>.pochical.v1.CalendarEditors editors = 3 [json_name = "editors"];</code>
+     */
+    @java.lang.Override
+    public app.pochical.v1.CalendarEditors getEditors() {
+      return instance.getEditors();
+    }
+    /**
+     * <pre>
+     * Who of the group edits it besides its owner (spec/sync-protocol.md,
+     * Editors). Unset: no one.
+     * </pre>
+     *
+     * <code>.pochical.v1.CalendarEditors editors = 3 [json_name = "editors"];</code>
+     */
+    public Builder setEditors(app.pochical.v1.CalendarEditors value) {
+      copyOnWrite();
+      instance.setEditors(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * Who of the group edits it besides its owner (spec/sync-protocol.md,
+     * Editors). Unset: no one.
+     * </pre>
+     *
+     * <code>.pochical.v1.CalendarEditors editors = 3 [json_name = "editors"];</code>
+     */
+    public Builder setEditors(
+        app.pochical.v1.CalendarEditors.Builder builderForValue) {
+      copyOnWrite();
+      instance.setEditors(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Who of the group edits it besides its owner (spec/sync-protocol.md,
+     * Editors). Unset: no one.
+     * </pre>
+     *
+     * <code>.pochical.v1.CalendarEditors editors = 3 [json_name = "editors"];</code>
+     */
+    public Builder mergeEditors(app.pochical.v1.CalendarEditors value) {
+      copyOnWrite();
+      instance.mergeEditors(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Who of the group edits it besides its owner (spec/sync-protocol.md,
+     * Editors). Unset: no one.
+     * </pre>
+     *
+     * <code>.pochical.v1.CalendarEditors editors = 3 [json_name = "editors"];</code>
+     */
+    public Builder clearEditors() {  copyOnWrite();
+      instance.clearEditors();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:pochical.v1.CalendarShare)
   }
   @java.lang.Override
@@ -356,10 +505,11 @@ public  final class CalendarShare extends
             "bitField0_",
             "calendarId_",
             "notifyChanges_",
+            "editors_",
           };
           java.lang.String info =
-              "\u0000\u0002\u0000\u0001\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u0208\u0002\u1007" +
-              "\u0000";
+              "\u0000\u0003\u0000\u0001\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u0208\u0002\u1007" +
+              "\u0000\u0003\u1009\u0001";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -142,10 +142,11 @@ public object AckedKt {
     public class RefusedProxy private constructor() : com.google.protobuf.kotlin.DslProxy()
     /**
      * ```
-     * Of those, the chat sends the group did not take, each with why; the
-     * device keeps their lines as not sent (spec/chat.md, Lines on their
-     * way). Group DO socket only. A send to someone who blocked the sender is
-     * taken as any other, so none tells a block.
+     * Of those, the chat sends and an editor's edits (EditorEdits) the group
+     * did not take, each with why; the device keeps the lines as not sent
+     * (spec/chat.md, Lines on their way). Group DO socket only. A send to
+     * someone who blocked the sender is taken as any other, so none tells a
+     * block.
      * ```
      *
      * `repeated .pochical.v1.RefusedSend refused = 2 [json_name = "refused"];`
@@ -157,10 +158,11 @@ public object AckedKt {
       )
     /**
      * ```
-     * Of those, the chat sends the group did not take, each with why; the
-     * device keeps their lines as not sent (spec/chat.md, Lines on their
-     * way). Group DO socket only. A send to someone who blocked the sender is
-     * taken as any other, so none tells a block.
+     * Of those, the chat sends and an editor's edits (EditorEdits) the group
+     * did not take, each with why; the device keeps the lines as not sent
+     * (spec/chat.md, Lines on their way). Group DO socket only. A send to
+     * someone who blocked the sender is taken as any other, so none tells a
+     * block.
      * ```
      *
      * `repeated .pochical.v1.RefusedSend refused = 2 [json_name = "refused"];`
@@ -173,10 +175,11 @@ public object AckedKt {
     }
     /**
      * ```
-     * Of those, the chat sends the group did not take, each with why; the
-     * device keeps their lines as not sent (spec/chat.md, Lines on their
-     * way). Group DO socket only. A send to someone who blocked the sender is
-     * taken as any other, so none tells a block.
+     * Of those, the chat sends and an editor's edits (EditorEdits) the group
+     * did not take, each with why; the device keeps the lines as not sent
+     * (spec/chat.md, Lines on their way). Group DO socket only. A send to
+     * someone who blocked the sender is taken as any other, so none tells a
+     * block.
      * ```
      *
      * `repeated .pochical.v1.RefusedSend refused = 2 [json_name = "refused"];`
@@ -190,10 +193,11 @@ public object AckedKt {
     }
     /**
      * ```
-     * Of those, the chat sends the group did not take, each with why; the
-     * device keeps their lines as not sent (spec/chat.md, Lines on their
-     * way). Group DO socket only. A send to someone who blocked the sender is
-     * taken as any other, so none tells a block.
+     * Of those, the chat sends and an editor's edits (EditorEdits) the group
+     * did not take, each with why; the device keeps the lines as not sent
+     * (spec/chat.md, Lines on their way). Group DO socket only. A send to
+     * someone who blocked the sender is taken as any other, so none tells a
+     * block.
      * ```
      *
      * `repeated .pochical.v1.RefusedSend refused = 2 [json_name = "refused"];`
@@ -206,10 +210,11 @@ public object AckedKt {
     }
     /**
      * ```
-     * Of those, the chat sends the group did not take, each with why; the
-     * device keeps their lines as not sent (spec/chat.md, Lines on their
-     * way). Group DO socket only. A send to someone who blocked the sender is
-     * taken as any other, so none tells a block.
+     * Of those, the chat sends and an editor's edits (EditorEdits) the group
+     * did not take, each with why; the device keeps the lines as not sent
+     * (spec/chat.md, Lines on their way). Group DO socket only. A send to
+     * someone who blocked the sender is taken as any other, so none tells a
+     * block.
      * ```
      *
      * `repeated .pochical.v1.RefusedSend refused = 2 [json_name = "refused"];`
@@ -223,10 +228,11 @@ public object AckedKt {
     }
     /**
      * ```
-     * Of those, the chat sends the group did not take, each with why; the
-     * device keeps their lines as not sent (spec/chat.md, Lines on their
-     * way). Group DO socket only. A send to someone who blocked the sender is
-     * taken as any other, so none tells a block.
+     * Of those, the chat sends and an editor's edits (EditorEdits) the group
+     * did not take, each with why; the device keeps the lines as not sent
+     * (spec/chat.md, Lines on their way). Group DO socket only. A send to
+     * someone who blocked the sender is taken as any other, so none tells a
+     * block.
      * ```
      *
      * `repeated .pochical.v1.RefusedSend refused = 2 [json_name = "refused"];`
@@ -240,10 +246,11 @@ public object AckedKt {
     }
     /**
      * ```
-     * Of those, the chat sends the group did not take, each with why; the
-     * device keeps their lines as not sent (spec/chat.md, Lines on their
-     * way). Group DO socket only. A send to someone who blocked the sender is
-     * taken as any other, so none tells a block.
+     * Of those, the chat sends and an editor's edits (EditorEdits) the group
+     * did not take, each with why; the device keeps the lines as not sent
+     * (spec/chat.md, Lines on their way). Group DO socket only. A send to
+     * someone who blocked the sender is taken as any other, so none tells a
+     * block.
      * ```
      *
      * `repeated .pochical.v1.RefusedSend refused = 2 [json_name = "refused"];`

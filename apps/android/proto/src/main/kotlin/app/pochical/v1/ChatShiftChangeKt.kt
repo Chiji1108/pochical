@@ -158,6 +158,33 @@ public object ChatShiftChangeKt {
     public fun clearCalendarName() {
       _builder.clearCalendarName()
     }
+
+    /**
+     * ```
+     * Whose days they are, when the line's writer is an editor of the
+     * calendar and not its owner; empty for the writer's own.
+     * ```
+     *
+     * `string owner_id = 4 [json_name = "ownerId"];`
+     */
+    public var ownerId: kotlin.String
+      @kotlin.jvm.JvmName("getOwnerId")
+        get() = _builder.ownerId
+      @kotlin.jvm.JvmName("setOwnerId")
+        set(value) {
+        _builder.ownerId = value
+      }
+    /**
+     * ```
+     * Whose days they are, when the line's writer is an editor of the
+     * calendar and not its owner; empty for the writer's own.
+     * ```
+     *
+     * `string owner_id = 4 [json_name = "ownerId"];`
+     */
+    public fun clearOwnerId() {
+      _builder.clearOwnerId()
+    }
   }
 }
 public inline fun app.pochical.v1.ChatShiftChange.copy(block: `app.pochical.v1`.ChatShiftChangeKt.Dsl.() -> kotlin.Unit): app.pochical.v1.ChatShiftChange =

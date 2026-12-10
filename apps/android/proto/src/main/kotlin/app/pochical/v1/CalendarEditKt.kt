@@ -125,6 +125,30 @@ public object CalendarEditKt {
     public fun hasShares(): kotlin.Boolean {
       return _builder.hasShares()
     }
+
+    /**
+     * `.pochical.v1.HiddenCalendars hidden = 5 [json_name = "hidden"];`
+     */
+    public var hidden: app.pochical.v1.HiddenCalendars
+      @kotlin.jvm.JvmName("getHidden")
+        get() = _builder.hidden
+      @kotlin.jvm.JvmName("setHidden")
+        set(value) {
+        _builder.hidden = value
+      }
+    /**
+     * `.pochical.v1.HiddenCalendars hidden = 5 [json_name = "hidden"];`
+     */
+    public fun clearHidden() {
+      _builder.clearHidden()
+    }
+    /**
+     * `.pochical.v1.HiddenCalendars hidden = 5 [json_name = "hidden"];`
+     * @return Whether the hidden field is set.
+     */
+    public fun hasHidden(): kotlin.Boolean {
+      return _builder.hasHidden()
+    }
     public val kindCase: app.pochical.v1.CalendarEdit.KindCase
     @kotlin.jvm.JvmName("getKindCase")
       get() = _builder.kindCase
@@ -145,4 +169,7 @@ public val app.pochical.v1.CalendarEditOrBuilder.orderOrNull: app.pochical.v1.Ca
 
 public val app.pochical.v1.CalendarEditOrBuilder.sharesOrNull: app.pochical.v1.CalendarShares?
   get() = if (hasShares()) getShares() else null
+
+public val app.pochical.v1.CalendarEditOrBuilder.hiddenOrNull: app.pochical.v1.HiddenCalendars?
+  get() = if (hasHidden()) getHidden() else null
 

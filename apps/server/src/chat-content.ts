@@ -68,6 +68,9 @@ export type LineContent =
       // calendar's changes alone were said has none, and is of it.
       calendar?: { id: string; name: string };
       days: KeptShiftDay[];
+      // Whose days they are, when an editor of the calendar changed them:
+      // the line is the editor's. None for its writer's own.
+      ownerId?: string;
     }
   | { kind: "notice"; notice: Notice }
   | { kind: "unsent" };

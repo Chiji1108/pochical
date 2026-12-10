@@ -427,5 +427,45 @@ public interface ChangeOrBuilder extends
    */
   app.pochical.v1.MemberCalendar getMemberCalendar();
 
+  /**
+   * <pre>
+   * On a Group DO socket: the order of the patterns of a member's
+   * calendar, for those who may edit it.
+   * </pre>
+   *
+   * <code>.pochical.v1.MemberPatternOrder member_pattern_order = 27 [json_name = "memberPatternOrder"];</code>
+   * @return Whether the memberPatternOrder field is set.
+   */
+  boolean hasMemberPatternOrder();
+  /**
+   * <pre>
+   * On a Group DO socket: the order of the patterns of a member's
+   * calendar, for those who may edit it.
+   * </pre>
+   *
+   * <code>.pochical.v1.MemberPatternOrder member_pattern_order = 27 [json_name = "memberPatternOrder"];</code>
+   * @return The memberPatternOrder.
+   */
+  app.pochical.v1.MemberPatternOrder getMemberPatternOrder();
+
+  /**
+   * <pre>
+   * On the User DO socket: the calendars the user keeps off their home.
+   * </pre>
+   *
+   * <code>.pochical.v1.HiddenCalendars hidden_calendars = 28 [json_name = "hiddenCalendars"];</code>
+   * @return Whether the hiddenCalendars field is set.
+   */
+  boolean hasHiddenCalendars();
+  /**
+   * <pre>
+   * On the User DO socket: the calendars the user keeps off their home.
+   * </pre>
+   *
+   * <code>.pochical.v1.HiddenCalendars hidden_calendars = 28 [json_name = "hiddenCalendars"];</code>
+   * @return The hiddenCalendars.
+   */
+  app.pochical.v1.HiddenCalendars getHiddenCalendars();
+
   public app.pochical.v1.Change.KindCase getKindCase();
 }

@@ -348,6 +348,112 @@ public object MemberKt {
 
     public val MemberKt.Dsl.shownCalendarsOrNull: app.pochical.v1.CalendarIds?
       get() = _builder.shownCalendarsOrNull
+
+    /**
+     * An uninstantiable, behaviorless type to represent the field in
+     * generics.
+     */
+    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
+    public class EditedCalendarsProxy private constructor() : com.google.protobuf.kotlin.DslProxy()
+    /**
+     * ```
+     * Of those, each one others may edit, with its editors alone
+     * (CalendarShare.editors).
+     * ```
+     *
+     * `repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];`
+     */
+     public val editedCalendars: com.google.protobuf.kotlin.DslList<app.pochical.v1.CalendarShare, EditedCalendarsProxy>
+      @kotlin.jvm.JvmSynthetic
+  get() = com.google.protobuf.kotlin.DslList(
+        _builder.editedCalendarsList
+      )
+    /**
+     * ```
+     * Of those, each one others may edit, with its editors alone
+     * (CalendarShare.editors).
+     * ```
+     *
+     * `repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];`
+     * @param value The editedCalendars to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addEditedCalendars")
+    public fun com.google.protobuf.kotlin.DslList<app.pochical.v1.CalendarShare, EditedCalendarsProxy>.add(value: app.pochical.v1.CalendarShare) {
+      _builder.addEditedCalendars(value)
+    }
+    /**
+     * ```
+     * Of those, each one others may edit, with its editors alone
+     * (CalendarShare.editors).
+     * ```
+     *
+     * `repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];`
+     * @param value The editedCalendars to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignEditedCalendars")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<app.pochical.v1.CalendarShare, EditedCalendarsProxy>.plusAssign(value: app.pochical.v1.CalendarShare) {
+      add(value)
+    }
+    /**
+     * ```
+     * Of those, each one others may edit, with its editors alone
+     * (CalendarShare.editors).
+     * ```
+     *
+     * `repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];`
+     * @param values The editedCalendars to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addAllEditedCalendars")
+    public fun com.google.protobuf.kotlin.DslList<app.pochical.v1.CalendarShare, EditedCalendarsProxy>.addAll(values: kotlin.collections.Iterable<app.pochical.v1.CalendarShare>) {
+      _builder.addAllEditedCalendars(values)
+    }
+    /**
+     * ```
+     * Of those, each one others may edit, with its editors alone
+     * (CalendarShare.editors).
+     * ```
+     *
+     * `repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];`
+     * @param values The editedCalendars to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignAllEditedCalendars")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<app.pochical.v1.CalendarShare, EditedCalendarsProxy>.plusAssign(values: kotlin.collections.Iterable<app.pochical.v1.CalendarShare>) {
+      addAll(values)
+    }
+    /**
+     * ```
+     * Of those, each one others may edit, with its editors alone
+     * (CalendarShare.editors).
+     * ```
+     *
+     * `repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];`
+     * @param index The index to set the value at.
+     * @param value The editedCalendars to set.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("setEditedCalendars")
+    public operator fun com.google.protobuf.kotlin.DslList<app.pochical.v1.CalendarShare, EditedCalendarsProxy>.set(index: kotlin.Int, value: app.pochical.v1.CalendarShare) {
+      _builder.setEditedCalendars(index, value)
+    }
+    /**
+     * ```
+     * Of those, each one others may edit, with its editors alone
+     * (CalendarShare.editors).
+     * ```
+     *
+     * `repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];`
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("clearEditedCalendars")
+    public fun com.google.protobuf.kotlin.DslList<app.pochical.v1.CalendarShare, EditedCalendarsProxy>.clear() {
+      _builder.clearEditedCalendars()
+    }
   }
 }
 public inline fun app.pochical.v1.Member.copy(block: `app.pochical.v1`.MemberKt.Dsl.() -> kotlin.Unit): app.pochical.v1.Member =

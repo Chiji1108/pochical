@@ -1,4 +1,4 @@
-import { create, fromBinary } from "@bufbuild/protobuf";
+import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { chatPlaces, chatRules } from "@pochical/design/chat";
 import type { ChatPlaceKind, ChatPlaceRules } from "@pochical/design/chat";
@@ -16,9 +16,13 @@ import type { GroupReferences, Orphan, OwnerCleanup } from "./bucket-audit";
 import { calendarOf } from "./calendars";
 import type { Notice } from "./chat-content";
 import { mentions } from "./chat-links";
+import { clocksOf, opIdsOf } from "./editor-edits";
 import {
+  CalendarEditorsSchema,
   ChangeSchema,
   ChangesSchema,
+  EditorEditsSchema,
+  RefusedSend_Reason,
   ServerError_Code,
   TypingSchema,
 } from "./gen/pochical/v1/sync_pb";
@@ -28,6 +32,7 @@ import type {
   ChatEdit,
   ChatEdits,
   ChatLine,
+  EditorEdits,
   Profile as UsualProfile,
   RefusedSendSchema,
 } from "./gen/pochical/v1/sync_pb";
@@ -69,6 +74,7 @@ import {
   logHead,
   memberCalendars,
   memberDays,
+  memberPatternOrders,
   memberPatterns,
   memberRepeatOrders,
   members,
@@ -76,6 +82,7 @@ import {
   profile,
   supportSlackLines,
 } from "./group-do-schema";
+import type { ShownCalendar, ShownEditors } from "./group-do-schema";
 import { endNoticeAt, isToldAnew } from "./group-end";
 import { markColumns, markOfRow, sameMark } from "./group-marks";
 import type { MarkValue } from "./group-marks";
@@ -96,11 +103,13 @@ import {
   memberCalendarChange,
   memberDayChange,
   memberPatternChange,
+  memberPatternOrderChange,
   memberRepeatOrdersChange,
   shownBy,
   takeMemberCalendar,
   takeMemberDay,
   takeMemberPattern,
+  takeMemberPatternOrder,
   takeMemberRepeatOrders,
 } from "./group-shifts";
 import { dropInviteCode } from "./invite-codes";
@@ -134,8 +143,10 @@ import {
   send,
   byCursor,
   closeSessionSockets,
+  closeToRetry,
   closeUserSockets,
   handleSyncMessage,
+  refusesEdits,
   relayTyping,
   welcome,
 } from "./sync-socket";
@@ -197,7 +208,13 @@ type JoinResult = "added" | "already" | "full" | "gone";
  * A reader's notification of a new line, and whether it mentions them or
  * is a member's shifts changed, which a chat turned off may give too.
  */
-type LineAlert = { alert: Alert; mentioned: boolean; shifts?: boolean };
+type LineAlert = {
+  alert: Alert;
+  mentioned: boolean;
+  shifts?: boolean;
+  // Of shifts changed, the calendar, `ownerId` empty for the reader's own.
+  calendar?: { calendarId: string; ownerId: string };
+};
 
 type ProfileRow = typeof profile.$inferSelect;
 type MemberRow = typeof members.$inferSelect;
@@ -222,6 +239,16 @@ const NOTHING_SHOWN = {
   shownCursor: 0,
   usualPhoto: "",
 };
+
+/** A calendar's editors as a Member says them. */
+const editorsOf = ({ everyone, people }: ShownEditors) =>
+  create(CalendarEditorsSchema, {
+    everyone,
+    people: people.map(({ joinedAt, userId }) => ({
+      joinedAtMs: BigInt(joinedAt),
+      userId,
+    })),
+  });
 
 const memberChange = ({
   cursor,
@@ -257,6 +284,11 @@ const memberChange = ({
           shownCalendars === null
             ? undefined
             : { ids: shownCalendars.map(({ id }) => id) },
+        editedCalendars: (shownCalendars ?? []).flatMap(({ editors, id }) =>
+          editors === undefined
+            ? []
+            : [{ calendarId: id, editors: editorsOf(editors) }]
+        ),
         userId,
       },
     },
@@ -862,6 +894,10 @@ export class GroupDO extends DurableObject<Env> {
     this.db
       .delete(memberPatterns)
       .where(eq(memberPatterns.userId, userId))
+      .run();
+    this.db
+      .delete(memberPatternOrders)
+      .where(eq(memberPatternOrders.userId, userId))
       .run();
     this.db
       .delete(memberRepeatOrders)
@@ -1607,6 +1643,9 @@ export class GroupDO extends DurableObject<Env> {
           value: { beforeSeq, ...shiftsPage(this.db, userId, beforeSeq) },
         });
       },
+      editorEdits: (socket, userId, edits) => {
+        this.ctx.waitUntil(this.passEditorEdits(socket, userId, edits));
+      },
       typing: (_socket, userId, { threadId, on }) => {
         // Only writing in a chat they may write in is relayed.
         if (mayRead(threadId, userId)) {
@@ -1642,15 +1681,29 @@ export class GroupDO extends DurableObject<Env> {
     if (known === undefined || asOf <= known.shownCursor) {
       return [];
     }
-    const before = shownBy(this.db, userId).map(({ id }) => id);
-    const shown = shares.map(({ calendarId, notifyChanges }) => ({
-      id: calendarId,
-      notify: notifyChanges ?? false,
-    }));
+    const saysOf = (calendars: ShownCalendar[]) =>
+      JSON.stringify(calendars.map(({ editors, id }) => ({ editors, id })));
+    const last = shownBy(this.db, userId);
+    const before = last.map(({ id }) => id);
+    const shown = shares.map(
+      ({ calendarId, editors, notifyChanges }): ShownCalendar => ({
+        ...(editors !== undefined && {
+          editors: {
+            everyone: editors.everyone,
+            people: editors.people.map((person) => ({
+              joinedAt: Number(person.joinedAtMs),
+              userId: person.userId,
+            })),
+          },
+        }),
+        id: calendarId,
+        notify: notifyChanges ?? false,
+      })
+    );
     const ids = shown.map(({ id }) => id);
     const told = shown.filter(({ notify }) => notify).map(({ id }) => id);
     forgetKept(this.db, userId, told);
-    const changed = JSON.stringify(ids) !== JSON.stringify(before);
+    const changed = saysOf(shown) !== saysOf(last);
     const row = this.db
       .update(members)
       .set({
@@ -1722,6 +1775,13 @@ export class GroupDO extends DurableObject<Env> {
           change = takeMemberDay(this.db, userId, kind.value, nextCursor);
         } else if (kind.case === "pattern") {
           change = takeMemberPattern(this.db, userId, kind.value, nextCursor);
+        } else if (kind.case === "patternOrder") {
+          change = takeMemberPatternOrder(
+            this.db,
+            userId,
+            kind.value,
+            nextCursor
+          );
         } else if (kind.case === "repeatOrders") {
           change = takeMemberRepeatOrders(
             this.db,
@@ -1761,6 +1821,69 @@ export class GroupDO extends DurableObject<Env> {
   }
 
   /**
+   * A member's edits of another's calendar (spec/sync-protocol.md,
+   * Editors), asked of its owner's User DO, which says whether they may and
+   * keeps them: what it changed is taken as a push of the owner's is, so
+   * everyone here sees it, the editor with them, before the edits are
+   * acknowledged. Refused, they are acknowledged as such, and the device
+   * shows what the group has. With the owner's DO not reached nothing is
+   * answered and the socket closes, for the device to send them again.
+   */
+  private async passEditorEdits(
+    ws: WebSocket,
+    userId: string,
+    edits: EditorEdits
+  ): Promise<void> {
+    const opIds = opIdsOf(edits);
+    if (refusesEdits(ws, opIds.length, clocksOf(edits))) {
+      return;
+    }
+    const { ownerId } = edits;
+    const groupId = this.placeId();
+    const editor = this.db.select().from(members).where(inGroup(userId)).get();
+    let changed: Uint8Array | null = null;
+    if (
+      groupId !== undefined &&
+      editor !== undefined &&
+      ownerId !== userId &&
+      this.isMember(ownerId)
+    ) {
+      try {
+        changed = await this.env.USERS.getByName(ownerId).takeEditorEdits(
+          groupId,
+          { joinedAtMs: editor.joinedAt.getTime(), userId },
+          toBinary(EditorEditsSchema, edits)
+        );
+      } catch (error) {
+        console.error({
+          error: errorFields(error),
+          groupId,
+          message: "Passing an editor's edits on failed",
+          userId: ownerId,
+        });
+        closeToRetry(ws);
+        return;
+      }
+    }
+    if (changed !== null) {
+      await this.takeMemberShifts(ownerId, changed);
+    }
+    send(ws, {
+      case: "acked",
+      value: {
+        opIds,
+        refused:
+          changed === null
+            ? opIds.map((opId) => ({
+                opId,
+                reason: RefusedSend_Reason.NOT_AN_EDITOR,
+              }))
+            : [],
+      },
+    });
+  }
+
+  /**
    * Members' lines of shifts changed, just written, told to the others as
    * any new line is: their counts, and a notification to each who has not
    * blocked the writer, one a line as each says days of its own, which a
@@ -1777,11 +1900,23 @@ export class GroupDO extends DurableObject<Env> {
     const readers = this.memberList().map((member) => member.userId);
     for (const line of lines) {
       const blockers = blockersOf(this.db, line.authorId);
-      const told = { alert: alertOfLine(line), mentioned: false, shifts: true };
+      const { kind } = line.content ?? {};
+      const of = kind?.case === "shifts" ? kind.value : undefined;
+      const ownerId = of?.ownerId || line.authorId;
+      const alert = alertOfLine(line);
+      const toldTo = (reader: string): LineAlert => ({
+        alert,
+        calendar: {
+          calendarId: of?.calendarId ?? "",
+          ownerId: ownerId === reader ? "" : ownerId,
+        },
+        mentioned: false,
+        shifts: true,
+      });
       const alerts = new Map<string, LineAlert>(
         readers
           .filter((reader) => reader !== line.authorId && !blockers.has(reader))
-          .map((reader) => [readerKey(GROUP_THREAD, reader), told])
+          .map((reader) => [readerKey(GROUP_THREAD, reader), toldTo(reader)])
       );
       // oxlint-disable-next-line no-await-in-loop -- in the lines' order
       await this.tellUnread(
@@ -2182,6 +2317,15 @@ export class GroupDO extends DurableObject<Env> {
             .where(gt(memberPatterns.cursor, cursor))
             .all()
             .map(memberPatternChange),
+      },
+      {
+        after: (cursor) =>
+          db
+            .select()
+            .from(memberPatternOrders)
+            .where(gt(memberPatternOrders.cursor, cursor))
+            .all()
+            .map(memberPatternOrderChange),
       },
       {
         after: (cursor) =>

@@ -183,4 +183,33 @@ public interface MemberOrBuilder extends
    * @return The shownCalendars.
    */
   app.pochical.v1.CalendarIds getShownCalendars();
+
+  /**
+   * <pre>
+   * Of those, each one others may edit, with its editors alone
+   * (CalendarShare.editors).
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];</code>
+   */
+  java.util.List<app.pochical.v1.CalendarShare> 
+      getEditedCalendarsList();
+  /**
+   * <pre>
+   * Of those, each one others may edit, with its editors alone
+   * (CalendarShare.editors).
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];</code>
+   */
+  app.pochical.v1.CalendarShare getEditedCalendars(int index);
+  /**
+   * <pre>
+   * Of those, each one others may edit, with its editors alone
+   * (CalendarShare.editors).
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];</code>
+   */
+  int getEditedCalendarsCount();
 }

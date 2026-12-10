@@ -45,6 +45,15 @@ public  final class RefusedSend extends
      * <code>REASON_NOT_IN_GROUP = 2;</code>
      */
     REASON_NOT_IN_GROUP(2),
+    /**
+     * <pre>
+     * The sender may not edit the calendar, or no longer
+     * (spec/sync-protocol.md, Editors).
+     * </pre>
+     *
+     * <code>REASON_NOT_AN_EDITOR = 3;</code>
+     */
+    REASON_NOT_AN_EDITOR(3),
     UNRECOGNIZED(-1),
     ;
 
@@ -71,6 +80,15 @@ public  final class RefusedSend extends
      * <code>REASON_NOT_IN_GROUP = 2;</code>
      */
     public static final int REASON_NOT_IN_GROUP_VALUE = 2;
+    /**
+     * <pre>
+     * The sender may not edit the calendar, or no longer
+     * (spec/sync-protocol.md, Editors).
+     * </pre>
+     *
+     * <code>REASON_NOT_AN_EDITOR = 3;</code>
+     */
+    public static final int REASON_NOT_AN_EDITOR_VALUE = 3;
 
 
     @java.lang.Override
@@ -96,6 +114,7 @@ public  final class RefusedSend extends
         case 0: return REASON_UNSPECIFIED;
         case 1: return REASON_DOES_NOT_FIT;
         case 2: return REASON_NOT_IN_GROUP;
+        case 3: return REASON_NOT_AN_EDITOR;
         default: return null;
       }
     }

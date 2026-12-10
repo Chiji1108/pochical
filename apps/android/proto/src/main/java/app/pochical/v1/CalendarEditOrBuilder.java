@@ -63,5 +63,16 @@ public interface CalendarEditOrBuilder extends
    */
   app.pochical.v1.CalendarShares getShares();
 
+  /**
+   * <code>.pochical.v1.HiddenCalendars hidden = 5 [json_name = "hidden"];</code>
+   * @return Whether the hidden field is set.
+   */
+  boolean hasHidden();
+  /**
+   * <code>.pochical.v1.HiddenCalendars hidden = 5 [json_name = "hidden"];</code>
+   * @return The hidden.
+   */
+  app.pochical.v1.HiddenCalendars getHidden();
+
   public app.pochical.v1.CalendarEdit.KindCase getKindCase();
 }

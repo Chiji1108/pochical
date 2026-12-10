@@ -368,6 +368,7 @@ const contentWire = (
           value: {
             calendarId: content.calendar?.id ?? "",
             calendarName: content.calendar?.name ?? "",
+            ownerId: content.ownerId ?? "",
             days: content.days.map(({ date, before, after }) => ({
               after: patternOfKept(after),
               before: patternOfKept(before),
@@ -2014,13 +2015,16 @@ export const alertOf = (
     .join("");
   const content = line.content?.kind;
   const said = argumentsOf(content, words);
-  const calendar = content?.case === "shifts" ? content.value.calendarName : "";
+  const shifts = content?.case === "shifts" ? content.value : undefined;
+  const calendar = shifts?.calendarName ?? "";
+  const ownerId = shifts?.ownerId ?? "";
   return {
     body: {
       ...(direct
         ? { args: said, key: `CHAT_${kind}` }
         : { args: [writer, ...said], key: `CHAT_GROUP_${kind}` }),
       ...(calendar !== "" && { calendar }),
+      ...(ownerId !== "" && { owner: { id: ownerId, name: nameOf(ownerId) } }),
     },
     groupId: group.id,
     line: { authorId: line.authorId, seq: Number(line.seq) },

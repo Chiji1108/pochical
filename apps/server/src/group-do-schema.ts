@@ -64,8 +64,25 @@ export const logHead = sqliteTable(
 // own calendar, which every row from before calendars is of.
 const calendarId = () => text("calendar_id").notNull().default("");
 
-/** One of a member's calendars the group is shown. */
-export type ShownCalendar = { id: string; notify: boolean };
+/**
+ * Who of the group edits a calendar besides its owner, as
+ * pochical.v1.CalendarEditors has it: everyone, or the people picked, each
+ * as of the joining they were picked in.
+ */
+export type ShownEditors = {
+  everyone: boolean;
+  people: { joinedAt: number; userId: string }[];
+};
+
+/**
+ * One of a member's calendars the group is shown; `editors` left out for
+ * one its owner alone edits.
+ */
+export type ShownCalendar = {
+  editors?: ShownEditors;
+  id: string;
+  notify: boolean;
+};
 
 // Who is in the group, as they appear in it, each at the cursor it got
 // when it last changed. The Group DO is where membership is decided; each
@@ -183,6 +200,25 @@ export const memberRepeatOrders = sqliteTable(
   ]
 );
 
+// The order of the patterns of members' calendars, for those who may edit
+// them: the pattern ids as JSON, one last-writer-wins value each.
+export const memberPatternOrders = sqliteTable(
+  "member_pattern_orders",
+  {
+    calendarId: text("calendar_id").notNull(),
+    cursor: integer().notNull(),
+    hlcCounter: integer("hlc_counter").notNull(),
+    hlcDevice: text("hlc_device").notNull(),
+    hlcMs: integer("hlc_ms").notNull(),
+    ids: text().notNull(),
+    userId: text("user_id").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.calendarId] }),
+    uniqueIndex("member_pattern_orders_cursor").on(table.cursor),
+  ]
+);
+
 // Members' calendars the group is shown, as their User DOs push them
 // (#1314): each as pochical.v1.Calendar's JSON, or none once deleted,
 // one last-writer-wins value.
@@ -215,6 +251,9 @@ export const shiftChangeBefore = sqliteTable(
   {
     calendarId: calendarId(),
     date: text().notNull(),
+    // Who set the day last, when an editor of the calendar did: the line
+    // is theirs (spec/chat.md, Shifts changed).
+    editedBy: text("edited_by"),
     // The day's pattern id then, and the pattern as it was, pochical.v1.
     // Pattern's JSON: none for a day with no shift or of a pattern gone.
     pattern: text(),

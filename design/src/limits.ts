@@ -110,6 +110,9 @@ export const syncLimits = {
   // Edits in one frame a device sends (DayEdits, PatternEdits, …); an
   // outbox sends more as several. Past it the server closes the socket.
   editsPerFrame: 500,
+  // Calendars one account keeps off its home (spec/calendar.md,
+  // Calendars): all of its own, and as many of others' it may edit.
+  hiddenCalendars: 100,
   // Characters in an id the apps make (patterns, coworkers, devices) and
   // in an icon's name; ids hold no spaces, which separate a day's people.
   idLength: 64,

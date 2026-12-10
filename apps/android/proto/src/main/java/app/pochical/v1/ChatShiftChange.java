@@ -23,6 +23,7 @@ public  final class ChatShiftChange extends
     days_ = emptyProtobufList();
     calendarId_ = "";
     calendarName_ = "";
+    ownerId_ = "";
   }
   public static final int DAYS_FIELD_NUMBER = 1;
   private com.google.protobuf.Internal.ProtobufList<app.pochical.v1.ShiftChangeDay> days_;
@@ -259,6 +260,78 @@ public  final class ChatShiftChange extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     calendarName_ = value.toStringUtf8();
+
+  }
+
+  public static final int OWNER_ID_FIELD_NUMBER = 4;
+  private java.lang.String ownerId_;
+  /**
+   * <pre>
+   * Whose days they are, when the line's writer is an editor of the
+   * calendar and not its owner; empty for the writer's own.
+   * </pre>
+   *
+   * <code>string owner_id = 4 [json_name = "ownerId"];</code>
+   * @return The ownerId.
+   */
+  @java.lang.Override
+  public java.lang.String getOwnerId() {
+    return ownerId_;
+  }
+  /**
+   * <pre>
+   * Whose days they are, when the line's writer is an editor of the
+   * calendar and not its owner; empty for the writer's own.
+   * </pre>
+   *
+   * <code>string owner_id = 4 [json_name = "ownerId"];</code>
+   * @return The bytes for ownerId.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getOwnerIdBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(ownerId_);
+  }
+  /**
+   * <pre>
+   * Whose days they are, when the line's writer is an editor of the
+   * calendar and not its owner; empty for the writer's own.
+   * </pre>
+   *
+   * <code>string owner_id = 4 [json_name = "ownerId"];</code>
+   * @param value The ownerId to set.
+   */
+  private void setOwnerId(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    ownerId_ = value;
+  }
+  /**
+   * <pre>
+   * Whose days they are, when the line's writer is an editor of the
+   * calendar and not its owner; empty for the writer's own.
+   * </pre>
+   *
+   * <code>string owner_id = 4 [json_name = "ownerId"];</code>
+   */
+  private void clearOwnerId() {
+
+    ownerId_ = getDefaultInstance().getOwnerId();
+  }
+  /**
+   * <pre>
+   * Whose days they are, when the line's writer is an editor of the
+   * calendar and not its owner; empty for the writer's own.
+   * </pre>
+   *
+   * <code>string owner_id = 4 [json_name = "ownerId"];</code>
+   * @param value The bytes for ownerId to set.
+   */
+  private void setOwnerIdBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ownerId_ = value.toStringUtf8();
 
   }
 
@@ -614,6 +687,80 @@ public  final class ChatShiftChange extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Whose days they are, when the line's writer is an editor of the
+     * calendar and not its owner; empty for the writer's own.
+     * </pre>
+     *
+     * <code>string owner_id = 4 [json_name = "ownerId"];</code>
+     * @return The ownerId.
+     */
+    @java.lang.Override
+    public java.lang.String getOwnerId() {
+      return instance.getOwnerId();
+    }
+    /**
+     * <pre>
+     * Whose days they are, when the line's writer is an editor of the
+     * calendar and not its owner; empty for the writer's own.
+     * </pre>
+     *
+     * <code>string owner_id = 4 [json_name = "ownerId"];</code>
+     * @return The bytes for ownerId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getOwnerIdBytes() {
+      return instance.getOwnerIdBytes();
+    }
+    /**
+     * <pre>
+     * Whose days they are, when the line's writer is an editor of the
+     * calendar and not its owner; empty for the writer's own.
+     * </pre>
+     *
+     * <code>string owner_id = 4 [json_name = "ownerId"];</code>
+     * @param value The ownerId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setOwnerId(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setOwnerId(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Whose days they are, when the line's writer is an editor of the
+     * calendar and not its owner; empty for the writer's own.
+     * </pre>
+     *
+     * <code>string owner_id = 4 [json_name = "ownerId"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearOwnerId() {
+      copyOnWrite();
+      instance.clearOwnerId();
+      return this;
+    }
+    /**
+     * <pre>
+     * Whose days they are, when the line's writer is an editor of the
+     * calendar and not its owner; empty for the writer's own.
+     * </pre>
+     *
+     * <code>string owner_id = 4 [json_name = "ownerId"];</code>
+     * @param value The bytes for ownerId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setOwnerIdBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setOwnerIdBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:pochical.v1.ChatShiftChange)
   }
   @java.lang.Override
@@ -634,10 +781,11 @@ public  final class ChatShiftChange extends
             app.pochical.v1.ShiftChangeDay.class,
             "calendarId_",
             "calendarName_",
+            "ownerId_",
           };
           java.lang.String info =
-              "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0001\u0000\u0001\u001b\u0002\u0208" +
-              "\u0003\u0208";
+              "\u0000\u0004\u0000\u0000\u0001\u0004\u0004\u0000\u0001\u0000\u0001\u001b\u0002\u0208" +
+              "\u0003\u0208\u0004\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

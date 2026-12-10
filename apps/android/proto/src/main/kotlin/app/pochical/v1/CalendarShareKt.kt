@@ -91,8 +91,53 @@ public object CalendarShareKt {
     public fun hasNotifyChanges(): kotlin.Boolean {
       return _builder.hasNotifyChanges()
     }
+
+    /**
+     * ```
+     * Who of the group edits it besides its owner (spec/sync-protocol.md,
+     * Editors). Unset: no one.
+     * ```
+     *
+     * `.pochical.v1.CalendarEditors editors = 3 [json_name = "editors"];`
+     */
+    public var editors: app.pochical.v1.CalendarEditors
+      @kotlin.jvm.JvmName("getEditors")
+        get() = _builder.editors
+      @kotlin.jvm.JvmName("setEditors")
+        set(value) {
+        _builder.editors = value
+      }
+    /**
+     * ```
+     * Who of the group edits it besides its owner (spec/sync-protocol.md,
+     * Editors). Unset: no one.
+     * ```
+     *
+     * `.pochical.v1.CalendarEditors editors = 3 [json_name = "editors"];`
+     */
+    public fun clearEditors() {
+      _builder.clearEditors()
+    }
+    /**
+     * ```
+     * Who of the group edits it besides its owner (spec/sync-protocol.md,
+     * Editors). Unset: no one.
+     * ```
+     *
+     * `.pochical.v1.CalendarEditors editors = 3 [json_name = "editors"];`
+     * @return Whether the editors field is set.
+     */
+    public fun hasEditors(): kotlin.Boolean {
+      return _builder.hasEditors()
+    }
+
+    public val CalendarShareKt.Dsl.editorsOrNull: app.pochical.v1.CalendarEditors?
+      get() = _builder.editorsOrNull
   }
 }
 public inline fun app.pochical.v1.CalendarShare.copy(block: `app.pochical.v1`.CalendarShareKt.Dsl.() -> kotlin.Unit): app.pochical.v1.CalendarShare =
   `app.pochical.v1`.CalendarShareKt.Dsl._create(this.toBuilder()).apply { block() }._build()
+
+public val app.pochical.v1.CalendarShareOrBuilder.editorsOrNull: app.pochical.v1.CalendarEditors?
+  get() = if (hasEditors()) getEditors() else null
 

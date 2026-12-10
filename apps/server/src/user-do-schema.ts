@@ -122,8 +122,27 @@ export const calendarShares = sqliteTable(
   (table) => [uniqueIndex("calendar_shares_cursor").on(table.cursor)]
 );
 
-// Calendars newly shown to a group, still to be pushed to it whole, as on
-// joining. Only the server keeps them, so no cursor.
+// The calendars the user keeps off their home (ホームに表示しない): one row,
+// one value, pochical.v1.HiddenCalendars' JSON without its clock.
+export const hiddenCalendars = sqliteTable(
+  "hidden_calendars",
+  {
+    cursor: integer().notNull(),
+    data: text().notNull(),
+    hlcCounter: integer("hlc_counter").notNull(),
+    hlcDevice: text("hlc_device").notNull(),
+    hlcMs: integer("hlc_ms").notNull(),
+    id: integer().primaryKey(),
+  },
+  (table) => [
+    check("hidden_calendars_single_row", sql`${table.id} = 1`),
+    uniqueIndex("hidden_calendars_cursor").on(table.cursor),
+  ]
+);
+
+// Calendars newly shown to a group, or newly with an editor in it, still to
+// be pushed to it whole, as on joining. Only the server keeps them, so no
+// cursor.
 export const calendarPushes = sqliteTable(
   "calendar_pushes",
   {
@@ -151,6 +170,9 @@ export const dayFields = sqliteTable(
     calendarId: calendarId(),
     cursor: integer().notNull(),
     date: text().notNull(),
+    // Who set it, when an editor of the calendar did rather than the user
+    // (spec/sync-protocol.md, Editors): pushed with the day to the groups.
+    editedBy: text("edited_by"),
     // DayField's number in proto/pochical/v1/sync.proto.
     field: integer().$type<DayField>().notNull(),
     hlcCounter: integer("hlc_counter").notNull(),

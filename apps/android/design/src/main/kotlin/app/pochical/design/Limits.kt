@@ -27,6 +27,7 @@ object SyncLimits {
   const val changesPerFrame = 500
   const val clockAheadMs = 300000
   const val editsPerFrame = 500
+  const val hiddenCalendars = 100
   const val idLength = 64
   const val orders = 200
   const val patterns = 200

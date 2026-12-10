@@ -1,14 +1,23 @@
 import { create, fromJsonString } from "@bufbuild/protobuf";
+import { GROUP_MAX_MEMBERS } from "@pochical/design/limits";
+import { isId } from "@pochical/design/values";
 import { eq } from "drizzle-orm";
 import type { DrizzleSqliteDODatabase } from "drizzle-orm/durable-sqlite";
 
-import { calendarsInOrder, OWN_CALENDAR, tellsGroup } from "./calendars";
 import {
+  calendarsInOrder,
+  mayEdit,
+  OWN_CALENDAR,
+  tellsGroup,
+} from "./calendars";
+import {
+  CalendarEditorsSchema,
   CalendarSchema,
   CalendarShareSchema,
   ChangeSchema,
 } from "./gen/pochical/v1/sync_pb";
 import type {
+  CalendarEditors,
   CalendarShare,
   CalendarShares,
   Change,
@@ -69,10 +78,34 @@ const writeShares = (
 };
 
 /**
+ * A share's editors as kept: everyone with no one picked, or the people,
+ * each once and as many as a group holds; none for none. Who is in the
+ * group is the group's to know as they edit (mayEdit).
+ */
+const keptEditors = (
+  editors: CalendarEditors | undefined
+): CalendarEditors | undefined => {
+  if (editors === undefined || editors.everyone) {
+    return editors && create(CalendarEditorsSchema, { everyone: true });
+  }
+  const people = new Map(
+    editors.people
+      .filter(({ userId }) => isId(userId))
+      .map((person) => [person.userId, person])
+  );
+  return people.size === 0
+    ? undefined
+    : create(CalendarEditorsSchema, {
+        people: [...people.values()].slice(0, GROUP_MAX_MEMBERS),
+      });
+};
+
+/**
  * What a group the user is in is shown, taken as an order is: each
  * calendar once, and only those kept, so never more than
- * syncLimits.calendars; others are left out, the rest corrected. Those it
- * was not shown before are noted to go to it whole (calendar_pushes).
+ * syncLimits.calendars; others are left out, the rest corrected, and so
+ * are editors that can be no one (keptEditors). Those it was not shown
+ * before are noted to go to it whole (calendar_pushes).
  */
 export const applyCalendarShares = (
   db: DrizzleSqliteDODatabase,
@@ -89,19 +122,33 @@ export const applyCalendarShares = (
     return undefined;
   }
   const left = keptCalendars(db);
-  const shares = edit.calendars.filter(({ calendarId }) =>
-    left.delete(calendarId)
+  const shares = edit.calendars
+    .filter(({ calendarId }) => left.delete(calendarId))
+    .map(({ calendarId, editors, notifyChanges }) =>
+      create(CalendarShareSchema, {
+        calendarId,
+        editors: keptEditors(editors),
+        notifyChanges,
+      })
+    );
+  const before = new Map(
+    sharesKept(stored).map((share) => [share.calendarId, share])
   );
-  const before = new Set(sharesKept(stored).map((share) => share.calendarId));
-  for (const { calendarId } of shares) {
-    if (!before.has(calendarId)) {
+  for (const { calendarId, editors } of shares) {
+    const shown = before.get(calendarId);
+    // With its first editor there it goes whole too, as what an editor
+    // needs of it (MemberPatternOrder) the group may not have been sent.
+    if (
+      shown === undefined ||
+      (editors !== undefined && shown.editors === undefined)
+    ) {
       db.insert(calendarPushes)
         .values({ calendarId, groupId })
         .onConflictDoNothing()
         .run();
     }
   }
-  const fits = shares.length === edit.calendars.length;
+  const fits = encodeShares(shares) === encodeShares(edit.calendars);
   return writeShares(db, {
     ...clockColumns(writtenClock(clock, fits)),
     cursor: nextCursor(),
@@ -138,6 +185,21 @@ export const dropCalendarShares = (
 };
 
 /**
+ * Whether someone of a group may edit a calendar of the user's: one kept,
+ * shown to that group, with them among its editors there.
+ */
+export const editorMayEdit = (
+  db: DrizzleSqliteDODatabase,
+  groupId: string,
+  calendarId: string,
+  editor: { joinedAtMs: number; userId: string }
+): boolean =>
+  keptCalendars(db).has(calendarId) &&
+  sharesKept(storedFor(db, groupId)).some(
+    (share) => share.calendarId === calendarId && mayEdit(share.editors, editor)
+  );
+
+/**
  * What a group is shown now, as a push to it says first: the calendars
  * chosen for it that are still kept, in the user's order, each with
  * whether its changes are said there, at the cursor the last of what it is
@@ -167,7 +229,11 @@ export const shownTo = (
         ? create(CalendarSchema)
         : fromJsonString(CalendarSchema, data);
     return [
-      { calendarId, notifyChanges: tellsGroup(blanks, share.notifyChanges) },
+      {
+        calendarId,
+        editors: share.editors,
+        notifyChanges: tellsGroup(blanks, share.notifyChanges),
+      },
     ];
   });
   const cursor = Math.max(

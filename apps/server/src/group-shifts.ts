@@ -9,6 +9,7 @@ import {
   CalendarValueSchema,
   ChangeSchema,
   DayValueSchema,
+  PatternOrderSchema,
   PatternSchema,
   PatternValueSchema,
 } from "./gen/pochical/v1/sync_pb";
@@ -16,24 +17,29 @@ import type {
   CalendarValue,
   Change,
   DayValue,
+  PatternOrder,
   PatternValue,
   RepeatOrders,
 } from "./gen/pochical/v1/sync_pb";
 import {
   memberCalendars,
   memberDays,
+  memberPatternOrders,
   memberPatterns,
   memberRepeatOrders,
   members,
 } from "./group-do-schema";
 import type { ShownCalendar } from "./group-do-schema";
+import { compareClocks } from "./hlc";
 import {
   clockColumns,
   clockOfHlc,
+  clockOfRow,
   encodeOrders,
   hlcOf,
   isNewer,
   ordersOfRow,
+  parseIds,
 } from "./user-do-values";
 
 // A Group DO's copy of its members' shared calendars, days, patterns and
@@ -44,6 +50,7 @@ import {
 type DayRow = typeof memberDays.$inferSelect;
 type PatternRow = typeof memberPatterns.$inferSelect;
 type OrdersRow = typeof memberRepeatOrders.$inferSelect;
+type PatternOrderRow = typeof memberPatternOrders.$inferSelect;
 type CalendarRow = typeof memberCalendars.$inferSelect;
 
 export const memberDayChange = (row: DayRow): Change =>
@@ -246,6 +253,67 @@ export const takeMemberRepeatOrders = (
   return writeOrders(db, row);
 };
 
+export const memberPatternOrderChange = (row: PatternOrderRow): Change =>
+  create(ChangeSchema, {
+    cursor: BigInt(row.cursor),
+    kind: {
+      case: "memberPatternOrder",
+      value: {
+        order: create(PatternOrderSchema, {
+          calendarId: row.calendarId,
+          hlc: hlcOf(row),
+          ids: parseIds(row.ids),
+        }),
+        userId: row.userId,
+      },
+    },
+  });
+
+const writePatternOrder = (
+  db: DrizzleSqliteDODatabase,
+  row: PatternOrderRow
+): Change => {
+  db.insert(memberPatternOrders)
+    .values(row)
+    .onConflictDoUpdate({
+      set: row,
+      target: [memberPatternOrders.userId, memberPatternOrders.calendarId],
+    })
+    .run();
+  return memberPatternOrderChange(row);
+};
+
+/** The order of a member's patterns, at the next cursor when newer. */
+export const takeMemberPatternOrder = (
+  db: DrizzleSqliteDODatabase,
+  userId: string,
+  order: PatternOrder,
+  nextCursor: () => number
+): Change | undefined => {
+  const { calendarId } = order;
+  const stored = db
+    .select()
+    .from(memberPatternOrders)
+    .where(
+      and(
+        eq(memberPatternOrders.userId, userId),
+        eq(memberPatternOrders.calendarId, calendarId)
+      )
+    )
+    .get();
+  const clock = clockOfHlc(order.hlc);
+  if (!isNewer(clock, stored)) {
+    return undefined;
+  }
+  return writePatternOrder(db, {
+    ...clockColumns(clock),
+    calendarId,
+    cursor: nextCursor(),
+    ids: JSON.stringify(order.ids),
+    userId,
+  });
+};
+
 export const memberCalendarChange = (row: CalendarRow): Change =>
   create(ChangeSchema, {
     cursor: BigInt(row.cursor),
@@ -280,9 +348,10 @@ const writeCalendar = (
 };
 
 /**
- * A member's calendar, its value alone (its name and what its blank days
- * mean), at the next cursor when it is newer; where it went, should it
- * move, is the member's own to know.
+ * A member's calendar, its value alone (its name, what its blank days
+ * mean and its シフトの期間), at the next cursor when it is newer, or the
+ * same with more of it said than the group was sent before; where it went,
+ * should it move, is the member's own to know.
  */
 export const takeMemberCalendar = (
   db: DrizzleSqliteDODatabase,
@@ -301,17 +370,20 @@ export const takeMemberCalendar = (
     )
     .get();
   const clock = clockOfHlc(value.hlc);
-  if (!isNewer(clock, stored)) {
+  const data =
+    value.calendar === undefined
+      ? null
+      : toJsonString(CalendarSchema, value.calendar);
+  const same =
+    stored !== undefined && compareClocks(clock, clockOfRow(stored)) === 0;
+  if (!(isNewer(clock, stored) || (same && stored.data !== data))) {
     return undefined;
   }
   const row: CalendarRow = {
     ...clockColumns(clock),
     calendarId: value.id,
     cursor: nextCursor(),
-    data:
-      value.calendar === undefined
-        ? null
-        : toJsonString(CalendarSchema, value.calendar),
+    data,
     userId,
   };
   return writeCalendar(db, row);
@@ -382,6 +454,16 @@ export const hideMemberCalendar = (
       )
     )
     .all();
+  const patternOrders = db
+    .select()
+    .from(memberPatternOrders)
+    .where(
+      and(
+        eq(memberPatternOrders.userId, userId),
+        eq(memberPatternOrders.calendarId, calendarId)
+      )
+    )
+    .all();
   const calendars = db
     .select()
     .from(memberCalendars)
@@ -400,6 +482,9 @@ export const hideMemberCalendar = (
     ),
     ...orders.map((row) =>
       writeOrders(db, { ...row, ...cleared(), data: encodeOrders([]) })
+    ),
+    ...patternOrders.map((row) =>
+      writePatternOrder(db, { ...row, ...cleared(), ids: "[]" })
     ),
     ...calendars.map((row) =>
       writeCalendar(db, { ...row, ...cleared(), data: null })
