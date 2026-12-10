@@ -347,8 +347,8 @@ export class GroupDO extends DurableObject<Env> {
   private readonly storing = new Set<Promise<unknown>>();
   /** Each socket's editor's edits being passed on, the last of them. */
   private readonly passing = new WeakMap<WebSocket, Promise<void>>();
-  /** The answer to a change of owner's card being taken, the last of them. */
-  private answering: Promise<unknown> = Promise.resolve();
+  /** The last of the changes of owner asked for, each taken in its turn. */
+  private ownerChanges: Promise<unknown> = Promise.resolve();
   // Set while the group is erased: no photo is noted meanwhile, so none is
   // stored after its photos are deleted.
   private erasing = false;
@@ -1000,11 +1000,35 @@ export class GroupDO extends DurableObject<Env> {
   }
 
   /**
+   * Proposals, answers and leavings' passes, each taken once the one before
+   * has ended: a calendar on its way waits for its owner's User DO, and
+   * none calls off its card meanwhile.
+   */
+  private async ownerChangeInTurn<T>(change: () => Promise<T>): Promise<T> {
+    const before = this.ownerChanges;
+    const taken = (async () => {
+      await before;
+      return await change();
+    })();
+    this.ownerChanges = Promise.allSettled([taken]);
+    return await taken;
+  }
+
+  /**
    * A member's proposal that a calendar shown here changes its owner, its
    * card put in the chat and its confirmer notified; why not, when it
    * cannot (GroupService.ProposeOwnerChange).
    */
   async proposeOwnerChange(
+    by: string,
+    proposed: { calendarId: string; from: string; to: string }
+  ): Promise<PassRefusal | null> {
+    return await this.ownerChangeInTurn(
+      async () => await this.takeProposal(by, proposed)
+    );
+  }
+
+  private async takeProposal(
     by: string,
     proposed: { calendarId: string; from: string; to: string }
   ): Promise<PassRefusal | null> {
@@ -1055,21 +1079,16 @@ export class GroupDO extends DurableObject<Env> {
   /**
    * A member's answer to a change of owner's card: confirmed by the one it
    * waits for, its calendar then passed on, or called off by either of the
-   * two; why not, when it cannot (GroupService.AnswerOwnerChange). One
-   * answer is taken after another, so none is called off while its
-   * calendar is on its way.
+   * two; why not, when it cannot (GroupService.AnswerOwnerChange).
    */
   async answerOwnerChange(
     by: string,
     seq: number,
     confirmed: boolean
   ): Promise<PassRefusal | "settled" | null> {
-    const answered = (async () => {
-      await this.answering;
-      return await this.takeAnswer(by, seq, confirmed);
-    })();
-    this.answering = Promise.allSettled([answered]);
-    return await answered;
+    return await this.ownerChangeInTurn(
+      async () => await this.takeAnswer(by, seq, confirmed)
+    );
   }
 
   private async takeAnswer(
@@ -1114,13 +1133,16 @@ export class GroupDO extends DurableObject<Env> {
   ): Promise<PassRefusal | null> {
     return from === to
       ? "denied"
-      : await this.passCalendar({
-          by: from,
-          calendarId,
-          from,
-          to,
-          toEditor: true,
-        });
+      : await this.ownerChangeInTurn(
+          async () =>
+            await this.passCalendar({
+              by: from,
+              calendarId,
+              from,
+              to,
+              toEditor: true,
+            })
+        );
   }
 
   /**

@@ -74,8 +74,7 @@ service GroupService {
   // NOT_FOUND for a calendar the group is not shown or someone not in it;
   // PERMISSION_DENIED for anyone else's proposal; FAILED_PRECONDITION for
   // its owner's only calendar.
-  rpc ProposeOwnerChange(ProposeOwnerChangeRequest)
-      returns (ProposeOwnerChangeResponse);
+  rpc ProposeOwnerChange(ProposeOwnerChangeRequest) returns (ProposeOwnerChangeResponse);
 
   // Confirms a card's change of owner, as the one it waits for, the
   // calendar being the new owner's once it returns; or calls it off, as
@@ -85,8 +84,7 @@ service GroupService {
   // FAILED_PRECONDITION for its owner's only calendar, or a card answered
   // the other way; RESOURCE_EXHAUSTED for a new owner with
   // syncLimits.calendars of them.
-  rpc AnswerOwnerChange(AnswerOwnerChangeRequest)
-      returns (AnswerOwnerChangeResponse);
+  rpc AnswerOwnerChange(AnswerOwnerChangeRequest) returns (AnswerOwnerChangeResponse);
 }
 
 message CreateGroupRequest {
