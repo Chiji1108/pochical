@@ -30,7 +30,7 @@ import patterns from "../../../spec/vectors/patterns.json";
 import shiftChanges from "../../../spec/vectors/shift-changes.json";
 import text from "../../../spec/vectors/text.json";
 import unread from "../../../spec/vectors/unread.json";
-import { calendarsInOrder, tellsGroup } from "../src/calendars";
+import { calendarsInOrder, memberRows, tellsGroup } from "../src/calendars";
 import type { LineContent } from "../src/chat-content";
 import { inviteCodeOf, textParts } from "../src/chat-links";
 import { pinStep } from "../src/chat-pins";
@@ -368,8 +368,10 @@ describe("spec/vectors/chat-photos.json", () => {
 });
 
 describe("spec/vectors/shift-changes.json", () => {
-  it.each(shiftChanges.said)("$name", ({ days, args }) => {
+  it.each(shiftChanges.said)("$name", (said) => {
+    const { args, days } = said;
     const change = create(ChatShiftChangeSchema, {
+      calendarName: "calendar" in said ? said.calendar : "",
       days: days.map((day) => ({
         after: "after" in day ? { name: day.after } : undefined,
         before: "before" in day ? { name: day.before } : undefined,
@@ -463,14 +465,29 @@ describe("spec/vectors/calendars.json", () => {
     ["none", Calendar_Blanks.NONE],
   ]);
 
+  const blanksOf = (name: string): Calendar_Blanks => {
+    const named = blanksNamed.get(name);
+    if (named === undefined) {
+      throw new Error(`no blanks ${name}`);
+    }
+    return named;
+  };
+
   it.each(calendarCases.notify)(
     "notify: $name",
     ({ blanks, set, expected }) => {
-      const named = blanksNamed.get(blanks);
-      if (named === undefined) {
-        throw new Error(`no blanks ${blanks}`);
-      }
-      expect(tellsGroup(named, set ?? undefined)).toBe(expected);
+      expect(tellsGroup(blanksOf(blanks), set ?? undefined)).toBe(expected);
+    }
+  );
+
+  it.each(calendarCases.memberRows)(
+    "memberRows: $name",
+    ({ shown, expected }) => {
+      const calendars = shown.map(({ blanks, id }) => ({
+        blanks: blanksOf(blanks),
+        id,
+      }));
+      expect(memberRows(calendars)).toStrictEqual(expected);
     }
   );
 });
