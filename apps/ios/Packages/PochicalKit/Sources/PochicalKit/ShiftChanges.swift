@@ -9,7 +9,7 @@ import SQLiteData
 // group writes it on.
 
 /// What a line of shifts changed holds: the days changed, in date order,
-/// and the calendar they are of.
+/// and the calendar they are of, the writer's own or one they edit.
 public struct ShiftChange: Hashable, Sendable, Codable {
   /// Its owner's id for it.
   public var calendarID: String
@@ -18,18 +18,36 @@ public struct ShiftChange: Hashable, Sendable, Codable {
   /// (spec/shift-patterns.md, Calendars in a group).
   public var calendarName: String
   public var days: [ShiftChangeDay]
+  /// The calendar's owner, when an editor of it wrote the line; none for
+  /// the writer's own.
+  public var ownerID: String?
 
-  public init(calendarID: String, calendarName: String, days: [ShiftChangeDay]) {
+  public init(
+    calendarID: String, calendarName: String, days: [ShiftChangeDay], ownerID: String? = nil
+  ) {
     self.calendarID = calendarID
     self.calendarName = calendarName
     self.days = days
+    self.ownerID = ownerID
   }
 
   init(_ wire: Pochical_V1_ChatShiftChange) {
     self.init(
       calendarID: wire.calendarID, calendarName: wire.calendarName,
-      days: wire.days.compactMap(ShiftChangeDay.init))
+      days: wire.days.compactMap(ShiftChangeDay.init),
+      ownerID: wire.ownerID.isEmpty ? nil : wire.ownerID)
   }
+
+  /// The row of the group's tables the days are of, on a line by `writer`.
+  public func row(by writer: String) -> MemberRow.ID {
+    MemberRow.ID(userID: ownerID ?? writer, calendarID: calendarID)
+  }
+}
+
+/// Whose shifts an editor changed, in a line's words to `me`: あなた for
+/// their own, else さくらさん.
+public func shiftsOwner(_ ownerID: String, name: String, me: String?) -> String {
+  ownerID == me ? "あなた" : "\(name)さん"
 }
 
 /// One day of a line of shifts changed: its pattern before and after, as
@@ -98,41 +116,48 @@ public struct LinePattern: Hashable, Sendable, Codable {
 public struct ShiftChangeWords: Hashable, Sendable {
   /// シフトを変更しました, or {months}のシフトを入力しました when no day
   /// had a shift before; 「推し活」を変更しました and
-  /// 「推し活」に{months}分を入力しました of a calendar of its own name.
+  /// 「推し活」に{months}分を入力しました of a calendar of its own name;
+  /// さくらさんのシフト, or あなたのシフト, of someone else's with none.
   public var what: String
-  /// That calendar's name in its brackets, empty for its writer's shifts.
+  /// What is said of the calendar: its name in its brackets, or whose
+  /// shifts they are, さくらさんのシフト; empty for its writer's.
   public var calendar: String
   /// 9月26日(土) 出勤→休み, a day changed each, up to `shiftChangeLines`,
   /// then ほか{n}日 for the rest; none when no day had a shift before.
   public var lines: [String]
 
-  /// The days in date order, the changed ones named.
-  public init(_ change: ShiftChange) {
-    let calendar = Self.bracketed(change.calendarName)
+  /// The days in date order, the changed ones named, as said to `me`,
+  /// its owner by their name.
+  public init(_ change: ShiftChange, me: String?, nameOf: (String) -> String) {
+    let owner = change.ownerID.map { shiftsOwner($0, name: nameOf($0), me: me) }
     let parts = ShiftChangeParts(change.days)
     if parts.named.isEmpty {
-      self.init(entered: parts.months, of: calendar)
+      self.init(entered: parts.months, of: change.calendarName, owner: owner)
     } else {
       let changed: [(day: Day, before: String?, after: String?)] = parts.named.map { change in
         (day: change.day, before: change.before?.name, after: change.after?.name)
       }
-      self.init(changed: changed, rest: parts.rest, of: calendar)
+      self.init(changed: changed, rest: parts.rest, of: change.calendarName, owner: owner)
     }
   }
 
   /// Days only filled, in `months`.
-  private init(entered months: String, of calendar: String) {
-    self.calendar = calendar
-    what = calendar.isEmpty ? "\(months)のシフトを入力しました" : "\(calendar)に\(months)分を入力しました"
+  private init(entered months: String, of name: String, owner: String?) {
+    calendar = Self.said(of: name, owner: owner)
+    what =
+      name.isEmpty
+      ? "\(owner.map { "\($0)の" } ?? "")\(months)のシフトを入力しました"
+      : "\(calendar)に\(months)分を入力しました"
     lines = []
   }
 
   /// Days changed, each with its shift's name before and after, and how
   /// many more days the line has.
   private init(
-    changed: [(day: Day, before: String?, after: String?)], rest: Int, of calendar: String
+    changed: [(day: Day, before: String?, after: String?)], rest: Int, of name: String,
+    owner: String?
   ) {
-    self.calendar = calendar
+    calendar = Self.said(of: name, owner: owner)
     what = "\(calendar.isEmpty ? "シフト" : calendar)を変更しました"
     lines = changed.map { change -> String in
       let before: String = change.before ?? notEntered
@@ -142,7 +167,11 @@ public struct ShiftChangeWords: Hashable, Sendable {
     if rest > 0 { lines.append("ほか\(rest)日") }
   }
 
-  private static func bracketed(_ name: String) -> String { name.isEmpty ? "" : "「\(name)」" }
+  /// `calendar`, of one named `name`, its `owner` as they are called when
+  /// not the writer.
+  private static func said(of name: String, owner: String?) -> String {
+    name.isEmpty ? owner.map { "\($0)のシフト" } ?? "" : "「\(name)」"
+  }
 
   /// What it says as a notification's body, after its writer's name: what
   /// was done, and its lines under it.
@@ -156,17 +185,18 @@ public struct ShiftChangeWords: Hashable, Sendable {
   /// names as its date, "YYYY-MM-DD", and the names of its shift before
   /// and after ("" for none), then how many more days the line has. None
   /// for arguments of another layout. `name` is the calendar's, sent beside
-  /// them for one of its own name.
+  /// them for one of its own name, and `owner` what its owner is called
+  /// (`shiftsOwner`), for a line by an editor of it.
   ///
   /// The layout is the server's (`apps/server`, CHAT_GROUP_SHIFTS) and the
   /// two must say the same.
-  public init?(pushed args: some Collection<String>, calendar name: String?) {
+  public init?(pushed args: some Collection<String>, calendar: String?, owner: String?) {
     let args = Array(args)
-    let calendar = Self.bracketed(name ?? "")
+    let name = calendar ?? ""
     if !args.isEmpty, args.allSatisfy({ $0.count == 7 }) {
       let months = args.compactMap { Day("\($0)-01")?.monthText }
       guard months.count == args.count else { return nil }
-      self.init(entered: months.joined(separator: "・"), of: calendar)
+      self.init(entered: months.joined(separator: "・"), of: name, owner: owner)
       return
     }
     guard args.count >= 4, (args.count - 1) % 3 == 0, let rest = Int(args[args.count - 1])
@@ -178,7 +208,7 @@ public struct ShiftChangeWords: Hashable, Sendable {
       let after: String? = args[at + 2].isEmpty ? nil : args[at + 2]
       named.append((day: day, before: before, after: after))
     }
-    self.init(changed: named, rest: rest, of: calendar)
+    self.init(changed: named, rest: rest, of: name, owner: owner)
   }
 }
 
@@ -216,8 +246,8 @@ public func latestChange(
   of row: MemberRow.ID, on day: Day, in lines: [ChatLineRow]
 ) -> (sentAtMs: Int64, change: ShiftChangeDay)? {
   var latest: (seq: Int64, sentAtMs: Int64, change: ShiftChangeDay)?
-  for line in lines where line.authorID == row.userID && line.seq > latest?.seq ?? .min {
-    guard case .shifts(let shifts) = line.content, shifts.calendarID == row.calendarID,
+  for line in lines where line.seq > latest?.seq ?? .min {
+    guard case .shifts(let shifts) = line.content, shifts.row(by: line.authorID) == row,
       let change = shifts.days.first(where: { $0.day == day })
     else { continue }
     latest = (seq: line.seq, sentAtMs: line.sentAtMs, change: change)

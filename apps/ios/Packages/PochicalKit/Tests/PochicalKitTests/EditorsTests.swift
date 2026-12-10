@@ -379,3 +379,19 @@ private func shift(_ date: String, in db: Database) throws -> PatternID? {
     #expect(try Pochical_V1_Change(serializedBytes: row.change).hlc?.physicalMs == 1_000)
   }
 }
+
+/// A group's day enters the rows of the person's own calendars and of
+/// those they may edit there, from the patterns each has in use.
+@Test func aGroupsRowsOfCalendarsThePersonEntersAreEntered() throws {
+  let database = try groupWithAnEditableCalendar()
+  try database.write { db in
+    let rows = try EnterableRowsRequest(groupID: "g").fetch(db)
+    let hers = try #require(rows[MemberRow.ID(userID: "aya", calendarID: "")])
+    #expect(hers.id == ayas)
+    #expect(hers.patterns.map(\.id) == ["day"])
+    let me = try SyncState.current(in: db).owner
+    #expect(rows[MemberRow.ID(userID: me, calendarID: "")]?.id == "")
+    let elsewhere = try EnterableRowsRequest(groupID: "other").fetch(db)
+    #expect(elsewhere.values.allSatisfy { $0.id.owner == nil })
+  }
+}

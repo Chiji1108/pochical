@@ -16,17 +16,17 @@ func daysSummary(_ days: [Day]) -> String {
 
 /// A line in a line of words: its photos as 📷 写真, or 📷 写真3枚 for
 /// several; a sticker as スタンプ; its days as daysSummary, a poll as
-/// pollSummary, shifts changed as shiftsSummary; its words with their mentions as names; what a line of a
-/// kind the app does not know says in its place; nothing for what is not
-/// a message.
-func lineWords(_ content: LineContent, nameOf: (String) -> String) -> String {
+/// pollSummary, shifts changed as shiftsSummary, as said to `me`; its words
+/// with their mentions as names; what a line of a kind the app does not
+/// know says in its place; nothing for what is not a message.
+func lineWords(_ content: LineContent, me: String?, nameOf: (String) -> String) -> String {
   switch content {
   case .words(let words): plainText(words.text, nameOf: nameOf)
   case .photos(let photos): photos.count == 1 ? "📷 写真" : "📷 写真\(photos.count)枚"
   case .sticker: "スタンプ"
   case .days(let days): daysSummary(days)
   case .poll(let poll): pollSummary(poll.days, decided: poll.decided)
-  case .shifts(let change): shiftsSummary(change)
+  case .shifts(let change): shiftsSummary(change, me: me, nameOf: nameOf)
   case .unknown: LineContent.unknownWords
   case .notice, .unsent, .hidden: ""
   }

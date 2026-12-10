@@ -456,10 +456,10 @@ struct LineView: View {
         parts.append("リンク「\(preview.title)」")
       }
     case .shifts(let change):
-      let words = ShiftChangeWords(change)
+      let words = ShiftChangeWords(change, me: meID, nameOf: nameOf)
       parts.append(([words.what] + words.lines).joined(separator: "、"))
     case .sticker, .days, .poll, .notice, .unsent, .hidden, .unknown:
-      parts.append(lineWords(content, nameOf: nameOf))
+      parts.append(lineWords(content, me: meID, nameOf: nameOf))
     }
     parts.append(ChatTime.clock(time))
     if pinned { parts.append("ピン留め中") }
@@ -716,7 +716,7 @@ struct LineBody: View {
       DayCard(days: days, members: members)
         .dimmedWhileWaiting(waiting, in: RoundedRectangle(cornerRadius: Radius.lg))
     case .shifts(let change):
-      ShiftChangeCard(change: change)
+      ShiftChangeCard(change: change, nameOf: nameOf)
         .marks(drawnAs: writerLook)
     case .unknown:
       // What it says in its place, not in a bubble: these are not its
