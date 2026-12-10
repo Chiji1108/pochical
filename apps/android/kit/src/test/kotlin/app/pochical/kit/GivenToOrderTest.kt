@@ -16,11 +16,10 @@ private data class GivenToOrderVectors(val givenToOrder: List<Case>) {
     val shift: String? = null,
     val start: String? = null,
     val end: String? = null,
-    val note: String? = null,
     val people: List<String>? = null,
   ) {
     val own
-      get() = OwnDay(shift, start, end, note, people)
+      get() = OwnDay(shift, start, end, people)
   }
 
   @Serializable
@@ -41,7 +40,6 @@ class GivenToOrderTest {
         edits.setDay(ORIGINAL_CALENDAR, date, DayField.DAY_FIELD_PATTERN, own.shift)
         edits.setDay(ORIGINAL_CALENDAR, date, DayField.DAY_FIELD_START, own.start)
         edits.setDay(ORIGINAL_CALENDAR, date, DayField.DAY_FIELD_END, own.end)
-        edits.setDay(ORIGINAL_CALENDAR, date, DayField.DAY_FIELD_NOTE, own.note)
         edits.setDay(ORIGINAL_CALENDAR, date, DayField.DAY_FIELD_PEOPLE, own.people?.joinToString(" "))
       }
       edits.setRepeatOrders(ORIGINAL_CALENDAR, listOf(RepeatOrder(listOf("day"), LocalDate.parse(case.start), holidayCountry = "JP")), clearFrom = case.start)

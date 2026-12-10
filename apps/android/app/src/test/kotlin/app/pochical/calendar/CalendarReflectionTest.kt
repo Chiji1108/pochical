@@ -87,6 +87,16 @@ class CalendarReflectionTest {
   }
 
   @Test
+  fun aMemoGoesInOnceWithTheFirstCalendar() = runBlocking {
+    settings.update { it.copy(chosenCalendarAdd = it.chosenCalendarAdd.copy(notes = true)) }
+    val calendar = KitCalendar(patterns, emptyMap(), emptyList(), notes = mapOf(LocalDate.of(2026, 11, 12) to "歯医者"))
+    own.value = "me" to mapOf("first" to calendar, "second" to calendar)
+    reflectedBy("me")
+
+    assertEquals(listOf("first"), provider.rows.mapNotNull { EventMark.inNotes(it[Events.DESCRIPTION] as String?)?.calendar })
+  }
+
+  @Test
   fun theUserBeforeIsTakenOutOfTheDaysKept() = runBlocking {
     calendars.put(mapOf(ORIGINAL_CALENDAR to CalendarEvents(month, listOf(day))), "before", 1)
     calendars.put(mapOf(ORIGINAL_CALENDAR to CalendarEvents(month, listOf(day))), "family", 1)

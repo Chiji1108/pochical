@@ -2,8 +2,9 @@ import SQLiteData
 
 extension OwnCalendar {
   /// One of the person's calendars as the database holds it, with only its
-  /// own days in `days` when it names some. Its blank days read as not
-  /// entered then, as which are off is the whole calendar's to say.
+  /// own days and the memos in `days` when it names some. Its blank days
+  /// read as not entered then, as which are off is the whole calendar's to
+  /// say.
   public init(_ db: Database, of calendar: CalendarID, days: ClosedRange<Day>? = nil) throws {
     let rows =
       try days.map { days in
@@ -16,6 +17,7 @@ extension OwnCalendar {
       patternOrder: try PatternOrderRow.of(calendar).fetchAll(db),
       orders: try RepeatOrderRow.of(calendar).fetchAll(db),
       coworkers: try OwnValues.coworkers(in: db),
+      notes: try OwnValues.notes(in: db, days: days),
       blanks: days == nil ? try OwnValues.blanks(of: calendar, in: db) : .unentered)
   }
 }

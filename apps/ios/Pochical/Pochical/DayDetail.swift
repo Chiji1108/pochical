@@ -243,7 +243,7 @@ struct DayDetail: View {
     // Patterns no longer used are not offered, though a day may show one.
     ShiftChoices(patterns: patterns.inUse, picked: entry?.shift) { shift in
       if shift != entry?.shift {
-        onChange(DayEntry(shift: shift, note: entry?.note, people: entry?.people))
+        onChange(DayEntry(shift: shift, people: entry?.people))
       }
     }
   }

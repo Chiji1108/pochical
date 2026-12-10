@@ -37,8 +37,9 @@ public nonisolated enum Pochical_V1_DayField: SwiftProtobuf.Enum, Swift.CaseIter
   case start // = 2
   case end // = 3
 
-  /// The day's memo, private to its owner; dayNote characters at most
-  /// (design/src/limits.ts).
+  /// The date's memo, private to its owner and of no calendar, so sent as
+  /// the "" calendar's (spec/shift-patterns.md, A day's memo); dayNote
+  /// characters at most (design/src/limits.ts).
   case note // = 4
 
   /// The day's people: coworker ids separated by spaces, in the order they

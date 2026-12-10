@@ -182,18 +182,18 @@ class SyncedDaysTest {
   @Test
   fun anEntryAndAMemoShowOnTheirDayAlone() {
     days.set(ORIGINAL_CALENDAR, day, DayEntry("night", end = "10:00"))
-    days.setNote(ORIGINAL_CALENDAR, day, "早めに出る")
+    days.setNote(day, "早めに出る")
     val calendar = test.awaitCalendar { it.note(day) != null }
     assertEquals(DayEntry("night", end = "10:00"), calendar.shown(day, day)[day])
     assertEquals("早めに出る", calendar.note(day))
     assertEquals(mapOf(day.minusDays(1) to DayEntry("day"), day.plusDays(1) to DayEntry("day")), calendar.shown(day.minusDays(1), day.plusDays(1)) - day)
-    days.setNote(ORIGINAL_CALENDAR, day, "")
+    days.setNote(day, "")
     assertNull(test.awaitCalendar { it.note(day) == null }.note(day))
   }
 
   @Test
   fun aClearedDayShowsNothingAndKeepsItsMemo() {
-    days.setNote(ORIGINAL_CALENDAR, day, "研修")
+    days.setNote(day, "研修")
     days.set(ORIGINAL_CALENDAR, day, null)
     val calendar = test.awaitCalendar { it.shown(day, day).isEmpty() }
     assertEquals("研修", calendar.note(day))
@@ -202,7 +202,7 @@ class SyncedDaysTest {
   @Test
   fun aDayOfAPatternNotAmongThePatternsShowsNothing() {
     days.set(ORIGINAL_CALENDAR, day, DayEntry("duty"))
-    days.setNote(ORIGINAL_CALENDAR, day, "研修")
+    days.setNote(day, "研修")
     assertNull(test.awaitCalendar { it.note(day) != null }.shown(day, day)[day])
   }
 
@@ -222,7 +222,7 @@ class SyncedDaysTest {
     val b = days.addCoworker("鈴木")
     days.set(ORIGINAL_CALENDAR, day, DayEntry("night", people = listOf(a.id)))
     days.set(ORIGINAL_CALENDAR, day, DayEntry("night", people = listOf(a.id, b.id)))
-    days.setNote(ORIGINAL_CALENDAR, day, "done")
+    days.setNote(day, "done")
     val calendar = test.awaitCalendar { it.note(day) == "done" }
     assertEquals(DayEntry("night", people = listOf(a.id, b.id)), calendar.shown(day, day)[day])
   }

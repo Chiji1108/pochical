@@ -24,9 +24,10 @@ import kotlinx.coroutines.launch
 /**
  * What 端末カレンダーに追加 puts in from the days of [page] as [putting] has it: the patterns to pick
  * from and those picked, the events, and which switches would put something in, worked out once
- * for each.
+ * for each. No memo goes in when not [withNotes]: the dates' go in once, with the first of several
+ * calendars (spec/calendar.md, Reflecting automatically).
  */
-internal class Adding(calendar: OwnCalendar, page: Period, putting: CalendarAdd) {
+internal class Adding(calendar: OwnCalendar, page: Period, putting: CalendarAdd, withNotes: Boolean = true) {
   private val rows = calendar.patterns.map { it.row }
   private val shownDays = calendar.shown(page.first, page.last)
 
@@ -48,7 +49,7 @@ internal class Adding(calendar: OwnCalendar, page: Period, putting: CalendarAdd)
       shownDays.mapValues { (_, entry) -> ShownDay(entry.shift, entry.start, entry.end) },
       rows.associateBy { it.id },
       picked,
-      if (putting.notes) memos else emptyMap(),
+      if (putting.notes && withNotes) memos else emptyMap(),
       if (putting.people) people else emptyMap(),
     )
 
@@ -93,13 +94,13 @@ class CalendarReflection(
       combine(own, settings, fronts) { (user, calendars), device, front ->
           val target = device.deviceCalendar
           if (!device.calendarReflects || target == null || user.isEmpty()) return@combine null
+          val holding = calendars.filterValues { it.patterns.isNotEmpty() }
           val events =
-            calendars
-              .filterValues { it.patterns.isNotEmpty() }
+            holding
               .mapValues { (id, calendar) ->
                 // Each calendar's own pages, a month or its シフトの期間.
                 val span = calendar.period(device.accountPeriod).reflected(today())
-                CalendarEvents(span, Adding(SyncedDays.Synced(id, calendar), span, device.calendarAdd).events)
+                CalendarEvents(span, Adding(SyncedDays.Synced(id, calendar), span, device.calendarAdd, withNotes = id == holding.keys.first()).events)
               }
           // What the user before may have kept: every calendar's days, by the month for none.
           val spans = events.values.map { it.span } + ShiftPeriod().reflected(today())

@@ -64,7 +64,7 @@ class SetDaysTest {
   @Test
   fun aClearedDayShowsNothingAndKeepsItsMemo() = runTest {
     everyDayADayShift()
-    edits.setDay(ORIGINAL_CALENDAR, day.toString(), DayField.DAY_FIELD_NOTE, "研修")
+    edits.setNote(day.toString(), "研修")
     edits.setDays(ORIGINAL_CALENDAR, mapOf(day to null))
     val calendar = calendar()
     assertNull(calendar.shown(day, day)[day])
@@ -83,5 +83,18 @@ class SetDaysTest {
   fun someoneNamedBeforeTheyAreWrittenKeepsTheirId() = runTest {
     edits.addCoworker("佐藤", id = "satou")
     assertEquals(listOf(CoworkerRow("satou", "佐藤")), calendar().coworkers)
+  }
+
+  @Test
+  fun aMemoIsTheDatesInEveryCalendar() = runTest {
+    val oshi = checkNotNull(edits.makeCalendar("推し活"))
+    edits.setNote(day.toString(), "歯医者")
+    for (id in listOf(ORIGINAL_CALENDAR, oshi)) assertEquals("歯医者", database.ownCalendar(id).first().note(day))
+
+    // With the calendar it is kept as deleted, it is written and shown as before.
+    edits.deleteCalendar(ORIGINAL_CALENDAR)
+    assertEquals("歯医者", database.ownCalendar(oshi).first().note(day))
+    edits.setNote(day.toString(), "旅行")
+    assertEquals("旅行", database.ownCalendar(oshi).first().note(day))
   }
 }

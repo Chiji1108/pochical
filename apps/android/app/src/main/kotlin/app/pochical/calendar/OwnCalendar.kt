@@ -270,8 +270,8 @@ interface OwnDays {
    */
   suspend fun begin(calendar: String, ids: List<String>, sequence: List<String>, anchor: LocalDate, period: ShiftPeriod?)
 
-  /** Keeps `note` as the day's memo; "" clears it, leaving the shift. */
-  fun setNote(calendar: String, day: LocalDate, note: String)
+  /** Keeps `note` as the date's memo, whichever calendar is shown; "" clears it. */
+  fun setNote(day: LocalDate, note: String)
 
   /** Adds `name` at the end of 一緒に働く人. */
   fun addCoworker(name: String): Coworker

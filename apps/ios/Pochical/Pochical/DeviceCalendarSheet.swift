@@ -256,7 +256,9 @@ struct CalendarReflection: ViewModifier {
       ? Dictionary(
         holding.map { own in
           let span = own.kept.period(account: device.period).reflected(from: .today)
-          let events = own.calendar.shiftEvents(in: span, of: own.id, putting: device.calendarAdd)
+          let events = own.calendar.shiftEvents(
+            in: span, of: own.id, putting: device.calendarAdd,
+            withNotes: own.id == holding.first?.id)
           return (own.id, ReflectedDays(span: span, events: events))
         }, uniquingKeysWith: { first, _ in first }) : [:]
     let user = own.owner

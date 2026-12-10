@@ -274,8 +274,8 @@ class SyncedDays(
     return done.await()
   }
 
-  override fun setNote(calendar: String, day: LocalDate, note: String) {
-    writes.trySend { edits.setDay(calendar, day.toString(), DayField.DAY_FIELD_NOTE, note.ifEmpty { null }) }
+  override fun setNote(day: LocalDate, note: String) {
+    writes.trySend { edits.setNote(day.toString(), note.ifEmpty { null }) }
     edited.update { it + 1 }
   }
 

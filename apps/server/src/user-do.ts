@@ -1839,7 +1839,8 @@ export class UserDO extends DurableObject<Env> {
    * with the stored value under a newer clock, so the device that made it
    * is corrected; one for no real day or field, or of a calendar the user
    * does not hold (heldCalendarsOf), is only acknowledged, as are patterns
-   * and orders of such a calendar.
+   * and orders of such a calendar. A memo is of no calendar, so whichever
+   * it names, it is taken (dayCalendarOf).
    */
   private takeDayEdits(ws: WebSocket, { edits }: DayEdits): void {
     const floorsOf = orderFloorsOf(this.db);
@@ -1849,7 +1850,8 @@ export class UserDO extends DurableObject<Env> {
       edits,
       ({ value }) => value?.hlc,
       ({ value }, nextCursor) =>
-        hasKey(value) && holds(value.calendarId)
+        hasKey(value) &&
+        (value.field === DayField.NOTE || holds(value.calendarId))
           ? applyDay(this.db, value, nextCursor, floorsOf)
           : undefined
     );

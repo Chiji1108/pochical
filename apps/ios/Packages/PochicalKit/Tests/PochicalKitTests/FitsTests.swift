@@ -225,7 +225,7 @@ func repeatOrders(_ vector: FitsVectors.Orders) {
   try database.write { db in
     let day = Day(year: 2026, month: 11, day: 2)
     #expect(throws: Unfit.self) {
-      try OwnValues.setNote(day, to: String(repeating: "あ", count: 101), of: "", now: 1, in: db)
+      try OwnValues.setNote(day, to: String(repeating: "あ", count: 101), now: 1, in: db)
     }
     #expect(throws: Unfit.self) { try OwnValues.addCoworker(named: "  ", now: 1, in: db) }
     let crowd = (1...51).map { "p\($0)" }

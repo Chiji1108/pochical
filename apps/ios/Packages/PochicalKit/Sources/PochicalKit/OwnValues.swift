@@ -272,10 +272,10 @@ extension Pochical_V1_Change {
   }
 
   /// The person's calendar the value is of, or is: nil for a value of
-  /// no one calendar.
+  /// no one calendar, a memo among them.
   var ownCalendarID: CalendarID? {
     switch kind {
-    case .day(let value): value.calendarID
+    case .day(let value): value.field == .note ? nil : value.calendarID
     case .pattern(let value): value.calendarID
     case .patternOrder(let order): order.calendarID
     case .repeatOrders(let orders): orders.calendarID

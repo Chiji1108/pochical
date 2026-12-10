@@ -17,20 +17,19 @@ data class ShownDay(
   /** Set only when the time differs from the pattern's standard time. */
   val start: String? = null,
   val end: String? = null,
-  val note: String? = null,
   /** The coworkers noted on the day, by id, in the order they were added. */
   val people: List<String>? = null,
 )
 
 /**
  * What the person set on a day themselves, the only days kept: a shift of their own, or
- * [Days.noShift] for a day cleared on purpose. A day without one follows its repeating order.
+ * [Days.noShift] for a day cleared on purpose. A day without one follows its repeating order. A
+ * memo is the date's, not among them ([OwnCalendar.note]).
  */
 data class OwnDay(
   val shift: String? = null,
   val start: String? = null,
   val end: String? = null,
-  val note: String? = null,
   val people: List<String>? = null,
 ) {
   val isEmpty: Boolean
@@ -38,7 +37,7 @@ data class OwnDay(
 }
 
 internal val DayRow.ownDay: OwnDay
-  get() = OwnDay(pattern, start, end, note, people?.split(" "))
+  get() = OwnDay(pattern, start, end, people?.split(" "))
 
 /**
  * Every day that shows a shift, from the person's own days and their orders' ([plannedShifts]): its
@@ -51,7 +50,7 @@ fun shownDays(own: Map<LocalDate, OwnDay>, planned: Map<LocalDate, String>, know
     .mapNotNull { day ->
       val kept = own[day]
       val shift = (kept?.shift ?: planned[day])?.takeIf { it in known } ?: return@mapNotNull null
-      day to ShownDay(shift, kept?.start, kept?.end, kept?.note, kept?.people)
+      day to ShownDay(shift, kept?.start, kept?.end, kept?.people)
     }
     .toMap()
 
@@ -67,27 +66,22 @@ fun editedOwnDays(
 ): Map<LocalDate, OwnDay> {
   val edited = own.toMutableMap()
   for ((day, entry) in edits) {
-    val kept = ownDay(entry, planned[day], own[day])
+    val kept = ownDay(entry, planned[day])
     if (kept == null) edited -= day else edited[day] = kept
   }
   return edited
 }
 
-/**
- * The memo is the day's, not the shift's (spec/shift-patterns.md, A day's memo): an entry without
- * one keeps [previous]'s, and "" clears it.
- */
-private fun ownDay(entry: ShownDay?, planned: String?, previous: OwnDay?): OwnDay? {
-  val note = (entry?.note ?: previous?.note)?.ifEmpty { null }
+/** What is kept of a day showing [entry], or nothing, over its order's shift [planned]. */
+private fun ownDay(entry: ShownDay?, planned: String?): OwnDay? {
   val kept =
     if (entry == null) {
-      OwnDay(shift = if (planned == null) null else Days.noShift, note = note)
+      OwnDay(shift = if (planned == null) null else Days.noShift)
     } else {
       OwnDay(
         shift = entry.shift.takeUnless { it == planned },
         start = entry.start,
         end = entry.end,
-        note = note,
         // A day with nobody on it keeps no people, not an empty list.
         people = entry.people?.ifEmpty { null },
       )
@@ -100,7 +94,6 @@ private val dayFields: List<Pair<DayField, (OwnDay?) -> String?>> =
     DayField.DAY_FIELD_PATTERN to { it?.shift },
     DayField.DAY_FIELD_START to { it?.start },
     DayField.DAY_FIELD_END to { it?.end },
-    DayField.DAY_FIELD_NOTE to { it?.note },
     DayField.DAY_FIELD_PEOPLE to { it?.people?.joinToString(" ") },
   )
 

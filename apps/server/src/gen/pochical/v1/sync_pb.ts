@@ -3745,8 +3745,9 @@ export enum DayField {
   END = 3,
 
   /**
-   * The day's memo, private to its owner; dayNote characters at most
-   * (design/src/limits.ts).
+   * The date's memo, private to its owner and of no calendar, so sent as
+   * the "" calendar's (spec/shift-patterns.md, A day's memo); dayNote
+   * characters at most (design/src/limits.ts).
    *
    * @generated from enum value: DAY_FIELD_NOTE = 4;
    */

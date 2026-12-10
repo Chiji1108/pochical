@@ -217,7 +217,7 @@ class CalendarScreenTest {
     // Not on each letter: only as the day closes. Edits land in the order they are made, so a memo
     // shown on another day after it shows that nothing was written before.
     val other = today.withDayOfMonth(1).minusMonths(1)
-    days.setNote(ORIGINAL_CALENDAR, other, "先月")
+    days.setNote(other, "先月")
     assertNull(test.awaitCalendar(compose) { it.note(other) != null }.note(day))
     compose.onNodeWithContentDescription("閉じる").performClick()
     compose.waitForIdle()

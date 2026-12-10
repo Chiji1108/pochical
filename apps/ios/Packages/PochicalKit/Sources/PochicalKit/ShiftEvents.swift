@@ -259,15 +259,17 @@ extension OwnCalendar {
 
   /// What 端末カレンダーに追加 puts in for the days of `span` of this, the
   /// calendar `calendar`, as `putting` has it: its patterns picked, and the
-  /// memos and people when asked for.
-  public func shiftEvents(in span: Period, of calendar: CalendarID, putting: CalendarAdd)
-    -> [ShiftEvent]
-  {
+  /// memos and people when asked for; no memos when not `withNotes`, as
+  /// those go in once, with the first of several calendars
+  /// (spec/calendar.md, Reflecting automatically).
+  public func shiftEvents(
+    in span: Period, of calendar: CalendarID, putting: CalendarAdd, withNotes: Bool = true
+  ) -> [ShiftEvent] {
     let shown = shown(from: span.first, through: span.last)
     return ShiftEvents.page(
       span, days: shown, patterns: patternsByID,
       shown: putting.shown(of: patterns, in: calendar),
-      notes: putting.notes ? memos(in: span) : [:],
+      notes: putting.notes && withNotes ? memos(in: span) : [:],
       people: putting.people ? peopleNames(on: shown) : [:])
   }
 }

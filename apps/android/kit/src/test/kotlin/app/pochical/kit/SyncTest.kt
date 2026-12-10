@@ -162,7 +162,7 @@ class SyncTest {
     assertEquals(AccountState.SignedIn(server.userId, linked = null), phone.account.state.value)
     assertEquals(StoredSession(server.token, server.userId), phone.sessions.read())
 
-    phone.edits.setDay(ORIGINAL_CALENDAR, "2026-10-01", DayField.DAY_FIELD_NOTE, "夜勤明け")
+    phone.edits.setNote("2026-10-01", "夜勤明け")
     withTimeout(10_000) { phone.outboxEmptied() }
     val stored = server.day("2026-10-01", NOTE)!!
     assertEquals("夜勤明け", stored.day.value)
@@ -184,7 +184,7 @@ class SyncTest {
     tablet.account.foreground()
     withTimeout(10_000) { tablet.current() }
 
-    tablet.edits.setDay(ORIGINAL_CALENDAR, "2026-10-02", DayField.DAY_FIELD_NOTE, "健診")
+    tablet.edits.setNote("2026-10-02", "健診")
     eventually { phone.note("2026-10-02") == "健診" }
 
     val newPhone = device()
@@ -198,7 +198,7 @@ class SyncTest {
   @Test
   fun editsMadeOfflineGoOnceSignedIn() = runBlocking {
     val phone = device()
-    phone.edits.setDay(ORIGINAL_CALENDAR, "2026-10-03", DayField.DAY_FIELD_NOTE, "オフライン")
+    phone.edits.setNote("2026-10-03", "オフライン")
     phone.account.foreground()
     withTimeout(10_000) { phone.outboxEmptied() }
     assertEquals("オフライン", server.day("2026-10-03", NOTE)?.day?.value)
@@ -216,7 +216,7 @@ class SyncTest {
     // An app ended in the background comes back without its screens, for the work alone.
     val ended = Device(server).also { devices += it }
     ended.sessions.write(phone.sessions.read()!!)
-    ended.edits.setDay(ORIGINAL_CALENDAR, "2026-10-07", DayField.DAY_FIELD_NOTE, "閉じる前")
+    ended.edits.setNote("2026-10-07", "閉じる前")
     ended.account.background()
     eventually { ended.backgroundSends.get() == 1 }
     assertTrue(withTimeout(10_000) { ended.account.sendOutbox() })
@@ -245,7 +245,7 @@ class SyncTest {
     val phone = device()
     phone.account.foreground()
     withTimeout(10_000) { phone.current() }
-    phone.edits.setDay(ORIGINAL_CALENDAR, "2026-10-04", DayField.DAY_FIELD_NOTE, "残す")
+    phone.edits.setNote("2026-10-04", "残す")
     withTimeout(10_000) { phone.outboxEmptied() }
 
     server.token = "another"
@@ -486,7 +486,7 @@ class SyncTest {
   fun aClockFarAheadIsTakenBackOnceTheServerHasCorrectedIt() = runBlocking {
     val ahead = SyncLimits.clockAheadMs * 2L
     val phone = device(now = { System.currentTimeMillis() + ahead })
-    phone.edits.setDay(ORIGINAL_CALENDAR, "2026-10-05", DayField.DAY_FIELD_NOTE, "先走り")
+    phone.edits.setNote("2026-10-05", "先走り")
     phone.account.foreground()
     withTimeout(10_000) { phone.outboxEmptied() }
 

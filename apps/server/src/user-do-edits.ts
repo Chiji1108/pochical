@@ -7,12 +7,12 @@ import {
   isId,
   isIdList,
 } from "@pochical/design/values";
-import { and, asc, count, eq, gte, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, count, eq, gte, inArray, isNotNull, ne } from "drizzle-orm";
 import type { DrizzleSqliteDODatabase } from "drizzle-orm/durable-sqlite";
 
 import { fitsCalendar, isCalendarId, OWN_CALENDAR } from "./calendars";
-import { fitsField } from "./day-values";
-import { CalendarSchema } from "./gen/pochical/v1/sync_pb";
+import { dayCalendarOf, fitsField } from "./day-values";
+import { CalendarSchema, DayField } from "./gen/pochical/v1/sync_pb";
 import type {
   CalendarOrder,
   CalendarValue,
@@ -133,7 +133,7 @@ export const applyDay = (
   nextCursor: () => number,
   floorsOf: FloorsOf
 ): Change | undefined => {
-  const { calendarId } = edit;
+  const calendarId = dayCalendarOf(edit);
   const key = and(
     eq(dayFields.calendarId, calendarId),
     eq(dayFields.date, edit.date),
@@ -431,8 +431,9 @@ const clearedClock = (deleted: Clock, stored: ClockColumns): Clock => {
 /**
  * Clears what a calendar deleted holds, each value at a cursor of its own
  * and a clock past what it held (clearedClock), so every device and group
- * drops it as any value cleared: its days' fields, its patterns, their order
- * and its repeating orders. Where its orders cleared days is let go with
+ * drops it as any value cleared: its days' fields but their memos, which are
+ * no calendar's (dayCalendarOf), its patterns, their order and its
+ * repeating orders. Where its orders cleared days is let go with
  * them.
  */
 const clearCalendar = (
@@ -448,7 +449,11 @@ const clearCalendar = (
     .select()
     .from(dayFields)
     .where(
-      and(eq(dayFields.calendarId, calendarId), isNotNull(dayFields.value))
+      and(
+        eq(dayFields.calendarId, calendarId),
+        isNotNull(dayFields.value),
+        ne(dayFields.field, DayField.NOTE)
+      )
     )
     .orderBy(asc(dayFields.date), asc(dayFields.field))
     .all();

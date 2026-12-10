@@ -621,7 +621,7 @@ struct CalendarScreen: View {
             keep { db, now in try OwnValues.set(day, to: entry, of: id, now: now, in: db) }
           },
           onNoteChange: { note in
-            keep { db, now in try OwnValues.setNote(day, to: note, of: id, now: now, in: db) }
+            keep { db, now in try OwnValues.setNote(day, to: note, now: now, in: db) }
           },
           // Someone added from a day is on that day too, while it takes
           // one more, counting those still listed as the day's list does.

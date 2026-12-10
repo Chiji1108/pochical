@@ -19,6 +19,8 @@ class OwnCalendar(
   val blanks: Blanks = Blanks.Unentered,
   /** Its own シフトの期間 as kept, the day its pages start on, null unset ([period]). */
   val ownPeriod: Int? = null,
+  /** The dates' memos, the same in every calendar of the person's (spec/shift-patterns.md, A day's memo). */
+  private val notes: Map<LocalDate, String> = emptyMap(),
 ) {
   /** The シフトの期間 it pages by, [account] the account's of before ([calendarPeriod]). */
   fun period(account: ShiftPeriod): ShiftPeriod = calendarPeriod(blanks, ownPeriod, account)
@@ -47,8 +49,8 @@ class OwnCalendar(
   val hasEnteredDays: Boolean
     get() = own.values.any { it.shift != null && it.shift != Days.noShift } || orders.any { it.sequence.isNotEmpty() }
 
-  /** The day's memo, its own whether it has a shift or not. */
-  fun note(day: LocalDate): String? = own[day]?.note
+  /** The date's memo, whether the day has a shift or not. */
+  fun note(day: LocalDate): String? = notes[day]
 
   /** What the person has entered, from the first day that shows a shift to the last (spec/vectors/blanks.json, stretch). */
   val stretch: Stretch? by lazy { stretchOf(own, orders, known) }
@@ -67,6 +69,7 @@ class OwnCalendar(
       orders: List<RepeatOrderRow>,
       coworkers: List<CoworkerRow>,
       calendar: CalendarRow? = null,
+      notes: List<DayRow> = emptyList(),
     ) =
       OwnCalendar(
         patterns,
@@ -75,6 +78,7 @@ class OwnCalendar(
         coworkers,
         calendar?.blanks ?: Blanks.Unentered,
         calendar?.value?.ownPeriod,
+        notes.mapNotNull { row -> row.note?.let { LocalDate.parse(row.date) to it } }.toMap(),
       )
   }
 }
@@ -153,12 +157,12 @@ private val OWN_CALENDAR_TABLES = arrayOf("days", "patterns", "patternOrder", "r
 
 /** The person's calendar [calendarId], read in the transaction it runs in. */
 internal suspend fun SyncDao.ownCalendar(calendarId: String): OwnCalendar =
-  OwnCalendar.of(days(calendarId), patterns(calendarId), repeatOrders(calendarId), coworkers(), calendar(calendarId))
+  OwnCalendar.of(days(calendarId), patterns(calendarId), repeatOrders(calendarId), coworkers(), calendar(calendarId), notes())
 
 /**
  * The calendar [calendarId] with the own days from [from] through [through], read in the
  * transaction it runs in: for edits of those days, so what lies outside them, its blank days among
- * it, is not read.
+ * it, and the memos, is not read.
  */
 internal suspend fun SyncDao.ownCalendar(calendarId: String, from: LocalDate, through: LocalDate): OwnCalendar =
   OwnCalendar.of(days(calendarId, from.toString(), through.toString()), patterns(calendarId), repeatOrders(calendarId), coworkers())

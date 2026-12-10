@@ -68,7 +68,7 @@ class NetworkSwitchTest {
     withTimeout(30_000) { while (!defaultIs(NetworkCapabilities.TRANSPORT_WIFI)) delay(20) }
     val switchedMs = System.currentTimeMillis()
     val wifi = connectivity.getLinkProperties(connectivity.activeNetwork)!!.linkAddresses.map { it.address.hostAddress }
-    edits.setDay(ORIGINAL_CALENDAR, "2026-10-25", DayField.DAY_FIELD_NOTE, "Wi-Fiに切り替えた直後")
+    edits.setNote("2026-10-25", "Wi-Fiに切り替えた直後")
     Log.i(TAG, "Wi-Fi ($wifi) is the default; edit made")
 
     withTimeout(20_000) { database.sync().lastWaiting().first { it == null } }
