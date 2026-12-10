@@ -8,13 +8,16 @@ import {
 import { fitsGroupName, fitsPersonName, isId } from "@pochical/design/values";
 import { env } from "cloudflare:workers";
 
+import type { PassRefusal } from "./calendar-passing";
 import {
+  AnswerOwnerChangeResponseSchema,
   CreateGroupResponseSchema,
   GetInviteLinkResponseSchema,
   GetInviteResponseSchema,
   GroupService,
   JoinGroupResponseSchema,
   LeaveGroupResponseSchema,
+  ProposeOwnerChangeResponseSchema,
   RemakeInviteLinkResponseSchema,
   RemoveMemberResponseSchema,
   RenameGroupResponseSchema,
@@ -94,6 +97,24 @@ const adoptName = async (
 ): Promise<void> => {
   if (adopted) {
     await env.USERS.getByName(userId).setProfile(usualName, usualPhoto);
+  }
+};
+
+/** Why a calendar's owner did not change, as the RPCs answer it. */
+const ownerChangeErrors: Record<
+  PassRefusal | "cancelled",
+  [message: string, code: Code]
+> = {
+  cancelled: ["The change was called off", Code.FailedPrecondition],
+  denied: ["Not yours to change", Code.PermissionDenied],
+  full: ["The new owner has no room for it", Code.ResourceExhausted],
+  gone: ["No such calendar, member or card here", Code.NotFound],
+  last: ["An account keeps one calendar at least", Code.FailedPrecondition],
+};
+
+const requireChanged = (refused: PassRefusal | "cancelled" | null): void => {
+  if (refused !== null) {
+    throw new ConnectError(...ownerChangeErrors[refused]);
   }
 };
 
@@ -273,15 +294,52 @@ export const registerGroupService = (router: ConnectRouter): void => {
       });
     },
 
-    leaveGroup: async ({ groupId }, context) => {
+    leaveGroup: async ({ groupId, passes }, context) => {
       const user = await requireUser(context);
       // The Group DO decides, closes their sockets there and tells their
       // DO; a group the user never asked to join wakes none.
       if (await env.USERS.getByName(user.id).knowsGroup(groupId)) {
-        await env.GROUPS.getByName(groupId).removeMember(user.id);
+        const group = env.GROUPS.getByName(groupId);
+        // A retry of a leaving that went through passes nothing more.
+        if (passes.length > 0 && (await group.isMember(user.id))) {
+          for (const { calendarId, toUserId } of passes) {
+            requireChanged(
+              // oxlint-disable-next-line no-await-in-loop -- each said in turn
+              await group.passAsLeaving(user.id, calendarId, toUserId)
+            );
+          }
+        }
+        await group.removeMember(user.id);
         await requireTold(user.id, groupId, false);
       }
       return create(LeaveGroupResponseSchema, {});
+    },
+
+    proposeOwnerChange: async (
+      { calendarId, groupId, ownerId, toUserId },
+      context
+    ) => {
+      const by = await requireMember(context, groupId);
+      requireChanged(
+        await env.GROUPS.getByName(groupId).proposeOwnerChange(by, {
+          calendarId,
+          from: ownerId,
+          to: toUserId,
+        })
+      );
+      return create(ProposeOwnerChangeResponseSchema, {});
+    },
+
+    answerOwnerChange: async ({ confirmed, groupId, seq }, context) => {
+      const by = await requireMember(context, groupId);
+      requireChanged(
+        await env.GROUPS.getByName(groupId).answerOwnerChange(
+          by,
+          Number(seq),
+          confirmed
+        )
+      );
+      return create(AnswerOwnerChangeResponseSchema, {});
     },
 
     remakeInviteLink: async ({ groupId }, context) => {

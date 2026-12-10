@@ -25,9 +25,25 @@ import { Alarm } from "./alarm";
 import { deleteOrphans } from "./bucket-audit";
 import type { Orphan, OwnerCleanup } from "./bucket-audit";
 import {
+  clearPassed,
+  hasCalendarRoom,
+  keepPassed,
+  notePassed,
+  passedIdOf,
+  passRefusal,
+  untoldPasses,
+} from "./calendar-passing";
+import type {
+  Joinings,
+  PassedCalendar,
+  PassRefusal,
+  PassResult,
+} from "./calendar-passing";
+import {
   applyCalendarShares,
   dropCalendarShares,
   editorMayEdit,
+  shareIn,
   shownTo,
 } from "./calendar-shares";
 import { SHARED_DAY_FIELDS } from "./day-values";
@@ -109,6 +125,7 @@ import {
   preferences,
   repeatOrders,
   blocks,
+  calendarPasses,
   chatMutes,
   chatNotified,
   chatSettings,
@@ -181,6 +198,10 @@ const pushFailuresKey = (groupId: string): string => `pushFailures:${groupId}`;
 // How many deletes of the user's photos going have failed at storage in a
 // row, in the DO's storage; the alarm comes back after bucketRetryWait.
 const PHOTOS_FAILURES = "photoDeleteFailures";
+
+// How many times in a row telling the new owner of a calendar passed on has
+// failed, in the DO's storage.
+const PASS_FAILURES = "passFailures";
 
 // Set in the DO's storage once the account is deleted, so news a group was
 // still telling it writes nothing.
@@ -532,9 +553,14 @@ export class UserDO extends DurableObject<Env> {
    * account): every socket closed, and everything kept here gone, their
    * days, patterns, coworkers, groups and push tokens with it; news a
    * group still tells of them is taken no more. Nothing reaches it until
-   * its tables are back.
+   * its tables are back. A calendar passed on reaches its new owner first:
+   * while it cannot, this fails, to be run again.
    */
   async erase(): Promise<void> {
+    await this.tellPassed();
+    if (this.db.select().from(calendarPasses).all().length > 0) {
+      throw new Error("A calendar passed on has not reached its new owner");
+    }
     await this.ctx.blockConcurrencyWhile(async () => {
       for (const socket of this.ctx.getWebSockets()) {
         socket.close(1000, "The account is deleted");
@@ -550,6 +576,160 @@ export class UserDO extends DurableObject<Env> {
       await migrate(this.db, migrations);
       this.ctx.storage.kv.put(ERASED_KEY, true);
     });
+  }
+
+  /**
+   * Why one of the user's calendars cannot change its owner in a group
+   * (passRefusal), for a proposal of it.
+   */
+  refusesPass(groupId: string, calendarId: string): PassRefusal | null {
+    return this.isMember(groupId)
+      ? (passRefusal(this.db, groupId, calendarId) ?? null)
+      : "gone";
+  }
+
+  /** Whether the user can be given a calendar more; a deleted account cannot. */
+  hasCalendarRoom(): boolean {
+    return (
+      this.ctx.storage.kv.get(ERASED_KEY) !== true && hasCalendarRoom(this.db)
+    );
+  }
+
+  /**
+   * One of the user's calendars passed on to `to`, as a group they are both
+   * in has it confirmed (spec/sync-protocol.md, Passing a calendar on);
+   * with `toEditor`, only to someone who may edit it there. Asks first
+   * what the others' DOs know, then notes it passed in one transaction,
+   * which nothing undoes: their DO is told until it has it. Passed to them
+   * already, it answers as it did then.
+   */
+  async passCalendar(
+    groupId: string,
+    calendarId: string,
+    to: string,
+    toEditor: boolean
+  ): Promise<PassResult> {
+    const from = this.ctx.id.name ?? "";
+    const before = passedIdOf(this.db, calendarId, to);
+    if (before !== undefined) {
+      await this.tellPassed();
+      return { calendarId: before };
+    }
+    const early = this.refusesPass(groupId, calendarId);
+    if (early !== null) {
+      return { refused: early };
+    }
+    const groups = this.db
+      .select({ groupId: memberships.groupId })
+      .from(memberships)
+      .where(isNull(memberships.leftAt))
+      .all()
+      .filter((group) => shareIn(this.db, group.groupId, calendarId));
+    const [hasRoom, ...asked] = await Promise.all([
+      this.env.USERS.getByName(to).hasCalendarRoom(),
+      ...groups.map(async (group): Promise<[string, Joinings]> => [
+        group.groupId,
+        await this.env.GROUPS.getByName(group.groupId).joinings([from, to]),
+      ]),
+    ]);
+    const joinings = new Map(asked);
+    const joinedAtMs = joinings.get(groupId)?.[to];
+    const taken = this.ctx.storage.transactionSync((): Change | PassRefusal => {
+      // Anything may have changed while the others were asked.
+      const late = this.refusesPass(groupId, calendarId);
+      if (late !== null || joinedAtMs === undefined) {
+        return late ?? "gone";
+      }
+      if (
+        toEditor &&
+        !editorMayEdit(this.db, groupId, calendarId, {
+          joinedAtMs,
+          userId: to,
+        })
+      ) {
+        return "denied";
+      }
+      return hasRoom
+        ? notePassed(
+            this.db,
+            calendarId,
+            { from, joinings, to },
+            this.nextCursor()
+          )
+        : "full";
+    });
+    if (typeof taken === "string") {
+      return { refused: taken };
+    }
+    broadcastChanges(this.ctx, [taken]);
+    // The alarm says it to the groups, and to the new owner should this
+    // end before they have it.
+    this.schedulePush();
+    await this.tellPassed();
+    const passed = passedIdOf(this.db, calendarId, to);
+    return passed === undefined ? { refused: "gone" } : { calendarId: passed };
+  }
+
+  /**
+   * Tells the new owner's DO of each calendar passed on that it has not
+   * said it has, and clears what is left of it here once it does. How long
+   * to wait before telling it again when one failed, for as long as it
+   * takes: the calendar is in no one's hands until then.
+   */
+  private async tellPassed(): Promise<number | undefined> {
+    const from = this.ctx.id.name ?? "";
+    let failed = false;
+    for (const { calendarId, passed, to } of untoldPasses(this.db, from)) {
+      try {
+        // oxlint-disable-next-line no-await-in-loop -- one at a time
+        await this.env.USERS.getByName(to).takeCalendar(passed);
+      } catch (error) {
+        console.error({
+          calendarId,
+          error: errorFields(error),
+          message: "Telling a calendar's new owner failed",
+          userId: from,
+        });
+        failed = true;
+        continue;
+      }
+      const cleared = this.ctx.storage.transactionSync(() =>
+        clearPassed(this.db, calendarId, () => this.nextCursor())
+      );
+      broadcastChanges(this.ctx, cleared);
+    }
+    const { kv } = this.ctx.storage;
+    if (!failed) {
+      kv.delete(PASS_FAILURES);
+      return undefined;
+    }
+    return bucketRetryWait(countFailure(kv, PASS_FAILURES));
+  }
+
+  /**
+   * A calendar passed on to the user, kept, sent to their devices and
+   * pushed to the groups it stays shown to. Told twice, it changes
+   * nothing; a deleted account keeps none.
+   */
+  takeCalendar(passed: PassedCalendar): void {
+    const userId = this.ctx.id.name;
+    if (userId === undefined || this.ctx.storage.kv.get(ERASED_KEY) === true) {
+      return;
+    }
+    const before = this.head();
+    const kept = this.ctx.storage.transactionSync(() =>
+      keepPassed(
+        this.db,
+        userId,
+        passed,
+        () => this.nextCursor(),
+        (groupId) => this.isMember(groupId)
+      )
+    );
+    if (kept) {
+      broadcastChanges(this.ctx, this.changesAfter(before));
+      this.schedulePush();
+    }
   }
 
   /**
@@ -1350,7 +1530,8 @@ export class UserDO extends DurableObject<Env> {
    * the alarm comes back for a failed group itself, each group waiting by
    * its own failures. A change made while it runs has set the next alarm
    * already, which is kept when earlier. The user's own photos noted as
-   * going are deleted first, and come back so should storage fail; the
+   * going are deleted first, and come back so should storage fail; then
+   * the calendars passed on go to their new owners (tellPassed); the
    * pushes to their devices that are due are tried again last, and it
    * comes back for those left.
    */
@@ -1364,6 +1545,10 @@ export class UserDO extends DurableObject<Env> {
     const photosWait = await this.deleteGoingPhotos(userId);
     if (photosWait !== undefined) {
       retries.push(photosWait);
+    }
+    const passesWait = await this.tellPassed();
+    if (passesWait !== undefined) {
+      retries.push(passesWait);
     }
     const head = this.head();
     const groups = this.db

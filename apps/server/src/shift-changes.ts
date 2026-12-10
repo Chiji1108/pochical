@@ -1,4 +1,4 @@
-import { create, fromJsonString } from "@bufbuild/protobuf";
+import { fromJsonString } from "@bufbuild/protobuf";
 import { japanDay } from "@pochical/design/japan";
 import { SHIFT_CHANGE_SETTLE_MINUTES } from "@pochical/design/limits";
 import { shownShiftOn } from "@pochical/design/orders";
@@ -8,16 +8,11 @@ import type { DrizzleSqliteDODatabase } from "drizzle-orm/durable-sqlite";
 
 import { calendarName, memberRows } from "./calendars";
 import type { KeptShiftDay } from "./chat-content";
-import {
-  CalendarSchema,
-  DayField,
-  RepeatOrdersSchema,
-} from "./gen/pochical/v1/sync_pb";
+import { DayField, RepeatOrdersSchema } from "./gen/pochical/v1/sync_pb";
 import type { Change } from "./gen/pochical/v1/sync_pb";
 import { chatHead, chatLineChanges, GROUP_THREAD } from "./group-chat";
 import {
   chatLines,
-  memberCalendars,
   memberDays,
   memberPatterns,
   memberRepeatOrders,
@@ -26,7 +21,7 @@ import {
   shiftChangeBeforeOrders,
   shiftChangeBeforePatterns,
 } from "./group-do-schema";
-import { isNewMemberDay, shownBy } from "./group-shifts";
+import { isNewMemberDay, memberCalendarOf, shownBy } from "./group-shifts";
 
 // A member's shifts changed, said as their lines in 全体チャット
 // (spec/chat.md, Shifts changed; spec/sync-protocol.md, Group
@@ -47,7 +42,6 @@ type Owned = { calendarId: string; userId: string };
 /** The rows of a table that are of the member's calendar. */
 const ofCalendar = (
   table:
-    | typeof memberCalendars
     | typeof memberDays
     | typeof memberPatterns
     | typeof memberRepeatOrders
@@ -280,15 +274,7 @@ const shownNamed = (
   userId: string
 ): { id: string; name: string }[] => {
   const shown = shownBy(db, userId).map(({ id }) => {
-    const data = db
-      .select({ data: memberCalendars.data })
-      .from(memberCalendars)
-      .where(ofCalendar(memberCalendars, { calendarId: id, userId }))
-      .get()?.data;
-    const calendar =
-      data === null || data === undefined
-        ? create(CalendarSchema)
-        : fromJsonString(CalendarSchema, data);
+    const calendar = memberCalendarOf(db, userId, id);
     return { blanks: calendar.blanks, id, name: calendarName(calendar) };
   });
   const named = new Set(

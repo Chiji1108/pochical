@@ -21,4 +21,42 @@ public interface LeaveGroupRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getGroupIdBytes();
+
+  /**
+   * <pre>
+   * The caller's calendars to change the owner of first, at once, each to
+   * a member who may edit it there already (spec/sync-protocol.md, Passing
+   * a calendar on). One that cannot be is answered as AnswerOwnerChange
+   * answers it, the caller then still in the group; PERMISSION_DENIED for
+   * a member who may not edit it.
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];</code>
+   */
+  java.util.List<app.pochical.v1.CalendarPass> 
+      getPassesList();
+  /**
+   * <pre>
+   * The caller's calendars to change the owner of first, at once, each to
+   * a member who may edit it there already (spec/sync-protocol.md, Passing
+   * a calendar on). One that cannot be is answered as AnswerOwnerChange
+   * answers it, the caller then still in the group; PERMISSION_DENIED for
+   * a member who may not edit it.
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];</code>
+   */
+  app.pochical.v1.CalendarPass getPasses(int index);
+  /**
+   * <pre>
+   * The caller's calendars to change the owner of first, at once, each to
+   * a member who may edit it there already (spec/sync-protocol.md, Passing
+   * a calendar on). One that cannot be is answered as AnswerOwnerChange
+   * answers it, the caller then still in the group; PERMISSION_DENIED for
+   * a member who may not edit it.
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarPass passes = 2 [json_name = "passes"];</code>
+   */
+  int getPassesCount();
 }

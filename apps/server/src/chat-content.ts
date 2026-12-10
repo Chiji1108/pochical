@@ -31,6 +31,19 @@ export type KeptShiftDay = {
   after: string | null;
 };
 
+/**
+ * A calendar's owner changing, as its card or the line it ends as keeps
+ * it: pochical.v1.OwnerChange's fields.
+ */
+export type OwnerChange = {
+  asked: boolean;
+  calendarId: string;
+  calendarName: string;
+  from: string;
+  state: "cancelled" | "done" | "waiting";
+  to: string;
+};
+
 /** What happened to the group, as a notice line keeps it. */
 export type Notice = {
   kind:
@@ -42,11 +55,13 @@ export type Notice = {
     | "profileChanged"
     | "endSet"
     | "endCleared"
-    | "endsSoon";
+    | "endsSoon"
+    | "ownerChange";
   // endSet, endsSoon: when the group ends, in ms since the epoch.
   endsAt?: number;
   markChanged?: boolean;
   name?: string;
+  ownerChange?: OwnerChange;
   subjectId?: string;
 };
 

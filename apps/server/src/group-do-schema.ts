@@ -231,6 +231,9 @@ export const memberCalendars = sqliteTable(
     hlcCounter: integer("hlc_counter").notNull(),
     hlcDevice: text("hlc_device").notNull(),
     hlcMs: integer("hlc_ms").notNull(),
+    // Once its owner changed: the new owner, and its id as theirs.
+    movedToCalendar: text("moved_to_calendar"),
+    movedToUser: text("moved_to_user"),
     userId: text("user_id").notNull(),
   },
   (table) => [

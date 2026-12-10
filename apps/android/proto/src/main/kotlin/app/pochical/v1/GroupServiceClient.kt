@@ -207,4 +207,46 @@ public class GroupServiceClient(
     ),
   )
 
+
+  /**
+   *  Proposes, as a card in the group's chat, that a calendar the group is
+   *  shown changes its owner (持ち主を変える, spec/sync-protocol.md, Passing a
+   *  calendar on): its owner, to another member; or another member, to
+   *  themselves. The same proposal still waiting is left as it is.
+   *  NOT_FOUND for a calendar the group is not shown or someone not in it;
+   *  PERMISSION_DENIED for anyone else's proposal; FAILED_PRECONDITION for
+   *  its owner's only calendar.
+   */
+  override suspend fun proposeOwnerChange(request: ProposeOwnerChangeRequest, headers: Headers): ResponseMessage<ProposeOwnerChangeResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "pochical.v1.GroupService/ProposeOwnerChange",
+      app.pochical.v1.ProposeOwnerChangeRequest::class,
+      app.pochical.v1.ProposeOwnerChangeResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Confirms a card's change of owner, as the one it waits for, the
+   *  calendar being the new owner's once it returns; or calls it off, as
+   *  either of the two. One done already is done. NOT_FOUND for no such
+   *  card, or a calendar the group is shown no more, its card then called
+   *  off; PERMISSION_DENIED for anyone else's; FAILED_PRECONDITION for its
+   *  owner's only calendar, or a card called off; RESOURCE_EXHAUSTED for a
+   *  new owner with syncLimits.calendars of them.
+   */
+  override suspend fun answerOwnerChange(request: AnswerOwnerChangeRequest, headers: Headers): ResponseMessage<AnswerOwnerChangeResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "pochical.v1.GroupService/AnswerOwnerChange",
+      app.pochical.v1.AnswerOwnerChangeRequest::class,
+      app.pochical.v1.AnswerOwnerChangeResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
 }

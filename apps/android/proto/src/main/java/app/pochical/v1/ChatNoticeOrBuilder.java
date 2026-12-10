@@ -83,4 +83,23 @@ public interface ChatNoticeOrBuilder extends
    * @return The endsAtMs.
    */
   long getEndsAtMs();
+
+  /**
+   * <pre>
+   * OWNER_CHANGE.
+   * </pre>
+   *
+   * <code>.pochical.v1.OwnerChange owner_change = 6 [json_name = "ownerChange"];</code>
+   * @return Whether the ownerChange field is set.
+   */
+  boolean hasOwnerChange();
+  /**
+   * <pre>
+   * OWNER_CHANGE.
+   * </pre>
+   *
+   * <code>.pochical.v1.OwnerChange owner_change = 6 [json_name = "ownerChange"];</code>
+   * @return The ownerChange.
+   */
+  app.pochical.v1.OwnerChange getOwnerChange();
 }

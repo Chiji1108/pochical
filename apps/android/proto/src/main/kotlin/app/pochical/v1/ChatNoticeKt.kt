@@ -161,8 +161,50 @@ public object ChatNoticeKt {
     public fun clearEndsAtMs() {
       _builder.clearEndsAtMs()
     }
+
+    /**
+     * ```
+     * OWNER_CHANGE.
+     * ```
+     *
+     * `.pochical.v1.OwnerChange owner_change = 6 [json_name = "ownerChange"];`
+     */
+    public var ownerChange: app.pochical.v1.OwnerChange
+      @kotlin.jvm.JvmName("getOwnerChange")
+        get() = _builder.ownerChange
+      @kotlin.jvm.JvmName("setOwnerChange")
+        set(value) {
+        _builder.ownerChange = value
+      }
+    /**
+     * ```
+     * OWNER_CHANGE.
+     * ```
+     *
+     * `.pochical.v1.OwnerChange owner_change = 6 [json_name = "ownerChange"];`
+     */
+    public fun clearOwnerChange() {
+      _builder.clearOwnerChange()
+    }
+    /**
+     * ```
+     * OWNER_CHANGE.
+     * ```
+     *
+     * `.pochical.v1.OwnerChange owner_change = 6 [json_name = "ownerChange"];`
+     * @return Whether the ownerChange field is set.
+     */
+    public fun hasOwnerChange(): kotlin.Boolean {
+      return _builder.hasOwnerChange()
+    }
+
+    public val ChatNoticeKt.Dsl.ownerChangeOrNull: app.pochical.v1.OwnerChange?
+      get() = _builder.ownerChangeOrNull
   }
 }
 public inline fun app.pochical.v1.ChatNotice.copy(block: `app.pochical.v1`.ChatNoticeKt.Dsl.() -> kotlin.Unit): app.pochical.v1.ChatNotice =
   `app.pochical.v1`.ChatNoticeKt.Dsl._create(this.toBuilder()).apply { block() }._build()
+
+public val app.pochical.v1.ChatNoticeOrBuilder.ownerChangeOrNull: app.pochical.v1.OwnerChange?
+  get() = if (hasOwnerChange()) getOwnerChange() else null
 

@@ -143,7 +143,8 @@ A mention names one member of the group in a group chat (全体チャット). On
 
 - The Group DO writes it as the change is made, a `ChatLine` of the notice kind (`ChatNotice`: what happened, who was taken out, the new name, whether the icon changed, when the group ends), its author being who did it, none for the line that the group ends soon, at the chat's next seq. Each device words it with the names the group shows now, those of members who left included.
 - It sits centered in the tertiary color between the messages, as an unsent line does, and starts the run after it. The chat list says it as its last line.
-- It is never unread and never notified (spec/sync-protocol.md, Unread summary), and takes no reactions, replies, pins, reports, edits or unsending. The line that the group ends soon is the one exception to never notified: it notifies every member, as a line that mentions them does, since what it tells cannot be undone (spec/sync-protocol.md, A group's end). It is still no unread line.
+- It is never unread and never notified (spec/sync-protocol.md, Unread summary), and takes no reactions, replies, pins, reports, edits or unsending. Two are told all the same, as a line that mentions them is, and are still no unread line: that the group ends soon, to every member, since what it tells cannot be undone (spec/sync-protocol.md, A group's end), and a calendar's change of owner, to the one it waits for or whom it made the owner (Changing a calendar's owner).
+- A calendar's change of owner is one too (`KIND_OWNER_CHANGE`), drawn as a card while it waits for an answer.
 
 ## Editing and unsending
 
@@ -323,6 +324,15 @@ What a member enters of their shifts is said in 全体チャット as a line of 
 - **A day's sheet.** In the shift table's sheet of a day, a member's row says when their shift that day last changed, from the latest such line of theirs of the row's calendar: 今日 22:00に変更（出勤から）, or 今日 22:00に入力 for a day filled.
 - **シフトの変更.** In 全体チャット's ⋯, between みんなのシフト and 写真, as 写真 lists the chat's photos: the chat's lines of shifts changed alone, the latest first, under the day they were written as the chat parts its days (今日, 昨日, 9月20日), each a row as the chats are listed: the writer's face and name, the time on the right, and under them the days it changed a line each (9月26日(土) 出勤→休み), or what was entered, a calendar of its own name said before them (「推し活」). Chips over them, すべて and each member who has one there, pick them down to one member, as 1人ずつ picks whom it shows. A row opens the chat on its line. A member the reader blocked has no row or chip there, as the chat folds their lines and 写真 leaves out their photos. They are every such line of the chat, not only those the device holds: the group's latest page of them comes as it opens, and the page before as its end comes into sight, the system's spinner showing there meanwhile, asked again should the socket drop before it comes (`chatRules.pageSize` lines a page, spec/sync-protocol.md Chat; `spec/vectors/shift-changes.json`, pages); the device keeps them with the chat's lines, so they are there at once the next time. With none, シフトの変更はまだありません. It is the chat's own lines, so it keeps what the chat keeps and loses what it loses.
 - **Notifications.** As any line's (Notifications), worded {writer}がシフトを変更しました, or {writer}が{months}のシフトを入力しました, or of a calendar of its own name as its line says it ({writer}が「推し活」を変更しました), and on lines under it the days it names, as the card names them (9月26日(土) 出勤→休み), ほか{n}日 for the rest; lines written at once, of several calendars, notify one each. It notifies in a chat turned off while シフトの変更はいつも通知 is on. A tap opens the chat at ここから新着.
+
+## Changing a calendar's owner
+
+A calendar shown in a group changes its owner (持ち主を変える) in 全体チャット, seen by everyone in it: one of the two proposes it, the other confirms it, and there is no time limit. What then moves is spec/sync-protocol.md, Passing a calendar on.
+
+- **The card** is a notice (`ChatNotice.owner_change`), in the middle of the chat at its place. The owner offering it: 店長が「Aさん」の持ち主をAさんに変えようとしています, with 受け取る for the one it is for alone. Someone asking for it: Aさんが「Aさん」の持ち主になりたいそうです, with 持ち主を変える for its owner alone. Who proposed it has 取り消す, and the rest see that it waits. The calendar is named as it was when the card was written.
+- **It ends as one line** in the same place: Aさんが「Aさん」の持ち主になりました, or 「Aさん」の持ち主の変更は取り消されました once it is called off: by either of the two, by the owner offering the calendar to someone else, as its owner becomes another, as one of the two leaves the group, or when answered with the calendar shown there no more. The same proposal made again while it waits is the same card.
+- **Leaving** with calendars others edit there, their owner may change it as they go, to someone who may edit it already: it needs no card, and the chat says its one line before that they left.
+- Only the one it waits for is notified, and the new owner when it was another's doing that made it theirs (spec/sync-protocol.md, Push).
 
 ## Long messages and shared days
 

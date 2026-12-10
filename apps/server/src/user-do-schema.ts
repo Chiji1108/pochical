@@ -68,8 +68,8 @@ export const groupRequests = sqliteTable("group_requests", {
 const calendarId = () => text("calendar_id").notNull().default("");
 
 // The user's calendars (#1314), each one last-writer-wins value: the
-// calendar as pochical.v1.Calendar's JSON, or none once deleted or moved
-// to a group (kept, so an older edit cannot bring it back). The own
+// calendar as pochical.v1.Calendar's JSON, or none once deleted or passed
+// on (kept, so an older edit cannot bring it back). The own
 // calendar is "", and has a row only once something of it is set.
 // Cursors are shared with day_fields.
 export const calendars = sqliteTable(
@@ -81,8 +81,9 @@ export const calendars = sqliteTable(
     hlcDevice: text("hlc_device").notNull(),
     hlcMs: integer("hlc_ms").notNull(),
     id: text().primaryKey(),
-    // The group it was moved to, once it was.
-    movedToGroup: text("moved_to_group"),
+    // Once passed on (持ち主を変える): its new owner, and its id as theirs.
+    movedToCalendar: text("moved_to_calendar"),
+    movedToUser: text("moved_to_user"),
   },
   (table) => [uniqueIndex("calendars_cursor").on(table.cursor)]
 );
@@ -152,11 +153,19 @@ export const calendarPushes = sqliteTable(
   (table) => [primaryKey({ columns: [table.groupId, table.calendarId] })]
 );
 
-// Calendars on their way to a group, until the group holds them. Only the
-// server keeps them, so no cursor.
-export const calendarMoves = sqliteTable("calendar_moves", {
+// Calendars passed on whose new owner's DO has not answered that it has
+// them: what it is to be told besides the days, patterns and orders, which
+// stay in their tables until then (spec/sync-protocol.md, Passing a
+// calendar on). Only the server keeps them, so no cursor.
+export const calendarPasses = sqliteTable("calendar_passes", {
   calendarId: text("calendar_id").primaryKey(),
-  groupId: text("group_id").notNull(),
+  // pochical.v1.Calendar's JSON.
+  data: text().notNull(),
+  // The groups it stays shown to, each with its pochical.v1.CalendarShare's
+  // JSON.
+  shares: text({ mode: "json" })
+    .$type<{ groupId: string; share: string }[]>()
+    .notNull(),
 });
 
 // The user's days, a row for each field of each day of each calendar as a

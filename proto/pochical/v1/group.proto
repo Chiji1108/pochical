@@ -66,6 +66,26 @@ service GroupService {
   // (Member.removed_by). NOT_FOUND for someone not in it now;
   // INVALID_ARGUMENT for the caller themselves, who leaves instead.
   rpc RemoveMember(RemoveMemberRequest) returns (RemoveMemberResponse);
+
+  // Proposes, as a card in the group's chat, that a calendar the group is
+  // shown changes its owner (持ち主を変える, spec/sync-protocol.md, Passing a
+  // calendar on): its owner, to another member; or another member, to
+  // themselves. The same proposal still waiting is left as it is.
+  // NOT_FOUND for a calendar the group is not shown or someone not in it;
+  // PERMISSION_DENIED for anyone else's proposal; FAILED_PRECONDITION for
+  // its owner's only calendar.
+  rpc ProposeOwnerChange(ProposeOwnerChangeRequest)
+      returns (ProposeOwnerChangeResponse);
+
+  // Confirms a card's change of owner, as the one it waits for, the
+  // calendar being the new owner's once it returns; or calls it off, as
+  // either of the two. One done already is done. NOT_FOUND for no such
+  // card, or a calendar the group is shown no more, its card then called
+  // off; PERMISSION_DENIED for anyone else's; FAILED_PRECONDITION for its
+  // owner's only calendar, or a card called off; RESOURCE_EXHAUSTED for a
+  // new owner with syncLimits.calendars of them.
+  rpc AnswerOwnerChange(AnswerOwnerChangeRequest)
+      returns (AnswerOwnerChangeResponse);
 }
 
 message CreateGroupRequest {
@@ -195,7 +215,39 @@ message SetDisplayNameResponse {}
 
 message LeaveGroupRequest {
   string group_id = 1;
+  // The caller's calendars to change the owner of first, at once, each to
+  // a member who may edit it there already (spec/sync-protocol.md, Passing
+  // a calendar on). One that cannot be is answered as AnswerOwnerChange
+  // answers it, the caller then still in the group; PERMISSION_DENIED for
+  // a member who may not edit it.
+  repeated CalendarPass passes = 2;
 }
+
+message CalendarPass {
+  string calendar_id = 1;
+  string to_user_id = 2;
+}
+
+message ProposeOwnerChangeRequest {
+  string group_id = 1;
+  string owner_id = 2;
+  // As the owner's.
+  string calendar_id = 3;
+  // Who is to own it: the caller, unless they are its owner.
+  string to_user_id = 4;
+}
+
+message ProposeOwnerChangeResponse {}
+
+message AnswerOwnerChangeRequest {
+  string group_id = 1;
+  // The card's line in the group's chat (ChatLine.seq).
+  uint64 seq = 2;
+  // Confirmed; else called off.
+  bool confirmed = 3;
+}
+
+message AnswerOwnerChangeResponse {}
 
 message LeaveGroupResponse {}
 
