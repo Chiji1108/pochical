@@ -144,10 +144,10 @@ interface OwnDays {
   suspend fun showKept(id: CalendarId?): OwnCalendar
 
   /**
-   * Shows the calendar what answers without a calendar picked reads, the launcher's 今日のシフト and
-   * 次の休み ([fixedCalendar]), alone, and gives it once read; kept off home, the calendar shown.
+   * The calendar what answers without a calendar picked reads, the launcher's 今日のシフト and
+   * 次の休み ([fixedCalendar]), once read: the person's own, on home or not.
    */
-  suspend fun showFixed(): OwnCalendar
+  suspend fun fixed(): OwnCalendar
 
   /**
    * カレンダーを追加: makes a calendar of plans named [name], of [planSet], last in the order, and

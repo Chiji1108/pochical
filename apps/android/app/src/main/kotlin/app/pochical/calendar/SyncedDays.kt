@@ -175,7 +175,7 @@ class SyncedDays(
   override suspend fun showKept(id: CalendarId?): OwnCalendar =
     showing(id?.takeIf { it in keptCalendars().home } ?: calendar.first { it !== unread }.id)
 
-  override suspend fun showFixed(): OwnCalendar = showKept(fixedCalendar(keptCalendars().own))
+  override suspend fun fixed(): OwnCalendar = calendar(fixedCalendar(keptCalendars().own)).first()
 
   /** Shows the calendar [id] alone, and gives it once it is the one shown and read. */
   private suspend fun showing(id: CalendarId): OwnCalendar {

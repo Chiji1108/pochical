@@ -113,9 +113,10 @@ class SyncedDaysTest {
     test.awaitCalendar { it.id == plans }
     withTimeout(5_000) { days.calendars.first { it.firstOrNull()?.id == plans } }
 
-    val fixed = days.showFixed()
+    val fixed = days.fixed()
     assertEquals(CalendarId.original, fixed.id)
     assertEquals(listOf("day", "night"), fixed.patterns.map { it.id })
+    assertEquals(CalendarId.original, days.showKept(fixed.id).id)
     assertEquals(listOf(CalendarId.original), test.picked.value)
 
     // One not kept leaves the one shown; one kept is given once it is the one shown.
@@ -131,6 +132,12 @@ class SyncedDaysTest {
     awaitShown(plans, CalendarId.original)
     assertEquals(plans, days.showKept(null).id)
     assertEquals(listOf(plans), days.shown.value.map { it.id })
+
+    // Kept off home, the shortcuts still answer of it, and open the one shown.
+    days.setOffHome(CalendarId.original, true)
+    withTimeout(5_000) { days.calendars.first { all -> all.home == listOf(plans) } }
+    assertEquals(CalendarId.original, days.fixed().id)
+    assertEquals(plans, days.showKept(days.fixed().id).id)
   }
 
   private suspend fun awaitShown(vararg ids: CalendarId) = withTimeout(5_000) { days.shown.first { shown -> shown.map { it.id } == ids.toList() } }
