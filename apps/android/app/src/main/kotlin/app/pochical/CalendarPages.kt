@@ -263,7 +263,7 @@ fun CalendarOptionsPage(id: CalendarId, navigation: PageNavigation) {
             row {
               SettingsRow(
                 stringResource(R.string.owner_ask),
-                icon = null,
+                R.drawable.ic_person,
                 onClick = {
                   if (me != null) ask.run(onDone = { say(R.string.owner_asked_waits) }) { calls.proposeOwner(id.groupId, id.ownerId, id.id, me) }
                 },

@@ -26,7 +26,7 @@
   <string name="calendar_move">%1$sを移動</string>
   <string name="calendar_owner">持ち主</string>
   <string name="calendar_owner_note">持ち主 %1$s</string>
-  <string name="calendar_owner_changes">持ち主の%1$sさんが変えられます</string>
+  <string name="calendar_owner_changes">名前と設定は、持ち主の%1$sさんが変えられます</string>
   <string name="calendar_off_home">ホームに表示しない</string>
   <string name="calendar_off_home_about">グループの表には、これまでどおり出ます</string>
   <string name="calendar_off_home_note">非表示</string>

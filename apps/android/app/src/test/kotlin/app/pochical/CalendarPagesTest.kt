@@ -240,7 +240,7 @@ class CalendarPagesTest {
     val sakuras = test.editsSakuras()
     show { CalendarOptionsPage(sakuras, navigation) }
     compose.onNodeWithText("持ち主").assertExists()
-    compose.onNodeWithText("持ち主のさくらさんが変えられます").assertExists()
+    compose.onNodeWithText("名前と設定は、持ち主のさくらさんが変えられます").assertExists()
     compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("休みの日は入れない"))
     compose.onNodeWithText("休みの日は入れない").assertIsNotEnabled()
     compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("ホームに表示しない"))
