@@ -1023,7 +1023,9 @@ export class GroupDO extends DurableObject<Env> {
     by: string,
     proposed: { calendarId: string; from: string; to: string }
   ): Promise<PassRefusal | null> {
-    return await this.ownerChangeInTurn(() => this.takeProposal(by, proposed));
+    return await this.ownerChangeInTurn(
+      async () => await this.takeProposal(by, proposed)
+    );
   }
 
   private async takeProposal(
