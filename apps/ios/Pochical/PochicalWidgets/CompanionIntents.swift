@@ -5,8 +5,8 @@ import PochicalKit
 // Who 次の休み and これから are set to (spec/widgets.md, 次の休み with
 // someone or a group; これから with someone), from each of the person's
 // groups under the group's name, kept as the group and the member in it.
-// Built into the app as well as the widgets, for the shortcut 次の休み's
-// 一緒に休む人 (Shortcuts and controls).
+// Built into the app as well as the widgets, for the shortcuts' カレンダー
+// and 次の休み's 一緒に休む人 (Shortcuts and controls).
 
 /// Someone, or with 次の休み a whole group, as a widget's editing lists
 /// them.
@@ -96,9 +96,8 @@ nonisolated struct MemberQuery: EntityQuery {
   }
 }
 
-/// One of the person's calendars, as a widget's editing lists them
-/// (spec/widgets.md, Which calendar): none picked, or one since deleted,
-/// is the first of their order.
+/// One of the person's calendars, as the editing of a widget, a control or
+/// a shortcut lists them (spec/widgets.md, カレンダー; spec/shortcuts.md).
 nonisolated struct CalendarEntity: AppEntity {
   static let typeDisplayRepresentation: TypeDisplayRepresentation = "カレンダー"
   static let defaultQuery = CalendarQuery()
