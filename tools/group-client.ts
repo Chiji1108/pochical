@@ -3,6 +3,11 @@
 // the sync sockets. Each takes the server's origin, since api-try talks to
 // production too.
 
+import { once } from "node:events";
+import { IncomingMessage, request } from "node:http";
+import { request as httpsRequest } from "node:https";
+import { json } from "node:stream/consumers";
+
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 
@@ -81,17 +86,27 @@ export const textOf = (
     : fail(`no ${field} in ${JSON.stringify(answer)}`);
 };
 
-/** A new anonymous user. */
+/**
+ * A new anonymous user. Not by fetch: Node's says Sec-Fetch-Mode as a
+ * browser's does, and better-auth then wants a page's Origin (its form-CSRF
+ * check), which the apps, saying neither, have none of.
+ */
 export const signIn = async (
   origin: string
 ): Promise<{ token: string; userId: string }> => {
-  const response = await fetch(`${origin}/api/auth/sign-in/anonymous`, {
-    body: "{}",
+  const url = new URL("/api/auth/sign-in/anonymous", origin);
+  const asked = (url.protocol === "https:" ? httpsRequest : request)(url, {
     headers: { "Content-Type": "application/json" },
     method: "POST",
   });
-  const token = response.headers.get("set-auth-token");
-  const body: unknown = await response.json();
+  asked.end("{}");
+  const answered: unknown[] = await once(asked, "response");
+  const [response] = answered;
+  if (!(response instanceof IncomingMessage)) {
+    return fail("sign-in: no answer");
+  }
+  const token = response.headers["set-auth-token"];
+  const body = await json(response);
   const user =
     typeof body === "object" && body !== null && "user" in body
       ? body.user
@@ -100,8 +115,8 @@ export const signIn = async (
     typeof user === "object" && user !== null && "id" in user
       ? user.id
       : undefined;
-  if (!response.ok || token === null || typeof userId !== "string") {
-    return fail(`sign-in: ${response.status} ${JSON.stringify(body)}`);
+  if (typeof token !== "string" || typeof userId !== "string") {
+    return fail(`sign-in: ${response.statusCode} ${JSON.stringify(body)}`);
   }
   return { token, userId };
 };
