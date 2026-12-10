@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
@@ -45,7 +47,8 @@ import java.time.YearMonth
  * Several of the person's [calendars] side by side (spec/calendar.md, Calendars: Side by side), as
  * /design's SideBySide: each month of [pager] a table, a row a day and a column a calendar, drawn by
  * the pieces a group's 一覧 draws its members by, in the person's own スタイル. To look over: a day
- * opens nothing, and a tap on a calendar's name shows it alone.
+ * opens nothing, and a tap on a calendar's name shows it alone. This month's rows are [thisMonth]'s,
+ * which the screen opens on today; another month's start from its 1st.
  */
 @Composable
 internal fun SideBySide(
@@ -54,6 +57,7 @@ internal fun SideBySide(
   range: CalendarRange,
   today: LocalDate,
   country: String,
+  thisMonth: LazyListState,
   modifier: Modifier = Modifier,
 ) {
   val days = LocalOwnDays.current
@@ -68,7 +72,7 @@ internal fun SideBySide(
     MonthPager(pager, range, Modifier.weight(1f)) { month, page ->
       val dates = remember(month) { (1..month.lengthOfMonth()).map(month::atDay) }
       val shifts = remember(calendars, month) { calendars.map { it.shifts(month) } }
-      LazyColumn(page.fillMaxSize()) {
+      LazyColumn(page.fillMaxSize(), state = if (month == YearMonth.from(today)) thisMonth else rememberLazyListState()) {
         items(dates) { day ->
           DayRow(
             day,

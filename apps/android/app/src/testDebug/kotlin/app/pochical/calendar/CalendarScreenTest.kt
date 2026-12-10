@@ -13,9 +13,11 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.hasAnyChild
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -332,6 +334,36 @@ class CalendarScreenTest {
     compose.onNodeWithText("ポチポチ入力").assertIsDisplayed()
     compose.onNodeWithContentDescription(heading(month.plusMonths(1))).assertIsDisplayed()
     compose.onNodeWithContentDescription("カレンダー: 推し活").assertIsDisplayed()
+  }
+
+  /**
+   * spec/calendar.md, Calendars: Side by side: this month's table opens with today in sight, 今月
+   * brings it back so however it was scrolled, and another month's opens from its 1st. On a screen
+   * too short for a month's rows.
+   */
+  @Test
+  @Config(qualifiers = "w411dp-h560dp")
+  fun thisMonthsTableOpensWithTodayInSight() {
+    runBlocking { test.edits.makeCalendar("推し活", ReadyPatterns.planSets.first()) }
+    show()
+    compose.waitUntil(5_000) { days.calendars.value.size == 2 }
+    fun row(day: LocalDate) = hasContentDescription("${day.spokenText("今日".takeIf { day == today }, day.holidayName(holidayCountry()))}、シフト：", substring = true)
+    check("推し活")
+    compose.onNode(row(today)).assertIsDisplayed()
+
+    // The end of the month today is further from.
+    val away = if (today.dayOfMonth > 15) 0 else today.lengthOfMonth() - 1
+    compose.onNode(hasScrollToIndexAction() and hasAnyChild(row(today))).performScrollToIndex(away)
+    compose.waitForIdle()
+    compose.onNode(row(today)).assertIsNotDisplayed()
+    compose.onNode(row(today.withDayOfMonth(away + 1))).performTouchInput { swipeLeft() }
+    compose.waitForIdle()
+    compose.onNode(row(today.plusMonths(1).withDayOfMonth(1))).assertIsDisplayed()
+
+    compose.onNodeWithText("今月").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithContentDescription(heading(YearMonth.from(today))).assertIsDisplayed()
+    compose.onNode(row(today)).assertIsDisplayed()
   }
 
   /** spec/calendar.md, Calendars: the last calendar on stays on, and one deleted leaves the table, the month again once one is left. */

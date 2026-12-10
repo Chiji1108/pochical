@@ -24,6 +24,7 @@ import androidx.compose.material3.adaptive.layout.SupportingPaneScaffold
 import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
 import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.SeekableTransitionState
@@ -229,6 +230,9 @@ fun CalendarScreen(
   val range = remember(openedMonth, period) { CalendarRange(YearMonth.parse(openedMonth), MONTHS_AROUND, period) }
   // The calendar opens on the page holding today.
   val pager = rememberPagerState(initialPage = range.pageOf(period.monthHolding(today))) { range.monthPages }
+  // This month's table of several calendars, from today's row each time it opens, as a group's 一覧.
+  val todayRow = today.dayOfMonth - 1
+  val thisMonthRows = rememberSaveable(sideBySide, YearMonth.from(today), saver = LazyListState.Saver) { LazyListState(todayRow) }
   val scope = rememberCoroutineScope()
   val turnTo = { month: YearMonth ->
     scope.launch {
@@ -574,6 +578,7 @@ fun CalendarScreen(
       onPick = { turnTo(it) },
       onThisMonth = {
         val month = period.monthHolding(today)
+        if (sideBySide) thisMonthRows.requestScrollToItem(todayRow)
         turnTo(month)
         // The pane would otherwise show a day off the page.
         if (wide && opened != null) openDay(today, from = month)
@@ -734,7 +739,7 @@ fun CalendarScreen(
   // Several calendars' month in the month's place, under the same heading, so the calendar menu that
   // turned the one into the other stays open over it.
   @Composable
-  fun table(modifier: Modifier) = SideBySide(shown, pager, range, today, country, modifier)
+  fun table(modifier: Modifier) = SideBySide(shown, pager, range, today, country, thisMonthRows, modifier)
 
   // The month unfolded, as a wide window and a table have it: its heading, weekdays and days.
   @Composable
