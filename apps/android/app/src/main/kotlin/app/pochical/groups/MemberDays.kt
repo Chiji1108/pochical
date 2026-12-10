@@ -25,7 +25,6 @@ import app.pochical.design.PochicalTextStyles
 import app.pochical.kit.Blanks
 import app.pochical.kit.GroupMember
 import app.pochical.kit.Look
-import app.pochical.kit.ORIGINAL_CALENDAR
 import app.pochical.kit.OwnCalendar
 import app.pochical.kit.PhotoShelf
 import app.pochical.kit.ShownCalendar
@@ -34,11 +33,10 @@ import app.pochical.kit.ShownDay
 import app.pochical.kit.TimeChange
 import app.pochical.kit.Together
 import app.pochical.kit.groupMembers
-import app.pochical.kit.offInAll
-import app.pochical.kit.offOn
 import app.pochical.kit.timeChange
 import app.pochical.kit.together
 import java.time.LocalDate
+import java.time.YearMonth
 
 // What a group's screens draw of each member's days, a row for each calendar they show it
 // (spec/shift-patterns.md, Calendars in a group): whose it is and what it is called, and a day's
@@ -49,14 +47,24 @@ data class MemberRow(val member: GroupMember, val shown: ShownCalendar) {
   /** Which row it is among the group's, kept as the members are read again. */
   val key: String = key(member.userId, shown.kept.id)
 
-  /** Its changes are what the member's lines of シフトの変更 say: those of the "" calendar alone so far (spec/chat.md, Shifts changed). */
-  val tellsChanges: Boolean
-    get() = shown.kept.id == ORIGINAL_CALENDAR
-
   companion object {
     /** The [key] of the row of the calendar [calendarId] of the member [userId]. */
     fun key(userId: String, calendarId: String) = "$userId/$calendarId"
   }
+}
+
+/**
+ * What a line of shifts changed opens the tables on (シフト表で見る; spec/chat.md, Shifts changed): the
+ * row of its writer [person]'s calendar [calendarId], and the [days] it names, dotted on that row alone.
+ */
+data class RowChanged(val person: String, val calendarId: String, private val days: Set<LocalDate>) {
+  val key: String = MemberRow.key(person, calendarId)
+
+  /** The month of the first of the days. */
+  val month: YearMonth? = days.minOrNull()?.let(YearMonth::from)
+
+  /** The days dotted on [row]. */
+  fun on(row: MemberRow): Set<LocalDate> = if (row.key == key) days else emptySet()
 }
 
 /** The group's rows: each member's together in the members' order, none for someone who shows it nothing. */
@@ -160,7 +168,7 @@ fun NoCalendarShown(modifier: Modifier = Modifier) {
  * Everyone's shifts over some days, [shown] those of each calendar the group is shown, what each
  * one's blank days are, and the days among them everyone is off.
  */
-class GroupDays(private val shown: Map<OwnCalendar, Map<LocalDate, ShownDay>>, val together: Together) {
+class GroupDays(shown: Map<OwnCalendar, Map<LocalDate, ShownDay>>, val together: Together) {
   private val shifts = shown.mapValues { (calendar, days) -> calendar.shifts(days) }
 
   /** The [row]'s shift on [day], none on a blank one. */
@@ -168,9 +176,6 @@ class GroupDays(private val shown: Map<OwnCalendar, Map<LocalDate, ShownDay>>, v
 
   /** What the [row]'s [day] is without a shift, as its calendar means it; none on a day with one. */
   fun blank(row: MemberRow, day: LocalDate): Blanks? = if (shift(row, day) != null) null else row.shown.days.blank(day)
-
-  /** Whether [member] is off on [day], in every calendar of shifts they show, a blank day off among them; never with none. */
-  fun off(member: GroupMember, day: LocalDate): Boolean = offInAll(member.shifts.map { it.offOn(day, shown.getValue(it)) }) == true
 }
 
 /**

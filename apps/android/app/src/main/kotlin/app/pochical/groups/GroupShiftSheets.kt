@@ -98,7 +98,7 @@ fun DaySheetContent(
     for (row in rows) {
       val member = row.member
       val shift = days.shift(row, day)
-      val changed = remember(shiftChanges, row.key, day) { if (row.tellsChanges) dayChanged(shiftChanges, member.userId, day.toString()) else null }
+      val changed = remember(shiftChanges, row.key, day) { dayChanged(shiftChanges, member.userId, row.shown.kept.id, day.toString()) }
       val under = listOfNotNull(member.name.takeIf { row.shown.named }, changed?.let { dayChangedText(it) })
       ListItem(
         headlineContent = { Text(row.title(), maxLines = 1, overflow = TextOverflow.Ellipsis) },

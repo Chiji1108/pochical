@@ -147,12 +147,17 @@ sealed interface RootPage : RootRoute, NavKey {
 
   /**
    * みんなのシフト, from the group's hub: on `date` ("YYYY-MM-DD") with its sheet up when given; from
-   * a member's shifts changed (シフト表で見る), on 1人ずつ for `person`, at the month of the first of
-   * `changed` ("YYYY-MM-DD"), each of them dotted until the page is left.
+   * a member's shifts changed (シフト表で見る), on 1人ずつ for `person`'s `calendar`, at the month of the
+   * first of `changed` ("YYYY-MM-DD"), each of them dotted until the page is left.
    */
   @Serializable
-  data class GroupShifts(override val groupId: String, val date: String? = null, val person: String? = null, val changed: List<String> = emptyList()) :
-    RootPage
+  data class GroupShifts(
+    override val groupId: String,
+    val date: String? = null,
+    val person: String? = null,
+    val calendar: String = "",
+    val changed: List<String> = emptyList(),
+  ) : RootPage
 
   /**
    * A chat of the group's, `threadId` its own (全体チャット) or a one-to-one chat, from its hub; with
