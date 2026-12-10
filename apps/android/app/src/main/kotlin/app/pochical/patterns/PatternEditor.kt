@@ -61,6 +61,7 @@ import app.pochical.calendar.TimeDialog
 import app.pochical.calendar.row
 import app.pochical.design.MarkIconNames
 import app.pochical.design.TextLimits
+import app.pochical.kit.CalendarId
 import app.pochical.kit.MarkStyle
 import app.pochical.kit.PatternRefusal
 import app.pochical.kit.ShiftTime
@@ -90,7 +91,7 @@ enum class LookPart {
  * goes back to the list past パターンを追加.
  */
 @Composable
-fun PatternEditor(calendarId: String, id: String, isNew: Boolean, navigation: PageNavigation) {
+fun PatternEditor(calendarId: CalendarId, id: String, isNew: Boolean, navigation: PageNavigation) {
   val days = LocalOwnDays.current
   val calendar = boundCalendar(calendarId) ?: return
   val colors = LocalThemeColors.current

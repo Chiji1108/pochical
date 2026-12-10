@@ -67,14 +67,17 @@ import app.pochical.groups.HoldSocket
 import app.pochical.groups.LocalValues
 import app.pochical.groups.MemberAvatar
 import app.pochical.groups.drawing
+import app.pochical.groups.rememberMeId
 import app.pochical.kit.ChatSocket
 import app.pochical.kit.ChatLine
 import app.pochical.kit.GroupMemberRow
 import app.pochical.kit.LineContent
+import app.pochical.kit.ShiftsOwner
 import app.pochical.kit.folds
 import app.pochical.kit.PhotoShelf
 import app.pochical.kit.ShiftChangesPaging
 import app.pochical.kit.ShiftChangeSaid
+import app.pochical.kit.ownerOf
 import app.pochical.kit.shiftChangeSaid
 import app.pochical.kit.weekday
 import app.pochical.rememberRead
@@ -88,15 +91,37 @@ import java.time.ZoneId
 
 /**
  * What the line did, without who: シフトを変更しました, or 9月・10月のシフトを入力しました; of a calendar of
- * its own name, 「推し活」を変更しました, or 「推し活」に9月・10月分を入力しました.
+ * its own name, 「推し活」を変更しました, or 「推し活」に9月・10月分を入力しました; by an editor of someone
+ * else's, あやさんのシフトを変更しました, or あやさんの9月のシフトを入力しました.
  */
 fun shiftChangeWhat(resources: Resources, said: ShiftChangeSaid): String {
-  val own = said.calendar.isNotEmpty()
+  val named = said.calendar.isNotEmpty()
+  val owner = said.owner?.let { ownerWords(resources, it) }
   return when (said) {
     is ShiftChangeSaid.Filled ->
-      if (own) resources.getString(R.string.shifts_filled_in, said.calendar, said.months) else resources.getString(R.string.shifts_filled, said.months)
-    is ShiftChangeSaid.Changed -> if (own) resources.getString(R.string.shifts_changed_in, said.calendar) else resources.getString(R.string.shifts_changed)
+      when {
+        named -> resources.getString(R.string.shifts_filled_in, said.calendar, said.months)
+        owner != null -> resources.getString(R.string.shifts_filled_of, owner, said.months)
+        else -> resources.getString(R.string.shifts_filled, said.months)
+      }
+    is ShiftChangeSaid.Changed ->
+      when {
+        named -> resources.getString(R.string.shifts_changed_in, said.calendar)
+        owner != null -> resources.getString(R.string.shifts_changed_of, owner)
+        else -> resources.getString(R.string.shifts_changed)
+      }
   }
+}
+
+/** あやさん, or あなた for the reader's own. */
+private fun ownerWords(resources: Resources, owner: ShiftsOwner): String =
+  if (owner.mine) resources.getString(R.string.shifts_owner_me) else resources.getString(R.string.shifts_owner, owner.name)
+
+/** What the line says to the user, whose shifts an editor changed by the name the group shows ([nameOf]). */
+@Composable
+fun rememberSaid(content: LineContent.Shifts, nameOf: (String) -> String): ShiftChangeSaid {
+  val owner = content.change.ownerId.takeIf { it.isNotEmpty() }?.let { ShiftsOwner(nameOf(it), mine = it == rememberMeId()) }
+  return remember(content, owner) { shiftChangeSaid(content.change, owner) }
 }
 
 /**
@@ -114,16 +139,16 @@ fun shiftChangeDayLines(resources: Resources, said: ShiftChangeSaid): List<Strin
 
 /** The line as the chat list and a quote say it: 🗓️ and what it did. */
 @Composable
-fun shiftChangeSummary(content: LineContent.Shifts): String =
-  stringResource(R.string.shifts_summary, shiftChangeWhat(LocalResources.current, remember(content) { shiftChangeSaid(content.change) }))
+fun shiftChangeSummary(content: LineContent.Shifts, nameOf: (String) -> String): String =
+  stringResource(R.string.shifts_summary, shiftChangeWhat(LocalResources.current, rememberSaid(content, nameOf)))
 
-/** A line of shifts changed: シフト表で見る, which the link under the card offers too, opening its writer's month. */
+/** A line of shifts changed: シフト表で見る, which the link under the card offers too, opening the month of whose shifts they are. */
 data class ShiftsPart(val shifts: LineContent.Shifts) : LinePart {
   @Composable
   override fun actions(line: PartLine): List<CustomAccessibilityAction> {
     val label = stringResource(R.string.chat_see_shifts)
     val writer = line.writerId ?: line.handlers.me ?: return emptyList()
-    return listOf(CustomAccessibilityAction(label) { line.handlers.openShiftChanges(writer, shifts); true })
+    return listOf(CustomAccessibilityAction(label) { line.handlers.openShiftChanges(shifts.change.ownerOf(writer), shifts); true })
   }
 }
 
@@ -134,11 +159,11 @@ data class ShiftsPart(val shifts: LineContent.Shifts) : LinePart {
  * in the writer's shape; ほか{n}日 under them, or {n}日分 under days only filled.
  */
 @Composable
-fun ShiftChangeCard(shifts: LineContent.Shifts, writer: GroupMemberRow?, modifier: Modifier = Modifier) = CardScale {
+fun ShiftChangeCard(shifts: LineContent.Shifts, writer: GroupMemberRow?, nameOf: (String) -> String, modifier: Modifier = Modifier) = CardScale {
   val colors = LocalThemeColors.current
   val resources = LocalResources.current
   val look = LocalDeviceSettings.current.device.look.let { if (writer != null) it.drawing(writer.markStyle, writer.markFill) else it }
-  val said = remember(shifts) { shiftChangeSaid(shifts.change) }
+  val said = rememberSaid(shifts, nameOf)
   val unentered = stringResource(R.string.day_unentered)
   val shape = RoundedCornerShape(Radius.lg)
   Column(
@@ -198,6 +223,7 @@ fun ShiftChangesPage(groupId: String, onBack: () -> Unit, onOpen: (seq: Long) ->
   val lines = remember(held, blocked) { held?.let { all -> blocked.map { it.userId }.toSet().let { ids -> all.filterNot { it.folds(ids) } } } }
   val deleted = stringResource(R.string.deleted_account)
   val writers = remember(members) { members.associateBy { it.userId } }
+  val nameOf = { id: String -> writers[id]?.shownName(deleted) ?: deleted }
   var pickedId by rememberSaveable { mutableStateOf<String?>(null) }
   // Each member who has one, in the order they joined.
   val havingOne = remember(lines, members) { members.filter { member -> lines.orEmpty().any { it.authorId == member.userId } } }
@@ -274,7 +300,7 @@ fun ShiftChangesPage(groupId: String, onBack: () -> Unit, onOpen: (seq: Long) ->
             color = colors.textSecondary,
           )
         }
-        items(written, key = { it.seq }) { line -> ShiftChangeRow(line, writers[line.authorId], groupId, deleted) { onOpen(line.seq) } }
+        items(written, key = { it.seq }) { line -> ShiftChangeRow(line, writers[line.authorId], nameOf, groupId, deleted) { onOpen(line.seq) } }
       }
       if (!atStart) item(key = "end") { Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { ListEnd { endInSight = it } } }
     }
@@ -299,18 +325,21 @@ private fun ListEnd(inSight: (Boolean) -> Unit) {
 
 /**
  * A line of shifts changed as シフトの変更 lists it: the writer's face and name, its time on the right, and
- * under them the days it changed, a calendar of its own name said over them (「推し活」), or what was entered.
+ * under them the days it changed, a calendar of its own name (「推し活」) or of someone else
+ * (あやさんのシフト) said over them, or what was entered.
  */
 @Composable
-private fun ShiftChangeRow(line: ChatLine, writer: GroupMemberRow?, groupId: String, deleted: String, onOpen: () -> Unit) {
+private fun ShiftChangeRow(line: ChatLine, writer: GroupMemberRow?, nameOf: (String) -> String, groupId: String, deleted: String, onOpen: () -> Unit) {
   val colors = LocalThemeColors.current
   val resources = LocalResources.current
   val shifts = line.content as? LineContent.Shifts ?: return
-  val said = remember(shifts) { shiftChangeSaid(shifts.change) }
+  val said = rememberSaid(shifts, nameOf)
   val name = writer?.shownName(deleted) ?: deleted
   val time = clock(line.sentAtMs)
   val days = shiftChangeDayLines(resources, said)
-  val calendar = said.calendar.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.shifts_calendar, it) }
+  val calendar =
+    if (said.calendar.isNotEmpty()) stringResource(R.string.shifts_calendar, said.calendar)
+    else said.owner?.let { stringResource(R.string.shifts_of, ownerWords(resources, it)) }
   val told = if (days.isEmpty()) listOf(shiftChangeWhat(resources, said)) else listOfNotNull(calendar) + days
   val spoken = (listOf(name, time) + told).joinToString("、")
   Row(

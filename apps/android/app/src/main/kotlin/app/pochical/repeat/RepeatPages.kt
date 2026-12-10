@@ -60,6 +60,7 @@ import app.pochical.calendar.slashText
 import app.pochical.design.Metrics
 import app.pochical.design.Radius
 import app.pochical.design.SyncLimits
+import app.pochical.kit.CalendarId
 import app.pochical.kit.RepeatOrder
 import app.pochical.kit.holidaySetting
 import app.pochical.kit.holidaysOffByDefault
@@ -88,7 +89,7 @@ fun RepeatRow(open: (RootPage) -> Unit) {
  * to come, the one in use today and those over. Each opens to be set again, moved or taken out.
  */
 @Composable
-fun RepeatPage(calendarId: String, navigation: PageNavigation) {
+fun RepeatPage(calendarId: CalendarId, navigation: PageNavigation) {
   val calendar = boundCalendar(calendarId) ?: return
   val orders = calendar.orders
   val byId = calendar.patterns.associateBy { it.id }
@@ -186,7 +187,7 @@ private fun OrderCard(order: RepeatOrder, period: String, patterns: Map<String, 
  * moving it never runs over either.
  */
 @Composable
-fun RepeatPeriodPage(calendarId: String, startKey: String, navigation: PageNavigation) {
+fun RepeatPeriodPage(calendarId: CalendarId, startKey: String, navigation: PageNavigation) {
   val days = LocalOwnDays.current
   val calendar = boundCalendar(calendarId) ?: return
   val orders = calendar.orders
@@ -301,7 +302,7 @@ fun RepeatPeriodPage(calendarId: String, startKey: String, navigation: PageNavig
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RepeatEditor(calendarId: String, mode: RepeatMode, navigation: PageNavigation) {
+fun RepeatEditor(calendarId: CalendarId, mode: RepeatMode, navigation: PageNavigation) {
   val days = LocalOwnDays.current
   val calendar = boundCalendar(calendarId) ?: return
   val orders = calendar.orders
@@ -428,7 +429,7 @@ fun RepeatEditor(calendarId: String, mode: RepeatMode, navigation: PageNavigatio
 
 /** 繰り返しをやめる: a period without repeating from a day, days entered by hand until the next period. */
 @Composable
-fun StopRepeatPage(calendarId: String, navigation: PageNavigation) {
+fun StopRepeatPage(calendarId: CalendarId, navigation: PageNavigation) {
   val days = LocalOwnDays.current
   val calendar = boundCalendar(calendarId) ?: return
   var day by rememberSaveable { mutableStateOf(nextMonthStart().toString()) }

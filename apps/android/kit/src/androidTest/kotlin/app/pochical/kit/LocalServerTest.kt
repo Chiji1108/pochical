@@ -96,20 +96,20 @@ class LocalServerTest {
     val phone = Device("entering")
     phone.account.foreground()
     withTimeout(20_000) { phone.account.userSocket.first { it == SocketState.Current } }
-    phone.edits.savePattern(ORIGINAL_CALENDAR, "night", pattern {
+    phone.edits.savePattern(CalendarId.original, "night", pattern {
       name = "夜勤"
       emoji = "🌙"
       symbol = "夜"
       icon = "moon"
       nextDay = "after"
     })
-    phone.edits.savePattern(ORIGINAL_CALENDAR, "after", pattern {
+    phone.edits.savePattern(CalendarId.original, "after", pattern {
       name = "明け"
       emoji = "🌅"
       symbol = "明"
       icon = "sunHorizon"
     })
-    phone.edits.enter(ORIGINAL_CALENDAR, "night", night)
+    phone.edits.enter(CalendarId.original, "night", night)
     withTimeout(20_000) { phone.database.sync().lastWaiting().first { it == null } }
     Log.i(TAG, "Phone entered 夜勤 on $night, its 明け with it, acknowledged")
 
@@ -118,7 +118,7 @@ class LocalServerTest {
     tablet.account.foreground()
     val shown =
       withTimeout(20_000) {
-        tablet.database.ownCalendar(ORIGINAL_CALENDAR).first { it.shown(night, after).size == 2 }.shown(night, after)
+        tablet.database.ownCalendar(CalendarId.original).first { it.shown(night, after).size == 2 }.shown(night, after)
       }
     assertEquals(mapOf(night to ShownDay("night"), after to ShownDay("after")), shown)
     Log.i(TAG, "Tablet shows 夜勤 and 明け")
@@ -130,7 +130,7 @@ class LocalServerTest {
     phone.account.foreground()
     withTimeout(20_000) { phone.account.userSocket.first { it == SocketState.Current } }
     for (ready in readyCopies(listOf("day", "night", "after", "off"))) {
-      phone.edits.savePattern(ORIGINAL_CALENDAR, ready.id, pattern {
+      phone.edits.savePattern(CalendarId.original, ready.id, pattern {
         name = ready.name
         emoji = ready.emoji
         symbol = ready.symbol
@@ -139,8 +139,8 @@ class LocalServerTest {
         ready.nextDay?.let { nextDay = it }
       })
     }
-    phone.edits.orderPatterns(ORIGINAL_CALENDAR, listOf("off", "day", "night", "after"))
-    phone.edits.savePattern(ORIGINAL_CALENDAR, "after", pattern {
+    phone.edits.orderPatterns(CalendarId.original, listOf("off", "day", "night", "after"))
+    phone.edits.savePattern(CalendarId.original, "after", pattern {
       name = "明け"
       emoji = "🌅"
       symbol = "明"
@@ -165,15 +165,15 @@ class LocalServerTest {
     withTimeout(20_000) { phone.account.userSocket.first { it == SocketState.Current } }
     val ids = listOf("duty", "offDuty", "off")
     val start = LocalDate.parse("2026-11-01")
-    phone.edits.changeJob(ORIGINAL_CALENDAR, readyCopies(ids), ids, start, start, "JP")
-    phone.edits.setHolidaysOff(ORIGINAL_CALENDAR, true, start = start)
+    phone.edits.changeJob(CalendarId.original, readyCopies(ids), ids, start, start, "JP")
+    phone.edits.setHolidaysOff(CalendarId.original, true, start = start)
     withTimeout(20_000) { phone.database.sync().lastWaiting().first { it == null } }
     Log.i(TAG, "Phone changed jobs to 当番・非番・休み from $start, holidays off, acknowledged")
 
     val tablet = Device("orders-tablet")
     tablet.sessions.write(phone.sessions.read()!!)
     tablet.account.foreground()
-    val calendar = withTimeout(20_000) { tablet.database.ownCalendar(ORIGINAL_CALENDAR).first { it.orders.isNotEmpty() && it.patterns.size == 3 } }
+    val calendar = withTimeout(20_000) { tablet.database.ownCalendar(CalendarId.original).first { it.orders.isNotEmpty() && it.patterns.size == 3 } }
     val shown = calendar.shown(start, start.plusDays(3))
     assertEquals(listOf("duty", "offDuty", "off", "duty"), (0L..3L).map { shown.getValue(start.plusDays(it)).shift })
     assertEquals(listOf(true to "off"), calendar.orders.map { it.holidaysOff to it.holidayShift })
@@ -228,7 +228,7 @@ class LocalServerTest {
     phone.account.foreground()
     withTimeout(20_000) { phone.account.userSocket.first { it == SocketState.Current } }
     val session = phone.sessions.read()!!
-    phone.edits.setDay(ORIGINAL_CALENDAR, date, DayField.DAY_FIELD_PATTERN, "night")
+    phone.edits.setDay(CalendarId.original, date, DayField.DAY_FIELD_PATTERN, "night")
 
     // GroupService's calls come with the screens that make groups (POC-209); Connect takes JSON too.
     val created =

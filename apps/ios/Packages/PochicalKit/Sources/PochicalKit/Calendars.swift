@@ -10,10 +10,6 @@ import SQLiteData
 // None is the person's main one: each reader reads the calendar it is
 // given (the one shown, a widget's, each one a switch is on for).
 
-/// A calendar's id: `""` for the one there was before calendars, a UUID
-/// for one made since.
-public typealias CalendarID = String
-
 /// One of the user's calendars as the device shows it: its `Calendar`
 /// message as the server or the device's waiting edit last set it, whole,
 /// so an edit sends back what this app does not read as it came. A
@@ -61,37 +57,19 @@ struct MemberCalendarRow: Hashable, Sendable {
   var calendar: Data
 }
 
-extension DayRow {
-  /// The calendar's days.
-  public static func of(_ calendar: CalendarID) -> Where<DayRow> {
-    Self.where { $0.calendarID.eq(calendar) }
-  }
+/// Whose a calendar the person may edit is, as the group they edit it in
+/// shows its owner.
+public struct CalendarOwner: Hashable, Sendable {
+  public let userID: String
+  public let name: String
+  /// Empty for none.
+  public let photoID: String
+  public let groupID: String
 }
 
-extension PatternRow {
-  /// The calendar's patterns.
-  public static func of(_ calendar: CalendarID) -> Where<PatternRow> {
-    Self.where { $0.calendarID.eq(calendar) }
-  }
-}
-
-extension PatternOrderRow {
-  /// The calendar's order of patterns.
-  public static func of(_ calendar: CalendarID) -> Where<PatternOrderRow> {
-    Self.where { $0.calendarID.eq(calendar) }
-  }
-}
-
-extension RepeatOrderRow {
-  /// The calendar's repeating orders.
-  public static func of(_ calendar: CalendarID) -> Where<RepeatOrderRow> {
-    Self.where { $0.calendarID.eq(calendar) }
-  }
-}
-
-/// One of the person's calendars as the app lists it (spec/calendar.md,
-/// Calendars): its name, what its blank days mean, its switches and its
-/// シフトの期間.
+/// One of the person's calendars, or of those they may edit, as the app
+/// lists it (spec/calendar.md, Calendars): its name, what its blank days
+/// mean, its switches, which are its owner's alone, and its シフトの期間.
 public struct KeptCalendar: Hashable, Sendable, Identifiable {
   public let id: CalendarID
   /// Its name of its own, "" for none.
@@ -106,9 +84,12 @@ public struct KeptCalendar: Hashable, Sendable, Identifiable {
   /// The day its pages start on as it keeps it, nil for none of its own
   /// (`period(account:)`), or one no month has.
   public let periodStart: Int?
+  /// Whose it is, nil for the person's own.
+  public let owner: CalendarOwner?
 
-  init(id: CalendarID, _ calendar: Pochical_V1_Calendar) {
+  init(id: CalendarID, _ calendar: Pochical_V1_Calendar, owner: CalendarOwner? = nil) {
     self.id = id
+    self.owner = owner
     ownName = calendar.name
     blanks = calendar.blank
     let switches = calendarSwitches(
@@ -124,20 +105,24 @@ public struct KeptCalendar: Hashable, Sendable, Identifiable {
 
   /// Its シフトの期間, which its pages hold: its own, else `account`, the
   /// account's of before (period.v2), and the month for a calendar of
-  /// plans (`calendarPeriod`).
+  /// plans (`calendarPeriod`). The account's of before is the person's
+  /// own, so one of someone else's with none is paged by the month.
   public func period(account: ShiftPeriod) -> ShiftPeriod {
-    calendarPeriod(blanks: blanks, own: periodStart, account: account)
+    calendarPeriod(
+      blanks: blanks, own: periodStart, account: owner == nil ? account : ShiftPeriod())
   }
 
   /// A calendar of shifts, not of plans: one whose blank days are not
   /// nothing.
   public var ofShifts: Bool { blanks != .nothing }
 
-  /// Its name, else the one a calendar of its blanks is given: シフト, or
-  /// 予定 for a calendar of plans.
-  public var name: String {
-    ownName.isEmpty ? (ofShifts ? "シフト" : "予定") : ownName
-  }
+  /// Its name, else what one with none is said by.
+  public var name: String { ownName.isEmpty ? unnamed : ownName }
+
+  /// What it is said by with no name of its own: whose it is, for one of
+  /// someone else's, and for the person's own the one a calendar of its
+  /// blanks is given, シフト, or 予定 for a calendar of plans.
+  public var unnamed: String { owner?.name ?? (ofShifts ? "シフト" : "予定") }
 }
 
 /// Whether リマインド and 端末カレンダーに追加 are on for a calendar whose
@@ -169,7 +154,7 @@ public func shownCalendars(kept: Set<CalendarID>, order: [CalendarID]) -> [Calen
   for id in order where kept.contains(id) && seen.insert(id).inserted {
     listed.append(id)
   }
-  return listed + kept.subtracting(seen).sorted()
+  return listed + kept.subtracting(seen).sorted { $0.rawValue < $1.rawValue }
 }
 
 /// The calendars the calendar's page shows: those `picked`, checked in the
@@ -218,7 +203,7 @@ public func answeringCalendar(_ picked: CalendarID?, of shown: [KeptCalendar]) -
 /// `SyncLimits.calendars` at most (spec/vectors/fits.json, calendarOrder).
 public func fitsCalendarOrder(_ ids: [CalendarID]) -> Bool {
   ids.count <= SyncLimits.calendars && Set(ids).count == ids.count
-    && ids.allSatisfy { $0.isEmpty || isID($0) }
+    && ids.allSatisfy { $0.owner == nil && ($0.id.isEmpty || isID($0.id)) }
 }
 
 /// A calendar's name: 1 to `TextLimits.calendarName` characters, not only
@@ -243,21 +228,23 @@ extension OwnValues {
   public static func calendars(in db: Database) throws -> [KeptCalendar] {
     var kept: [CalendarID: KeptCalendar] = [:]
     for row in try CalendarRow.fetchAll(db) {
-      kept[row.id] = KeptCalendar(
-        id: row.id, try Pochical_V1_Calendar(serializedBytes: row.calendar))
+      let id = CalendarID(row.id)
+      kept[id] = KeptCalendar(
+        id: id, try Pochical_V1_Calendar(serializedBytes: row.calendar))
     }
     // "" with no value known is the calendar there was before.
     if kept[""] == nil, try !isGone("", in: db) {
       kept[""] = KeptCalendar(id: "", Pochical_V1_Calendar())
     }
-    let order = try CalendarOrderRow.order(by: \.position).fetchAll(db).map(\.calendarID)
+    let order = try CalendarOrderRow.order(by: \.position).fetchAll(db)
+      .map { CalendarID($0.calendarID) }
     return shownCalendars(kept: Set(kept.keys), order: order).compactMap { kept[$0] }
   }
 
-  /// Whether the calendar has gone: a value of it known, the server's or
-  /// a waiting edit's, with none kept, as one deleted. One with no value
-  /// known has not: `""` before calendars, or one being made.
-  public static func isGone(_ id: CalendarID, in db: Database) throws -> Bool {
+  /// Whether the person's calendar has gone: a value of it known, the
+  /// server's or a waiting edit's, with none kept, as one deleted. One
+  /// with no value known has not: `""` before calendars, or one being made.
+  static func isGone(_ id: String, in db: Database) throws -> Bool {
     guard try CalendarRow.find(id).fetchCount(db) == 0 else { return false }
     let key = "calendars/\(id)"
     return try ServerValue.where { $0.key.eq(key) }.fetchCount(db) > 0
@@ -267,7 +254,7 @@ extension OwnValues {
   /// What the calendar's blank days mean: as kept, else not entered yet,
   /// as before calendars.
   public static func blanks(of calendar: CalendarID, in db: Database) throws -> Blank {
-    try value(of: calendar, in: db).blank
+    try calendar.value(db)?.blank ?? .unentered
   }
 
   /// Makes a calendar (カレンダーを追加, spec/calendar.md, Calendars),
@@ -285,7 +272,7 @@ extension OwnValues {
     named name: String, plans: PlanSet?, periodStart: Int, now: Int64, in db: Database
   ) throws -> CalendarID {
     let shown = try calendars(in: db).map(\.id)
-    let id = UUID().uuidString.lowercased()
+    let id = CalendarID(UUID().uuidString.lowercased())
     guard fitsCalendarName(name), fitsCalendarOrder(shown + [id]),
       ShiftPeriod.starts.contains(periodStart)
     else { throw Unfit() }
@@ -301,13 +288,13 @@ extension OwnValues {
       let ids = Set(plans.patterns.map(\.id))
       for pattern in plans.patterns.map({ Pattern($0, keeping: ids) }) {
         var value = Pochical_V1_PatternValue()
-        value.calendarID = id
+        value.calendarID = id.id
         value.id = pattern.id
         value.pattern = pattern.wire
         value.hlc = try nextClock(now: now, in: db)
         var change = Pochical_V1_Change()
         change.pattern = value
-        try edit(change, opID: UUID().uuidString.lowercased(), in: db)
+        try edit(change, of: id, in: db)
       }
       try order(plans.patterns.map(\.id), of: id, now: now, in: db)
     }
@@ -366,7 +353,7 @@ extension OwnValues {
     guard shown.contains(id) else { return }
     guard shown.count > 1 else { throw LastCalendar() }
     var value = Pochical_V1_CalendarValue()
-    value.id = id
+    value.id = id.id
     value.hlc = try nextClock(now: now, in: db)
     var change = Pochical_V1_Change()
     change.calendar = value
@@ -379,7 +366,7 @@ extension OwnValues {
   public static func orderCalendars(_ ids: [CalendarID], now: Int64, in db: Database) throws {
     guard fitsCalendarOrder(ids) else { throw Unfit() }
     var order = Pochical_V1_CalendarOrder()
-    order.ids = ids
+    order.ids = ids.map(\.id)
     order.hlc = try nextClock(now: now, in: db)
     var change = Pochical_V1_Change()
     change.calendarOrder = order
@@ -389,12 +376,13 @@ extension OwnValues {
   /// Changes the calendar's value, sent whole, the rest as kept
   /// (spec/sync-protocol.md, Calendars). One that comes out the same sends
   /// nothing, so it never stamps over another device's edit of it; one no
-  /// longer listed is left as it is.
+  /// longer listed, or of someone else's, whose settings are theirs alone,
+  /// is left as it is.
   private static func change(
     _ id: CalendarID, now: Int64, in db: Database, _ change: (inout Pochical_V1_Calendar) -> Void
   ) throws {
     guard try calendars(in: db).contains(where: { $0.id == id }) else { return }
-    let kept = try value(of: id, in: db)
+    let kept = try id.value(db) ?? Pochical_V1_Calendar()
     var changed = kept
     change(&changed)
     guard changed != kept else { return }
@@ -405,29 +393,12 @@ extension OwnValues {
     _ id: CalendarID, to calendar: Pochical_V1_Calendar, now: Int64, in db: Database
   ) throws {
     var value = Pochical_V1_CalendarValue()
-    value.id = id
+    value.id = id.id
     value.calendar = calendar
     value.hlc = try nextClock(now: now, in: db)
     var change = Pochical_V1_Change()
     change.calendar = value
     try edit(change, opID: UUID().uuidString.lowercased(), in: db)
-  }
-
-  /// A calendar's value as shown, one with nothing set where none is kept.
-  private static func value(of id: CalendarID, in db: Database) throws -> Pochical_V1_Calendar {
-    guard let row = try CalendarRow.find(id).fetchOne(db) else {
-      return Pochical_V1_Calendar()
-    }
-    return try Pochical_V1_Calendar(serializedBytes: row.calendar)
-  }
-}
-
-/// The person's calendars in their order, read again as they change.
-public struct CalendarsRequest: FetchKeyRequest, Hashable {
-  public init() {}
-
-  public func fetch(_ db: Database) throws -> [KeptCalendar] {
-    try OwnValues.calendars(in: db)
   }
 }
 

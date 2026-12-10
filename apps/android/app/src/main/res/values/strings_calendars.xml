@@ -24,6 +24,13 @@
   <string name="calendar_option_reminds_note">オンにすると、このカレンダーのシフトもリマインドでお知らせします。</string>
   <string name="calendar_option_device_note">オンにすると、自動で反映するときにこのカレンダーの予定も入れます。</string>
   <string name="calendar_move">%1$sを移動</string>
+  <string name="calendar_owner">持ち主</string>
+  <string name="calendar_owner_note">持ち主 %1$s</string>
+  <string name="calendar_owner_changes">持ち主の%1$sさんが変えられます</string>
+  <string name="calendar_off_home">ホームに表示しない</string>
+  <string name="calendar_off_home_about">グループの表には、これまでどおり出ます</string>
+  <string name="calendar_off_home_note">非表示</string>
+  <string name="calendar_editing_ended">編集できなくなりました</string>
   <string name="calendar_delete">カレンダーを消す</string>
   <string name="calendar_delete_title">「%1$s」を消しますか？</string>
   <string name="calendar_delete_text">入れた予定とシフトもすべて消えます。もとに戻せません。</string>
@@ -35,6 +42,12 @@
   <string name="calendar_shown">見せる</string>
   <string name="calendar_tells">変更を知らせる</string>
   <string name="calendar_tells_note">オフでも、表には出ます</string>
+  <string name="calendar_editors">編集できる人</string>
+  <string name="calendar_editors_none">自分だけ</string>
+  <string name="calendar_editors_all">みんな</string>
+  <string name="calendar_editors_everyone">このグループのみんな</string>
+  <string name="calendar_editors_everyone_note">あとからグループに入った人も編集できます。抜けた人は編集できなくなります。</string>
+  <string name="calendar_editors_pick">人を選ぶ</string>
   <string name="calendar_hidden">見せない</string>
   <string name="calendar_shown_told">見せる・変更を知らせる</string>
   <string name="calendar_shown_untold">見せる・知らせない</string>

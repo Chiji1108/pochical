@@ -35,12 +35,12 @@ public enum Sync {
   /// changed is of (`ChatShiftChange.calendar_id`, `calendar_name`).
   /// 18: a calendar's editors in a group (`CalendarShare.editors`,
   /// `Member.edited_calendars`, `MemberPatternOrder`) and the calendars
-  /// kept off home (`HiddenCalendars`), sent and not read yet (#1314), so
-  /// the app that reads them raises it again.
+  /// kept off home (`HiddenCalendars`) on the wire, not read yet. 19: those
+  /// read, with a member's archived patterns kept as archived (#1314).
   /// `mise run sync:check` fails when `Change`'s messages in proto/ change
   /// while this stays, and its `--write` records each raise in
   /// `sync-wire.json`.
-  static let schema = 18
+  static let schema = 19
 
   /// A device that took its values under an older schema moves every
   /// cursor back to the start, its User DO's and every place's, so its
@@ -87,8 +87,8 @@ public enum Sync {
   public static func take(
     _ changes: [Pochical_V1_Change], heldBeforeReset: Set<String> = [], in db: Database
   ) throws -> [String] {
+    try SyncState.receive(changes.compactMap(\.hlc), in: db)
     var state = try SyncState.current(in: db)
-    var last = HlcTime(ms: state.lastMs, counter: UInt32(state.lastCounter))
     var went: [String] = []
     for change in changes {
       try OwnValues.take(change, in: db)
@@ -99,13 +99,8 @@ public enum Sync {
       {
         went.append(membership.groupID)
       }
-      if let hlc = change.hlc {
-        last = last.receiving(HlcTime(ms: hlc.physicalMs, counter: hlc.counter))
-      }
       state.cursor = max(state.cursor, Int64(change.cursor))
     }
-    state.lastMs = last.ms
-    state.lastCounter = Int64(last.counter)
     try SyncState.upsert { state }.execute(db)
     return went
   }
@@ -154,8 +149,8 @@ extension Sync {
   /// After CODE_CLOCK_AHEAD, once Welcome has corrected the device's time
   /// (HLC): the clock starts again from the latest among the changes taken,
   /// dropping the device's own far-ahead one, and every waiting edit takes
-  /// a new clock from it, in outbox order, so they keep their order and
-  /// come after everything taken.
+  /// a new clock from it, those of others' calendars too, in outbox order,
+  /// so they keep their order and come after everything taken.
   public static func restamp(now: Int64, in db: Database) throws {
     var state = try SyncState.current(in: db)
     var last = HlcTime(ms: 0, counter: 0)
@@ -164,17 +159,25 @@ extension Sync {
         last = last.receiving(HlcTime(ms: hlc.physicalMs, counter: hlc.counter))
       }
     }
+    func restamped(_ edit: Data) throws -> Data {
+      last = last.tick(now: state.corrected(now))
+      var change = try Pochical_V1_Change(serializedBytes: edit)
+      change.setHlc(
+        .with {
+          $0.physicalMs = last.ms
+          $0.counter = last.counter
+          $0.deviceID = state.deviceID
+        })
+      return try change.serializedData()
+    }
     let edits = try OutboxEdit.order(by: \.id).fetchAll(db)
     for var edit in edits {
-      last = last.tick(now: state.corrected(now))
-      var hlc = Pochical_V1_Hlc()
-      hlc.physicalMs = last.ms
-      hlc.counter = last.counter
-      hlc.deviceID = state.deviceID
-      var change = try Pochical_V1_Change(serializedBytes: edit.change)
-      change.setHlc(hlc)
-      edit.change = try change.serializedData()
+      edit.change = try restamped(edit.change)
       try OutboxEdit.upsert { edit }.execute(db)
+    }
+    for var edit in try EditorOutboxRow.order(by: \.id).fetchAll(db) {
+      edit.change = try restamped(edit.change)
+      try EditorOutboxRow.upsert { edit }.execute(db)
     }
     state.lastMs = last.ms
     state.lastCounter = Int64(last.counter)
@@ -246,7 +249,7 @@ extension Pochical_V1_ClientFrame {
       edit.opID = opID
       edit.finished = finished
       entryFinished = edit
-    case .calendar, .calendarOrder, .calendarShares:
+    case .calendar, .calendarOrder, .calendarShares, .hiddenCalendars:
       switch kind {
       case nil, .calendarEdits: break
       default: return false
@@ -256,11 +259,12 @@ extension Pochical_V1_ClientFrame {
       if case .calendar(let value) = change.kind { edit.calendar = value }
       if case .calendarOrder(let order) = change.kind { edit.order = order }
       if case .calendarShares(let shares) = change.kind { edit.shares = shares }
+      if case .hiddenCalendars(let hidden) = change.kind { edit.hidden = hidden }
       calendarEdits.edits.append(edit)
     case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
-      .chatLine, .readMark, .memberCalendar, .memberPatternOrder, .hiddenCalendars, nil:
+      .chatLine, .readMark, .memberCalendar, .memberPatternOrder, nil:
       return false
     }
     return true
@@ -295,10 +299,11 @@ extension Pochical_V1_Change {
     case .calendar(let value): value.hasHlc ? value.hlc : nil
     case .calendarOrder(let value): value.hasHlc ? value.hlc : nil
     case .calendarShares(let value): value.hasHlc ? value.hlc : nil
+    case .hiddenCalendars(let value): value.hasHlc ? value.hlc : nil
     case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
-      .chatLine, .readMark, .entryFinished, .memberCalendar, .memberPatternOrder, .hiddenCalendars, nil:
+      .chatLine, .readMark, .entryFinished, .memberCalendar, .memberPatternOrder, nil:
       nil
     }
   }
@@ -316,10 +321,11 @@ extension Pochical_V1_Change {
     case .calendar: calendar.hlc = hlc
     case .calendarOrder: calendarOrder.hlc = hlc
     case .calendarShares: calendarShares.hlc = hlc
+    case .hiddenCalendars: hiddenCalendars.hlc = hlc
     case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
-      .chatLine, .readMark, .entryFinished, .memberCalendar, .memberPatternOrder, .hiddenCalendars, nil:
+      .chatLine, .readMark, .entryFinished, .memberCalendar, .memberPatternOrder, nil:
       break
     }
   }

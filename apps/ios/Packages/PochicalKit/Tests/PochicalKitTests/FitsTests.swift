@@ -83,7 +83,7 @@ struct FitsVectors: Decodable, Sendable {
 
   struct CalendarIDs: VectorCase {
     let name: String
-    let ids: [String]
+    let ids: [CalendarID]
     let expected: Bool
   }
 

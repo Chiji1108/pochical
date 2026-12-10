@@ -96,7 +96,7 @@ class GroupMembersTest {
   fun aMembersDaysShowAsTheirOwn() =
     vectors<RepeatVectors>("repeat").shown.checkEach({ it.expected.byDay() }) { case ->
       runBlocking {
-        database.write { resetGroup(GROUP) }
+        database.write { deleteGroupCursor(GROUP) }
         val days =
           case.own.flatMap { (date, day) ->
             listOfNotNull(

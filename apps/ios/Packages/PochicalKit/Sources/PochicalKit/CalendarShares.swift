@@ -15,6 +15,36 @@ public enum CalendarShare: Hashable, Sendable {
   case shown(tellsChanges: Bool)
 }
 
+/// Who of a group edits a calendar besides its owner (編集できる人,
+/// spec/sync-protocol.md, Editors).
+public struct CalendarEditors: Hashable, Sendable {
+  let kept: Pochical_V1_CalendarEditors
+
+  /// No one: 自分だけ.
+  public static let noOne = CalendarEditors(kept: .init())
+  /// このグループのみんな, those who join later too.
+  public static let everyone = CalendarEditors(kept: .with { $0.everyone = true })
+
+  /// Those picked, as of their joining now.
+  public static func people(_ members: [GroupMemberRow]) -> CalendarEditors {
+    CalendarEditors(
+      kept: .with {
+        $0.people = members.map { member in
+          .with {
+            $0.userID = member.userID
+            $0.joinedAtMs = member.joinedAtMs
+          }
+        }
+      })
+  }
+
+  public var isEveryone: Bool { kept.everyone }
+
+  public func contains(_ member: GroupMemberRow) -> Bool {
+    mayEdit(member.userID, joinedAtMs: member.joinedAtMs, editors: kept)
+  }
+}
+
 /// Which of the person's calendars each of their groups is shown.
 public struct CalendarSharing: Hashable, Sendable {
   /// As kept, by group.
@@ -23,12 +53,18 @@ public struct CalendarSharing: Hashable, Sendable {
   /// Before any is read.
   public static let unread = CalendarSharing(shares: [:])
 
+  private func kept(_ calendar: CalendarID, with groupID: String) -> Pochical_V1_CalendarShare? {
+    (shares[groupID] ?? .unset(for: groupID)).calendars.first { $0.calendarID == calendar.id }
+  }
+
+  /// Who of the group edits the calendar besides the person.
+  public func editors(of calendar: CalendarID, in groupID: String) -> CalendarEditors {
+    kept(calendar, with: groupID).map { CalendarEditors(kept: $0.editors) } ?? .noOne
+  }
+
   /// What the group is shown of the calendar.
   public func share(of calendar: KeptCalendar, with groupID: String) -> CalendarShare {
-    let kept = shares[groupID] ?? .unset(for: groupID)
-    guard let share = kept.calendars.first(where: { $0.calendarID == calendar.id }) else {
-      return .hidden
-    }
+    guard let share = kept(calendar.id, with: groupID) else { return .hidden }
     return .shown(
       tellsChanges: calendarTellsChanges(
         blanks: calendar.blanks, set: share.hasNotifyChanges ? share.notifyChanges : nil))
@@ -56,16 +92,17 @@ public struct CalendarSharingRequest: FetchKeyRequest, Hashable {
 }
 
 extension OwnValues {
-  /// Shows the group the calendar, or shows it no more (見せる). Shown
-  /// again, its changes are told as a new one's are.
+  /// Shows the group the calendar, or shows it no more (見せる), its editors
+  /// there going with it. Shown again, its changes are told as a new one's
+  /// are.
   public static func setShown(
     _ on: Bool, calendar: CalendarID, to groupID: String, now: Int64, in db: Database
   ) throws {
     try changeShares(of: groupID, now: now, in: db) { shown in
       if !on {
-        shown.removeAll { $0.calendarID == calendar }
-      } else if !shown.contains(where: { $0.calendarID == calendar }) {
-        shown.append(.with { $0.calendarID = calendar })
+        shown.removeAll { $0.calendarID == calendar.id }
+      } else if !shown.contains(where: { $0.calendarID == calendar.id }) {
+        shown.append(.with { $0.calendarID = calendar.id })
       }
     }
   }
@@ -76,8 +113,25 @@ extension OwnValues {
     _ on: Bool, calendar: CalendarID, in groupID: String, now: Int64, in db: Database
   ) throws {
     try changeShares(of: groupID, now: now, in: db) { shown in
-      for index in shown.indices where shown[index].calendarID == calendar {
+      for index in shown.indices where shown[index].calendarID == calendar.id {
         shown[index].notifyChanges = on
+      }
+    }
+  }
+
+  /// Sets who of the group edits the calendar (編集できる人), while the
+  /// group is shown it.
+  public static func setEditors(
+    _ editors: CalendarEditors, of calendar: CalendarID, in groupID: String, now: Int64,
+    in db: Database
+  ) throws {
+    try changeShares(of: groupID, now: now, in: db) { shown in
+      for index in shown.indices where shown[index].calendarID == calendar.id {
+        if editors == .noOne {
+          shown[index].clearEditors()
+        } else {
+          shown[index].editors = editors.kept
+        }
       }
     }
   }

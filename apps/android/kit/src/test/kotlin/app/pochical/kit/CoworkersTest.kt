@@ -55,8 +55,8 @@ class CoworkersTest {
   fun eachPersonCountsTheDaysThatNoteThem() = runTest {
     edits.addCoworker("佐藤", id = "satou")
     edits.addCoworker("鈴木", id = "suzuki")
-    edits.setDay(ORIGINAL_CALENDAR, "2026-10-01", DayField.DAY_FIELD_PEOPLE, "satou suzuki")
-    edits.setDay(ORIGINAL_CALENDAR, "2026-10-02", DayField.DAY_FIELD_PEOPLE, "satou")
+    edits.setDay(CalendarId.original, "2026-10-01", DayField.DAY_FIELD_PEOPLE, "satou suzuki")
+    edits.setDay(CalendarId.original, "2026-10-02", DayField.DAY_FIELD_PEOPLE, "satou")
 
     assertEquals(mapOf("satou" to 2, "suzuki" to 1), values.coworkerDays().first())
   }

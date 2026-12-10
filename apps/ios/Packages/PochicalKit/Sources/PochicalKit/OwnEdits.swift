@@ -23,6 +23,21 @@ extension OwnValues {
     return try setShown(edits, calendar: calendar, of: id, now: now, in: db)
   }
 
+  /// Enters `shift` on `day` from a group's table and finishes with it
+  /// (spec/calendar.md, From a group's table). The person's own days show
+  /// in that table at once, as someone else's do, rather than once the
+  /// group sends them back.
+  public static func enter(
+    _ shift: PatternID?, on day: Day, of id: CalendarID, fromTableOf groupID: String, today: Day,
+    now: Int64, in db: Database
+  ) throws {
+    guard try enter(shift, on: day, of: id, now: now, in: db) else { return }
+    try finishEntering(today: today, of: id, in: db)
+    if id.owner == nil {
+      try GroupSync.showOwn([day, day.adding(days: 1)], of: id, in: groupID, db: db)
+    }
+  }
+
   /// Puts `shift` on each of `days`, as filling the blanks 完了 asks about
   /// does (spec/shift-patterns.md, Blanks when entering ends). True when a
   /// day changed.
@@ -117,7 +132,7 @@ extension OwnValues {
     guard changes.allSatisfy({ fitsDayField($0.1, $0.2) }) else { throw Unfit() }
     for (day, field, value) in changes {
       var dayValue = Pochical_V1_DayValue()
-      dayValue.calendarID = id
+      dayValue.calendarID = id.id
       dayValue.date = day.key
       dayValue.field = field
       if let value {
@@ -126,7 +141,7 @@ extension OwnValues {
       dayValue.hlc = try nextClock(now: now, in: db)
       var change = Pochical_V1_Change()
       change.day = dayValue
-      try edit(change, opID: UUID().uuidString.lowercased(), in: db)
+      try edit(change, of: id, in: db)
     }
     return !changes.isEmpty
   }

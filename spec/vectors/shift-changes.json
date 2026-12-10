@@ -1,5 +1,5 @@
 {
-  "about": "A member's line of shifts changed (spec/chat.md, Shifts changed), the same on the server and every app. `days` are the line's days as the group writes them, in date order, each its date and its shift's name before and after, none where the day had no shift. `args` are what the server's notification says of it after its writer (CHAT_GROUP_SHIFTS, spec/sync-protocol.md, Push): with no day that had a shift before, the months filled, \"YYYY-MM\" each, in order; else the first SHIFT_CHANGE_LINES days that had one, each its date and its shift's name before and after (\"\" for a day emptied), then how many more days the line has. `calendar` is the name of the line's calendar where the group's tables say it by its own, which the notification carries beside them. `what` and `lines` are what the apps say of it, from its days and from that notification alike: シフトを変更しました, or {months}のシフトを入力しました when no day had a shift before, 「{calendar}」を変更しました and 「{calendar}」に{months}分を入力しました for a line with a `calendar`; and a line for each day named, 未入力 for a day emptied, then ほか{n}日 for the rest, none for days only filled. dayChanged: what a day's sheet in the shift table says of a member's day (spec/chat.md, Shifts changed: A day's sheet), from 全体チャット's `lines` of shifts changed the device holds, in any order, each its `seq`, its writer, its `calendar`'s id, when it was written (`sentAtMs`) and its days: for each of its `cases`, the latest by seq of the member's lines of that calendar that names the day, when it was written and the day's shift before (none for a day filled); null when none of theirs names it. pages: how シフトの変更 pages back through the group's lines of shifts changed (spec/sync-protocol.md, Chat), its `steps` one after another from the list just opened, none asked: `opened` nothing more, `seen` the list's end came into sight, `gone` it went out of sight, `page` a ChatShifts came, answering `before` (its before_seq) with its oldest line `first` (none with no lines) and `atStart`, `dropped` the socket dropped, so what was asked is asked again, and `unasked` the ask for `before` could not be sent, so it is asked again if it is still the one outstanding. After each, `asks` is the before_seq the list asks for now (0 for the latest), or null for none: one page is asked at a time, the latest as the list opens and each after it only while the end is in sight, until the pages reach the start, each before the oldest line the pages brought; a page that answers no ask outstanding is let be.",
+  "about": "A member's line of shifts changed (spec/chat.md, Shifts changed), the same on the server and every app. `days` are the line's days as the group writes them, in date order, each its date and its shift's name before and after, none where the day had no shift. `args` are what the server's notification says of it after its writer (CHAT_GROUP_SHIFTS, spec/sync-protocol.md, Push): with no day that had a shift before, the months filled, \"YYYY-MM\" each, in order; else the first SHIFT_CHANGE_LINES days that had one, each its date and its shift's name before and after (\"\" for a day emptied), then how many more days the line has. `calendar` is the name of the line's calendar where the group's tables say it by its own, which the notification carries beside them. `what` and `lines` are what the apps say of it, from its days and from that notification alike: シフトを変更しました, or {months}のシフトを入力しました when no day had a shift before, 「{calendar}」を変更しました and 「{calendar}」に{months}分を入力しました for a line with a `calendar`; with an `owner`, the name of whose days an editor changed (spec/sync-protocol.md, Editors), a calendar of no name of its own says whose: {owner}さんのシフト, or あなたのシフト to the owner themselves (`reader` \"owner\"), and the notification carries them beside its arguments too; and a line for each day named, 未入力 for a day emptied, then ほか{n}日 for the rest, none for days only filled. dayChanged: what a day's sheet in the shift table says of a member's day (spec/chat.md, Shifts changed: A day's sheet), from 全体チャット's `lines` of shifts changed the device holds, in any order, each its `seq`, its writer, the `owner` of the days where an editor wrote it, its `calendar`'s id, when it was written (`sentAtMs`) and its days: for each of its `cases`, the latest by seq of the lines of that calendar of the member's, whoever wrote them, that names the day, when it was written and the day's shift before (none for a day filled); null when none of theirs names it. pages: how シフトの変更 pages back through the group's lines of shifts changed (spec/sync-protocol.md, Chat), its `steps` one after another from the list just opened, none asked: `opened` nothing more, `seen` the list's end came into sight, `gone` it went out of sight, `page` a ChatShifts came, answering `before` (its before_seq) with its oldest line `first` (none with no lines) and `atStart`, `dropped` the socket dropped, so what was asked is asked again, and `unasked` the ask for `before` could not be sent, so it is asked again if it is still the one outstanding. After each, `asks` is the before_seq the list asks for now (0 for the latest), or null for none: one page is asked at a time, the latest as the list opens and each after it only while the end is in sight, until the pages reach the start, each before the oldest line the pages brought; a page that answers no ask outstanding is let be.",
   "said": [
     {
       "name": "days only filled say their months",
@@ -156,6 +156,77 @@
       "args": ["2026-12"],
       "what": "「2026-11」に12月分を入力しました",
       "lines": []
+    },
+    {
+      "name": "an editor's line says whose shifts changed",
+      "owner": "あや",
+      "days": [
+        {
+          "date": "2026-09-26",
+          "before": "出勤",
+          "after": "休み"
+        }
+      ],
+      "args": ["2026-09-26", "出勤", "休み", "0"],
+      "what": "あやさんのシフトを変更しました",
+      "lines": ["9月26日(土) 出勤→休み"]
+    },
+    {
+      "name": "and to their owner that they are theirs",
+      "owner": "あや",
+      "reader": "owner",
+      "days": [
+        {
+          "date": "2026-09-26",
+          "before": "出勤",
+          "after": "休み"
+        }
+      ],
+      "args": ["2026-09-26", "出勤", "休み", "0"],
+      "what": "あなたのシフトを変更しました",
+      "lines": ["9月26日(土) 出勤→休み"]
+    },
+    {
+      "name": "an editor's line of days filled",
+      "owner": "あや",
+      "days": [
+        {
+          "date": "2026-09-26",
+          "after": "出勤"
+        }
+      ],
+      "args": ["2026-09"],
+      "what": "あやさんの9月のシフトを入力しました",
+      "lines": []
+    },
+    {
+      "name": "of days filled, to their owner",
+      "owner": "あや",
+      "reader": "owner",
+      "days": [
+        {
+          "date": "2026-09-26",
+          "after": "出勤"
+        }
+      ],
+      "args": ["2026-09"],
+      "what": "あなたの9月のシフトを入力しました",
+      "lines": []
+    },
+    {
+      "name": "a calendar of its own name goes by it, whoever changed it",
+      "owner": "あや",
+      "calendar": "推し活",
+      "days": [
+        {
+          "date": "2026-09-26",
+          "before": "出勤",
+          "after": "休み"
+        }
+      ],
+      "args": ["2026-09-26", "出勤", "休み", "0"],
+      "what": "「推し活」を変更しました",
+      "lines": ["9月26日(土) 出勤→休み"]
     }
   ],
   "dayChanged": {
@@ -214,6 +285,20 @@
             "after": "ライブ"
           }
         ]
+      },
+      {
+        "seq": 5,
+        "author": "u3",
+        "owner": "u4",
+        "calendar": "",
+        "sentAtMs": 5000,
+        "days": [
+          {
+            "date": "2026-09-28",
+            "before": "休み",
+            "after": "出勤"
+          }
+        ]
       }
     ],
     "cases": [
@@ -268,6 +353,26 @@
         "calendar": "oshi",
         "date": "2026-09-27",
         "expected": null
+      },
+      {
+        "name": "a line an editor wrote is of the owner's days",
+        "member": "u4",
+        "calendar": "",
+        "date": "2026-09-28",
+        "expected": {
+          "sentAtMs": 5000,
+          "before": "休み"
+        }
+      },
+      {
+        "name": "and not of the editor's own",
+        "member": "u3",
+        "calendar": "",
+        "date": "2026-09-28",
+        "expected": {
+          "sentAtMs": 2000,
+          "before": "出勤"
+        }
       }
     ]
   },

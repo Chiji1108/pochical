@@ -96,14 +96,14 @@ class FitsTest {
   fun aCountPastTheServersIsNotWritten() = runTest {
     val start = LocalDate.of(2026, 1, 1)
     fun order(index: Int) = RepeatOrder(listOf("p1"), start.plusDays(index.toLong()), holidayCountry = "JP")
-    for (index in 1..SyncLimits.patterns) edits.savePattern(ORIGINAL_CALENDAR, "p$index", markedPattern("p$index"))
-    for (index in 0 until SyncLimits.orders) edits.putOrder(ORIGINAL_CALENDAR, order(index))
+    for (index in 1..SyncLimits.patterns) edits.savePattern(CalendarId.original, "p$index", markedPattern("p$index"))
+    for (index in 0 until SyncLimits.orders) edits.putOrder(CalendarId.original, order(index))
     val kept = database.write { outbox() }.size
 
-    assertEquals(PatternRefusal.Unfit, edits.savePattern(ORIGINAL_CALENDAR, "one-more", markedPattern("one-more")))
-    edits.putOrder(ORIGINAL_CALENDAR, order(SyncLimits.orders))
-    edits.putOrder(ORIGINAL_CALENDAR, RepeatOrder(List(SyncLimits.sequence + 1) { "p1" }, start, holidayCountry = "JP"))
-    assertFalse(edits.changeJob(ORIGINAL_CALENDAR, listOf(), listOf("p1"), start.plusDays(SyncLimits.orders.toLong()), start, "JP"))
+    assertEquals(PatternRefusal.Unfit, edits.savePattern(CalendarId.original, "one-more", markedPattern("one-more")))
+    edits.putOrder(CalendarId.original, order(SyncLimits.orders))
+    edits.putOrder(CalendarId.original, RepeatOrder(List(SyncLimits.sequence + 1) { "p1" }, start, holidayCountry = "JP"))
+    assertFalse(edits.changeJob(CalendarId.original, listOf(), listOf("p1"), start.plusDays(SyncLimits.orders.toLong()), start, "JP"))
 
     assertEquals(kept, database.write { outbox() }.size)
   }
@@ -112,12 +112,12 @@ class FitsTest {
   fun aNewJobPastThePatternsWithThoseKeptForTheDaysBeforeIsNotWritten() = runTest {
     val start = LocalDate.of(2026, 1, 1)
     // As many patterns as a person keeps, each on a day before the switch, so each stays.
-    for (index in 1..SyncLimits.patterns) edits.savePattern(ORIGINAL_CALENDAR, "p$index", markedPattern("p$index"))
-    edits.setDays(ORIGINAL_CALENDAR, (1..SyncLimits.patterns).associate { start.plusDays(it.toLong()) to ShownDay("p$it") })
+    for (index in 1..SyncLimits.patterns) edits.savePattern(CalendarId.original, "p$index", markedPattern("p$index"))
+    edits.setDays(CalendarId.original, (1..SyncLimits.patterns).associate { start.plusDays(it.toLong()) to ShownDay("p$it") })
     val switch = start.plusDays(SyncLimits.patterns + 1L)
     val kept = database.write { outbox() }.size
 
-    assertFalse(edits.changeJob(ORIGINAL_CALENDAR, readyCopies(listOf("day")), listOf("day"), switch, switch, "JP"))
+    assertFalse(edits.changeJob(CalendarId.original, readyCopies(listOf("day")), listOf("day"), switch, switch, "JP"))
     assertEquals(kept, database.write { outbox() }.size)
   }
 
@@ -126,7 +126,7 @@ class FitsTest {
     val day = LocalDate.of(2026, 11, 2)
     edits.setNote(day.toString(), "あ".repeat(101))
     assertNull(edits.addCoworker("  "))
-    edits.setDays(ORIGINAL_CALENDAR, mapOf(day to ShownDay("day", people = (1..51).map { "p$it" })))
+    edits.setDays(CalendarId.original, mapOf(day to ShownDay("day", people = (1..51).map { "p$it" })))
 
     assertEquals(0, database.write { outbox() }.size)
   }

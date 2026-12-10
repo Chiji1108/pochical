@@ -12,8 +12,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.runtime.saveable.rememberSerializable
 import app.pochical.DayOpening
 import app.pochical.Tip
+import app.pochical.kit.CalendarId
 import app.pochical.paneDirective
 import app.pochical.TabletopSplit
 import app.pochical.tabletopHinge
@@ -161,6 +163,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.serializer
 
 /** How far the pages reach either side of the month the screen opened on. Only the pages in view are drawn. */
 private const val MONTHS_AROUND = 120
@@ -308,9 +311,9 @@ fun CalendarScreen(
   // them, so nothing in them, a dialog of the day's among them, writes in a calendar they did not start
   // on; a memo being written is kept in its own as its field goes (spec/calendar.md, Calendars).
   // シフト's list of the day goes with it.
-  var startedOn by rememberSaveable { mutableStateOf(shownIds) }
+  var startedOn by rememberSerializable(stateSerializer = serializer<List<CalendarId>>()) { mutableStateOf(shownIds) }
   val enteringOn = startedOn.first()
-  fun follow(shown: List<String>) {
+  fun follow(shown: List<CalendarId>) {
     if (shown == startedOn) return
     startedOn = shown
     enteringKey = null
@@ -505,7 +508,7 @@ fun CalendarScreen(
   // first blank day. Other calendars shown, one or several, keep the month shown, a switch being no
   // change of a period, but the page holding today goes to theirs holding it.
   var pagedBy by rememberSaveable { mutableIntStateOf(period.start) }
-  var pagedOn by rememberSaveable { mutableStateOf(shownIds) }
+  var pagedOn by rememberSerializable(stateSerializer = serializer<List<CalendarId>>()) { mutableStateOf(shownIds) }
   LaunchedEffect(shownIds, period) {
     if (pagedOn == shownIds && pagedBy == period.start) return@LaunchedEffect
     val elsewhere = range.monthAt(pager.currentPage) != ShiftPeriod(pagedBy).monthHolding(today)
@@ -590,7 +593,9 @@ fun CalendarScreen(
       onDone = ::finish,
       // The page the heading names, though the pages are still on their way to it.
       onPicture = { open(RootPage.MonthPicture(calendar.id, range.monthAt(pager.currentPage).toString())) },
-      onDeviceCalendar = { open(RootPage.DeviceCalendar(calendar.id, range.monthAt(pager.currentPage).toString())) },
+      // Someone else's shifts are not the person's device's to hold.
+      onDeviceCalendar =
+        if (calendar.id is CalendarId.Own) ({ open(RootPage.DeviceCalendar(calendar.id, range.monthAt(pager.currentPage).toString())) }) else null,
       onOpen = { open(it) },
     )
 
@@ -677,7 +682,8 @@ fun CalendarScreen(
         if (enteringKey != day.toString()) return@EntryTray
         days.enter(enteringOn, day, shift)
         lastEnteredKey = day.toString()
-        if (shift != null) entered = true
+        // Someone else's shifts are not reminded of.
+        if (shift != null && enteringOn is CalendarId.Own) entered = true
         val next = selectedAfterEntering(shift, day, last, calendar::nextDay)
         enteringKey = next.toString()
         val pattern = shift?.let { id -> calendar.patterns.find { it.id == id } }
@@ -942,7 +948,8 @@ fun CalendarScreen(
       picked = gapFill,
       onPick = { gapPick = it.id },
       onFill = { days.fill(enteringOn, gaps, it.id) },
-      onAlwaysOff = { days.setBlanks(enteringOn, Blanks.Off) },
+      // What someone else's blank days mean is its owner's to set.
+      onAlwaysOff = if (enteringOn is CalendarId.Own) ({ days.setBlanks(enteringOn, Blanks.Off) }) else null,
       onDismiss = {
         gapKeys = ""
         gapPick = null
@@ -1000,7 +1007,8 @@ private fun Heading(
   onThisWeek: () -> Unit,
   onDone: () -> Unit,
   onPicture: () -> Unit,
-  onDeviceCalendar: () -> Unit,
+  /** None for someone else's calendar. */
+  onDeviceCalendar: (() -> Unit)?,
   /** Opens a page of the calendar menu's. */
   onOpen: (RootPage) -> Unit,
 ) {
@@ -1065,9 +1073,9 @@ private fun Heading(
           saving,
           onDismiss = { saving = false },
           items =
-            listOf(
+            listOfNotNull(
               LineMenuItem(stringResource(R.string.picture), R.drawable.ic_image, run = onPicture),
-              LineMenuItem(stringResource(R.string.calendar_add), R.drawable.ic_calendar_add, run = onDeviceCalendar),
+              onDeviceCalendar?.let { LineMenuItem(stringResource(R.string.calendar_add), R.drawable.ic_calendar_add, run = it) },
             ),
         )
       }

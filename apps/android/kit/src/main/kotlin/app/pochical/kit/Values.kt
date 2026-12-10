@@ -10,6 +10,15 @@ internal const val PATTERNS_IN_ORDER =
     "(SELECT patternId, MIN(position) AS position FROM patternOrder WHERE calendarId = :calendarId GROUP BY patternId) AS placed " +
     "ON placed.patternId = patterns.id WHERE patterns.calendarId = :calendarId ORDER BY placed.position IS NULL, placed.position, patterns.id"
 
+/** The patterns of the member `:userId`'s calendar `:calendarId` in the group `:groupId`, in their order as [PATTERNS_IN_ORDER]. */
+internal const val MEMBER_PATTERNS_IN_ORDER =
+  "FROM memberPatterns LEFT JOIN " +
+    "(SELECT patternId, MIN(position) AS position FROM memberPatternOrder " +
+    "WHERE groupId = :groupId AND userId = :userId AND calendarId = :calendarId GROUP BY patternId) AS placed " +
+    "ON placed.patternId = memberPatterns.id " +
+    "WHERE memberPatterns.groupId = :groupId AND memberPatterns.userId = :userId AND memberPatterns.calendarId = :calendarId " +
+    "ORDER BY placed.position IS NULL, placed.position, memberPatterns.id"
+
 /** The coworkers in their order, one the order does not name yet after those it does, by name. */
 internal const val COWORKERS_IN_ORDER =
   "FROM coworkers LEFT JOIN " +

@@ -3,6 +3,7 @@ package app.pochical.kit
 import android.util.Log
 import app.pochical.design.Chat
 import app.pochical.design.SyncSocket
+import app.pochical.v1.Change
 import app.pochical.v1.ChatEdit
 import app.pochical.v1.ClientFrame
 import app.pochical.v1.ServerError
@@ -25,6 +26,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -91,11 +93,12 @@ internal class NotTheOwner : Exception()
 
 /**
  * A socket to one of the server's DOs (spec/sync-protocol.md, Sockets). It says Hello with the
- * device's cursor, corrects the device's time by Welcome (the user's), takes the catch-up and every
+ * device's cursor, corrects the device's time by Welcome, takes the catch-up and every
  * change after it into the database, and sends the outbox's edits as they come, which the server's
  * Acked then ends (Outbox). It keeps the socket alive and reconnects as [SocketState] rules, and
  * sends and takes only while the database is its user's, checked in the same transaction as each
- * read it sends from and each write it takes into. A group's also sends its chat outbox, takes the
+ * read it sends from and each write it takes into. A group's sends its chat outbox and the edits of
+ * its members' calendars (Editors), takes the
  * pages of earlier lines it asks for, and passes on others' typing (spec/sync-protocol.md, Chat;
  * Typing).
  */
@@ -112,6 +115,8 @@ class SyncClient internal constructor(
   private val random: Random = Random.Default,
   /** Told of each group the user left, once the device has let go of it. */
   private val left: suspend (groupId: String) -> Unit = {},
+  /** Told of the calendars of others the user may edit no more, once their refused edits are taken back. */
+  private val editingEnded: suspend (Set<CalendarId.Others>) -> Unit = {},
   /** Told once the server does not know the session: the account alone decides what comes of it. */
   private val signedOut: () -> Unit = {},
 ) : ChatSocket {
@@ -156,6 +161,12 @@ class SyncClient internal constructor(
   private var restampAfterWelcome = false
 
   private var catchUpNonce = 0
+
+  /**
+   * A place's changes while its catch-up is one from the start, null in any other: taken as one once
+   * it has ended, as they replace what is held, of which the first of several frames is only a part.
+   */
+  private var fromStart: MutableList<Change>? = null
 
   /**
    * The groups held before a Reset of the user's socket, with their faces then, until its catch-up
@@ -240,6 +251,7 @@ class SyncClient internal constructor(
       } catch (_: NotTheOwner) {
         return@coroutineScope SocketEvent.Refused(Stop.NotTheOwner)
       }
+    fromStart = if (place != null && cursor == 0L) mutableListOf() else null
     // What the OS said before this socket opens is not of the network it goes over.
     while (network.tryReceive().isSuccess) continue
     val messages = Channel<SocketMessage>(Channel.UNLIMITED)
@@ -317,51 +329,23 @@ class SyncClient internal constructor(
         log("Welcome at cursor ${frame.welcome.cursor}")
         welcomed = socket
         mutableOpenings.value += 1
-        if (place != null) {
-          launch {
-            try {
-              sendChatOutbox(socket, place)
-            } catch (_: NotTheOwner) {
-              messages.send(SocketMessage.Ended(SocketEvent.Refused(Stop.NotTheOwner)))
-            } catch (_: SessionRefused) {
-              // A photo's upload found the session unknown, as the socket's own 401 would.
-              messages.send(SocketMessage.Ended(SocketEvent.Refused(Stop.SignedOut)))
-            } catch (e: CancellationException) {
-              throw e
-            } catch (e: Exception) {
-              // A write that failed, as a frame's would: the next socket sends them all again.
-              log("Sending the chat outbox failed: $e")
-              messages.send(SocketMessage.Ended(SocketEvent.Dropped))
-            }
-          }
+        write { welcome(sentMs, receivedMs, frame.welcome.serverMs) }
+        if (restampAfterWelcome) {
+          write { restamp(now()) }
+          restampAfterWelcome = false
         }
-        if (peer == Peer.User) {
-          write { welcome(sentMs, receivedMs, frame.welcome.serverMs) }
-          if (restampAfterWelcome) {
-            write { restamp(now()) }
-            restampAfterWelcome = false
-          }
-          launch {
-            try {
-              sendOutbox(socket)
-            } catch (_: NotTheOwner) {
-              messages.send(SocketMessage.Ended(SocketEvent.Refused(Stop.NotTheOwner)))
-            }
-          }
+        if (place != null) {
+          send(messages) { sendChatOutbox(socket, place) }
+          // Beside the chat's, which waits for its photos to go up.
+          send(messages) { sendEditorOutbox(socket, place) }
+        } else {
+          send(messages) { sendOutbox(socket) }
         }
       }
       ServerFrame.KindCase.CHANGES -> {
         val changes = frame.changes.changesList
         if (place != null) {
-          // The photos of a line taken back go from the device as it does.
-          var letGo = emptyList<String>()
-          takeInto(place) {
-            letGo = photosLetGo(changes, place)
-            take(changes, place)
-          }
-          linePhotos.files.forget(place, letGo)
-          // A line of the member's the group took stops waiting, as its Acked would say.
-          linePhotos.uploads.forget(changes.filter { it.hasChatLine() && it.chatLine.opId.isNotEmpty() }.map { it.chatLine.opId })
+          fromStart?.addAll(changes) ?: take(place, changes)
         } else {
           // A group left goes from the device with its lines' photos (spec/chat.md, Photos).
           var leaving = emptyMap<String, List<String>>()
@@ -382,13 +366,9 @@ class SyncClient internal constructor(
       }
       ServerFrame.KindCase.RESET ->
         if (place != null) {
-          // The lines come again, those taken back while away only as taken back: the photos held go with the lines.
-          var letGo = emptyList<String>()
-          takeInto(place) {
-            letGo = photosHeld(place)
-            resetGroup(place)
-          }
-          linePhotos.files.forget(place, letGo)
+          // What is held stays until the changes that replace it.
+          takeInto(place) { deleteGroupCursor(place) }
+          fromStart = mutableListOf()
         } else {
           // Those held before an earlier Reset whose catch-up has not come yet are still to be found.
           val before = heldBeforeReset.orEmpty()
@@ -402,9 +382,21 @@ class SyncClient internal constructor(
       ServerFrame.KindCase.ACKED -> {
         val acked = frame.acked
         if (place != null) {
-          takeInto(place) { acknowledgeChat(acked.opIdsList, acked.refusedList.map { it.opId }) }
+          var editor = EditorAcked(ended = emptySet(), takenAgain = false)
+          takeInto(place) {
+            acknowledgeChat(acked.opIdsList, acked.refusedList.map { it.opId })
+            editor = acknowledgeEditor(acked, place)
+          }
           // Done with, their photos' rings go with them.
           linePhotos.uploads.forget(acked.opIdsList)
+          if (editor.ended.isNotEmpty()) {
+            log("Edits ${editor.ended.size} calendars no more")
+            editingEnded(editor.ended)
+          }
+          if (editor.takenAgain) {
+            // The next socket's Hello, at no cursor now, brings the group's values again.
+            return SocketEvent.TakeAgain
+          }
         } else {
           write { acknowledge(acked.opIdsList) }
         }
@@ -421,6 +413,9 @@ class SyncClient internal constructor(
         }
       ServerFrame.KindCase.PONG ->
         if (frame.pong.nonce == catchUpNonce) {
+          val whole = fromStart
+          fromStart = null
+          if (place != null && whole != null) take(place, whole)
           // A group a Reset's catch-up did not mention at all (the User DO restored from an older
           // copy that does not know it) comes again in no change: it goes as a group left does.
           heldBeforeReset?.let { held ->
@@ -471,15 +466,42 @@ class SyncClient internal constructor(
     }
   }
 
+  /** Runs one of the outboxes' [sending] beside the socket's frames; what ends it but the socket ends the socket. */
+  private fun CoroutineScope.send(messages: Channel<SocketMessage>, sending: suspend () -> Unit) = launch {
+    val ended =
+      try {
+        sending()
+        return@launch
+      } catch (_: NotTheOwner) {
+        SocketEvent.Refused(Stop.NotTheOwner)
+      } catch (_: SessionRefused) {
+        // A photo's upload found the session unknown, as the socket's own 401 would.
+        SocketEvent.Refused(Stop.SignedOut)
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        // A write that failed, as a frame's would: the next socket sends them all again.
+        log("Sending an outbox failed: $e")
+        SocketEvent.Dropped
+      }
+    messages.send(SocketMessage.Ended(ended))
+  }
+
   /**
    * Sends the outbox's edits in order, all of them on a new socket and then each as it is written;
    * an edit is sent again only on the next socket, until its Acked takes it out.
    */
-  private suspend fun sendOutbox(socket: WebSocket) {
+  private suspend fun sendOutbox(socket: WebSocket) = send(socket, database.sync().lastWaiting()) { frames(after = it) }
+
+  /** Sends the group's editor outbox as [sendOutbox] sends the user's (Editors). */
+  private suspend fun sendEditorOutbox(socket: WebSocket, groupId: String) =
+    send(socket, database.sync().lastEditorWaiting(groupId)) { editorFrames(groupId, after = it) }
+
+  private suspend fun send(socket: WebSocket, lastWaiting: Flow<Long?>, framesAfter: suspend SyncDao.(sent: Long) -> Pair<List<ClientFrame>, Long>) {
     var sent = 0L
-    database.sync().lastWaiting().collect { last ->
+    lastWaiting.collect { last ->
       if (last == null || last <= sent) return@collect
-      val (frames, through) = read { frames(after = sent) }
+      val (frames, through) = read { framesAfter(sent) }
       for (frame in frames) socket.send(frame)
       sent = through
     }
@@ -599,6 +621,18 @@ class SyncClient internal constructor(
   private suspend fun <T> write(block: suspend SyncDao.() -> T): T = database.write {
     ownedBy(credentials)
     block()
+  }
+
+  /** Takes changes of the group [place], the photos of the lines they take back going from the device as those do. */
+  private suspend fun take(place: String, changes: List<Change>) {
+    var letGo = emptyList<String>()
+    takeInto(place) {
+      letGo = photosLetGo(changes, place)
+      take(changes, place)
+    }
+    linePhotos.files.forget(place, letGo)
+    // A line of the member's the group took stops waiting, as its Acked would say.
+    linePhotos.uploads.forget(changes.filter { it.hasChatLine() && it.chatLine.opId.isNotEmpty() }.map { it.chatLine.opId })
   }
 
   /** Takes what the group's socket brought, only while the user is in the group (`intoGroup`). */

@@ -68,6 +68,7 @@ import app.pochical.calendar.title
 import app.pochical.calendar.yearMonthText
 import app.pochical.design.Metrics
 import app.pochical.design.Radius
+import app.pochical.kit.CalendarId
 import app.pochical.kit.ChosenMarkOptions
 import app.pochical.kit.DeviceSettings
 import app.pochical.kit.OffLook
@@ -84,7 +85,7 @@ import kotlinx.coroutines.launch
  * シフト名 and 休みの見せ方 are the picture's own, kept with the account; the app's スタイル stays.
  */
 @Composable
-fun MonthPicturePage(calendarId: String, month: YearMonth, onBack: () -> Unit) {
+fun MonthPicturePage(calendarId: CalendarId, month: YearMonth, onBack: () -> Unit) {
   val settings = LocalDeviceSettings.current
   val device = settings.device
   val calendar = boundCalendar(calendarId) ?: return

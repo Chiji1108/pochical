@@ -34,6 +34,19 @@ public enum OwnValues {
     }
   }
 
+  /// A local edit of a value of `calendar`: the person's own as above, and
+  /// one of someone else's, which they may edit, in its group's outbox
+  /// (EditorEdits.swift).
+  static func edit(
+    _ change: Pochical_V1_Change, of calendar: CalendarID, clearFrom: Day? = nil, in db: Database
+  ) throws {
+    if let owner = calendar.owner {
+      try EditorEdits.put(change, of: calendar, owner: owner, clearFrom: clearFrom, in: db)
+    } else {
+      try edit(change, opID: UUID().uuidString.lowercased(), clearFrom: clearFrom, in: db)
+    }
+  }
+
   /// A change from the server: the value's from now on, shown unless an
   /// edit of it still waits.
   public static func take(_ change: Pochical_V1_Change, in db: Database) throws {
@@ -77,6 +90,7 @@ public enum OwnValues {
     try CalendarRow.delete().execute(db)
     try CalendarOrderRow.delete().execute(db)
     try CalendarShareRow.delete().execute(db)
+    try HiddenCalendarRow.delete().execute(db)
     try CoworkerRow.delete().execute(db)
     try CoworkerOrderRow.delete().execute(db)
     try PreferenceRow.delete().execute(db)
@@ -92,7 +106,7 @@ public enum OwnValues {
 
   /// Where each of `edits` that is a new job's order takes the days back
   /// from: its calendar, and the day, "YYYY-MM-DD".
-  static func clearing(_ edits: [OutboxEdit]) throws -> [(CalendarID, String)] {
+  static func clearing(_ edits: [OutboxEdit]) throws -> [(String, String)] {
     try edits.compactMap { edit in
       guard let from = edit.clearFrom,
         case .repeatOrders(let orders) = try Pochical_V1_Change(serializedBytes: edit.change).kind
@@ -105,8 +119,8 @@ public enum OwnValues {
   /// `starts`, "YYYY-MM-DD", the latest waiting edit's, else the server's:
   /// what a new job's order waiting takes back changes there as it starts
   /// or stops waiting, or as its clock moves (Sync.restamp).
-  static func showDays(from starts: [(CalendarID, String)], in db: Database) throws {
-    var earliest: [CalendarID: String] = [:]
+  static func showDays(from starts: [(String, String)], in db: Database) throws {
+    var earliest: [String: String] = [:]
     for (calendar, from) in starts {
       earliest[calendar] = min(earliest[calendar] ?? from, from)
     }
@@ -212,6 +226,12 @@ public enum OwnValues {
       let row = CalendarShareRow(
         groupID: shares.groupID, shares: try shares.serializedData())
       try CalendarShareRow.upsert { row }.execute(db)
+    case .hiddenCalendars(let hidden):
+      try HiddenCalendarRow.delete().execute(db)
+      for calendar in hidden.calendars {
+        let row = HiddenCalendarRow(ownerID: calendar.ownerID, calendarID: calendar.calendarID)
+        try HiddenCalendarRow.insert { row }.execute(db)
+      }
     case .coworker(let value):
       if value.hasName {
         let row = CoworkerRow(id: value.id, name: value.name)
@@ -235,7 +255,7 @@ public enum OwnValues {
     case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
-      .chatLine, .readMark, .entryFinished, .memberCalendar, .memberPatternOrder, .hiddenCalendars, nil:
+      .chatLine, .readMark, .entryFinished, .memberCalendar, .memberPatternOrder, nil:
       return
     }
   }
@@ -243,8 +263,8 @@ public enum OwnValues {
 
 extension Pochical_V1_Change {
   /// Which of the user's own values the change is of: one a day's field,
-  /// a pattern, a coworker or a calendar, one each for the orders, and one
-  /// a group for the calendars it is shown. A calendar's days, patterns and
+  /// a pattern, a coworker or a calendar, one each for the orders and the
+  /// calendars kept off home, and one a group for the calendars it is shown. A calendar's days, patterns and
   /// orders are under `calendar/{id}/`, but the `""` calendar's, kept as
   /// before calendars. Nil for what is not the user's own.
   var valueKey: String? {
@@ -262,18 +282,19 @@ extension Pochical_V1_Change {
     case .preference(let value): "preference/\(value.key)"
     case .calendar(let value): "calendars/\(value.id)"
     case .calendarOrder: "calendarOrder"
+    case .hiddenCalendars: "hiddenCalendars"
     case .calendarShares(let shares): "calendarShares/\(shares.groupID)"
     case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
-      .chatLine, .readMark, .entryFinished, .memberCalendar, .memberPatternOrder, .hiddenCalendars, nil:
+      .chatLine, .readMark, .entryFinished, .memberCalendar, .memberPatternOrder, nil:
       nil
     }
   }
 
   /// The person's calendar the value is of, or is: nil for a value of
   /// no one calendar, a memo among them.
-  var ownCalendarID: CalendarID? {
+  var ownCalendarID: String? {
     switch kind {
     case .day(let value): value.field == .note ? nil : value.calendarID
     case .pattern(let value): value.calendarID
@@ -315,6 +336,8 @@ extension Pochical_V1_Change {
       change.calendar = value
     case .calendarOrder:
       change.calendarOrder = Pochical_V1_CalendarOrder()
+    case .hiddenCalendars:
+      change.hiddenCalendars = Pochical_V1_HiddenCalendars()
     case .calendarShares(let shares):
       change.calendarShares = .unset(for: shares.groupID)
     // The device edits none of these, so none is ever shown without the
@@ -322,7 +345,7 @@ extension Pochical_V1_Change {
     case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
-      .chatLine, .readMark, .entryFinished, .memberCalendar, .memberPatternOrder, .hiddenCalendars, nil:
+      .chatLine, .readMark, .entryFinished, .memberCalendar, .memberPatternOrder, nil:
       break
     }
     return change
@@ -330,7 +353,7 @@ extension Pochical_V1_Change {
 }
 
 extension DayRow {
-  init(date: String, calendarID: CalendarID) {
+  init(date: String, calendarID: String) {
     self.init(
       date: date, pattern: nil, start: nil, end: nil, note: nil, people: nil,
       calendarID: calendarID)
@@ -338,7 +361,7 @@ extension DayRow {
 }
 
 extension PatternRow {
-  init(id: String, _ pattern: Pochical_V1_Pattern, calendarID: CalendarID) {
+  init(id: String, _ pattern: Pochical_V1_Pattern, calendarID: String) {
     self.init(
       id: id, name: pattern.name, emoji: pattern.emoji, symbol: pattern.symbol,
       icon: pattern.icon, color: Int(pattern.color),
@@ -349,7 +372,7 @@ extension PatternRow {
 }
 
 extension RepeatOrderRow {
-  init(position: Int, _ order: Pochical_V1_RepeatOrder, of calendarID: CalendarID) {
+  init(position: Int, _ order: Pochical_V1_RepeatOrder, of calendarID: String) {
     self.init(
       position: position, start: order.start, anchor: order.hasAnchor ? order.anchor : nil,
       sequence: order.sequence.joined(separator: " "), holidaysOff: order.holidaysOff,

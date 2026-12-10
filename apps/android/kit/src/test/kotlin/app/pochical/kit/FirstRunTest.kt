@@ -24,9 +24,9 @@ class FirstRunTest {
   @Test
   fun doneStaysDoneThoughEveryPatternGoes() = runBlocking {
     assertFalse(firstRun.done.first())
-    edits.begin(ORIGINAL_CALENDAR, readyCopies(listOf("off")), emptyList(), LocalDate.parse("2026-10-25"), LocalDate.parse("2026-10-25"), "JP")
+    edits.begin(CalendarId.original, readyCopies(listOf("off")), emptyList(), LocalDate.parse("2026-10-25"), LocalDate.parse("2026-10-25"), "JP")
     firstRun.finish()
-    edits.deletePattern(ORIGINAL_CALENDAR, "off")
+    edits.deletePattern(CalendarId.original, "off")
 
     assertTrue(firstRun.done.first())
     assertFalse(firstRun.holdsPatterns())
@@ -44,12 +44,12 @@ class FirstRunTest {
   @Test
   fun aRepeatingWorkRepeatsFromTheMonthBeforeAndARostersSetsNoOrder() = runBlocking {
     val today = LocalDate.parse("2026-10-25")
-    edits.begin(ORIGINAL_CALENDAR, readyCopies(listOf("off")), emptyList(), today, today, "JP")
+    edits.begin(CalendarId.original, readyCopies(listOf("off")), emptyList(), today, today, "JP")
     assertTrue(firstRun.holdsPatterns())
     assertTrue(database.read { repeatOrders() }.isEmpty())
 
     val anchor = LocalDate.parse("2026-10-01")
-    edits.begin(ORIGINAL_CALENDAR, readyCopies(listOf("duty", "offDuty", "off")), listOf("duty", "offDuty", "off"), anchor, today, "JP")
+    edits.begin(CalendarId.original, readyCopies(listOf("duty", "offDuty", "off")), listOf("duty", "offDuty", "off"), anchor, today, "JP")
 
     assertEquals(listOf("2026-09-01"), database.read { repeatOrders() }.map { it.start })
   }

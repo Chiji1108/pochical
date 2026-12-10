@@ -144,6 +144,21 @@ private func synced(in db: Database) throws {
   }
 }
 
+/// A group's Reset keeps its chat's lines too until the catch-up from the
+/// start replaces them; what waits to be sent stays.
+@Test func aGroupsResetKeepsItsLinesUntilItsCatchUp() throws {
+  let database = try appDatabase()
+  try database.write { db in
+    try synced(in: db)
+    let lines = ChatLineRow.where { $0.groupID.eq("g1") }
+    try GroupSync.reset("g1", in: db)
+    #expect(try lines.fetchCount(db) == 1)
+    try GroupSync.take([], of: "g1", in: db)
+    #expect(try lines.fetchCount(db) == 0)
+    #expect(try Chats.lastWaiting(of: "g1", in: db) != nil)
+  }
+}
+
 @Test func aDeviceSyncedUnderTheAppsSchemaKeepsItsCursors() throws {
   let database = try appDatabase()
   try database.write { db in

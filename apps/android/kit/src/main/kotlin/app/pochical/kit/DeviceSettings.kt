@@ -57,11 +57,11 @@ data class DeviceSettings(
   /** What 端末カレンダーに追加 puts in besides the shifts, as last left. */
   @SerialName("calendarAdd") val chosenCalendarAdd: ChosenCalendarAdd = ChosenCalendarAdd(),
   /**
-   * The person's calendars カレンダー shows, checked in the calendar menu, the device's own as a view is
+   * The calendars カレンダー shows, checked in the calendar menu, the device's own as a view is
    * (spec/calendar.md, Calendars); none, or all of them deleted, shows the first of their order
    * ([calendarsTogether]).
    */
-  val shownCalendars: List<String>? = null,
+  val shownCalendars: List<CalendarId>? = null,
   /**
    * The device's calendar 端末カレンダーに追加 put events in last, picked first next time, and the one
    * 自動で反映 writes to; the device's own, as its calendars are.

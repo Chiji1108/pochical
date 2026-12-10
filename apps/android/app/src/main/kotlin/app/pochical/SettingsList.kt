@@ -122,7 +122,7 @@ fun segmentShapes(): ListItemShapes {
  * would be on the surface the page is.
  */
 @Composable
-fun rowColors() = ListItemDefaults.segmentedColors(containerColor = LocalThemeColors.current.fillQuaternary)
+fun rowColors() = LocalThemeColors.current.fillQuaternary.let { ListItemDefaults.segmentedColors(containerColor = it, disabledContainerColor = it) }
 
 /** How a row ends after its value. */
 enum class RowEnd {

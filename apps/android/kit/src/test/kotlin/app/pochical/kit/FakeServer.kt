@@ -5,6 +5,7 @@ import app.pochical.design.SyncLimits
 import app.pochical.design.SyncSocket
 import app.pochical.v1.Change
 import app.pochical.v1.ClientFrame
+import app.pochical.v1.EditorEdits
 import app.pochical.v1.DayField
 import app.pochical.v1.ServerError
 import app.pochical.v1.ServerFrame
@@ -38,6 +39,7 @@ import app.pochical.v1.change
 import app.pochical.v1.changes
 import app.pochical.v1.dayValue
 import app.pochical.v1.hlc
+import app.pochical.v1.memberDay
 import app.pochical.v1.membership
 import app.pochical.v1.reset
 import app.pochical.v1.pong
@@ -509,7 +511,17 @@ class FakeServer : AutoCloseable {
     this.holdingCatchUp = holdingCatchUp
   }
 
-  /** Sends what [restoreOlder] held back: everything the DO holds, and the Pongs asked for meanwhile. */
+  /**
+   * The groups' catch-ups from now on one change a frame, as the server's of more than
+   * SyncLimits.changesPerFrame are split, the last and the Pong after it waiting for [releaseCatchUp].
+   */
+  @Synchronized
+  fun splitGroupCatchUps() {
+    splitting = true
+    holdingCatchUp = true
+  }
+
+  /** Sends what [restoreOlder] or [splitGroupCatchUps] held back: everything the DO holds, and the Pongs asked for meanwhile. */
   @Synchronized
   fun releaseCatchUp() {
     holdingCatchUp = false
@@ -519,6 +531,7 @@ class FakeServer : AutoCloseable {
 
   private val restored = HashSet<String>()
   private var holdingCatchUp = false
+  private var splitting = false
   private val heldCatchUps = mutableListOf<() -> Unit>()
 
   /** Sends now, or once [releaseCatchUp] says, in the order asked. */
@@ -566,6 +579,22 @@ class FakeServer : AutoCloseable {
     return change { this.cursor = cursor; chatLine = line }.also { logOf(groupId)["line/${line.threadId}/${line.seq}"] = it }
   }
 
+  /** A group's value of [change], a member or one of theirs, kept at its next cursor and sent to every socket open on it. */
+  @Synchronized
+  fun groupValue(groupId: String, change: Change) {
+    val cursor = ((groupCursors[groupId] ?: 0L) + 1).also { groupCursors[groupId] = it }
+    val value = change.memberValue
+    val kept = change.toBuilder().setCursor(cursor).build()
+    logOf(groupId)[if (value == null) "member/${change.member.userId}" else "${value.ownerId}/${value.change.valueKey}"] = kept
+    broadcast(groupId, kept)
+  }
+
+  /** Whether the groups answer an editor's edits as of one who may not edit (spec/sync-protocol.md, Editors). */
+  @Volatile var refuseEditors = false
+
+  /** The frames of editors' edits the groups were sent, refused ones too. */
+  val editorFrames = CopyOnWriteArrayList<EditorEdits>()
+
   private fun broadcast(groupId: String, change: Change) {
     for (each in groupSocketsOf(groupId)) each.send(serverFrame { changes = changes { changes += change } })
   }
@@ -585,10 +614,13 @@ class FakeServer : AutoCloseable {
             .filter { it.cursor > frame.hello.cursor }
             .filter { !it.hasChatLine() || it.chatLine.seq > latest.getValue(it.chatLine.threadId) - Chat.pageSize }
             .sortedBy { it.cursor }
-        if (after.isNotEmpty()) socket.send(serverFrame { changes = changes { changes += after } })
+        for (part in after.chunked(if (splitting) 1 else SyncLimits.changesPerFrame)) {
+          val send = { socket.send(serverFrame { changes = changes { changes += part } }); Unit }
+          if (part.last() == after.last()) afterCatchUpHeld(send) else send()
+        }
         groupSocketsOf(groupId) += socket
       }
-      ClientFrame.KindCase.PING -> socket.send(serverFrame { pong = pong { nonce = frame.ping.nonce } })
+      ClientFrame.KindCase.PING -> afterCatchUpHeld { socket.send(serverFrame { pong = pong { nonce = frame.ping.nonce } }) }
       ClientFrame.KindCase.CHAT_PAGE_REQUEST -> {
         val request = frame.chatPageRequest
         val lines = lines(groupId, request.threadId).filter { request.beforeSeq == 0L || it.seq < request.beforeSeq }.takeLast(Chat.pageSize)
@@ -659,6 +691,28 @@ class FakeServer : AutoCloseable {
           }
         }
         socket.send(serverFrame { acked = acked { opIds += frame.chatEdits.editsList.map { it.opId }; this.refused += refused } })
+      }
+      ClientFrame.KindCase.EDITOR_EDITS -> {
+        val edits = frame.editorEdits
+        editorFrames += edits
+        val ids =
+          when {
+            edits.hasDayEdits() -> edits.dayEdits.editsList.map { it.opId }
+            edits.hasPatternEdits() -> edits.patternEdits.editsList.map { it.opId }
+            edits.hasRepeatOrdersEdits() -> edits.repeatOrdersEdits.editsList.map { it.opId }
+            else -> listOf(edits.entryFinished.opId)
+          }
+        if (!refuseEditors) {
+          for (edit in edits.dayEdits.editsList) groupValue(groupId, change { memberDay = memberDay { this.userId = edits.ownerId; day = edit.value } })
+        }
+        socket.send(
+          serverFrame {
+            acked = acked {
+              opIds += ids
+              if (refuseEditors) refused += ids.map { refusedSend { opId = it; reason = RefusedSend.Reason.REASON_NOT_AN_EDITOR } }
+            }
+          }
+        )
       }
       else -> {}
     }

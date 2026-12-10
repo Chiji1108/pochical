@@ -37,12 +37,12 @@ class GivenToOrderTest {
       val edits = OwnEdits(database)
       for ((date, day) in case.own) {
         val own = day.own
-        edits.setDay(ORIGINAL_CALENDAR, date, DayField.DAY_FIELD_PATTERN, own.shift)
-        edits.setDay(ORIGINAL_CALENDAR, date, DayField.DAY_FIELD_START, own.start)
-        edits.setDay(ORIGINAL_CALENDAR, date, DayField.DAY_FIELD_END, own.end)
-        edits.setDay(ORIGINAL_CALENDAR, date, DayField.DAY_FIELD_PEOPLE, own.people?.joinToString(" "))
+        edits.setDay(CalendarId.original, date, DayField.DAY_FIELD_PATTERN, own.shift)
+        edits.setDay(CalendarId.original, date, DayField.DAY_FIELD_START, own.start)
+        edits.setDay(CalendarId.original, date, DayField.DAY_FIELD_END, own.end)
+        edits.setDay(CalendarId.original, date, DayField.DAY_FIELD_PEOPLE, own.people?.joinToString(" "))
       }
-      edits.setRepeatOrders(ORIGINAL_CALENDAR, listOf(RepeatOrder(listOf("day"), LocalDate.parse(case.start), holidayCountry = "JP")), clearFrom = case.start)
+      edits.setRepeatOrders(CalendarId.original, listOf(RepeatOrder(listOf("day"), LocalDate.parse(case.start), holidayCountry = "JP")), clearFrom = case.start)
       val days = database.read { days() }.associate { LocalDate.parse(it.date) to it.ownDay }
       database.close()
       case.name to days

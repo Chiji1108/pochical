@@ -73,11 +73,11 @@ fun PeriodChoices(picked: Int, onPick: (Int) -> Unit, modifier: Modifier = Modif
  * month; a workplace closing on its own day picks the day its shifts start.
  */
 @Composable
-fun PeriodSection(picked: Int, onPick: (Int) -> Unit) {
+fun PeriodSection(picked: Int, enabled: Boolean = true, onPick: (Int) -> Unit) {
   var picking by rememberSaveable { mutableStateOf(false) }
   SettingsSection(stringResource(R.string.period), footnote = stringResource(R.string.period_note)) {
     row {
-      SettingsRow(stringResource(R.string.period_page), R.drawable.ic_event, onClick = { picking = true }, value = periodName(picked), end = RowEnd.None)
+      SettingsRow(stringResource(R.string.period_page), R.drawable.ic_event, onClick = { picking = true }, value = periodName(picked), end = RowEnd.None, enabled = enabled)
     }
   }
   if (picking) {

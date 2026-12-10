@@ -13,6 +13,7 @@ struct PinBar: View {
   @Environment(\.themeColors) private var colors
   let pins: [ChatLineRow]
   @Binding var open: Bool
+  @Environment(\.meID) private var meID
   let nameOf: (String) -> String
   let onJump: (Int64) -> Void
   let onUnpin: (Int64) -> Void
@@ -101,7 +102,7 @@ struct PinBar: View {
   /// A pinned line's words on one line, its mentions as names.
   private func words(_ line: ChatLineRow) -> some View {
     Text(
-      lineWords(line.content, nameOf: nameOf)
+      lineWords(line.content, me: meID, nameOf: nameOf)
         .replacingOccurrences(of: "\n", with: " "))
       .font(.subheadline)
       .foregroundStyle(colors.textPrimary)

@@ -45,7 +45,7 @@ class SignOutTest {
   fun signingOutSendsTheOutboxFirstThenErasesAndStartsAsSomeoneNew() = runBlocking<Unit> {
     val phone = signedInDevice()
     FirstRun(phone.database).finish()
-    phone.edits.setDay(ORIGINAL_CALENDAR, "2026-11-02", DayField.DAY_FIELD_PATTERN, "night")
+    phone.edits.setDay(CalendarId.original, "2026-11-02", DayField.DAY_FIELD_PATTERN, "night")
 
     phone.account.signOut()
 
@@ -63,7 +63,7 @@ class SignOutTest {
   @Test
   fun anAppEndedAfterSigningOutBeforeAnythingIsErasedGoesOnErasingAsItStarts() = runBlocking<Unit> {
     val phone = signedInDevice()
-    phone.edits.setDay(ORIGINAL_CALENDAR, "2026-11-02", DayField.DAY_FIELD_PATTERN, "night")
+    phone.edits.setDay(CalendarId.original, "2026-11-02", DayField.DAY_FIELD_PATTERN, "night")
     withTimeout(10_000) { phone.outboxEmptied() }
     // Ended just after the server ended the session and the erasing was noted, nothing erased yet.
     phone.scope.coroutineContext[Job]!!.cancelChildren()
@@ -94,7 +94,7 @@ class SignOutTest {
   @Test
   fun aSignOutTheServerRefusesKeepsEverything() = runBlocking<Unit> {
     val phone = signedInDevice()
-    phone.edits.setDay(ORIGINAL_CALENDAR, "2026-11-02", DayField.DAY_FIELD_PATTERN, "night")
+    phone.edits.setDay(CalendarId.original, "2026-11-02", DayField.DAY_FIELD_PATTERN, "night")
     server.signOutStatus = 500
 
     assertThrows(SignOutRefused::class.java) { runBlocking { phone.account.signOut() } }
@@ -107,7 +107,7 @@ class SignOutTest {
   @Test
   fun aSessionTheServerForgotIsLetGoOfAsAnyIs() = runBlocking<Unit> {
     val phone = signedInDevice()
-    phone.edits.setDay(ORIGINAL_CALENDAR, "2026-11-02", DayField.DAY_FIELD_PATTERN, "night")
+    phone.edits.setDay(CalendarId.original, "2026-11-02", DayField.DAY_FIELD_PATTERN, "night")
     withTimeout(10_000) { phone.outboxEmptied() }
     server.token = "gone"
 

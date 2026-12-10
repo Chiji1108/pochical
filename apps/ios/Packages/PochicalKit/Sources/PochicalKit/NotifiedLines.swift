@@ -170,11 +170,15 @@ public struct PushWords: Hashable, Sendable, Decodable {
   /// The calendar a line of shifts changed is of, where it has a name of
   /// its own; none for anything else.
   public var calendar: String?
+  /// What its owner is called (`shiftsOwner`), where an editor of it
+  /// changed them; none for its writer's own.
+  public var owner: String?
 
-  public init(key: String, args: [String], calendar: String? = nil) {
+  public init(key: String, args: [String], calendar: String? = nil, owner: String? = nil) {
     self.key = key
     self.args = args
     self.calendar = calendar
+    self.owner = owner
   }
 
   /// A group chat's line, its writer's name its first argument, and a
@@ -239,10 +243,11 @@ public struct PushWords: Hashable, Sendable, Decodable {
     switch key {
     case Self.groupKey + Self.shiftsKind:
       args.first.flatMap { writer in
-        ShiftChangeWords(pushed: args.dropFirst(), calendar: calendar)?.body(by: writer)
+        ShiftChangeWords(pushed: args.dropFirst(), calendar: calendar, owner: owner)?
+          .body(by: writer)
       }
     case Self.chatKey + Self.shiftsKind:
-      ShiftChangeWords(pushed: args, calendar: calendar)?.body(by: nil)
+      ShiftChangeWords(pushed: args, calendar: calendar, owner: owner)?.body(by: nil)
     default:
       nil
     }

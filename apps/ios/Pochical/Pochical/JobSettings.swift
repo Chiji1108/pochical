@@ -316,6 +316,9 @@ struct JobChangePage: View {
       sequence = template.sequence ?? []
       anchor = start
       go(.order(template, patterns))
+    } else if calendar.id.owner != nil {
+      // Someone else's シフトの期間 is its owner's to set.
+      finish(patterns, sequence: [], anchor: start)
     } else {
       // From the calendar's own period while it starts mid-month.
       let period = calendar.period(account: settings.device.period)
@@ -343,7 +346,8 @@ struct JobChangePage: View {
       },
       refused: { (_: Unfit) in tooMany = true })
     guard kept else { return }
-    ReminderOffer.setUpOrder(sequence)
+    // Someone else's shifts are not reminded of.
+    if calendar.id.owner == nil { ReminderOffer.setUpOrder(sequence) }
     dismiss()
   }
 

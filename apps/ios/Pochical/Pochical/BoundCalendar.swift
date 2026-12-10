@@ -2,10 +2,10 @@ import PochicalKit
 import SQLiteData
 import SwiftUI
 
-/// One of the person's calendars a screen is bound to as it opens, the one
-/// shown then: the screen and every page it opens read and write that
+/// The calendar a screen is bound to as it opens, the one shown then, the
+/// person's own or one they may edit: the screen and every page it opens read and write that
 /// calendar alone, whichever is shown meanwhile, and go once it is gone,
-/// deleted here or on another device, so an edit never lands in the
+/// deleted here or on another device or no longer theirs to edit, so an edit never lands in the
 /// calendar shown in its place (spec/calendar.md, Calendars). The one
 /// shown is `ShownCalendars.bound`; a screen keeps it with
 /// `CalendarBound` and hands it on to the pages it opens as it is.
@@ -22,7 +22,7 @@ import SwiftUI
   var kept: KeptCalendar? { value.kept }
   /// Its days, patterns and orders.
   var calendar: OwnCalendar { value.calendar }
-  /// Deleted since the screen opened.
+  /// Deleted, or no longer theirs to edit, since the screen opened.
   var isGone: Bool { value.read && value.kept == nil }
 
   /// Its シフトの期間, which its pages hold (`KeptCalendar.period`):

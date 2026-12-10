@@ -1,6 +1,6 @@
 package app.pochical.people
 
-import app.pochical.kit.ORIGINAL_CALENDAR
+import app.pochical.kit.CalendarId
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,8 +64,8 @@ class CoworkerEditorTest {
 
   /** The names kept once every edit the page made is written. */
   private fun coworkersOnceWritten(): List<String> = runBlocking {
-    test.days.daysShowing(ORIGINAL_CALENDAR, "none")
-    test.database.ownCalendar(ORIGINAL_CALENDAR).first().coworkers.map { it.name }
+    test.days.daysShowing(CalendarId.original, "none")
+    test.database.ownCalendar(CalendarId.original).first().coworkers.map { it.name }
   }
 
   @Test

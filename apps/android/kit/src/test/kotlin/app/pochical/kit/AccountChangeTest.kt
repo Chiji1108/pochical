@@ -115,7 +115,7 @@ class AccountChangeTest {
   @Test
   fun anAccountInUseHoldingNothingIsTakenWithoutAsking() = runBlocking<Unit> {
     val phone = signedInDevice()
-    phone.edits.setDay(ORIGINAL_CALENDAR, "2026-11-02", DayField.DAY_FIELD_PATTERN, "night")
+    phone.edits.setDay(CalendarId.original, "2026-11-02", DayField.DAY_FIELD_PATTERN, "night")
     accountInUse(held = Holdings())
 
     assertEquals(SignInResult.Linked, phone.account.signIn(google))
@@ -130,7 +130,7 @@ class AccountChangeTest {
   @Test
   fun bothSidesHoldingSomethingAskWhichToKeepChangingNothingMeanwhile() = runBlocking<Unit> {
     val phone = signedInDevice()
-    phone.edits.setDay(ORIGINAL_CALENDAR, "2026-11-02", DayField.DAY_FIELD_PATTERN, "night")
+    phone.edits.setDay(CalendarId.original, "2026-11-02", DayField.DAY_FIELD_PATTERN, "night")
     phone.edits.setNote("2026-11-03", "メモだけ")
     accountInUse(held = Holdings(shiftDays = 40, repeating = true, coworkers = 2, groups = 1))
 
@@ -148,7 +148,7 @@ class AccountChangeTest {
   @Test
   fun usingTheAccountsDataLetsGoOfWhatTheDeviceHeld() = runBlocking<Unit> {
     val phone = signedInDevice()
-    phone.edits.setDay(ORIGINAL_CALENDAR, "2026-11-02", DayField.DAY_FIELD_PATTERN, "night")
+    phone.edits.setDay(CalendarId.original, "2026-11-02", DayField.DAY_FIELD_PATTERN, "night")
     withTimeout(10_000) { phone.outboxEmptied() }
     accountInUse()
     val choose = phone.account.signIn(google) as SignInResult.Choose
@@ -164,7 +164,7 @@ class AccountChangeTest {
   @Test
   fun keepingTheDevicesDataTakesTheAccountForThisUser() = runBlocking<Unit> {
     val phone = signedInDevice()
-    phone.edits.setDay(ORIGINAL_CALENDAR, "2026-11-02", DayField.DAY_FIELD_PATTERN, "night")
+    phone.edits.setDay(CalendarId.original, "2026-11-02", DayField.DAY_FIELD_PATTERN, "night")
     accountInUse()
     val choose = phone.account.signIn(google) as SignInResult.Choose
 
@@ -191,7 +191,7 @@ class AccountChangeTest {
   @Test
   fun aSignInToTheAccountTheServerRefusesLeavesTheDeviceAsItWas() = runBlocking<Unit> {
     val phone = signedInDevice()
-    phone.edits.setDay(ORIGINAL_CALENDAR, "2026-11-02", DayField.DAY_FIELD_PATTERN, "night")
+    phone.edits.setDay(CalendarId.original, "2026-11-02", DayField.DAY_FIELD_PATTERN, "night")
     accountInUse()
     val choose = phone.account.signIn(google) as SignInResult.Choose
     server.inUse = null
@@ -243,7 +243,7 @@ class AccountChangeTest {
   fun deletingAGoogleAccountAsksNoOneAndStartsAsSomeoneNewHoldingNothing() = runBlocking<Unit> {
     server.provider = SignInProvider.SIGN_IN_PROVIDER_GOOGLE
     val phone = signedInDevice()
-    phone.edits.setDay(ORIGINAL_CALENDAR, "2026-11-02", DayField.DAY_FIELD_PATTERN, "night")
+    phone.edits.setDay(CalendarId.original, "2026-11-02", DayField.DAY_FIELD_PATTERN, "night")
     withTimeout(10_000) { phone.outboxEmptied() }
 
     assertTrue(phone.account.deleteAccount { error("Apple is asked only for an Apple account") })
@@ -285,7 +285,7 @@ class AccountChangeTest {
   @Test
   fun anAppEndedWhileErasingGoesOnErasingAndNeverSignsInAsTheUserDeleted() = runBlocking<Unit> {
     val phone = signedInDevice()
-    phone.edits.setDay(ORIGINAL_CALENDAR, "2026-11-02", DayField.DAY_FIELD_PATTERN, "night")
+    phone.edits.setDay(CalendarId.original, "2026-11-02", DayField.DAY_FIELD_PATTERN, "night")
     phone.kept.writable = false
     assertTrue(phone.account.deleteAccount { null })
     withTimeout(10_000) { phone.account.state.first { it == AccountState.Erasing(AccountState.Erasing.Why.Deleted, failed = true) } }
@@ -306,7 +306,7 @@ class AccountChangeTest {
   @Test
   fun keepingTheDevicesDataOnASessionTheServerDoesNotKnowEndsIt() = runBlocking<Unit> {
     val phone = signedInDevice()
-    phone.edits.setDay(ORIGINAL_CALENDAR, "2026-11-02", DayField.DAY_FIELD_PATTERN, "night")
+    phone.edits.setDay(CalendarId.original, "2026-11-02", DayField.DAY_FIELD_PATTERN, "night")
     accountInUse()
     val choose = phone.account.signIn(google) as SignInResult.Choose
     server.token = "gone"
@@ -364,7 +364,7 @@ class AccountChangeTest {
     val phone = signedInDevice()
     eventually { server.getMes.get() == 1 }
     server.getMeDelayMs = 0
-    phone.edits.setDay(ORIGINAL_CALENDAR, "2026-11-02", DayField.DAY_FIELD_PATTERN, "night")
+    phone.edits.setDay(CalendarId.original, "2026-11-02", DayField.DAY_FIELD_PATTERN, "night")
     server.deleteRefusal = "failed_precondition"
 
     val failure = assertThrows(DeletionFailure::class.java) { runBlocking { phone.account.deleteAccount { "of another Apple ID" } } }

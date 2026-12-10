@@ -48,7 +48,7 @@
             pattern.nextDay = nextDay
           }
           var value = Pochical_V1_PatternValue()
-          value.calendarID = calendar
+          value.calendarID = calendar.id
           value.id = id
           value.pattern = pattern
           value.hlc = try OwnValues.nextClock(now: now, in: db)
@@ -57,7 +57,7 @@
           try enter(change)
         }
         var order = Pochical_V1_PatternOrder()
-        order.calendarID = calendar
+        order.calendarID = calendar.id
         order.ids = patterns.map(\.0)
         order.hlc = try OwnValues.nextClock(now: now, in: db)
         var change = Pochical_V1_Change()
@@ -71,7 +71,7 @@
         repeatOrder.holidayShift = "off"
         repeatOrder.holidayCountry = HolidayCountry.current
         var orders = Pochical_V1_RepeatOrders()
-        orders.calendarID = calendar
+        orders.calendarID = calendar.id
         orders.orders = [repeatOrder]
         orders.hlc = try OwnValues.nextClock(now: now, in: db)
         change = Pochical_V1_Change()

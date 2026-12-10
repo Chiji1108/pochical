@@ -18,7 +18,9 @@ struct DayDetail: View {
   /// The day's memo, its own whether it has a shift or not.
   let note: String?
   let patterns: [Pattern]
-  let coworkers: [Coworker]
+  /// Nil in a calendar of someone else's, whose people are its owner's
+  /// alone.
+  let coworkers: [Coworker]?
   let onChange: (DayEntry?) -> Void
   /// "" clears the memo; true when kept.
   let onNoteChange: (String) -> Bool
@@ -201,7 +203,7 @@ struct DayDetail: View {
 
   /// Someone works alongside on any shift but a day off.
   private var takesPeople: Bool {
-    entry != nil && pattern.map { !$0.countsAsOff } ?? false
+    coworkers != nil && entry != nil && pattern.map { !$0.countsAsOff } ?? false
   }
 
   private var pattern: Pattern? {
@@ -304,7 +306,7 @@ struct DayDetail: View {
 
   /// The coworkers to check in on the day, pushed from its row.
   @ViewBuilder private var peopleChecklist: some View {
-    if let entry {
+    if let entry, let coworkers {
       PeopleChecklist(
         // Only those still listed, as `toggle` writes them.
         coworkers: coworkers,
@@ -339,7 +341,7 @@ struct DayDetail: View {
   private func toggle(_ coworker: Coworker, in entry: DayEntry) {
     // Someone deleted from 一緒に働く人 goes as the day's people are
     // written (spec/sync-protocol.md, Coworkers).
-    var people = (entry.people ?? []).filter { id in coworkers.contains { $0.id == id } }
+    var people = (entry.people ?? []).filter { coworkerNames[$0] != nil }
     if people.contains(coworker.id) {
       people.removeAll { $0 == coworker.id }
     } else {
@@ -350,8 +352,14 @@ struct DayDetail: View {
     onChange(changed)
   }
 
+  /// Those still listed, by id.
+  private var coworkerNames: [String: String] {
+    Dictionary(
+      (coworkers ?? []).map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+  }
+
   private func names(_ ids: [String]) -> String {
-    let names = ids.compactMap { id in coworkers.first { $0.id == id }?.name }
+    let names = ids.compactMap { coworkerNames[$0] }
     return names.isEmpty ? "なし" : names.joined(separator: "、")
   }
 
@@ -361,8 +369,7 @@ struct DayDetail: View {
   private func lost(_ entry: DayEntry) -> [String] {
     [
       entry.start != nil || entry.end != nil ? "時間の変更" : nil,
-      (entry.people ?? []).contains { id in coworkers.contains { $0.id == id } }
-        ? "一緒に働く人" : nil,
+      (entry.people ?? []).contains { coworkerNames[$0] != nil } ? "一緒に働く人" : nil,
     ].compactMap(\.self)
   }
 

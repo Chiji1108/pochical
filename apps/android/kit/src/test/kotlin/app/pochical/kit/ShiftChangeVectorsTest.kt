@@ -28,13 +28,19 @@ class ShiftChangeVectorsTest {
     data class Said(
       override val name: String,
       val calendar: String = "",
+      val owner: String? = null,
+      val reader: String? = null,
       val days: List<Day>,
       val args: List<String>,
       val what: String,
       val lines: List<String>,
-    ) : VectorCase
+    ) : VectorCase {
+      /** Whose the shifts are to the line's reader, a member or their owner. */
+      val ofOwner
+        get() = owner?.let { ShiftsOwner(it, mine = reader == "owner") }
+    }
 
-    @Serializable data class Line(val seq: Long, val author: String, val calendar: String, val sentAtMs: Long, val days: List<Day>)
+    @Serializable data class Line(val seq: Long, val author: String, val owner: String = "", val calendar: String, val sentAtMs: Long, val days: List<Day>)
 
     @Serializable data class Changed(val sentAtMs: Long, val before: String? = null)
 
@@ -47,15 +53,17 @@ class ShiftChangeVectorsTest {
   private val vectors = vectors<ShiftChangeVectors>("shift-changes")
 
   /** What a line says as its parts: the months filled, or each day named as `date before→after` and the rest. */
-  private fun partsOf(said: ShiftChangeSaid?): List<String> =
-    when (said) {
-      is ShiftChangeSaid.Filled -> listOf(if (said.calendar.isEmpty()) "${said.months}のシフトを入力しました" else "「${said.calendar}」に${said.months}分を入力しました")
+  private fun partsOf(said: ShiftChangeSaid?): List<String> {
+    val whose = said?.owner?.let { if (it.mine) "あなたの" else "${it.name}さんの" }.orEmpty()
+    return when (said) {
+      is ShiftChangeSaid.Filled -> listOf(if (said.calendar.isEmpty()) "$whose${said.months}のシフトを入力しました" else "「${said.calendar}」に${said.months}分を入力しました")
       is ShiftChangeSaid.Changed ->
-        listOf(if (said.calendar.isEmpty()) "シフトを変更しました" else "「${said.calendar}」を変更しました") +
+        listOf(if (said.calendar.isEmpty()) "${whose}シフトを変更しました" else "「${said.calendar}」を変更しました") +
           said.named.map { "${it.date} ${it.before.name}→${if (it.hasAfter()) it.after.name else "未入力"}" } +
           listOfNotNull(said.rest.takeIf { it > 0 }?.let { "ほか${it}日" })
       null -> emptyList()
     }
+  }
 
   /** The vector's words with each day as its date: 9月26日(土) is 2026-09-26. */
   private fun ShiftChangeVectors.Said.parts(): List<String> {
@@ -63,7 +71,8 @@ class ShiftChangeVectorsTest {
     return listOf(what) + lines.zip(named) { line, date -> "$date ${line.substringAfter(' ')}" } + lines.drop(named.size)
   }
 
-  private fun change(days: List<ShiftChangeVectors.Day>, ofId: String = "", called: String = "") = chatShiftChange {
+  private fun change(days: List<ShiftChangeVectors.Day>, ofId: String = "", called: String = "", owner: String = "") = chatShiftChange {
+    ownerId = owner
     calendarId = ofId
     calendarName = called
     this.days +=
@@ -78,7 +87,7 @@ class ShiftChangeVectorsTest {
 
   @Test
   fun aLineSaysTheSameFromItsDaysAsTheVectorsSay() =
-    vectors.said.checkEach({ it.parts() }) { case -> partsOf(shiftChangeSaid(change(case.days, called = case.calendar))) }
+    vectors.said.checkEach({ it.parts() }) { case -> partsOf(shiftChangeSaid(change(case.days, called = case.calendar), case.ofOwner)) }
 
   @Test
   fun aDaysSheetSaysWhenItLastChangedAsTheVectorsSay() {
@@ -91,7 +100,7 @@ class ShiftChangeVectorsTest {
             authorId = line.author
             sentAtMs = line.sentAtMs
             opId = "op-${line.seq}"
-            content = chatContent { shifts = change(line.days, ofId = line.calendar) }
+            content = chatContent { shifts = change(line.days, ofId = line.calendar, owner = line.owner) }
           }
         )
       }
@@ -102,7 +111,7 @@ class ShiftChangeVectorsTest {
 
   @Test
   fun aNotificationSaysTheSameFromTheServersArguments() =
-    vectors.said.checkEach({ it.parts() }) { case -> partsOf(shiftChangeSaidOfPush(case.args, case.calendar)) }
+    vectors.said.checkEach({ it.parts() }) { case -> partsOf(shiftChangeSaidOfPush(case.args, case.calendar, case.ofOwner)) }
 
   @Test
   fun shiftChangesPageBackAsTheVectorsSay() {

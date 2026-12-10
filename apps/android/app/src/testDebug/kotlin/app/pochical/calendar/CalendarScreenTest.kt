@@ -1,6 +1,6 @@
 package app.pochical.calendar
 
-import app.pochical.kit.ORIGINAL_CALENDAR
+import app.pochical.kit.CalendarId
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -119,7 +119,7 @@ class CalendarScreenTest {
     // Made again with the day open: its week shows, and the month's pages are not laid out.
     restoration.emulateSavedInstanceStateRestore()
     val linked = today.plusMonths(2).withDayOfMonth(3)
-    opening = DayOpening(linked, ORIGINAL_CALENDAR)
+    opening = DayOpening(linked, CalendarId.original)
     compose.waitForIdle()
     assertNull("the link is taken", opening)
     compose.onNodeWithText(linked.fullText).assertIsDisplayed()
@@ -247,7 +247,7 @@ class CalendarScreenTest {
    */
   @Test
   fun eachCalendarPagesByItsOwnPeriod() {
-    runBlocking { test.edits.setPeriod(ORIGINAL_CALENDAR, ShiftPeriod(20)) }
+    runBlocking { test.edits.setPeriod(CalendarId.original, ShiftPeriod(20)) }
     val other = checkNotNull(runBlocking { test.edits.makeCalendar("推し活", ReadyPatterns.planSets.first()) })
     test.awaitCalendar(compose) { it.period(ShiftPeriod()) == ShiftPeriod(20) }
     show(DeviceSettings(chosenPeriod = ChosenPeriod(15)))
@@ -258,8 +258,8 @@ class CalendarScreenTest {
     test.awaitCalendar(compose) { it.id == other }
     compose.waitForIdle()
     compose.onNodeWithContentDescription(heading(YearMonth.from(today))).assertIsDisplayed()
-    days.show(ORIGINAL_CALENDAR)
-    test.awaitCalendar(compose) { it.id == ORIGINAL_CALENDAR }
+    days.show(CalendarId.original)
+    test.awaitCalendar(compose) { it.id == CalendarId.original }
     compose.waitForIdle()
     compose.onNodeWithContentDescription(ShiftPeriod(20).pageHolding(today).title(english = false)).assertIsDisplayed()
   }
@@ -267,7 +267,7 @@ class CalendarScreenTest {
   /** spec/calendar.md, The shift period: another calendar shown, of another period, keeps the month shown. */
   @Test
   fun anotherCalendarOfAnotherPeriodKeepsTheMonthShown() {
-    runBlocking { test.edits.setPeriod(ORIGINAL_CALENDAR, ShiftPeriod(20)) }
+    runBlocking { test.edits.setPeriod(CalendarId.original, ShiftPeriod(20)) }
     val other = checkNotNull(runBlocking { test.edits.makeCalendar("推し活", ReadyPatterns.planSets.first()) })
     test.awaitCalendar(compose) { it.period(ShiftPeriod()) == ShiftPeriod(20) }
     show()
@@ -322,15 +322,15 @@ class CalendarScreenTest {
    */
   @Test
   fun twoCalendarsCheckedAreAMonthsTableAndATapOnANameShowsItAlone() {
-    runBlocking { test.edits.setPeriod(ORIGINAL_CALENDAR, ShiftPeriod(20)) }
+    runBlocking { test.edits.setPeriod(CalendarId.original, ShiftPeriod(20)) }
     val other = checkNotNull(runBlocking { test.edits.makeCalendar("推し活", ReadyPatterns.planSets.first()) })
     test.awaitCalendar(compose) { it.period(ShiftPeriod()) == ShiftPeriod(20) }
     show()
     compose.onNode(hasScrollToIndexAction()).performScrollToIndex(122)
     compose.waitForIdle()
     val month = YearMonth.from(today).plusMonths(2)
-    days.enter(ORIGINAL_CALENDAR, month.atDay(2), "day")
-    days.enter(ORIGINAL_CALENDAR, month.atDay(3), null)
+    days.enter(CalendarId.original, month.atDay(2), "day")
+    days.enter(CalendarId.original, month.atDay(3), null)
 
     check("推し活")
     compose.onNodeWithContentDescription("カレンダー: シフト、推し活").assertIsDisplayed()
@@ -412,11 +412,11 @@ class CalendarScreenTest {
     compose.waitUntil(5_000) { days.shown.value.size == 2 }
     show()
     val linked = today.withDayOfMonth(12)
-    opening = DayOpening(linked, ORIGINAL_CALENDAR)
+    opening = DayOpening(linked, CalendarId.original)
     compose.waitForIdle()
-    assertEquals(DayOpening(linked, ORIGINAL_CALENDAR), opening)
+    assertEquals(DayOpening(linked, CalendarId.original), opening)
 
-    days.show(ORIGINAL_CALENDAR)
+    days.show(CalendarId.original)
     compose.waitUntil(5_000) { opening == null }
     compose.onNodeWithText(linked.fullText).assertIsDisplayed()
   }
@@ -457,7 +457,7 @@ class CalendarScreenTest {
     val day = today.withDayOfMonth(8)
     tap(day)
     compose.onNodeWithText("シフト").performClick()
-    assertEquals(listOf<RootPage>(RootPage.ShiftChoice(ORIGINAL_CALENDAR, day.toString())), opened)
+    assertEquals(listOf<RootPage>(RootPage.ShiftChoice(CalendarId.original, day.toString())), opened)
   }
 
   private fun startEntering() {
@@ -490,7 +490,7 @@ class CalendarScreenTest {
     // Seven more than the sample's four: a second page of keys.
     runBlocking {
       for (number in 1..7) {
-        test.edits.savePattern(ORIGINAL_CALENDAR, "extra$number", pattern {
+        test.edits.savePattern(CalendarId.original, "extra$number", pattern {
           name = "追加$number"
           emoji = "⭐️"
           symbol = "追"

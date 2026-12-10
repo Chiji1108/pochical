@@ -100,6 +100,19 @@ class ChatNotifierTest {
     assertEquals("さくら", messagesOf().messages.first().person?.name)
   }
 
+  /** By an editor of someone else's calendar, it says whose shifts they are, to their owner as theirs (spec/chat.md, Shifts changed). */
+  @Test
+  fun anEditorsLineSaysWhoseShiftsChanged() = runTest {
+    val filled = listOf("さくら", "2026-12")
+    val changed = listOf("さくら", "2099-01-20", "日勤", "夜勤", "0")
+    notifier.show(groupLine(2, "").copy(body = Localized("CHAT_GROUP_SHIFTS", changed, owner = Localized.Owner("aya", "あや"))))
+    notifier.show(groupLine(3, "").copy(body = Localized("CHAT_GROUP_SHIFTS", filled, owner = Localized.Owner(ME, "まい"))))
+    assertEquals(
+      listOf("あやさんのシフトを変更しました\n2099年1月20日(火) 日勤→夜勤", "あなたの12月のシフトを入力しました"),
+      messagesOf().messages.map { it.text.toString() },
+    )
+  }
+
   /** A kind of line added after this app, whose key it has no words for (spec/sync-protocol.md, Push). */
   @Test
   fun aLineOfAKindTheAppHasNoWordsForIsAMessage() = runTest {

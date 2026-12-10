@@ -159,6 +159,14 @@ class SyncAccount internal constructor(
    */
   val left: SharedFlow<String> = mutableLeft.asSharedFlow()
 
+  private val mutableEditingEnded = MutableSharedFlow<Set<CalendarId.Others>>(extraBufferCapacity = 16)
+
+  /**
+   * The calendars of others whose waiting edits a group refused, as the user may edit them no more
+   * (spec/sync-protocol.md, Editors), once for each refusal, the edits taken back by then.
+   */
+  val editingEnded: SharedFlow<Set<CalendarId.Others>> = mutableEditingEnded.asSharedFlow()
+
   /**
    * The groups the device holds now, for what the app kept of a group from before it was last
    * ended (a page open on it) to go if the group went meanwhile, when no one heard [left]: those
@@ -171,10 +179,10 @@ class SyncAccount internal constructor(
   val userSocket: Flow<SocketState> = stretch.flatMapLatest { it?.user?.state ?: flowOf(SocketState.Closed) }
 
   /**
-   * The groups whose chat outbox has edits still to send: their sockets stay open until it is sent,
+   * The groups with edits still to send, their chats' or their members' calendars': their sockets stay open until it is sent,
    * the page that held them gone or the app in the background (spec/sync-protocol.md, Sockets).
    */
-  private val chatsToSend: Flow<Set<String>> = database.observe("chatOutbox", now = now) { now -> chatsToSend(now) }
+  private val groupsToSend: Flow<Set<String>> = database.observe("chatOutbox", "editorOutbox", now = now) { now -> groupsToSend(now) }
 
   /** The groups whose sockets stopped trying, as the stretch signed in now has them. */
   private val stoppedGroups: Flow<Set<String>> =
@@ -205,8 +213,8 @@ class SyncAccount internal constructor(
   // Only the queue's coroutine reads and writes these.
   private var foreground = false
   private val holds = mutableMapOf<String, Int>()
-  /** The groups whose chat outbox has edits still to send. */
-  private var chatWaiting = emptySet<String>()
+  /** The groups with edits still to send. */
+  private var groupsWaiting = emptySet<String>()
   private var signingIn: Job? = null
   /**
    * A sign-in was asked for again while [signingIn] was under way (the app came back to the
@@ -230,7 +238,7 @@ class SyncAccount internal constructor(
 
   init {
     scope.launch { for (command in commands) handle(command) }
-    scope.launch { chatsToSend.collect { commands.send(Command.ChatWaiting(it)) } }
+    scope.launch { groupsToSend.collect { commands.send(Command.GroupsWaiting(it)) } }
     network?.watch(lost = { commands.trySend(Command.NetworkLost) }, changed = { commands.trySend(Command.NetworkChanged) })
   }
 
@@ -257,7 +265,7 @@ class SyncAccount internal constructor(
     try {
       return merge(
           // A group whose socket stopped (left, or taken out) sends nothing more: nothing to wait for.
-          combine(database.sync().lastWaiting(), chatsToSend, stoppedGroups) { own, chats, stopped -> own == null && (chats - stopped).isEmpty() }
+          combine(database.sync().lastWaiting(), groupsToSend, stoppedGroups) { own, groups, stopped -> own == null && (groups - stopped).isEmpty() }
             .filter { it }
             .map { true },
           state.filter { it is AccountState.SessionEnded }.map { false },
@@ -603,8 +611,8 @@ class SyncAccount internal constructor(
       Command.Background -> {
         foreground = false
         // Read now, not as last heard: a line written just before may not have been heard of yet.
-        chatWaiting = database.read { chatsToSend(now()) }.value
-        val waits = database.sync().lastWaiting().first() != null || chatWaiting.isNotEmpty()
+        groupsWaiting = database.read { groupsToSend(now()) }.value
+        val waits = database.sync().lastWaiting().first() != null || groupsWaiting.isNotEmpty()
         if (waits) {
           sendBeforeClosing()
         } else if (sending == 0) {
@@ -632,11 +640,11 @@ class SyncAccount internal constructor(
         if (left > 0) holds[command.groupId] = left else holds.remove(command.groupId)
         current?.openGroups()
       }
-      is Command.ChatWaiting -> {
-        chatWaiting = command.groups
+      is Command.GroupsWaiting -> {
+        groupsWaiting = command.groups
         // Written after the app left (Background read before it), or from outside it: sent in the
         // time the OS gives.
-        val sendsNow = !foreground && chatWaiting.isNotEmpty() && closingUser?.isActive != true
+        val sendsNow = !foreground && groupsWaiting.isNotEmpty() && closingUser?.isActive != true
         if (sendsNow) sendBeforeClosing()
         current?.openGroups(sendingSoon = sendsNow)
       }
@@ -1058,12 +1066,12 @@ class SyncAccount internal constructor(
 
     /**
      * Opens the groups' sockets that should be open and closes the rest: those held while the app
-     * is in the foreground, and those with chat edits to send while it is or while the outbox is
+     * is in the foreground, and those with edits to send while it is or while the outbox is
      * being sent in the background ([sendingSoon] as that begins).
      */
     fun openGroups(sendingSoon: Boolean = false) {
-      for (groupId in holds.keys + chatWaiting + groups.value.keys) {
-        val open = (foreground && groupId in holds) || (groupId in chatWaiting && (foreground || sending > 0 || sendingSoon))
+      for (groupId in holds.keys + groupsWaiting + groups.value.keys) {
+        val open = (foreground && groupId in holds) || (groupId in groupsWaiting && (foreground || sending > 0 || sendingSoon))
         if (open) group(groupId).start() else groups.value[groupId]?.close()
       }
     }
@@ -1074,7 +1082,7 @@ class SyncAccount internal constructor(
     fun end() = scope.cancel()
 
     private fun client(peer: Peer) =
-      SyncClient(database, peer, server, http, credentials, linePhotos, scope, now, random, left = mutableLeft::emit) {
+      SyncClient(database, peer, server, http, credentials, linePhotos, scope, now, random, left = mutableLeft::emit, editingEnded = mutableEditingEnded::emit) {
         commands.trySend(Command.SessionUnknown(credentials.generation))
       }
   }
@@ -1134,7 +1142,7 @@ class SyncAccount internal constructor(
     data class Release(val groupId: String) : Command
 
     /** The groups whose chat outbox has edits still to send changed to [groups]. */
-    data class ChatWaiting(val groups: Set<String>) : Command
+    data class GroupsWaiting(val groups: Set<String>) : Command
 
     data class SessionUnknown(val generation: Long) : Command
 

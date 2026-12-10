@@ -54,7 +54,7 @@ extension OwnValues {
     guard pattern.fits else {
       throw PatternRefusal.unfit
     }
-    let saved = try PatternRow.of(calendar).where { $0.id.eq(pattern.id) }.fetchOne(db)
+    let saved = try calendar.patternRows(db).first { $0.id == pattern.id }
     let isNew = saved == nil
     if pattern.archived,
       refusesArchiving(
@@ -64,13 +64,13 @@ extension OwnValues {
       throw PatternRefusal.repeating
     }
     var value = Pochical_V1_PatternValue()
-    value.calendarID = calendar
+    value.calendarID = calendar.id
     value.id = pattern.id
     value.pattern = pattern.wire
     value.hlc = try nextClock(now: now, in: db)
     var change = Pochical_V1_Change()
     change.pattern = value
-    try edit(change, opID: UUID().uuidString.lowercased(), in: db)
+    try edit(change, of: calendar, in: db)
     if isNew {
       try order(
         try patterns(of: calendar, in: db).map(\.id).filter { $0 != pattern.id } + [pattern.id],
@@ -88,12 +88,12 @@ extension OwnValues {
       throw PatternRefusal.repeating
     }
     var value = Pochical_V1_PatternValue()
-    value.calendarID = calendar
+    value.calendarID = calendar.id
     value.id = id
     value.hlc = try nextClock(now: now, in: db)
     var change = Pochical_V1_Change()
     change.pattern = value
-    try edit(change, opID: UUID().uuidString.lowercased(), in: db)
+    try edit(change, of: calendar, in: db)
     try order(
       try patterns(of: calendar, in: db).map(\.id).filter { $0 != id }, of: calendar, now: now,
       in: db)
@@ -110,12 +110,12 @@ extension OwnValues {
       throw Unfit()
     }
     var order = Pochical_V1_PatternOrder()
-    order.calendarID = calendar
+    order.calendarID = calendar.id
     order.ids = ids
     order.hlc = try nextClock(now: now, in: db)
     var change = Pochical_V1_Change()
     change.patternOrder = order
-    try edit(change, opID: UUID().uuidString.lowercased(), in: db)
+    try edit(change, of: calendar, in: db)
   }
 
   /// Whether a repeating order in use or to come puts the pattern on days,

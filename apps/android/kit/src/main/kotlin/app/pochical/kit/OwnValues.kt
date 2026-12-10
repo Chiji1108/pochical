@@ -3,6 +3,7 @@ package app.pochical.kit
 import app.pochical.v1.Change
 import app.pochical.v1.Change.KindCase
 import app.pochical.v1.DayField
+import app.pochical.v1.DayValue
 import app.pochical.v1.Hlc
 import app.pochical.v1.Pattern
 import app.pochical.v1.RepeatOrder
@@ -10,6 +11,7 @@ import app.pochical.v1.change
 import app.pochical.v1.pattern
 import app.pochical.v1.calendarOrder
 import app.pochical.v1.coworkerOrder
+import app.pochical.v1.hiddenCalendars
 import app.pochical.v1.patternOrder
 import app.pochical.v1.repeatOrders
 
@@ -70,6 +72,7 @@ internal suspend fun SyncDao.resetOwn() {
   deleteCalendars()
   deleteCalendarOrder()
   deleteCalendarShares()
+  deleteHiddenCalendars()
   deleteCoworkers()
   deleteCoworkerOrder()
   deletePreferences()
@@ -104,14 +107,22 @@ internal suspend fun SyncDao.showDays(orders: List<OutboxEdit>) {
 internal typealias Floors = Map<String, List<OrderFloor>>
 
 /** The new job's orders waiting in the outbox, each taking back its calendar's days from its start set before it. */
-internal suspend fun SyncDao.waitingFloors(): Floors =
-  waitingOrders()
+internal suspend fun SyncDao.waitingFloors(): Floors = floorsOf(waitingOrders())
+
+/** The new jobs' orders among [edits]. */
+internal fun floorsOf(edits: List<OutboxEdit>): Floors =
+  edits
+    .filter { it.clearFrom != null }
     .mapNotNull { edit ->
       val change = Change.parseFrom(edit.change)
       val hlc = change.hlc ?: return@mapNotNull null
       change.repeatOrders.calendarId to OrderFloor(edit.clearFrom ?: return@mapNotNull null, Clock.of(hlc))
     }
     .groupBy({ it.first }, { it.second })
+
+/** Whether one of them, of the day's calendar, takes the day's value back. */
+internal fun Floors.takesBack(value: DayValue): Boolean =
+  value.hasHlc() && this[value.calendarId].orEmpty().any { givesWay(value.date, value.field, Clock.of(value.hlc), it) }
 
 /**
  * Writes a value into the tables that show it, in the calendar it is of; a day's shift or time
@@ -123,9 +134,7 @@ private suspend fun SyncDao.show(change: Change, floors: Floors) {
     KindCase.DAY -> {
       val value = change.day
       val calendarId = value.calendarId
-      val takenBack =
-        value.hasHlc() && floors[calendarId].orEmpty().any { givesWay(value.date, value.field, Clock.of(value.hlc), it) }
-      val field = if (value.hasValue() && !takenBack) value.value else null
+      val field = if (value.hasValue() && !floors.takesBack(value)) value.value else null
       val empty = DayRow(value.date, calendarId = calendarId)
       val row = day(calendarId, value.date) ?: empty
       val shown =
@@ -167,6 +176,10 @@ private suspend fun SyncDao.show(change: Change, floors: Floors) {
       val shares = change.calendarShares
       upsert(CalendarSharesRow(shares.groupId, shares.toByteArray()))
     }
+    KindCase.HIDDEN_CALENDARS -> {
+      deleteHiddenCalendars()
+      insertHiddenCalendars(change.hiddenCalendars.calendarsList.map { HiddenCalendarRow(it.ownerId, it.calendarId) }.distinct())
+    }
     KindCase.COWORKER -> {
       val value = change.coworker
       if (value.hasName()) upsert(CoworkerRow(value.id, value.name)) else deleteCoworker(value.id)
@@ -191,8 +204,8 @@ internal const val ENTRY_FINISHED = "entryFinished"
 
 /**
  * Which of the user's own values the change is of: one a day's field, a pattern, a coworker, a
- * preference, a calendar or a group's share of them, and one each for the orders. Null for what is
- * not the user's own. The "" calendar's day values' keys run "day/YYYY-MM-DD/field", so a day's
+ * preference, a calendar or a group's share of them, and one each for the orders and the calendars
+ * kept off home. Null for what is not the user's own. The "" calendar's day values' keys run "day/YYYY-MM-DD/field", so a day's
  * range is a range of keys; another calendar's days, patterns and orders are kept under
  * "calendar/{id}/" before the same, as they were before calendars were made.
  */
@@ -215,6 +228,7 @@ internal val Change.valueKey: String?
       KindCase.CALENDAR -> "calendar/${calendar.id}"
       KindCase.CALENDAR_ORDER -> "calendarOrder"
       KindCase.CALENDAR_SHARES -> "calendarShares/${calendarShares.groupId}"
+      KindCase.HIDDEN_CALENDARS -> "hiddenCalendars"
       else -> null
     }
 
@@ -235,6 +249,7 @@ internal val Change.hlc: Hlc?
       KindCase.CALENDAR -> calendar.takeIf { it.hasHlc() }?.hlc
       KindCase.CALENDAR_ORDER -> calendarOrder.takeIf { it.hasHlc() }?.hlc
       KindCase.CALENDAR_SHARES -> calendarShares.takeIf { it.hasHlc() }?.hlc
+      KindCase.HIDDEN_CALENDARS -> hiddenCalendars.takeIf { it.hasHlc() }?.hlc
       else -> null
     }
 
@@ -253,6 +268,7 @@ internal fun Change.withHlc(hlc: Hlc): Change =
         KindCase.CALENDAR -> setCalendar(calendar.toBuilder().setHlc(hlc))
         KindCase.CALENDAR_ORDER -> setCalendarOrder(calendarOrder.toBuilder().setHlc(hlc))
         KindCase.CALENDAR_SHARES -> setCalendarShares(calendarShares.toBuilder().setHlc(hlc))
+        KindCase.HIDDEN_CALENDARS -> setHiddenCalendars(hiddenCalendars.toBuilder().setHlc(hlc))
         else -> {}
       }
     }
@@ -271,6 +287,7 @@ private fun Change.cleared(): Change =
     KindCase.CALENDAR -> change { calendar = this@cleared.calendar.toBuilder().clearCalendar().build() }
     KindCase.CALENDAR_ORDER -> change { calendarOrder = calendarOrder {} }
     KindCase.CALENDAR_SHARES -> change { calendarShares = sharesUnset(this@cleared.calendarShares.groupId) }
+    KindCase.HIDDEN_CALENDARS -> change { hiddenCalendars = hiddenCalendars {} }
     else -> this
   }
 

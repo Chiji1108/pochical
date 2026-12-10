@@ -51,7 +51,8 @@ import kotlinx.coroutines.launch
  * picked showed blank as the sheet opened, カレンダーでは空白で見せる turns its 休みの見せ方 to 空白
  * as the days are filled, for a person who keeps days off blank for the look. Under the button,
  * 入れていない日はいつも休み（次から聞かない） ([onAlwaysOff]) makes the calendar's blank days 休み,
- * filling nothing, for a person who leaves every day off blank (spec/calendar.md, Days left blank).
+ * filling nothing, for a person who leaves every day off blank (spec/calendar.md, Days left blank);
+ * null where that is not theirs to set.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -63,7 +64,7 @@ fun GapSheet(
   picked: Pattern,
   onPick: (Pattern) -> Unit,
   onFill: (Pattern) -> Unit,
-  onAlwaysOff: () -> Unit,
+  onAlwaysOff: (() -> Unit)?,
   onDismiss: () -> Unit,
 ) {
   val colors = LocalThemeColors.current
@@ -97,15 +98,17 @@ fun GapSheet(
       ) {
         Text(stringResource(R.string.gaps_fill, picked.name), style = MaterialTheme.typography.titleMedium)
       }
-      TextButton(
-        onClick = {
-          onAlwaysOff()
-          close()
-        },
-        shapes = ButtonDefaults.shapes(),
-        modifier = Modifier.fillMaxWidth().heightIn(min = Metrics.control),
-      ) {
-        Text(stringResource(R.string.gaps_always_off))
+      if (onAlwaysOff != null) {
+        TextButton(
+          onClick = {
+            onAlwaysOff()
+            close()
+          },
+          shapes = ButtonDefaults.shapes(),
+          modifier = Modifier.fillMaxWidth().heightIn(min = Metrics.control),
+        ) {
+          Text(stringResource(R.string.gaps_always_off))
+        }
       }
     }
   }

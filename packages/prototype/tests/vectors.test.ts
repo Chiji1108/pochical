@@ -1005,6 +1005,8 @@ describe("spec/vectors/own-days.json", () => {
 describe("spec/vectors/shift-changes.json", () => {
   for (const said of shiftChanges.said) {
     const { name, days, what, lines } = said;
+    const named = "owner" in said ? `${said.owner}さん` : "";
+    const owner = "reader" in said ? "あなた" : named;
     test(name, () => {
       expect(
         shiftChangeLines(
@@ -1013,7 +1015,8 @@ describe("spec/vectors/shift-changes.json", () => {
             before: "before" in day ? day.before : undefined,
             date: new Date(`${day.date}T00:00`),
           })),
-          "calendar" in said ? said.calendar : ""
+          "calendar" in said ? said.calendar : "",
+          owner
         )
       ).toEqual({ lines, what });
     });

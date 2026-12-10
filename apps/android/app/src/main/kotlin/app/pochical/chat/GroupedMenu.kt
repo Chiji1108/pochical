@@ -1,5 +1,6 @@
 package app.pochical.chat
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -75,7 +76,12 @@ fun ColumnScope.MenuGroups(
         val icon = if (on == true) R.drawable.ic_check else entry.icon
         DropdownMenuItem(
           onClick = { onPick(entry) },
-          text = { Text(entry.label, color = tint) },
+          text = {
+            Column {
+              Text(entry.label, color = tint)
+              if (entry.note != null) Text(entry.note, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
+          },
           shape = shapes.shape,
           leadingIcon =
             when {

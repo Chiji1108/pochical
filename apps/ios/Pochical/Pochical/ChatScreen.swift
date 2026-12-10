@@ -879,7 +879,7 @@ struct ChatScreen: View {
     case .photos(let photos):
       words = photoWords(photos)
     case .words, .sticker, .days, .poll, .shifts, .unknown:
-      words = lineWords(line.content, nameOf: nameOf)
+      words = lineWords(line.content, me: meID, nameOf: nameOf)
     }
     guard !line.folds(blocked: blocked) else { return nil }
     return "\(name)、\(words)"
@@ -1527,7 +1527,7 @@ struct ChatScreen: View {
     return .shifts(
       group, day: nil,
       changed: ChangedDays(
-        row: MemberRow.ID(userID: writer, calendarID: change.calendarID),
+        row: change.row(by: writer),
         days: Set(change.days.map(\.day))))
   }
 
@@ -1651,7 +1651,7 @@ struct ChatScreen: View {
       }
       let sticker = line.content.sticker
       return LineQuote(
-        seq: seq, writer: writer, words: lineWords(line.content, nameOf: nameOf),
+        seq: seq, writer: writer, words: lineWords(line.content, me: meID, nameOf: nameOf),
         photo: sticker?.photo ?? line.content.photos.first, sticker: sticker != nil)
     }
   }

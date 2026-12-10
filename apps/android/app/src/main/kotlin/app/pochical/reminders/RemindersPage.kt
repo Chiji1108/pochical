@@ -71,6 +71,7 @@ import app.pochical.chat.LineMenuItem
 import app.pochical.kit.Reminder
 import app.pochical.kit.ReminderFiring
 import app.pochical.kit.ShownDay
+import app.pochical.kit.own
 import app.pochical.notifications.AskingCard
 import app.pochical.notifications.LocalNotificationAsking
 import app.pochical.notifications.LocalNotificationPermission
@@ -170,7 +171,7 @@ private fun ExactAlarmCard(anyOn: Boolean) {
  */
 @Composable
 private fun ReminderRow(reminder: Reminder, calendars: List<OwnCalendar>, onOpen: () -> Unit, onSwitch: (Boolean) -> Unit) {
-  val shown = calendars.flatMap { calendar -> remindable(reminder, calendar.patterns).map { calendar.id to it } }
+  val shown = calendars.flatMap { calendar -> remindable(reminder, calendar.patterns).map { calendar.id.id to it } }
   val picked = shown.filter { (calendar, pattern) -> pattern.id !in reminder.skip(calendar) }.map { (_, pattern) -> pattern }
   SettingsRow(
     reminder.name,
@@ -239,7 +240,7 @@ fun ReminderEditorPage(id: String?, navigation: PageNavigation) {
       skips = skips,
       kind = if (dayBefore) Reminder.Kind.DayBefore(time) else Reminder.Kind.BeforeStart(minutes),
     )
-  val anyPicked = calendars.any { calendar -> remindable(draft, calendar.patterns).any { it.id !in draft.skip(calendar.id) } }
+  val anyPicked = calendars.any { calendar -> remindable(draft, calendar.patterns).any { it.id !in draft.skip(calendar.id.id) } }
   SettingsPage(
     title = stringResource(if (reminder == null) R.string.reminders_add else R.string.reminder_edit),
     onBack = navigation::back,
@@ -249,7 +250,7 @@ fun ReminderEditorPage(id: String?, navigation: PageNavigation) {
         enabled = anyPicked,
         onClick = {
           // Each calendar's row picks for its own; one gone meanwhile, deleted on another device, keeps nothing.
-          val saved = draft.copy(skips = draft.skips.filterKeys { calendar -> kept.any { it.id == calendar } })
+          val saved = draft.copy(skips = draft.skips.filterKeys { calendar -> kept.own.any { it.id.id == calendar } })
           settings.change { device ->
             val reminders = device.reminders
             device.copy(reminders = if (reminders.any { it.id == saved.id }) reminders.map { if (it.id == saved.id) saved else it } else reminders + saved)
@@ -301,17 +302,17 @@ fun ReminderEditorPage(id: String?, navigation: PageNavigation) {
       for (calendar in calendars) {
         val shown = remindable(draft, calendar.patterns)
         val named = kept.find { it.id == calendar.id }?.takeIf { calendars.size > 1 }
-        item(key = "calendar:${calendar.id}") {
+        item(key = "calendar:${calendar.id.key}") {
           val title = named?.let { calendarName(it) } ?: stringResource(R.string.reminder_shifts)
           SettingsSection(title) {
             for (pattern in shown) {
-              val skip = draft.skip(calendar.id)
+              val skip = draft.skip(calendar.id.id)
               val on = pattern.id !in skip
               row {
                 SettingsCheckRow(
                   pattern.name,
                   checked = on,
-                  onCheckedChange = { skips = draft.skipping(calendar.id, if (on) skip + pattern.id else skip - pattern.id).skips },
+                  onCheckedChange = { skips = draft.skipping(calendar.id.id, if (on) skip + pattern.id else skip - pattern.id).skips },
                   leading = { ShiftMark(pattern.icon, pattern.emoji, pattern.symbol, pattern.color, size = 24.dp) },
                 )
               }
@@ -409,8 +410,8 @@ private fun sample(draft: Reminder, calendars: List<OwnCalendar>): Pair<Reminder
   val tomorrow = LocalDate.now().plusDays(1)
   return calendars.firstNotNullOfOrNull { calendar ->
     remindable(draft, calendar.patterns)
-      .filter { it.id !in draft.skip(calendar.id) }
-      .firstNotNullOfOrNull { draft.firing(calendar.id, tomorrow, ShownDay(it.id), it.row) }
+      .filter { it.id !in draft.skip(calendar.id.id) }
+      .firstNotNullOfOrNull { draft.firing(calendar.id.id, tomorrow, ShownDay(it.id), it.row) }
   }?.let { it to false }
 }
 

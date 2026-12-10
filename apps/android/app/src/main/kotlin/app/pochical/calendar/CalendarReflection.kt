@@ -2,6 +2,7 @@ package app.pochical.calendar
 
 import android.util.Log
 import app.pochical.kit.CalendarAdd
+import app.pochical.kit.CalendarId
 import app.pochical.kit.DeviceSettings
 import app.pochical.kit.OwnCalendar as KitCalendar
 import app.pochical.kit.Period
@@ -34,7 +35,7 @@ internal class Adding(calendar: OwnCalendar, page: Period, putting: CalendarAdd,
   /** The patterns to pick from: those in use, and one left that still shows on the page. */
   val listed: List<Pattern> = calendar.patterns.filter { pattern -> !pattern.archived || shownDays.values.any { it.shift == pattern.id } }
 
-  val picked: Set<String> = putting.shown(calendar.id, rows)
+  val picked: Set<String> = putting.shown(calendar.id.id, rows)
 
   private val memos = page.days.mapNotNull { day -> calendar.note(day)?.takeIf { it.isNotEmpty() }?.let { day to it } }.toMap()
 
@@ -100,7 +101,7 @@ class CalendarReflection(
               .mapValues { (id, calendar) ->
                 // Each calendar's own pages, a month or its シフトの期間.
                 val span = calendar.period(device.accountPeriod).reflected(today())
-                CalendarEvents(span, Adding(SyncedDays.Synced(id, calendar), span, device.calendarAdd, withNotes = id == holding.keys.first()).events)
+                CalendarEvents(span, Adding(SyncedDays.Synced(CalendarId.Own(id), calendar), span, device.calendarAdd, withNotes = id == holding.keys.first()).events)
               }
           // What the user before may have kept: every calendar's days, by the month for none.
           val spans = events.values.map { it.span } + ShiftPeriod().reflected(today())

@@ -75,6 +75,9 @@ sealed interface SocketEvent {
   /** The server refused the edits' clocks as far ahead (HLC): reconnect at once. */
   data object ClockAhead : SocketEvent
 
+  /** The group's values are to be taken again from the start, an edit of one refused or a new job's order sent (Editors): reconnect at once. */
+  data object TakeAgain : SocketEvent
+
   data class Refused(val why: Stop) : SocketEvent
 
   /** No longer asked to be open. */
@@ -112,7 +115,8 @@ fun SocketState.on(event: SocketEvent): SocketState =
         SocketState.Current -> SocketState.Waiting(1)
         else -> this
       }
-    SocketEvent.ClockAhead -> if (isOpen || this is SocketState.Opening) SocketState.Opening(1) else this
+    SocketEvent.ClockAhead,
+    SocketEvent.TakeAgain -> if (isOpen || this is SocketState.Opening) SocketState.Opening(1) else this
     is SocketEvent.Refused -> if (this == SocketState.Closed) this else SocketState.Stopped(event.why)
     SocketEvent.Close -> if (this is SocketState.Stopped) this else SocketState.Closed
   }

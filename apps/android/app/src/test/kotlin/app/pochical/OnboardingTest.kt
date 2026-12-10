@@ -1,8 +1,8 @@
 package app.pochical
 
 import app.pochical.calendar.TestDays
+import app.pochical.kit.CalendarId
 import app.pochical.kit.DeviceSettings
-import app.pochical.kit.ORIGINAL_CALENDAR
 import app.pochical.kit.ShiftPeriod
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineStart
@@ -30,7 +30,7 @@ class OnboardingTest {
       val page =
         launch(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
           beginFirstRun(
-            { ids, sequence, anchor, period -> test.days.begin(ORIGINAL_CALENDAR, ids, sequence, anchor, period) },
+            { ids, sequence, anchor, period -> test.days.begin(CalendarId.original, ids, sequence, anchor, period) },
             { change -> settings = change(settings) },
             listOf("duty", "offDuty", "off"),
             listOf("duty", "offDuty", "off"),
@@ -51,7 +51,7 @@ class OnboardingTest {
       val page =
         launch(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
           beginFirstRun(
-            { ids, sequence, anchor, period -> test.days.begin(ORIGINAL_CALENDAR, ids, sequence, anchor, period) },
+            { ids, sequence, anchor, period -> test.days.begin(CalendarId.original, ids, sequence, anchor, period) },
             { change -> settings = change(settings) },
             listOf("day", "off"),
             emptyList(),

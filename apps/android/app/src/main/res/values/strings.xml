@@ -202,6 +202,7 @@
   <string name="day_before">前の日</string>
   <string name="day_after">次の日</string>
   <string name="day_shift">シフト</string>
+  <string name="day_shift_change">シフトを変える</string>
   <string name="day_shift_search">シフトを探す</string>
   <string name="day_hours">時間</string>
   <string name="pattern_no_time">時間なし</string>

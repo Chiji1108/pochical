@@ -26,6 +26,7 @@ import app.pochical.kit.GROUP_THREAD
 import app.pochical.kit.GROUP_LINE_KEY
 import app.pochical.kit.GroupMemberRow
 import app.pochical.kit.LINE_KEY
+import app.pochical.kit.ShiftsOwner
 import app.pochical.kit.body
 import app.pochical.kit.Localized
 import app.pochical.kit.NotifiedLine
@@ -108,7 +109,7 @@ class ChatNotifier(
     if (tag == onScreen.get()) return
     // That its group ends, to an app that has words for it: the group's own notification. One
     // without them is told to update, as for any body it cannot word (`Localized.body`).
-    if (stoodIn(alert.body).key == GROUP_ENDS) return showEnd(alert)
+    if (stoodIn(alert.body).key == GROUP_ENDS) return showEnd(alert, me)
     // A group left while the line is made ready ([forgetPlace]) shows nothing of it: its leaving
     // is counted under the lock the post takes, so it comes either before the post, which then
     // shows nothing, or after it, taking it away.
@@ -135,12 +136,12 @@ class ChatNotifier(
    * where the line is, and it goes with the group's other notifications as the group does
    * ([forgetPlace]). An end the device cannot read shows nothing.
    */
-  private suspend fun showEnd(alert: PushedAlert) {
+  private suspend fun showEnd(alert: PushedAlert, me: String) {
     val endsAtMs = groupEndOf(alert.body) ?: return
     val tag = endTagOf(alert.groupId)
     val leaves = leftCount[alert.groupId]
     val mark = group(alert.groupId)?.let { conversations.mark(it.mark, it.name, it.id) }
-    val words = worded(alert.body)
+    val words = worded(alert.body, me)
     synchronized(lock) {
       if (leftCount[alert.groupId] != leaves) return
       // One the server tried again after a try that did reach the device is shown once; an end
@@ -152,7 +153,7 @@ class ChatNotifier(
         NotificationCompat.Builder(context, Channels.CHAT)
           .setSmallIcon(R.drawable.ic_notification)
           .setLargeIcon(mark?.toIcon(context))
-          .setContentTitle(worded(alert.title))
+          .setContentTitle(worded(alert.title, me))
           .setContentText(words)
           .setStyle(NotificationCompat.BigTextStyle().bigText(words))
           .addExtras(Bundle().apply { putLong(ENDS_AT, endsAtMs) })
@@ -380,11 +381,11 @@ class ChatNotifier(
     val writerRow = held.find { it.userId == authorId }
     val writerName =
       when {
-        support -> worded(alert.title)
+        support -> worded(alert.title, me)
         else -> writerRow?.displayName ?: (if (inGroup) body.args else alert.title.args).firstOrNull().orEmpty()
       }
     // A group chat's line is worded as a one-to-one chat's, the system showing who wrote it.
-    val words = worded(if (inGroup) body.copy(key = LINE_KEY + body.key.removePrefix(GROUP_LINE_KEY), args = body.args.drop(1)) else body)
+    val words = worded(if (inGroup) body.copy(key = LINE_KEY + body.key.removePrefix(GROUP_LINE_KEY), args = body.args.drop(1)) else body, me)
     val mine = held.find { it.userId == me }
     // The style takes no user without a name: one the group does not name yet is あなた.
     val userName = mine?.displayName?.takeIf { it.isNotBlank() } ?: context.getString(R.string.push_me)
@@ -395,7 +396,7 @@ class ChatNotifier(
     val mark = async { heldGroup?.let { conversations.mark(it.mark, it.name, it.id) } }
     val user = Person.Builder().setKey(me).setName(userName).setIcon(userFace.await()).build()
     val writer = Person.Builder().setKey(authorId).setName(writerName).setIcon(writerFace.await()).build()
-    val title = if (inGroup) worded(alert.title) else null
+    val title = if (inGroup) worded(alert.title, me) else null
     // The chat as one of Android's conversations: the group's chat under the group's mark, a
     // one-to-one chat, and Pochical's people's, under the other's face.
     val icon = mark.await() ?: writerFace.await()
@@ -495,9 +496,9 @@ class ChatNotifier(
    * for is a title's, a body's being stood in for before it comes here: the app's name, as iOS
    * heads a notification with no title (spec/sync-protocol.md, Push).
    */
-  private fun worded(localized: Localized): String {
+  private fun worded(localized: Localized, me: String): String {
     val id = WORDS[localized.key] ?: return context.getString(R.string.app_name)
-    if (localized.key in SHIFTS_KEYS) return shiftsWorded(localized)
+    if (localized.key in SHIFTS_KEYS) return shiftsWorded(localized, me)
     // A group's end comes as a moment, said as the day this device's clock shows for it, in the
     // chat's line's own words; one that is no moment is never said ([showEnd]).
     if (localized.key == GROUP_ENDS) {
@@ -514,11 +515,12 @@ class ChatNotifier(
   /**
    * A member's shifts changed, as their card says it (spec/chat.md, Shifts changed): what they did,
    * after their name in a body that carries it ([SHIFTS_KEY]), then a line for each day it names and
-   * ほか{n}日; arguments laid out otherwise are shown as they came.
+   * ほか{n}日, whose shifts they are as the user [me] calls their owner; arguments laid out otherwise are shown as they came.
    */
-  private fun shiftsWorded(localized: Localized): String {
+  private fun shiftsWorded(localized: Localized, me: String): String {
+    val owner = localized.owner?.let { ShiftsOwner(it.name, mine = it.id == me) }
     val named = localized.key == SHIFTS_KEY
-    val said = shiftChangeSaidOfPush(if (named) localized.args.drop(1) else localized.args, localized.calendar) ?: return localized.args.joinToString(" ")
+    val said = shiftChangeSaidOfPush(if (named) localized.args.drop(1) else localized.args, localized.calendar, owner) ?: return localized.args.joinToString(" ")
     val what = shiftChangeWhat(context.resources, said)
     val head = if (named) context.getString(R.string.push_chat_group_shifts, localized.args.first(), what) else what
     return (listOf(head) + shiftChangeDayLines(context.resources, said)).joinToString("\n")

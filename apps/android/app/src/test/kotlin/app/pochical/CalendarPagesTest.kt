@@ -2,7 +2,10 @@ package app.pochical
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -23,15 +26,18 @@ import app.pochical.calendar.LocalOwnDays
 import app.pochical.calendar.TestDays
 import app.pochical.design.ReadyPatterns
 import app.pochical.design.SyncLimits
+import app.pochical.groups.CalendarEditorsPage
 import app.pochical.groups.GroupCalendarPage
 import app.pochical.groups.GroupCalendars
 import app.pochical.groups.LocalGroupCalls
 import app.pochical.groups.LocalValues
 import app.pochical.kit.Blanks
+import app.pochical.kit.CalendarId
 import app.pochical.kit.DeviceSettings
-import app.pochical.kit.ORIGINAL_CALENDAR
+import app.pochical.kit.Editors
 import app.pochical.kit.PochicalKit
 import app.pochical.kit.calendarShares
+import app.pochical.kit.editing
 import app.pochical.kit.share
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -123,7 +129,7 @@ class CalendarPagesTest {
   fun theSwitchMakesBlankDaysOffAndBack() {
     calendars()
     fun blanks() = test.days.calendars.value.single().blanks
-    show { CalendarOptionsPage(ORIGINAL_CALENDAR, navigation) }
+    show { CalendarOptionsPage(CalendarId.original, navigation) }
     compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("休みの日は入れない"))
     compose.onNodeWithText("休みの日は入れない").performClick()
     compose.waitUntil(5_000) { blanks() == Blanks.Off }
@@ -135,7 +141,7 @@ class CalendarPagesTest {
   @Test
   fun inNoGroupACalendarHasNoneToBeShownTo() {
     calendars()
-    show { CalendarOptionsPage(ORIGINAL_CALENDAR, navigation) }
+    show { CalendarOptionsPage(CalendarId.original, navigation) }
     compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("端末カレンダーに追加"))
     compose.onNodeWithText("グループに見せる").assertDoesNotExist()
   }
@@ -156,12 +162,12 @@ class CalendarPagesTest {
   fun aGroupSaysWhichCalendarsItIsShown() {
     inGroup()
     calendars("推し活")
-    val opened = mutableListOf<String>()
+    val opened = mutableListOf<CalendarId>()
     show { GroupCalendars("g") { opened += it } }
     compose.waitUntil(5_000) { compose.onAllNodesWithText("見せる・変更を知らせる").fetchSemanticsNodes().isNotEmpty() }
     compose.onNodeWithText("見せない").assertExists()
     compose.onNodeWithText("シフト").performClick()
-    assertEquals(listOf(ORIGINAL_CALENDAR), opened)
+    assertEquals(listOf(CalendarId.original), opened)
   }
 
   @Test
@@ -169,7 +175,7 @@ class CalendarPagesTest {
     inGroup()
     calendars("推し活")
     val added = test.days.calendars.value.last().id
-    show { GroupCalendarPage("g", added, titledByGroup = true, onBack = {}) }
+    show { GroupCalendarPage("g", added, titledByGroup = true, onBack = {}, onEditors = {}) }
     compose.waitUntil(5_000) { compose.onAllNodesWithText("見せる").fetchSemanticsNodes().isNotEmpty() }
     compose.onNodeWithText("見せる").assertIsOff()
     compose.onNodeWithText("変更を知らせる").assertDoesNotExist()
@@ -179,18 +185,84 @@ class CalendarPagesTest {
     // Plans are not told of until turned on.
     compose.onNodeWithText("変更を知らせる").assertIsOff()
     compose.onNodeWithText("変更を知らせる").performClick()
-    compose.waitUntil(5_000) { runBlocking { test.database.values().calendarShares("g").first() }.share(added)?.notifyChanges == true }
+    compose.waitUntil(5_000) { runBlocking { test.database.values().calendarShares("g").first() }.share(added.id)?.notifyChanges == true }
 
     compose.onNodeWithText("見せる").performClick()
     compose.waitUntil(5_000) { compose.onAllNodesWithText("変更を知らせる").fetchSemanticsNodes().isEmpty() }
   }
 
+  /** spec/calendar.md, 編集できる人. */
+  @Test
+  fun whoEditsACalendarInAGroupIsEveryoneOrThoseChecked() {
+    calendars()
+    test.editsSakuras()
+    val mine = CalendarId.original
+    test.days.setShown("g", mine, true)
+    val editors = { runBlocking { test.database.values().calendarShares("g").first() }.share(mine.id)?.editing }
+    compose.waitUntil(5_000) { editors() == Editors.none }
+    var choosing by mutableStateOf(false)
+    show { if (choosing) CalendarEditorsPage("g", mine, onBack = {}) else GroupCalendarPage("g", mine, titledByGroup = true, onBack = {}) { choosing = true } }
+    compose.waitUntil(5_000) { compose.onAllNodesWithText("自分だけ").fetchSemanticsNodes().isNotEmpty() }
+    compose.onNodeWithText("編集できる人").performClick()
+
+    // No one is checked to begin with.
+    compose.waitUntil(5_000) { compose.onAllNodesWithText("さくら").fetchSemanticsNodes().isNotEmpty() }
+    compose.onNodeWithText("さくら").assertIsOff().performClick()
+    compose.waitUntil(5_000) { editors() == Editors(people = listOf(Editors.Editor("sakura", 1))) }
+    choosing = false
+    compose.waitUntil(5_000) { compose.onAllNodesWithText("さくら").fetchSemanticsNodes().isNotEmpty() }
+
+    choosing = true
+    compose.waitUntil(5_000) { compose.onAllNodesWithText("このグループのみんな").fetchSemanticsNodes().isNotEmpty() }
+    compose.onNodeWithText("このグループのみんな").performClick()
+    compose.waitUntil(5_000) { editors() == Editors(everyone = true) }
+    compose.onNodeWithText("さくら").assertDoesNotExist()
+    choosing = false
+    compose.waitUntil(5_000) { compose.onAllNodesWithText("みんな").fetchSemanticsNodes().isNotEmpty() }
+  }
+
   @Test
   fun theLastCalendarIsNotDeleted() {
     calendars()
-    show { CalendarOptionsPage(ORIGINAL_CALENDAR, navigation) }
+    show { CalendarOptionsPage(CalendarId.original, navigation) }
     compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("端末カレンダーに追加"))
     compose.onNodeWithText("カレンダーを消す").assertDoesNotExist()
+    // Nor kept off home.
+    compose.onNodeWithText("ホームに表示しない").assertDoesNotExist()
+  }
+
+  /** spec/calendar.md, Someone else's: what is its owner's to change is shown dimmed. */
+  @Test
+  fun someoneElsesCalendarSaysWhoseItIsAndChangesNothingOfTheirs() {
+    calendars("推し活")
+    val sakuras = test.editsSakuras()
+    show { CalendarOptionsPage(sakuras, navigation) }
+    compose.onNodeWithText("持ち主").assertExists()
+    compose.onNodeWithText("持ち主のさくらさんが変えられます").assertExists()
+    compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("休みの日は入れない"))
+    compose.onNodeWithText("休みの日は入れない").assertIsNotEnabled()
+    compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("ホームに表示しない"))
+    for (theirs in listOf("リマインド", "端末カレンダーに追加", "グループに見せる", "カレンダーを消す")) compose.onNodeWithText(theirs).assertDoesNotExist()
+  }
+
+  /** spec/calendar.md, Home. */
+  @Test
+  fun aCalendarKeptOffHomeIsListedAsHiddenAndNotShown() {
+    calendars()
+    val sakuras = test.editsSakuras()
+    test.days.show(sakuras)
+    test.awaitCalendar(compose) { it.id == sakuras }
+    var listed by mutableStateOf(false)
+    show { if (listed) CalendarsPage(navigation) else CalendarOptionsPage(sakuras, navigation) }
+    compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("ホームに表示しない"))
+    compose.onNodeWithText("ホームに表示しない").performClick()
+    test.awaitCalendar(compose) { it.id == CalendarId.original }
+
+    listed = true
+    compose.onNodeWithText("さくら").assertExists()
+    compose.onNodeWithText("持ち主 さくら・非表示").assertExists()
+    // Theirs are in no order of the person's.
+    compose.onNodeWithText("並び替え").assertDoesNotExist()
   }
 
   @Test
@@ -202,6 +274,6 @@ class CalendarPagesTest {
     compose.onNodeWithText("カレンダーを消す").performClick()
     compose.onNodeWithText("「推し活」を消しますか？").assertExists()
     compose.onNodeWithText("消す").performClick()
-    compose.waitUntil(5_000) { test.days.calendars.value.map { it.id } == listOf(ORIGINAL_CALENDAR) }
+    compose.waitUntil(5_000) { test.days.calendars.value.map { it.id } == listOf(CalendarId.original) }
   }
 }

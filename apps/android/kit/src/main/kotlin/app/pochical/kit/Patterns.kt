@@ -146,8 +146,8 @@ fun refusesArchiving(id: String, archived: Boolean, orders: List<RepeatOrder>, t
   !archived && repeats(id, orders, today)
 
 /**
- * How many days of the calendar [calendarId] show the pattern [id], of their own or from an order,
+ * How many days of the calendar [calendar] show the pattern [id], of their own or from an order,
  * as deleting it asks: from the first day either reaches through the last own day or the latest
  * order's start, past which only own days could show one the order in use does not repeat.
  */
-suspend fun AppDatabase.daysShowing(calendarId: String, id: String): Int = write { shownSoFar(calendarId).count { it.shift == id } }
+suspend fun AppDatabase.daysShowing(calendar: CalendarId, id: String): Int = write { shownSoFar(calendar).count { it.shift == id } }

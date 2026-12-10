@@ -1,6 +1,6 @@
 package app.pochical.calendar
 
-import app.pochical.kit.ORIGINAL_CALENDAR
+import app.pochical.kit.CalendarId
 import androidx.room3.useReaderConnection
 import app.pochical.kit.RepeatOrder
 import app.pochical.design.PlanSet
@@ -35,9 +35,9 @@ class SyncedDaysTest {
   /** 日勤 and 夜勤, and 日勤 every day from October. */
   @Before
   fun putPatterns() = runBlocking {
-    test.edits.savePattern(ORIGINAL_CALENDAR, "day", markedPattern("日勤") { start = "09:00"; end = "18:00" })
-    test.edits.savePattern(ORIGINAL_CALENDAR, "night", markedPattern("夜勤") { nextDay = "after" })
-    test.edits.setRepeatOrders(ORIGINAL_CALENDAR, listOf(RepeatOrder(listOf("day"), LocalDate.parse("2026-10-01"), holidayCountry = "JP")))
+    test.edits.savePattern(CalendarId.original, "day", markedPattern("日勤") { start = "09:00"; end = "18:00" })
+    test.edits.savePattern(CalendarId.original, "night", markedPattern("夜勤") { nextDay = "after" })
+    test.edits.setRepeatOrders(CalendarId.original, listOf(RepeatOrder(listOf("day"), LocalDate.parse("2026-10-01"), holidayCountry = "JP")))
     test.awaitCalendar { it.patterns.size == 2 && it.shown(day, day).isNotEmpty() }
     Unit
   }
@@ -64,13 +64,13 @@ class SyncedDaysTest {
         connection.usePrepared("SELECT COUNT(*) FROM outbox WHERE `key` LIKE 'entryFinished/%'") { it.step(); it.getLong(0) }
       }
     // Its orders, set up before, finished entering as they were saved.
-    days.shownOnceWritten(ORIGINAL_CALENDAR, day, day)
+    days.shownOnceWritten(CalendarId.original, day, day)
     val before = finishes()
     days.finishEntering()
-    days.enter(ORIGINAL_CALENDAR, day, "night")
+    days.enter(CalendarId.original, day, "night")
     days.finishEntering()
     days.finishEntering()
-    days.shownOnceWritten(ORIGINAL_CALENDAR, day, day)
+    days.shownOnceWritten(CalendarId.original, day, day)
     assertEquals(before + 1, finishes())
   }
 
@@ -84,11 +84,11 @@ class SyncedDaysTest {
     days.enter(made, day, "live")
     test.awaitCalendar { it.id == made && it.shown(day, day)[day]?.shift == "live" }
     // The calendar shown before keeps its own day.
-    assertEquals("day", test.database.ownCalendar(ORIGINAL_CALENDAR).first().shown(day, day)[day]?.shift)
+    assertEquals("day", test.database.ownCalendar(CalendarId.original).first().shown(day, day)[day]?.shift)
 
     // Deleted, it gives way to the first of the order.
     days.deleteCalendar(made)
-    assertEquals(ORIGINAL_CALENDAR, test.awaitCalendar { it.id != made }.id)
+    assertEquals(CalendarId.original, test.awaitCalendar { it.id != made }.id)
   }
 
   /** spec/calendar.md, Calendars: a calendar of shifts is made with the job its questions gave, and shown. */
@@ -109,31 +109,38 @@ class SyncedDaysTest {
   fun shortcutsShowTheFirstCalendarOfShiftsAndALinkItsKeptCalendar() = runBlocking {
     assertEquals(true, days.addCalendar("推し活", ReadyPatterns.planSets.first()))
     val plans = checkNotNull(test.picked.value).single()
-    days.orderCalendars(listOf(plans, ORIGINAL_CALENDAR))
+    days.orderCalendars(listOf(plans, CalendarId.original))
     test.awaitCalendar { it.id == plans }
     withTimeout(5_000) { days.calendars.first { it.firstOrNull()?.id == plans } }
 
-    val fixed = days.showFixed()
-    assertEquals(ORIGINAL_CALENDAR, fixed.id)
+    val fixed = days.fixed()
+    assertEquals(CalendarId.original, fixed.id)
     assertEquals(listOf("day", "night"), fixed.patterns.map { it.id })
-    assertEquals(listOf(ORIGINAL_CALENDAR), test.picked.value)
+    assertEquals(CalendarId.original, days.showKept(fixed.id).id)
+    assertEquals(listOf(CalendarId.original), test.picked.value)
 
     // One not kept leaves the one shown; one kept is given once it is the one shown.
-    assertEquals(ORIGINAL_CALENDAR, days.showKept("gone").id)
-    assertEquals(listOf(ORIGINAL_CALENDAR), test.picked.value)
-    assertEquals(ORIGINAL_CALENDAR, days.showKept(null).id)
+    assertEquals(CalendarId.original, days.showKept(CalendarId.Own("gone")).id)
+    assertEquals(listOf(CalendarId.original), test.picked.value)
+    assertEquals(CalendarId.original, days.showKept(null).id)
     assertEquals(plans, days.showKept(plans).id)
     assertEquals(listOf(plans), test.picked.value)
     assertEquals(listOf(plans), days.shown.value.map { it.id })
 
     // With several side by side, the one a link names is shown alone, and with none named the first.
-    days.check(ORIGINAL_CALENDAR)
-    awaitShown(plans, ORIGINAL_CALENDAR)
+    days.check(CalendarId.original)
+    awaitShown(plans, CalendarId.original)
     assertEquals(plans, days.showKept(null).id)
     assertEquals(listOf(plans), days.shown.value.map { it.id })
+
+    // Kept off home, the shortcuts still answer of it, and open the one shown.
+    days.setOffHome(CalendarId.original, true)
+    withTimeout(5_000) { days.calendars.first { all -> all.home == listOf(plans) } }
+    assertEquals(CalendarId.original, days.fixed().id)
+    assertEquals(plans, days.showKept(days.fixed().id).id)
   }
 
-  private suspend fun awaitShown(vararg ids: String) = withTimeout(5_000) { days.shown.first { shown -> shown.map { it.id } == ids.toList() } }
+  private suspend fun awaitShown(vararg ids: CalendarId) = withTimeout(5_000) { days.shown.first { shown -> shown.map { it.id } == ids.toList() } }
 
   /**
    * spec/calendar.md, Calendars: those checked are shown in the calendars' order, the first of them
@@ -145,19 +152,19 @@ class SyncedDaysTest {
     val other = checkNotNull(test.edits.makeCalendar("けんた"))
     withTimeout(5_000) { days.calendars.first { it.size == 3 } }
 
-    days.check(ORIGINAL_CALENDAR)
-    assertEquals("the last one stays", listOf(ORIGINAL_CALENDAR), test.picked.value)
+    days.check(CalendarId.original)
+    assertEquals("the last one stays", listOf(CalendarId.original), test.picked.value)
     days.check(other)
     days.check(plans)
-    awaitShown(ORIGINAL_CALENDAR, plans, other)
-    days.check(ORIGINAL_CALENDAR)
+    awaitShown(CalendarId.original, plans, other)
+    days.check(CalendarId.original)
     awaitShown(plans, other)
     withTimeout(5_000) { days.calendar.first { it.id == plans } }
 
     days.deleteCalendar(plans)
     awaitShown(other)
-    days.show(ORIGINAL_CALENDAR)
-    awaitShown(ORIGINAL_CALENDAR)
+    days.show(CalendarId.original)
+    awaitShown(CalendarId.original)
     Unit
   }
 
@@ -173,7 +180,7 @@ class SyncedDaysTest {
   @Test
   fun aDayNotingSomeoneJustAddedShowsTheirName() {
     val coworker = days.addCoworker("佐藤")
-    days.set(ORIGINAL_CALENDAR, day, DayEntry("day", people = listOf(coworker.id)))
+    days.set(CalendarId.original, day, DayEntry("day", people = listOf(coworker.id)))
     // Read with the days in one transaction: the day naming them never shows before they do.
     val calendar = test.awaitCalendar { it.shown(day, day)[day]?.people?.isNotEmpty() == true }
     assertEquals(listOf(coworker), calendar.coworkers)
@@ -181,7 +188,7 @@ class SyncedDaysTest {
 
   @Test
   fun anEntryAndAMemoShowOnTheirDayAlone() {
-    days.set(ORIGINAL_CALENDAR, day, DayEntry("night", end = "10:00"))
+    days.set(CalendarId.original, day, DayEntry("night", end = "10:00"))
     days.setNote(day, "早めに出る")
     val calendar = test.awaitCalendar { it.note(day) != null }
     assertEquals(DayEntry("night", end = "10:00"), calendar.shown(day, day)[day])
@@ -194,14 +201,14 @@ class SyncedDaysTest {
   @Test
   fun aClearedDayShowsNothingAndKeepsItsMemo() {
     days.setNote(day, "研修")
-    days.set(ORIGINAL_CALENDAR, day, null)
+    days.set(CalendarId.original, day, null)
     val calendar = test.awaitCalendar { it.shown(day, day).isEmpty() }
     assertEquals("研修", calendar.note(day))
   }
 
   @Test
   fun aDayOfAPatternNotAmongThePatternsShowsNothing() {
-    days.set(ORIGINAL_CALENDAR, day, DayEntry("duty"))
+    days.set(CalendarId.original, day, DayEntry("duty"))
     days.setNote(day, "研修")
     assertNull(test.awaitCalendar { it.note(day) != null }.shown(day, day)[day])
   }
@@ -210,7 +217,7 @@ class SyncedDaysTest {
   fun someoneAddedFromADayIsOnItAndAtTheEndOfTheList() {
     val first = days.addCoworker("佐藤")
     val second = days.addCoworker("鈴木")
-    days.set(ORIGINAL_CALENDAR, day, DayEntry("day", people = listOf(second.id)))
+    days.set(CalendarId.original, day, DayEntry("day", people = listOf(second.id)))
     val calendar = test.awaitCalendar { it.coworkers.size == 2 && it.shown(day, day)[day]?.people?.isNotEmpty() == true }
     assertEquals(listOf(first, second), calendar.coworkers)
     assertEquals(DayEntry("day", people = listOf(second.id)), calendar.shown(day, day)[day])
@@ -220,8 +227,8 @@ class SyncedDaysTest {
   fun editsLandInTheOrderTheyWereMade() {
     val a = days.addCoworker("佐藤")
     val b = days.addCoworker("鈴木")
-    days.set(ORIGINAL_CALENDAR, day, DayEntry("night", people = listOf(a.id)))
-    days.set(ORIGINAL_CALENDAR, day, DayEntry("night", people = listOf(a.id, b.id)))
+    days.set(CalendarId.original, day, DayEntry("night", people = listOf(a.id)))
+    days.set(CalendarId.original, day, DayEntry("night", people = listOf(a.id, b.id)))
     days.setNote(day, "done")
     val calendar = test.awaitCalendar { it.note(day) == "done" }
     assertEquals(DayEntry("night", people = listOf(a.id, b.id)), calendar.shown(day, day)[day])

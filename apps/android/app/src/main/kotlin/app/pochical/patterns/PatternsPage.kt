@@ -47,6 +47,7 @@ import app.pochical.calendar.boundCalendar
 import app.pochical.calendar.Pattern
 import app.pochical.design.PATTERNS_PER_PAGE
 import app.pochical.design.SyncLimits
+import app.pochical.kit.CalendarId
 import app.pochical.kit.ShiftTime
 import app.pochical.kit.hoursText
 import app.pochical.rememberDragOrder
@@ -61,7 +62,7 @@ import sh.calvin.reorderable.ReorderableItem
  * is picked up, passes another and is let go (spec/haptics.md).
  */
 @Composable
-fun PatternsPage(calendarId: String, navigation: PageNavigation) {
+fun PatternsPage(calendarId: CalendarId, navigation: PageNavigation) {
   val days = LocalOwnDays.current
   val calendar = boundCalendar(calendarId) ?: return
   val inUse = calendar.patterns.filterNot { it.archived }

@@ -66,6 +66,7 @@ import app.pochical.design.JobTemplate
 import app.pochical.design.Metrics
 import app.pochical.design.ReadyPatterns
 import app.pochical.design.SyncLimits
+import app.pochical.kit.CalendarId
 import app.pochical.kit.ShiftPeriod
 import app.pochical.kit.firstPick
 import app.pochical.kit.readyCopies
@@ -116,7 +117,7 @@ internal val readyById = readyCopies(ReadyPatterns.all.map { it.id }).associate 
  * taking over and its order from that day, or for a roster's work, its period as the calendar's page.
  */
 @Composable
-fun JobChangePage(calendarId: String, navigation: PageNavigation) {
+fun JobChangePage(calendarId: CalendarId, navigation: PageNavigation) {
   val days = LocalOwnDays.current
   val settings = LocalDeviceSettings.current
   val calendar = boundCalendar(calendarId) ?: return
@@ -167,7 +168,8 @@ fun JobChangePage(calendarId: String, navigation: PageNavigation) {
         return@launch
       }
       // The order fills the days without ポチポチ入力: the calendar offers the reminders as it shows.
-      if (sequence.isNotEmpty()) settings.change { it.copy(reminderOfferWaiting = true) }
+      // Someone else's are not reminded of.
+      if (sequence.isNotEmpty() && calendarId is CalendarId.Own) settings.change { it.copy(reminderOfferWaiting = true) }
       navigation.back()
     }
   }
@@ -182,7 +184,8 @@ fun JobChangePage(calendarId: String, navigation: PageNavigation) {
         typing = OrderTyping(sequence, first)
         go(JobStep.Order(template.id, ids))
       },
-      onPeriod = { go(JobStep.Period(ids)) },
+      // Someone else's シフトの期間 is its owner's to set.
+      onPeriod = { if (calendarId is CalendarId.Own) go(JobStep.Period(ids)) else finish(ids, emptyList(), first) },
     )
 
   moving.AnimatedContent(

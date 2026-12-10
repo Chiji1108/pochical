@@ -115,7 +115,7 @@ class CalendarsTest {
     assertEquals(listOf("day"), values.patterns().first().map { it.id })
     // 一緒に働く人 are the account's, counted on the days of every calendar.
     assertEquals(listOf("someone"), values.dayPeople().first())
-    val other = database.ownCalendar(OTHER).first()
+    val other = database.ownCalendar(CalendarId.Own(OTHER)).first()
     assertEquals(listOf("live"), other.patterns.map { it.id })
     assertEquals(listOf("2026-11-01"), other.orders.map { it.start.toString() })
     assertEquals(setOf(LocalDate.parse("2026-10-06")), other.shown(october, LocalDate.parse("2026-10-31")).keys)
@@ -172,11 +172,11 @@ class CalendarsTest {
   fun eachCalendarAMemberShowsIsARowOfItsOwnDays() = runTest {
     aya(listOf(OTHER, ORIGINAL_CALENDAR))
     val (shifts, plans) = ayasCalendars()
-    assertEquals(ORIGINAL_CALENDAR to false, shifts.kept.id to shifts.named)
+    assertEquals(ORIGINAL_CALENDAR to false, shifts.kept.id.id to shifts.named)
     assertEquals(setOf(LocalDate.parse("2026-10-05")), shifts.days.own.keys)
     assertEquals(emptyList<PatternRow>(), shifts.days.patterns)
     assertEquals(emptyList<RepeatOrder>(), shifts.days.orders)
-    assertEquals(OTHER to true, plans.kept.id to plans.named)
+    assertEquals(OTHER to true, plans.kept.id.id to plans.named)
     assertEquals("推し活", plans.kept.name)
     assertEquals(setOf(LocalDate.parse("2026-10-06")), plans.days.own.keys)
     assertEquals(listOf("live"), plans.days.patterns.map { it.id })
@@ -187,7 +187,7 @@ class CalendarsTest {
   @Test
   fun aMemberNotSaidToShowAnyShowsTheirShiftsAlone() = runTest {
     aya(null)
-    assertEquals(listOf(ORIGINAL_CALENDAR), ayasCalendars().map { it.kept.id })
+    assertEquals(listOf(ORIGINAL_CALENDAR), ayasCalendars().map { it.kept.id.id })
     assertEquals(false, database.values().members("g").first().single().onlyLooks)
   }
 
@@ -201,7 +201,7 @@ class CalendarsTest {
   @Test
   fun aCalendarShownWhoseValueHasNotComeHasNoRowYet() = runTest {
     aya(listOf(ORIGINAL_CALENDAR, "baito"))
-    assertEquals(listOf(ORIGINAL_CALENDAR), ayasCalendars().map { it.kept.id })
+    assertEquals(listOf(ORIGINAL_CALENDAR), ayasCalendars().map { it.kept.id.id })
   }
 
   /** The person is in the group "g", which their server says is shown [shares], or says nothing of. */
@@ -230,31 +230,31 @@ class CalendarsTest {
     val sent = sentShares().single()
     assertEquals("g", sent.groupId)
     assertTrue(sent.hasHlc())
-    assertEquals(listOf(calendarShare { notifyChanges = false }, calendarShare { calendarId = oshi }), sent.calendarsList)
+    assertEquals(listOf(calendarShare { notifyChanges = false }, calendarShare { calendarId = oshi.id }), sent.calendarsList)
     assertEquals(sent.calendarsList, shown().calendarsList)
     // Plans newly shown are not told of, until turned on.
     val calendar = database.calendars().first().last()
-    assertEquals(false, calendar.tells(checkNotNull(shown().share(oshi))))
+    assertEquals(false, calendar.tells(checkNotNull(shown().share(oshi.id))))
     edits.setTells("g", oshi, true)
-    assertEquals(true, calendar.tells(checkNotNull(shown().share(oshi))))
+    assertEquals(true, calendar.tells(checkNotNull(shown().share(oshi.id))))
     assertEquals(false, KeptCalendar.original.tells(checkNotNull(shown().share(ORIGINAL_CALENDAR))))
   }
 
   @Test
   fun aCalendarHiddenIsShownAgainWithNothingSet() = runTest {
     inG(calendarShares { groupId = "g"; calendars += calendarShare { notifyChanges = false } })
-    edits.setShown("g", ORIGINAL_CALENDAR, false)
+    edits.setShown("g", CalendarId.original, false)
     assertEquals(emptyList<CalendarShare>(), shown().calendarsList)
     // One not shown has nothing to tell.
-    edits.setTells("g", ORIGINAL_CALENDAR, true)
+    edits.setTells("g", CalendarId.original, true)
     assertEquals(emptyList<CalendarShare>(), shown().calendarsList)
-    edits.setShown("g", ORIGINAL_CALENDAR, true)
+    edits.setShown("g", CalendarId.original, true)
     assertEquals(listOf(calendarShare {}), shown().calendarsList)
   }
 
   @Test
   fun aGroupThePersonIsNotInIsShownNothing() = runTest {
-    edits.setShown("g", ORIGINAL_CALENDAR, false)
+    edits.setShown("g", CalendarId.original, false)
     assertEquals(emptyList<CalendarShares>(), sentShares())
   }
 
@@ -264,7 +264,7 @@ class CalendarsTest {
       takeOwn(change { calendar = calendarValue { id = ORIGINAL_CALENDAR; calendar = Calendar.newBuilder().setName("シフト").setPlanSet("kept").build() } })
       take(calendarChanges(ORIGINAL_CALENDAR, "2026-10-01", "day") + listOf(change { day = dayOf(ORIGINAL_CALENDAR, "2026-10-05", "day") }))
     }
-    edits.setBlanks(ORIGINAL_CALENDAR, Blanks.Off)
+    edits.setBlanks(CalendarId.original, Blanks.Off)
     val calendar = database.ownCalendar().first()
     assertEquals(Blanks.Off, calendar.blanks)
     assertEquals(Blanks.Off, calendar.blank(LocalDate.parse("2026-10-03")))
@@ -280,29 +280,29 @@ class CalendarsTest {
     assertEquals("kept", sent.calendar.planSet)
     assertTrue(sent.hasHlc())
     // The same again sends nothing more.
-    edits.setBlanks(ORIGINAL_CALENDAR, Blanks.Off)
+    edits.setBlanks(CalendarId.original, Blanks.Off)
     assertEquals(1, database.write { outbox() }.size)
   }
 
   @Test
   fun theOriginalCalendarIsKeptUntilDeleted() = runTest {
-    assertEquals(listOf(ORIGINAL_CALENDAR), database.calendars().first().map { it.id })
+    assertEquals(listOf(CalendarId.original), database.calendars().first().map { it.id })
     database.write {
       takeOwn(change { calendar = calendarValue { id = OTHER; calendar = Calendar.newBuilder().setName("推し活").build() } })
       takeOwn(change { calendar = calendarValue { id = ORIGINAL_CALENDAR; calendar = Calendar.newBuilder().setBlanks(Calendar.Blanks.BLANKS_OFF).build() } })
     }
-    assertEquals(listOf(ORIGINAL_CALENDAR, OTHER), database.calendars().first().map { it.id })
+    assertEquals(listOf(CalendarId.original, CalendarId.Own(OTHER)), database.calendars().first().map { it.id })
     database.write { takeOwn(change { calendar = calendarValue { id = ORIGINAL_CALENDAR } }) }
-    assertEquals(listOf(OTHER), database.calendars().first().map { it.id })
+    assertEquals(listOf(CalendarId.Own(OTHER)), database.calendars().first().map { it.id })
   }
 
   @Test
   fun aCalendarOfPlansIsMadeWithItsPlansAndGoesLast() = runTest {
     val oshi = ReadyPatterns.planSets.first()
     val id = checkNotNull(edits.makeCalendar("推し活", oshi))
-    assertTrue(isId(id) && id == id.lowercase())
+    assertTrue(isId(id.id) && id.id == id.id.lowercase())
     val calendars = database.calendars().first()
-    assertEquals(listOf(ORIGINAL_CALENDAR, id), calendars.map { it.id })
+    assertEquals(listOf(CalendarId.original, id), calendars.map { it.id })
     val made = calendars.last()
     assertEquals("推し活", made.name)
     assertEquals(Blanks.None, made.blanks)
@@ -316,9 +316,9 @@ class CalendarsTest {
       listOf(ClientFrame.KindCase.CALENDAR_EDITS, ClientFrame.KindCase.PATTERN_EDITS, ClientFrame.KindCase.CALENDAR_EDITS),
       frames.map { it.kindCase },
     )
-    assertEquals(id, frames.first().calendarEdits.editsList.single().calendar.id)
-    assertTrue(frames[1].patternEdits.editsList.all { (if (it.hasPattern()) it.pattern.calendarId else it.order.calendarId) == id })
-    assertEquals(listOf(ORIGINAL_CALENDAR, id), frames.last().calendarEdits.editsList.single().order.idsList)
+    assertEquals(id.id, frames.first().calendarEdits.editsList.single().calendar.id)
+    assertTrue(frames[1].patternEdits.editsList.all { (if (it.hasPattern()) it.pattern.calendarId else it.order.calendarId) == id.id })
+    assertEquals(listOf(ORIGINAL_CALENDAR, id.id), frames.last().calendarEdits.editsList.single().order.idsList)
     // A calendar of shifts starts with none, its blank days not entered.
     val shifts = checkNotNull(edits.makeCalendar("けんた"))
     assertEquals(Blanks.Unentered, database.calendars().first().last().blanks)
@@ -334,7 +334,7 @@ class CalendarsTest {
     assertEquals(listOf(listOf("day", "night", "off")), made.orders.map { it.sequence })
     // A job the server would refuse makes no calendar either.
     assertEquals(null, edits.makeCalendar("あや", job = job.copy(sequence = List(SyncLimits.sequence + 1) { "day" })))
-    assertEquals(listOf(ORIGINAL_CALENDAR, id), database.calendars().first().map { it.id })
+    assertEquals(listOf(CalendarId.original, id), database.calendars().first().map { it.id })
   }
 
   @Test
@@ -347,14 +347,14 @@ class CalendarsTest {
 
   @Test
   fun theLastCalendarIsNeverDeleted() = runTest {
-    assertEquals(false, edits.deleteCalendar(ORIGINAL_CALENDAR))
+    assertEquals(false, edits.deleteCalendar(CalendarId.original))
     val other = checkNotNull(edits.makeCalendar("推し活"))
-    assertEquals(true, edits.deleteCalendar(ORIGINAL_CALENDAR))
+    assertEquals(true, edits.deleteCalendar(CalendarId.original))
     assertEquals(listOf(other), database.calendars().first().map { it.id })
     assertEquals(false, edits.deleteCalendar(other))
     // A calendar deleted is edited no more: nothing brings it back.
-    edits.renameCalendar(ORIGINAL_CALENDAR, "シフト")
-    edits.setBlanks(ORIGINAL_CALENDAR, Blanks.Off)
+    edits.renameCalendar(CalendarId.original, "シフト")
+    edits.setBlanks(CalendarId.original, Blanks.Off)
     assertEquals(listOf(other), database.calendars().first().map { it.id })
   }
 
@@ -380,8 +380,8 @@ class CalendarsTest {
     edits.begin(other, readyCopies(listOf("night")), listOf("night"), october, october, "JP")
     edits.setBlanks(other, Blanks.Off)
     assertEquals(written, database.write { outbox() }.size)
-    assertEquals(listOf(ORIGINAL_CALENDAR), database.calendars().first().map { it.id })
-    assertEquals(emptyList<PatternRow>(), database.ownCalendar(ORIGINAL_CALENDAR).first().patterns)
+    assertEquals(listOf(CalendarId.original), database.calendars().first().map { it.id })
+    assertEquals(emptyList<PatternRow>(), database.ownCalendar(CalendarId.original).first().patterns)
   }
 
   @Test
@@ -389,9 +389,9 @@ class CalendarsTest {
     database.write {
       takeOwn(change { calendar = calendarValue { id = ORIGINAL_CALENDAR; calendar = Calendar.newBuilder().setName("シフト").setPlanSet("kept").build() } })
     }
-    edits.setReminds(ORIGINAL_CALENDAR, false)
-    edits.setAddsToDeviceCalendar(ORIGINAL_CALENDAR, false)
-    edits.renameCalendar(ORIGINAL_CALENDAR, "仕事")
+    edits.setReminds(CalendarId.original, false)
+    edits.setAddsToDeviceCalendar(CalendarId.original, false)
+    edits.renameCalendar(CalendarId.original, "仕事")
     val kept = database.calendars().first().single()
     assertEquals(false, kept.reminds)
     assertEquals(false, kept.addsToDeviceCalendar)
@@ -420,7 +420,7 @@ class CalendarsTest {
     database.write {
       takeOwn(change { calendar = calendarValue { id = ORIGINAL_CALENDAR; calendar = Calendar.newBuilder().setName("シフト").setRemind(false).build() } })
     }
-    edits.setPeriod(ORIGINAL_CALENDAR, ShiftPeriod(15))
+    edits.setPeriod(CalendarId.original, ShiftPeriod(15))
     // A day no month has is no period at all.
     assertThrows(IllegalArgumentException::class.java) { ShiftPeriod(29) }
     assertThrows(IllegalArgumentException::class.java) { ShiftPeriod(0) }
@@ -434,30 +434,30 @@ class CalendarsTest {
     val other = checkNotNull(edits.makeCalendar("けんた", job = roster))
     assertEquals(ShiftPeriod(20), database.ownCalendar(other).first().period(ShiftPeriod()))
     edits.changeJob(other, readyCopies(listOf("day", "off")), emptyList(), october, october, "JP", ShiftPeriod(1))
-    edits.begin(ORIGINAL_CALENDAR, readyCopies(listOf("day", "off")), emptyList(), october, october, "JP", ShiftPeriod(25))
+    edits.begin(CalendarId.original, readyCopies(listOf("day", "off")), emptyList(), october, october, "JP", ShiftPeriod(25))
     assertEquals(listOf(ShiftPeriod(25), ShiftPeriod(1)), database.calendars().first().map { it.period(ShiftPeriod(21)) })
   }
 
   @Test
   fun theCalendarsAreOrdered() = runTest {
     val other = checkNotNull(edits.makeCalendar("推し活"))
-    edits.orderCalendars(listOf(other, ORIGINAL_CALENDAR))
-    assertEquals(listOf(other, ORIGINAL_CALENDAR), database.calendars().first().map { it.id })
+    edits.orderCalendars(listOf(other, CalendarId.original))
+    assertEquals(listOf(other, CalendarId.original), database.calendars().first().map { it.id })
     // One the server would refuse is not kept.
     edits.orderCalendars(listOf(other, other))
-    assertEquals(listOf(other, ORIGINAL_CALENDAR), database.calendars().first().map { it.id })
+    assertEquals(listOf(other, CalendarId.original), database.calendars().first().map { it.id })
   }
 
   @Test
   fun aNewJobsOrderTakesBackTheDaysOfItsOwnCalendarAlone() = runTest {
     val other = checkNotNull(edits.makeCalendar("けんた"))
-    for (calendar in listOf(ORIGINAL_CALENDAR, other)) {
+    for (calendar in listOf(CalendarId.original, other)) {
       edits.savePattern(calendar, "day", markedPattern("日勤"))
       edits.setDay(calendar, "2026-10-10", DayField.DAY_FIELD_PATTERN, "day")
     }
     edits.changeJob(other, readyCopies(listOf("night")), listOf("night"), october, october, "JP")
     assertEquals("day", database.read { day(ORIGINAL_CALENDAR, "2026-10-10") }?.pattern)
-    assertEquals(null, database.read { day(other, "2026-10-10") }?.pattern)
+    assertEquals(null, database.read { day(other.id, "2026-10-10") }?.pattern)
   }
 }
 
@@ -472,7 +472,21 @@ private data class CalendarVectors(
   val period: List<PeriodCase>,
   val notify: List<Notify>,
   val memberRows: List<MemberRows>,
+  val mayEdit: List<MayEdit>,
+  val home: List<Home>,
 ) {
+  @Serializable
+  data class MayEdit(override val name: String, val editors: Editors?, val member: Editors.Editor, val expected: Boolean) : VectorCase
+
+  @Serializable data class Owned(val owner: String?, val calendar: String)
+
+  @Serializable data class Editing(val id: String, val editable: List<Owned>)
+
+  @Serializable data class OnHome(val owner: String?, val calendar: String, val group: String?)
+
+  @Serializable
+  data class Home(override val name: String, val own: List<String>, val groups: List<Editing>, val hidden: List<Owned>, val expected: List<OnHome>) : VectorCase
+
   @Serializable
   data class Shown(override val name: String, val kept: List<String>, val order: List<String>, val expected: List<String>) : VectorCase
 
@@ -530,8 +544,8 @@ class CalendarVectorsTest {
   @Test
   fun fixed() =
     cases.fixed.checkEach({ it.expected }) { case ->
-      val shown = shownCalendars(case.kept.keys, case.order).map { KeptCalendar(it, Calendar.newBuilder().setBlanks(blanksOf(case.kept.getValue(it)).wire).build()) }
-      fixedCalendar(shown)
+      val shown = shownCalendars(case.kept.keys, case.order).map { KeptCalendar(CalendarId.Own(it), Calendar.newBuilder().setBlanks(blanksOf(case.kept.getValue(it)).wire).build()) }
+      fixedCalendar(shown).id
     }
 
   @Test
@@ -545,7 +559,7 @@ class CalendarVectorsTest {
   fun period() =
     cases.period.checkEach({ it.expected }) { case ->
       val value = Calendar.newBuilder().setBlanks(blanksOf(case.blanks).wire).apply { case.periodStartDay?.let { periodStartDay = it } }.build()
-      KeptCalendar("c", value).period(ChosenPeriod(case.account).resolved).start
+      KeptCalendar(CalendarId.Own("c"), value).period(ChosenPeriod(case.account).resolved).start
     }
 
   @Test
@@ -558,10 +572,23 @@ class CalendarVectorsTest {
   fun memberRows() =
     cases.memberRows.checkEach({ it.expected }) { case ->
       memberRows(case.shown.map { kept(it.id, it.blanks) }) { OwnCalendar(emptyList(), emptyMap(), emptyList(), blanks = it.blanks) }
-        .map { CalendarVectors.Row(it.kept.id, it.named) }
+        .map { CalendarVectors.Row(it.kept.id.id, it.named) }
     }
 
-  private fun kept(id: String, blanks: String) = KeptCalendar(id, Calendar.newBuilder().setBlanks(blanksOf(blanks).wire).build())
+  @Test fun mayEdit() = cases.mayEdit.checkEach({ it.expected }) { mayEdit(it.editors, it.member.userId, it.member.joinedAtMs) }
+
+  @Test
+  fun home() =
+    cases.home.checkEach({ it.expected }) { case ->
+      val editable = case.groups.flatMap { group -> group.editable.map { CalendarId.Others(group.id, checkNotNull(it.owner), it.calendar) } }
+      val hidden = case.hidden.mapTo(HashSet()) { HiddenCalendarRow(it.owner.orEmpty(), it.calendar) }
+      homeCalendars(case.own.map(CalendarId::Own), editable, hidden).map {
+        val others = it as? CalendarId.Others
+        CalendarVectors.OnHome(others?.ownerId, it.id, others?.groupId)
+      }
+    }
+
+  private fun kept(id: String, blanks: String) = KeptCalendar(CalendarId.Own(id), Calendar.newBuilder().setBlanks(blanksOf(blanks).wire).build())
 
   /** Blanks as blanks.json names them. */
   private fun blanksOf(name: String) =

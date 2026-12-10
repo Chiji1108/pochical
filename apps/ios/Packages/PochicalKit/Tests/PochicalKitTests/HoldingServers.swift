@@ -75,15 +75,19 @@ final class HoldingServer: Sendable {
 
 /// A place's socket server on this Mac that takes each socket's Hello and
 /// says Welcome only once `welcome` is called, keeping the op ids of the
-/// chat edits the sockets send after it.
+/// chat edits the sockets send after it. `frames` follow each Welcome, and
+/// the Ping that asks for the end of the catch-up is answered by `pong`.
 final class WelcomingServer: Sendable {
   let listener: NWListener
+  private let frames: [Pochical_V1_ServerFrame]
+  private let pings = Mutex<[(connection: NWConnection, nonce: UInt32)]>([])
   private let held = Mutex<(welcoming: Bool, waiting: [NWConnection])>((false, []))
   let sent = Mutex<[String]>([])
   /// How many sockets were opened.
   let opened = Mutex(0)
 
-  init() throws {
+  init(frames: [Pochical_V1_ServerFrame] = []) throws {
+    self.frames = frames
     let parameters = NWParameters.tcp
     parameters.defaultProtocolStack.applicationProtocols.insert(
       NWProtocolWebSocket.Options(), at: 0)
@@ -103,23 +107,41 @@ final class WelcomingServer: Sendable {
           if !held.welcoming { held.waiting.append(connection) }
           return held.welcoming
         }
-        if now { Self.sayWelcome(on: connection) }
-      } else if let data, let frame = try? Pochical_V1_ClientFrame(serializedBytes: data),
-        case .chatEdits(let edits) = frame.kind
-      {
-        self.sent.withLock { $0 += edits.edits.map(\.opID) }
+        if now { self.sayWelcome(on: connection) }
+      } else if let data, let frame = try? Pochical_V1_ClientFrame(serializedBytes: data) {
+        switch frame.kind {
+        case .chatEdits(let edits): self.sent.withLock { $0 += edits.edits.map(\.opID) }
+        case .ping(let ping): self.pings.withLock { $0.append((connection, ping.nonce)) }
+        default: break
+        }
       }
       self.take(on: connection, helloed: true)
     }
   }
 
-  private static func sayWelcome(on connection: NWConnection) {
-    var frame = Pochical_V1_ServerFrame()
-    frame.welcome = Pochical_V1_Welcome()
+  private func sayWelcome(on connection: NWConnection) {
+    Self.say(.with { $0.welcome = Pochical_V1_Welcome() }, on: connection)
+    for frame in frames { Self.say(frame, on: connection) }
+  }
+
+  /// Answers the Pings come so far, after `frames`.
+  func pong(after frames: [Pochical_V1_ServerFrame]) {
+    for (connection, nonce) in pings.withLock({ pings in
+      defer { pings = [] }
+      return pings
+    }) {
+      for frame in frames { Self.say(frame, on: connection) }
+      Self.say(.with { $0.pong.nonce = nonce }, on: connection)
+    }
+  }
+
+  var pinged: Bool { pings.withLock { !$0.isEmpty } }
+
+  private static func say(_ frame: Pochical_V1_ServerFrame, on connection: NWConnection) {
     let binary = NWProtocolWebSocket.Metadata(opcode: .binary)
     connection.send(
       content: try? frame.serializedData(),
-      contentContext: NWConnection.ContentContext(identifier: "welcome", metadata: [binary]),
+      contentContext: NWConnection.ContentContext(identifier: "frame", metadata: [binary]),
       isComplete: true, completion: .contentProcessed { _ in })
   }
 
@@ -131,7 +153,7 @@ final class WelcomingServer: Sendable {
       defer { held.waiting = [] }
       return held.waiting
     }
-    for connection in waiting { Self.sayWelcome(on: connection) }
+    for connection in waiting { sayWelcome(on: connection) }
   }
 
   func start() async throws -> URL {

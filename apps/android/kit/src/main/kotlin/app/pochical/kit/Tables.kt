@@ -94,6 +94,13 @@ data class CalendarOrderRow(@PrimaryKey val position: Int, val calendarId: Strin
 @Entity(tableName = "calendarShares")
 class CalendarSharesRow(@PrimaryKey val groupId: String, val shares: ByteArray)
 
+/**
+ * One of the calendars the user keeps off their home (ホームに表示しない; spec/calendar.md,
+ * Calendars), as the last `HiddenCalendars` named it: its owner, empty for the user's own, and its id.
+ */
+@Entity(tableName = "hiddenCalendars", primaryKeys = ["ownerId", "calendarId"])
+data class HiddenCalendarRow(val ownerId: String, val calendarId: String)
+
 @Entity(tableName = "coworkers")
 data class CoworkerRow(@PrimaryKey val id: String, val name: String)
 
@@ -125,6 +132,28 @@ class OutboxEdit(
   /** A repeating-orders edit's `clear_from`, "YYYY-MM-DD". */
   val clearFrom: String?,
 )
+
+/**
+ * The device's edits of other members' calendars not yet acknowledged (spec/sync-protocol.md,
+ * Editors), in the order they were made, each sent on the socket of the group it was made in: as the
+ * outbox's, its value as its owner's own edit of it, with whose calendar it is.
+ */
+@Entity(tableName = "editorOutbox", indices = [Index("opId", unique = true), Index("groupId")])
+class EditorOutboxRow(
+  @PrimaryKey(autoGenerate = true) val id: Long = 0,
+  val groupId: String,
+  val ownerId: String,
+  val calendarId: String,
+  val opId: String,
+  val key: String,
+  val change: ByteArray,
+  /** A repeating-orders edit's `clear_from`, "YYYY-MM-DD". */
+  val clearFrom: String?,
+) {
+  /** The edit as its owner's own outbox would keep it. */
+  val edit: OutboxEdit
+    get() = OutboxEdit(id = id, opId = opId, key = key, change = change, clearFrom = clearFrom)
+}
 
 /**
  * The device's own place in sync (spec/sync-protocol.md, HLC; Change log and cursor): its id, its
@@ -215,7 +244,7 @@ data class ProfileRow(
 
 // What a group's socket brings (spec/sync-protocol.md, Groups; Group projection): who is in the
 // group, and each member's shared days, patterns and repeating orders, kept for each group as the
-// server last sent them. Nothing here is edited on the device.
+// server last sent them, or as the user's edit of a calendar they may edit set them (Editors).
 
 /** Someone in a group, as they appear in it. */
 @Entity(tableName = "groupMembers", primaryKeys = ["groupId", "userId"])
@@ -240,6 +269,8 @@ data class GroupMemberRow(
   val markFill: Boolean,
   /** The ids of their calendars they show the group, as a JSON array; null, the "" calendar alone. */
   val shownCalendars: String? = null,
+  /** Who edits each of those others may, the [Editors] by its id, as JSON; null for none. */
+  val editedCalendars: String? = null,
 )
 
 /** A member's day as the group sees it: its pattern and times only. */
@@ -261,11 +292,15 @@ data class MemberDayRow(
 @Entity(tableName = "memberPatterns", primaryKeys = ["groupId", "userId", "calendarId", "id"])
 data class MemberPatternRow(val groupId: String, val userId: String, @Embedded val pattern: PatternRow)
 
+/** The order of the patterns of a member's calendar, as the member's own rows hold it, for those who may edit it. */
+@Entity(tableName = "memberPatternOrder", primaryKeys = ["groupId", "userId", "calendarId", "position"])
+data class MemberPatternOrderRow(val groupId: String, val userId: String, @Embedded val order: PatternOrderRow)
+
 /** One of a member's repeating orders, in their timeline's order, as the member's own row holds it, its calendar with it. */
 @Entity(tableName = "memberOrders", primaryKeys = ["groupId", "userId", "calendarId", "position"])
 data class MemberOrderRow(val groupId: String, val userId: String, @Embedded val order: RepeatOrderRow)
 
-/** One of a member's calendars the group is shown (`MemberCalendar`): its `pochical.v1.Calendar` encoded. */
+/** One of a member's calendars the group is shown (`MemberCalendar`): its `pochical.v1.Calendar` encoded, its name, what its blank days mean and its シフトの期間. */
 @Entity(tableName = "memberCalendars", primaryKeys = ["groupId", "userId", "calendarId"])
 class MemberCalendarRow(val groupId: String, val userId: String, val calendarId: String, val calendar: ByteArray)
 

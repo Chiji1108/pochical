@@ -13,6 +13,7 @@ import androidx.glance.appwidget.updateAll
 import app.pochical.BuildConfig
 import app.pochical.PochicalApplication
 import app.pochical.kit.AppDatabase
+import app.pochical.kit.CalendarId
 import app.pochical.kit.DeviceSettings
 import app.pochical.kit.KeptCalendar
 import app.pochical.kit.OwnCalendar
@@ -56,7 +57,7 @@ import kotlinx.coroutines.withContext
 @OptIn(ExperimentalCoroutinesApi::class)
 class WidgetSources(
   private val database: AppDatabase,
-  /** The person's calendars in their order (PochicalKit.calendars). */
+  /** The person's own calendars in their order, which alone a widget shows (spec/widgets.md, カレンダー). */
   val calendars: Flow<List<KeptCalendar>>,
   settings: SyncedSettings,
 ) {
@@ -68,9 +69,9 @@ class WidgetSources(
    */
   fun calendar(picked: String?): Flow<PickedCalendar> =
     calendars
-      .map { kept -> calendarPicked(picked, kept.map { it.id }) }
+      .map { kept -> calendarPicked(picked, kept.map { it.id.id }) }
       .distinctUntilChanged()
-      .flatMapLatest { id -> database.ownCalendar(id).map { PickedCalendar(id, it) } }
+      .flatMapLatest { id -> database.ownCalendar(CalendarId.Own(id)).map { PickedCalendar(id, it) } }
 
   /** Every calendar of the person's, which the widgets' turns are worked out from. */
   val everyCalendar: Flow<Collection<OwnCalendar>> = database.ownedCalendars { true }.map { (_, calendars) -> calendars.values }

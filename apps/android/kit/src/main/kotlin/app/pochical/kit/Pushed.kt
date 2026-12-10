@@ -10,9 +10,13 @@ import kotlinx.serialization.json.Json
 
 /**
  * Words the app puts together itself, from a key in its strings and the arguments; [calendar] the
- * name of the calendar a line of shifts changed is of, where it has one of its own.
+ * name of the calendar a line of shifts changed is of, where it has one of its own, and [owner]
+ * whose it is, where an editor changed it.
  */
-@Serializable data class Localized(val key: String, val args: List<String>, val calendar: String = "")
+@Serializable
+data class Localized(val key: String, val args: List<String>, val calendar: String = "", val owner: Owner? = null) {
+  @Serializable data class Owner(val id: String, val name: String)
+}
 
 /** The keys of a chat line's body: a group chat's, its writer's name its first argument, and a one-to-one chat's. */
 const val GROUP_LINE_KEY = "CHAT_GROUP_"
