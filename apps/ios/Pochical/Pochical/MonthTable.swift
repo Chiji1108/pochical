@@ -57,7 +57,7 @@ struct MonthTable: View {
         LazyVStack(alignment: .leading, spacing: 0) {
           ForEach(month.daysOfMonth, id: \.self) { day in
             GroupDayRow(
-              day: day, members: calendars,
+              day: day, members: calendars, marksTogether: false,
               sideways: sideways ? .scrolls(edged: scrolledSideways) : .fits, today: today,
               drawing: drawing
             )

@@ -263,6 +263,9 @@ struct GroupDayRow: View, @MainActor Equatable {
   var picked = false
   /// What a tap on the row does; none for a table to look over alone.
   var onPick: Handler<Day>?
+  /// A day off in every column is みんな休み, as the columns are people; not
+  /// for one person's own calendars.
+  var marksTogether = true
   /// Scrolling sideways, the date and the first member's column (the
   /// viewer's own) stay at the left, over the others.
   var sideways = Sideways.fits
@@ -279,7 +282,7 @@ struct GroupDayRow: View, @MainActor Equatable {
   /// each time. `onPick` is the page's own, the same throughout.
   static func == (a: GroupDayRow, b: GroupDayRow) -> Bool {
     a.day == b.day && a.members == b.members && a.picked == b.picked && a.onPick === b.onPick
-      && a.sideways == b.sideways && a.today == b.today && a.changed == b.changed
+      && a.marksTogether == b.marksTogether && a.sideways == b.sideways && a.today == b.today && a.changed == b.changed
       && a.drawing == b.drawing
   }
 
@@ -307,7 +310,7 @@ struct GroupDayRow: View, @MainActor Equatable {
       entry.flatMap { member.calendar.patternsByID[$0.shift] }
     }
     let blanks = members.map { $0.calendar.blanks.blank(on: day) }
-    let together = Together.allOff(members, on: day)
+    let together = marksTogether && Together.allOff(members, on: day)
     let isToday = day == today
     let column = { (index: Int) in
       cell(
