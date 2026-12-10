@@ -107,6 +107,9 @@ struct ShiftChangeVectors: Decodable, Sendable {
 
     let name: String
     let calendar: String?
+    /// The name of whose days an editor changed, and who reads of it.
+    let owner: String?
+    let reader: String?
     let days: [Day]
     let args: [String]
     let what: String
@@ -116,6 +119,7 @@ struct ShiftChangeVectors: Decodable, Sendable {
   struct Line: Decodable, Sendable {
     let seq: Int64
     let author: String
+    let owner: String?
     let calendar: String
     let sentAtMs: Int64
     let days: [Said.Day]
@@ -173,7 +177,9 @@ func aDaysSheetSaysWhenItLastChangedAsTheVectorsSay(_ vector: ShiftChangeVectors
     ChatLineRow(
       groupID: "g", threadID: groupThread, seq: $0.seq, authorID: $0.author,
       sentAtMs: $0.sentAtMs, opID: "op-\($0.seq)", content: .shifts(
-        ShiftChange(calendarID: $0.calendar, calendarName: "", days: changeDays($0.days))))
+        ShiftChange(
+          calendarID: $0.calendar, calendarName: "", days: changeDays($0.days),
+          ownerID: $0.owner)))
   }
   let row = MemberRow.ID(userID: vector.member, calendarID: vector.calendar)
   let latest = latestChange(of: row, on: day(vector.date), in: lines)
@@ -184,14 +190,19 @@ func aDaysSheetSaysWhenItLastChangedAsTheVectorsSay(_ vector: ShiftChangeVectors
 
 @Test(arguments: shiftChangeVectors.said)
 func aLineOfShiftsChangedSaysWhatTheVectorsSay(_ vector: ShiftChangeVectors.Said) throws {
+  let me = vector.reader == "owner" ? "owner" : "reader"
   let ofLine = ShiftChangeWords(
     ShiftChange(
-      calendarID: "", calendarName: vector.calendar ?? "", days: changeDays(vector.days)),
-    me: nil, nameOf: { $0 })
+      calendarID: "", calendarName: vector.calendar ?? "", days: changeDays(vector.days),
+      ownerID: vector.owner.map { _ in "owner" }),
+    me: me, nameOf: { _ in vector.owner ?? "" })
   #expect(ofLine.what == vector.what)
   #expect(ofLine.lines == vector.lines)
   // As its notification says it, from the server's arguments.
-  let pushed = try #require(ShiftChangeWords(pushed: vector.args, calendar: vector.calendar, owner: nil))
+  let pushed = try #require(
+    ShiftChangeWords(
+      pushed: vector.args, calendar: vector.calendar,
+      owner: vector.owner.map { shiftsOwner("owner", name: $0, me: me) }))
   #expect(pushed == ofLine)
 }
 
@@ -344,45 +355,12 @@ func shiftChangesPageBackAsTheVectorsSay(_ vector: ShiftChangeVectors.Pages) {
   }
 }
 
-/// A line by an editor of someone else's calendar says whose shifts they
-/// are, to its owner as theirs, in the chat and its notification alike,
-/// but a calendar of its own name by it; its days are of the owner's row.
-@Test func aLineByAnEditorSaysWhoseShiftsTheyAre() throws {
-  let changed = [
-    ShiftChangeDay(
-      day: day("2026-09-26"), before: LinePattern(name: "出勤"), after: LinePattern(name: "休み"))
-  ]
-  let filled = [ShiftChangeDay(day: day("2026-09-26"), after: LinePattern(name: "出勤"))]
-  let said = { (days: [ShiftChangeDay], calendar: String, me: String) in
-    let change = ShiftChange(calendarID: "", calendarName: calendar, days: days, ownerID: "aya")
-    let words = ShiftChangeWords(change, me: me) { _ in "あや" }
-    let args = days[0].before == nil ? ["2026-09"] : ["2026-09-26", "出勤", "休み", "0"]
-    let pushed = ShiftChangeWords(
-      pushed: args, calendar: calendar, owner: shiftsOwner("aya", name: "あや", me: me))
-    #expect(pushed == words)
-    return words.what
-  }
-  #expect(said(changed, "", "mai") == "あやさんのシフトを変更しました")
-  #expect(said(changed, "", "aya") == "あなたのシフトを変更しました")
-  #expect(said(filled, "", "mai") == "あやさんの9月のシフトを入力しました")
-  #expect(said(filled, "", "aya") == "あなたの9月のシフトを入力しました")
-  #expect(said(changed, "推し活", "aya") == "「推し活」を変更しました")
-  #expect(said(filled, "推し活", "mai") == "「推し活」に9月分を入力しました")
+/// An editor's line as its notification's body to the days' owner.
+@Test func aNotificationByAnEditorSaysWhoseShiftsTheyAre() {
   #expect(
     PushWords(
       key: "CHAT_GROUP_SHIFTS", args: ["さくら", "2026-09-26", "出勤", "休み", "0"], owner: "あなた"
     ).shifts == "さくらがあなたのシフトを変更しました\n9月26日(土) 出勤→休み")
-
-  let line = ChatLineRow(
-    groupID: "g", threadID: groupThread, seq: 1, authorID: "mai", sentAtMs: 1, opID: "op",
-    content: .shifts(
-      ShiftChange(calendarID: "", calendarName: "", days: changed, ownerID: "aya")))
-  let latest = { (user: String) in
-    latestChange(
-      of: MemberRow.ID(userID: user, calendarID: ""), on: day("2026-09-26"), in: [line])
-  }
-  #expect(latest("aya") != nil)
-  #expect(latest("mai") == nil)
 }
 
 /// A line kept before lines had an owner reads as its writer's own.
