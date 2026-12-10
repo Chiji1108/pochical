@@ -226,8 +226,8 @@ fun DayRow(
             day.spokenText(todayWord.takeIf { isToday }, day.holidayName(country)),
             togetherWord.takeIf { together },
             columns.mapIndexed { index, column ->
-              spokenShift(column.name, shifts[index]?.pattern?.name, shifts[index]?.change, words, blanks[index] ?: Blanks.Unentered) +
-                if (changedAt(index)) "、$changedWord" else ""
+              val said = spokenShift(column.name, shifts[index]?.pattern?.name, shifts[index]?.change, words, blanks[index] ?: Blanks.Unentered)
+              if (changedAt(index)) "${said ?: column.name}、$changedWord" else said
             },
           )
         if (onPick != null) selected = picked

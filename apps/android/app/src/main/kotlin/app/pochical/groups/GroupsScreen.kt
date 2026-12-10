@@ -439,9 +439,12 @@ private fun GroupHub(group: GroupRow, actions: GroupsActions) {
       item {
         Row(verticalAlignment = Alignment.CenterVertically) {
           Box(Modifier.weight(1f)) { SectionHeader(stringResource(R.string.group_shifts_heading)) }
-          TextButton(onClick = { actions.onShifts(group.id, null) }, Modifier.padding(end = 8.dp)) {
-            Text(stringResource(R.string.group_shifts_month))
-            Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, Modifier.size(18.dp))
+          // With no calendar shown, the month's page would say only what the card does.
+          if (members.rows.isNotEmpty()) {
+            TextButton(onClick = { actions.onShifts(group.id, null) }, Modifier.padding(end = 8.dp)) {
+              Text(stringResource(R.string.group_shifts_month))
+              Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, Modifier.size(18.dp))
+            }
           }
         }
       }

@@ -24,4 +24,6 @@
   <!-- A member's calendar other than their shifts, read aloud with whose it is: 推し活、さくら. -->
   <string name="member_calendar">%1$s、%2$s</string>
   <string name="member_only_looks">見るだけ</string>
+  <!-- A group none of whose members shows it a calendar, the viewer among them. -->
+  <string name="group_shows_none">まだ誰もカレンダーを見せていません</string>
 </resources>

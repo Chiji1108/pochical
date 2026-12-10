@@ -50,6 +50,7 @@ import app.pochical.kit.Blanks
 import app.pochical.kit.GroupMember
 import app.pochical.kit.ORIGINAL_CALENDAR
 import app.pochical.kit.OffLook
+import app.pochical.kit.sharesDaysOff
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
@@ -67,8 +68,8 @@ data class PersonOpening(val person: String, val month: YearMonth?, val changed:
 /**
  * 1人ずつ (/design's PeoplePicker and PersonPager): one calendar of one member's at a time, picked from a
  * row of them, its month in the same kind of calendar as the viewer's own, swiped a month at a time
- * under the weekdays, in their own shape. A day both they and the viewer are off, in every calendar of
- * shifts they show, is framed; the month's みんな休み is under it.
+ * under the weekdays, in their own shape. On a calendar of shifts, a day both they and the viewer are
+ * off, in every calendar of shifts they show, is framed; the month's みんな休み is under it.
  * Opened from a member's shifts changed ([opening]), it starts on them and dots the days changed.
  */
 @Composable
@@ -99,8 +100,8 @@ fun GroupPersonView(
       ?: rows.firstOrNull()
       ?: return
   val person = row.member
-  // The viewer, while days off can be shared with the one shown.
-  val me = members.firstOrNull { it.userId == meId && it.userId != person.userId && it.shifts.isNotEmpty() && person.shifts.isNotEmpty() }
+  // The viewer, while days off can be shared with the one shown: on a page of plans nothing shows why a day would be framed.
+  val me = members.firstOrNull { it.userId == meId && it.userId != person.userId && it.shifts.isNotEmpty() }?.takeIf { row.shown.days.sharesDaysOff }
   fun pageOf(target: YearMonth) = (PERSON_SPAN + ChronoUnit.MONTHS.between(thisMonth, target).toInt()).coerceIn(0, PERSON_SPAN * 2)
   // On the picked day's month, as the list goes to the picked day.
   val pages = rememberPagerState(initialPage = pageOf(picked?.let(YearMonth::from) ?: opening?.month ?: thisMonth)) { PERSON_SPAN * 2 + 1 }

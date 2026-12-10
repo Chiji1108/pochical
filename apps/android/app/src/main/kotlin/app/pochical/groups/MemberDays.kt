@@ -1,22 +1,27 @@
 package app.pochical.groups
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pochical.LocalDeviceSettings
+import app.pochical.LocalThemeColors
 import app.pochical.R
 import app.pochical.ShiftMark
 import app.pochical.rememberRead
 import app.pochical.calendar.Pattern
 import app.pochical.calendar.calendarName
 import app.pochical.calendar.pattern
+import app.pochical.design.PochicalTextStyles
 import app.pochical.kit.Blanks
 import app.pochical.kit.GroupMember
 import app.pochical.kit.Look
@@ -122,21 +127,34 @@ fun shiftWords(): ShiftWords =
 
 /**
  * One row's day as a group's table reads it under its name (spec/shift-patterns.md, Days everyone is
- * off): しんご：日勤 早出, しんご：未入力, しんご：休み for a blank day off, and the name alone for a blank
- * day of a calendar of plans, which says nothing.
+ * off): しんご：日勤 早出, しんご：未入力, しんご：休み for a blank day off, and none for a blank day of a
+ * calendar of plans, which has nothing to say.
  */
-fun spokenShift(member: String, pattern: String?, change: TimeChange?, words: ShiftWords, blank: Blanks = Blanks.Unentered): String {
+fun spokenShift(member: String, pattern: String?, change: TimeChange?, words: ShiftWords, blank: Blanks = Blanks.Unentered): String? {
   val moved = change?.let { listOfNotNull(words.early.takeIf { _ -> it.early }, words.late.takeIf { _ -> it.late }).joinToString("・").ifEmpty { words.moved } }
   val said = listOfNotNull(pattern ?: words.blank(blank), moved)
-  return if (said.isEmpty()) member else "$member：${said.joinToString(" ")}"
+  return if (said.isEmpty()) null else "$member：${said.joinToString(" ")}"
 }
 
 /**
  * A group's day read whole, as its row or column is one element: the [day] as the calendar says it
- * (spokenText), [together]'s みんな休み when it is one, then every row's [shifts] in the table's
- * order (spec/vectors/spoken-days.json).
+ * (spokenText), [together]'s みんな休み when it is one, then the [shifts] of every row with something
+ * to say, in the table's order (spec/vectors/spoken-days.json).
  */
-fun spokenGroupDay(day: String, together: String?, shifts: List<String>): String = (listOfNotNull(day, together) + shifts).joinToString("、")
+fun spokenGroupDay(day: String, together: String?, shifts: List<String?>): String = (listOf(day, together) + shifts).filterNotNull().joinToString("、")
+
+/** What stands where the rows would in a group no one shows anything, whatever the layout (spec/shift-patterns.md, Calendars in a group). */
+@Composable
+fun NoCalendarShown(modifier: Modifier = Modifier) {
+  Box(modifier, contentAlignment = Alignment.Center) {
+    Text(
+      stringResource(R.string.group_shows_none),
+      style = PochicalTextStyles.subheadline,
+      color = LocalThemeColors.current.textSecondary,
+      textAlign = TextAlign.Center,
+    )
+  }
+}
 
 /**
  * Everyone's shifts over some days, [shown] those of each calendar the group is shown, what each

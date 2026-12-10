@@ -34,17 +34,17 @@ private fun pattern(id: String, off: Boolean) =
   PatternRow(id, id, emoji = "", symbol = "", icon = "", color = 0, start = null, end = null, countsAsOff = off, nextDay = null, archived = false)
 
 /** A calendar called [id] of [days], each a pattern's id. */
-private fun shown(days: Map<LocalDate, String>, blanks: Blanks = Blanks.Unentered, id: String = ORIGINAL_CALENDAR, named: Boolean = false) =
+internal fun shown(days: Map<LocalDate, String>, blanks: Blanks = Blanks.Unentered, id: String = ORIGINAL_CALENDAR, named: Boolean = false) =
   ShownCalendar(
     KeptCalendar(id, Calendar.newBuilder().setName(id).build()),
     named,
     OwnCalendar(listOf(pattern("off", off = true), pattern("day", off = false)), days.mapValues { OwnDay(it.value) }, emptyList(), blanks = blanks),
   )
 
-private fun member(id: String, vararg calendars: ShownCalendar, style: String = "", fill: Boolean = true) =
+internal fun member(id: String, vararg calendars: ShownCalendar, style: String = "", fill: Boolean = true) =
   GroupMember(id, id, photoId = "", markStyle = style, markFill = fill, calendars = calendars.toList())
 
-private fun member(id: String, days: Map<LocalDate, String>, style: String = "", fill: Boolean = true, blanks: Blanks = Blanks.Unentered) =
+internal fun member(id: String, days: Map<LocalDate, String>, style: String = "", fill: Boolean = true, blanks: Blanks = Blanks.Unentered) =
   member(id, shown(days, blanks), style = style, fill = fill)
 
 class GroupDaysTest {
@@ -91,7 +91,7 @@ class GroupDaysTest {
     assertEquals(Together(listOf(saturday), unsure = true), days.together)
     assertEquals(Blanks.None, days.blank(listOf(plans).rows.single(), sunday))
     assertEquals(false, days.off(plans, sunday))
-    assertEquals("a", spokenShift("a", null, null, words, Blanks.None))
+    assertEquals(null, spokenShift("a", null, null, words, Blanks.None))
   }
 
   @Test
@@ -155,7 +155,7 @@ class GroupDaysTest {
 
   private val words = ShiftWords(unentered = "未入力", blankOff = "休み", early = "早出", late = "残業", moved = "時間変更")
 
-  private fun spoken(shift: JsonObject): String {
+  private fun spoken(shift: JsonObject): String? {
     val change = shift["change"]?.takeUnless { it is JsonNull }?.jsonObject
     return spokenShift(
       shift.string("member")!!,
@@ -168,6 +168,13 @@ class GroupDaysTest {
   @Test
   fun aMembersDayIsReadWithItsShiftAndMovedHours() {
     for (case in vectors("spoken-days", "shifts")) assertEquals(case.name(), case.string("expected"), spoken(case))
+  }
+
+  @Test
+  fun aGroupsDayLeavesOutACalendarWithNothingToSay() {
+    val shifts = listOf(spokenShift("けんた", "日勤", null, words), spokenShift("推し活、けんた", null, null, words, Blanks.None), spokenShift("あや", null, null, words))
+
+    assertEquals("10月24日、けんた：日勤、あや：未入力", spokenGroupDay("10月24日", null, shifts))
   }
 
   @Test

@@ -227,7 +227,7 @@ private fun dateColor(day: LocalDate, week: Week, country: String): Color =
   weekdayColor(day.weekday, holiday = day.holidayName(country) != null, week, plain = LocalThemeColors.current.textPrimary)
 
 /**
- * The next seven days for everyone in the group on the hub's card (/design's MemberTable, compact),
+ * The next seven days for everyone in the group who shows it a calendar on the hub's card (/design's MemberTable, compact),
  * then the next day everyone is off; pressed, the group's month ([onOpen]), on that day for the
  * latter.
  */
@@ -235,9 +235,13 @@ private fun dateColor(day: LocalDate, week: Week, country: String): Color =
 fun MemberWeek(members: List<GroupMember>, groupId: String, today: LocalDate, onOpen: ((LocalDate?) -> Unit)?, modifier: Modifier = Modifier) {
   val colors = LocalThemeColors.current
   val days = upcomingWeek(today)
-  val shape = RoundedCornerShape(Radius.xxl)
+  val card = modifier.border(1.dp, colors.separator, RoundedCornerShape(Radius.xxl))
+  if (members.rows.isEmpty()) {
+    NoCalendarShown(card.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp))
+    return
+  }
   Column(
-    modifier.border(1.dp, colors.separator, shape).padding(start = 4.dp, top = 8.dp, end = 8.dp, bottom = 12.dp),
+    card.padding(start = 4.dp, top = 8.dp, end = 8.dp, bottom = 12.dp),
     verticalArrangement = Arrangement.spacedBy(4.dp),
   ) {
     Column(

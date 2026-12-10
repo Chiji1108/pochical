@@ -207,11 +207,11 @@ private fun ShiftsPage(group: GroupRow, opening: LocalDate?, person: String?, ch
   fun go(day: LocalDate) = scope.launch { list.scrollToItem(indexOf(day)) }
   fun goMonth(month: YearMonth) = scope.launch { list.scrollToItem(places.indexOfFirst { it is Place.Heading && it.month == month }.coerceAtLeast(0)) }
 
-  // Once the members are read, as they decide the layout, to the day it opens on with its sheet up;
+  // Once there are rows, as they decide the layout, to the day it opens on with its sheet up;
   // in a new layout, to the picked day or today. Here, once the new layout's list is laid out, as
   // the list keeps the item it had at its top by key across the change.
-  LaunchedEffect(layout, members != null) {
-    if (members == null || placed == layout) return@LaunchedEffect
+  LaunchedEffect(layout, rows.isNotEmpty()) {
+    if (rows.isEmpty() || placed == layout) return@LaunchedEffect
     val first = placed == null
     placed = layout
     list.scrollToItem(indexOf(if (first) opening ?: today else picked ?: today))
@@ -256,13 +256,17 @@ private fun ShiftsPage(group: GroupRow, opening: LocalDate?, person: String?, ch
     },
     topBar = {
       PageBar(group.name, onBack, bar) {
-        if (members != null) {
-          LayoutMenu(layout, onLayout = { pickedLayout = it }, onLegend = { legendOf = (rows.firstOrNull { it.member.userId != meId } ?: rows.firstOrNull())?.key })
+        if (rows.isNotEmpty()) {
+          LayoutMenu(layout, onLayout = { pickedLayout = it }, onLegend = { legendOf = (rows.firstOrNull { it.member.userId != meId } ?: rows.first()).key })
         }
       }
     },
   ) { padding ->
     if (members == null) return@BottomSheetScaffold
+    if (rows.isEmpty()) {
+      NoCalendarShown(Modifier.padding(padding).fillMaxSize().padding(horizontal = 32.dp))
+      return@BottomSheetScaffold
+    }
     val sideways = if (wide && layout == ShiftsLayout.Days) rememberScrollState() else null
     val todayIndex = places.indexOfFirst { it.holds(today) }
     val todayInSight by remember(places, todayIndex) { derivedStateOf { list.layoutInfo.visibleItemsInfo.any { it.index == todayIndex } } }
