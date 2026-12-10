@@ -9,8 +9,12 @@ import {
   Calendar_Blanks,
   CalendarSchema,
   ChangesSchema,
+  CalendarValueSchema,
   ClientFrameSchema,
   DayField,
+  DayValueSchema,
+  PatternValueSchema,
+  RepeatOrdersSchema,
 } from "../src/gen/pochical/v1/sync_pb";
 import type { Change } from "../src/gen/pochical/v1/sync_pb";
 import type { UserDO } from "../src/user-do";
@@ -137,7 +141,7 @@ const showAmid = (
     create(ClientFrameSchema, {
       kind: sharesEdit(newOpId(), groupId, ms, calendarIds),
     })
-  ).slice();
+  );
   instance.webSocketMessage(socket, buffer);
 };
 
@@ -229,41 +233,43 @@ type Held = {
   values: Record<string, unknown>;
 };
 
+const put = ({ values }: Held, key: string, value: unknown): void => {
+  if (value === undefined) {
+    Reflect.deleteProperty(values, key);
+  } else {
+    values[key] = value;
+  }
+};
+
 /** Takes a group's change as the apps do: each the value from now on. */
 const take = (held: Held, userId: string, { kind }: Change): void => {
-  const put = (key: string, value: unknown): void => {
-    if (value === undefined) {
-      Reflect.deleteProperty(held.values, key);
-    } else {
-      held.values[key] = value;
-    }
-  };
   if (kind.case === "member" && kind.value.userId === userId) {
     held.shown = kind.value.shownCalendars?.ids;
   } else if (kind.case === "memberDay") {
-    const { day } = kind.value;
-    put(`day "${day?.calendarId}" ${day?.date} ${day?.field}`, day?.value);
+    const { day = create(DayValueSchema) } = kind.value;
+    put(held, `day "${day.calendarId}" ${day.date} ${day.field}`, day.value);
   } else if (kind.case === "memberPattern") {
-    const { pattern } = kind.value;
+    const { pattern = create(PatternValueSchema) } = kind.value;
     put(
-      `pattern "${pattern?.calendarId}" ${pattern?.id}`,
-      pattern?.pattern?.name
+      held,
+      `pattern "${pattern.calendarId}" ${pattern.id}`,
+      pattern.pattern?.name
     );
   } else if (kind.case === "memberRepeatOrders") {
-    const { orders } = kind.value;
+    const { orders = create(RepeatOrdersSchema) } = kind.value;
     put(
-      `orders "${orders?.calendarId}"`,
-      orders?.orders.length === 0
+      held,
+      `orders "${orders.calendarId}"`,
+      orders.orders.length === 0
         ? undefined
-        : orders?.orders.map(({ sequence }) => sequence)
+        : orders.orders.map(({ sequence }) => sequence)
     );
   } else if (kind.case === "memberCalendar") {
-    const { calendar } = kind.value;
+    const { calendar = create(CalendarValueSchema) } = kind.value;
     put(
-      `calendar "${calendar?.id}"`,
-      calendar?.calendar === undefined
-        ? undefined
-        : toJson(CalendarSchema, calendar.calendar)
+      held,
+      `calendar "${calendar.id}"`,
+      calendar.calendar && toJson(CalendarSchema, calendar.calendar)
     );
   }
 };
@@ -271,7 +277,8 @@ const take = (held: Held, userId: string, { kind }: Change): void => {
 /**
  * A device of `token`'s in the group, of `protocol`, which keeps what it
  * was sent of `userId` and its cursor, and is away between its catch-ups:
- * each opens a socket from where it left off, and answers what it holds.
+ * each opens a socket from where it left off. `catchUp` answers what it
+ * was sent, `holds` what it has then.
  */
 const awayDevice = (
   groupId: string,
@@ -281,7 +288,7 @@ const awayDevice = (
 ) => {
   const held: Held = { shown: undefined, values: {} };
   let cursor = 0n;
-  return async (): Promise<{ changes: Change[]; held: Held }> => {
+  const catchUp = async (): Promise<Change[]> => {
     const { frames, socket } = await syncSocket(
       `/v1/groups/${groupId}/socket`,
       token,
@@ -302,8 +309,13 @@ const awayDevice = (
       take(held, userId, change);
       ({ cursor } = change);
     }
-    return { changes, held };
+    return changes;
   };
+  const holds = async (): Promise<Held> => {
+    await catchUp();
+    return structuredClone(held);
+  };
+  return { catchUp, holds };
 };
 
 /** What fill() leaves a group of a calendar, with the day's pattern as named. */
@@ -339,7 +351,29 @@ const sharing = async () => {
   });
   await fill(phone, 1000, "oshi", "live");
   await push(group.makerId);
-  return { ...group, phone, user: env.USERS.getByName(group.makerId) };
+  return {
+    ...group,
+    phone,
+    /** The maker out of the group, and in it again. */
+    rejoin: async () => {
+      await call(
+        "GroupService/LeaveGroup",
+        { groupId: group.groupId },
+        group.maker
+      );
+      await call(
+        "GroupService/JoinGroup",
+        { displayName: "さくら", inviteCode: group.inviteCode },
+        group.maker
+      );
+    },
+    /** Which calendars the group is shown, pushed. */
+    share: async (ms: number, calendarIds: string[]) => {
+      await show(phone, group.groupId, ms, calendarIds);
+      await push(group.makerId);
+    },
+    user: env.USERS.getByName(group.makerId),
+  };
 };
 
 const OWN = filled("", "day");
@@ -347,6 +381,9 @@ const LIVE = {
   'calendar "oshi"': toJson(CalendarSchema, create(CalendarSchema, OSHI)),
   ...filled("oshi", "live"),
 };
+
+/** Every calendar's values at once, as a group shown both holds them. */
+const BOTH = { ...OWN, ...LIVE };
 
 /** What the group keeps of a member's calendar, but values cleared. */
 const keptOf = async (groupId: string, calendarId: string) =>
@@ -432,33 +469,57 @@ const sharesChange = (
   },
 });
 
-describe("the calendars a group is shown", () => {
-  it("are those chosen for it and no others, in the person's order, only what groups see of each", async () => {
-    const { groupId, guest, makerId, phone } = await sharing();
-    const reader = awayDevice(groupId, guest, makerId);
-    // With nothing chosen, the "" calendar alone.
-    await expect(reader()).resolves.toMatchObject({
-      held: { shown: [""], values: OWN },
-    });
+/** The shares a fresh device of `token`'s, of `protocol`, is sent. */
+const sharesSent = async (token: string, protocol = 3) => {
+  const { frames } = await device(token, 0n, protocol);
+  return changesIn(await frames.next()).flatMap(({ kind }) =>
+    kind.case === "calendarShares" ? [kind.value] : []
+  );
+};
 
+/** What each group is shown, as the User DO keeps it. */
+const sharesKept = async (user: DurableObjectStub<UserDO>) =>
+  await runInDurableObject(user, (_, { storage }) =>
+    storage.sql.exec("select data, hlc_device from calendar_shares").toArray()
+  );
+
+describe("the calendars a group is shown", () => {
+  it('are the "" calendar alone with nothing chosen', async () => {
+    const { groupId, guest, makerId } = await sharing();
+    await expect(
+      awayDevice(groupId, guest, makerId).holds()
+    ).resolves.toStrictEqual({ shown: [""], values: OWN });
+  });
+
+  it("are those chosen for it and no others, in the person's order, only what groups see of each", async () => {
+    const { groupId, guest, makerId, phone, share } = await sharing();
     await setCalendar(phone, 2000, "secret", { name: "ひみつ" });
     await fill(phone, 2000, "secret", "hush");
     await orderCalendars(phone, 2000, ["oshi", "secret", ""]);
-    await show(phone, groupId, 2000, ["", "oshi"]);
-    await push(makerId);
+    await share(2000, ["", "oshi"]);
 
-    const { held } = await reader();
-    expect(held.shown).toStrictEqual(["oshi", ""]);
     // No memo, no plan set or switch, and nothing of "secret".
-    expect(held.values).toStrictEqual({ ...OWN, ...LIVE });
+    await expect(
+      awayDevice(groupId, guest, makerId).holds()
+    ).resolves.toStrictEqual({ shown: ["oshi", ""], values: BOTH });
     await expect(keptOf(groupId, "secret")).resolves.toStrictEqual([
       0, 0, 0, 0,
     ]);
+  });
 
-    // A new order alone reaches the group too.
-    await orderCalendars(phone, 3000, ["", "oshi", "secret"]);
+  it("follow a new order, though nothing else of them changed", async () => {
+    const { groupId, guest, makerId, phone, share } = await sharing();
+    await orderCalendars(phone, 2000, ["oshi", ""]);
+    await share(2000, ["", "oshi"]);
+    const reader = awayDevice(groupId, guest, makerId);
+    await expect(reader.holds()).resolves.toMatchObject({
+      shown: ["oshi", ""],
+    });
+    await orderCalendars(phone, 3000, ["", "oshi"]);
     await push(makerId);
-    expect((await reader()).held.shown).toStrictEqual(["", "oshi"]);
+    await expect(reader.holds()).resolves.toMatchObject({
+      shown: ["", "oshi"],
+    });
   });
 
   it("are each group's own", async () => {
@@ -477,76 +538,94 @@ describe("the calendars a group is shown", () => {
     await show(phone, fans, 2000, ["oshi"]);
     await push(makerId);
 
-    const atFans = await awayDevice(fans, maker, makerId)();
-    expect(atFans.held).toStrictEqual({ shown: ["oshi"], values: LIVE });
-    const atFirst = await awayDevice(groupId, maker, makerId)();
-    expect(atFirst.held.values).toStrictEqual(OWN);
+    await expect(
+      awayDevice(fans, maker, makerId).holds()
+    ).resolves.toStrictEqual({ shown: ["oshi"], values: LIVE });
+    await expect(
+      awayDevice(groupId, maker, makerId).holds()
+    ).resolves.toStrictEqual({ shown: [""], values: OWN });
   });
 
-  it("are lost whole once shown no more, on the server and on devices away, of protocol 2 and 3", async () => {
-    const { groupId, guest, makerId, phone } = await sharing();
-    await show(phone, groupId, 2000, ["", "oshi"]);
-    await push(makerId);
-    const now = awayDevice(groupId, guest, makerId);
-    const old = awayDevice(groupId, guest, makerId, 2);
-    expect((await now()).held.values).toStrictEqual({ ...OWN, ...LIVE });
-    // An app of protocol 2 knows the "" calendar alone.
-    expect((await old()).held.values).toStrictEqual(OWN);
-
-    await show(phone, groupId, 3000, ["oshi"]);
-    await push(makerId);
-    await expect(keptOf(groupId, "")).resolves.toStrictEqual([0, 0, 0, 0]);
-    await expect(now()).resolves.toMatchObject({
-      held: { shown: ["oshi"] },
+  it("are lost whole once shown no more, on the server and on a device away", async () => {
+    const { groupId, guest, makerId, share } = await sharing();
+    await share(2000, ["", "oshi"]);
+    const reader = awayDevice(groupId, guest, makerId);
+    await expect(reader.holds()).resolves.toStrictEqual({
+      shown: ["", "oshi"],
+      values: BOTH,
     });
-    expect((await now()).held.values).toStrictEqual(LIVE);
-    expect((await old()).held.values).toStrictEqual({});
 
-    // And none at all: they only look.
-    await show(phone, groupId, 4000, []);
-    await push(makerId);
-    expect((await now()).held).toStrictEqual({ shown: [], values: {} });
-    // One that first catches up now has nothing either.
-    const fresh = awayDevice(groupId, guest, makerId);
-    expect((await fresh()).held).toStrictEqual({ shown: [], values: {} });
+    await share(3000, ["oshi"]);
+    await expect(keptOf(groupId, "")).resolves.toStrictEqual([0, 0, 0, 0]);
+    await expect(reader.holds()).resolves.toStrictEqual({
+      shown: ["oshi"],
+      values: LIVE,
+    });
   });
 
-  it("come back whole once shown again, though nothing of them is newer, with what changed meanwhile", async () => {
-    const { groupId, guest, makerId, phone } = await sharing();
-    await setDay(phone, 1000, "", "2026-12-02", "day");
-    await setDay(phone, 1000, "", "2026-12-03", "day");
-    await push(makerId);
-    const now = awayDevice(groupId, guest, makerId);
+  it('are lost on a device of protocol 2 too, which knows the "" calendar alone', async () => {
+    const { groupId, guest, makerId, share } = await sharing();
+    await share(2000, ["", "oshi"]);
     const old = awayDevice(groupId, guest, makerId, 2);
-    const before = (await now()).held.values;
-    const had = structuredClone(before);
-    await old();
+    const before = await old.holds();
+    expect(before.values).toStrictEqual(OWN);
 
-    await show(phone, groupId, 2000, []);
-    await push(makerId);
-    expect((await now()).held.values).toStrictEqual({});
-    expect((await old()).held.values).toStrictEqual({});
-
-    await show(phone, groupId, 3000, [""]);
-    await push(makerId);
-    expect((await now()).held.values).toStrictEqual(had);
-    expect((await old()).held.values).toStrictEqual(had);
-
-    // Again, a day changed and one cleared while it was hidden.
-    await show(phone, groupId, 4000, []);
-    await push(makerId);
-    await setDay(phone, 4500, "", "2026-12-02", "off");
-    await setDay(phone, 4500, "", "2026-12-03", undefined);
-    await push(makerId);
-    await show(phone, groupId, 5000, [""]);
-    await push(makerId);
-    const changed = {
-      ...OWN,
-      [`day "" 2026-12-02 ${DayField.PATTERN}`]: "off",
-    };
-    expect((await now()).held.values).toStrictEqual(changed);
-    expect((await old()).held.values).toStrictEqual(changed);
+    await share(3000, ["oshi"]);
+    const after = await old.holds();
+    expect(after.values).toStrictEqual({});
   });
+
+  it("may be none, for a device that had them and one that first catches up", async () => {
+    const { groupId, guest, makerId, share } = await sharing();
+    const reader = awayDevice(groupId, guest, makerId);
+    await reader.catchUp();
+    await share(2000, []);
+    const none = { shown: [], values: {} };
+    await expect(reader.holds()).resolves.toStrictEqual(none);
+    await expect(
+      awayDevice(groupId, guest, makerId).holds()
+    ).resolves.toStrictEqual(none);
+  });
+
+  it.each([2, 3])(
+    "come back whole once shown again, though nothing of them is newer, on protocol %i",
+    async (protocol) => {
+      const { groupId, guest, makerId, share } = await sharing();
+      const reader = awayDevice(groupId, guest, makerId, protocol);
+      const had = await reader.holds();
+      expect(had.values).toStrictEqual(OWN);
+
+      await share(2000, []);
+      const hidden = await reader.holds();
+      expect(hidden.values).toStrictEqual({});
+
+      await share(3000, [""]);
+      await expect(reader.holds()).resolves.toStrictEqual(had);
+    }
+  );
+
+  it.each([2, 3])(
+    "come back with what changed while they were hidden, on protocol %i",
+    async (protocol) => {
+      const { groupId, guest, makerId, phone, share } = await sharing();
+      await setDay(phone, 1000, "", "2026-12-02", "day");
+      await setDay(phone, 1000, "", "2026-12-03", "day");
+      await push(makerId);
+      const reader = awayDevice(groupId, guest, makerId, protocol);
+      await reader.catchUp();
+
+      await share(2000, []);
+      await setDay(phone, 2500, "", "2026-12-02", "off");
+      await setDay(phone, 2500, "", "2026-12-03", undefined);
+      await push(makerId);
+      await share(3000, [""]);
+      const { values } = await reader.holds();
+      expect(values).toStrictEqual({
+        ...OWN,
+        [`day "" 2026-12-02 ${DayField.PATTERN}`]: "off",
+      });
+    }
+  );
 
   it("say nothing in the chat as they are shown or hidden, a finish of entering with them", async () => {
     const { groupId, guest, makerId, phone } = await sharing();
@@ -560,7 +639,7 @@ describe("the calendars a group is shown", () => {
     };
     await finish();
     const reader = awayDevice(groupId, guest, makerId);
-    await reader();
+    await reader.catchUp();
     for (const [ms, calendarIds] of [
       [2000, []],
       [3000, [""]],
@@ -572,194 +651,211 @@ describe("the calendars a group is shown", () => {
       // oxlint-disable-next-line no-await-in-loop -- one after another
       await finish();
     }
-    const { changes, held } = await reader();
-    expect(held.values).toStrictEqual({ ...OWN, ...LIVE });
-    expect(changes.filter(({ kind }) => kind.case === "chatLine")).toEqual([]);
+    const changes = await reader.catchUp();
+    expect(
+      changes.filter(({ kind }) => kind.case === "chatLine")
+    ).toStrictEqual([]);
+    await expect(reader.holds()).resolves.toStrictEqual({
+      shown: ["", "oshi"],
+      values: BOTH,
+    });
   });
 
   it('lose one deleted, and never fall back to the "" calendar for it', async () => {
-    const { groupId, guest, makerId, phone } = await sharing();
-    await show(phone, groupId, 2000, ["oshi"]);
-    await push(makerId);
+    const { groupId, guest, makerId, phone, share } = await sharing();
+    await share(2000, ["oshi"]);
     const reader = awayDevice(groupId, guest, makerId);
-    expect((await reader()).held.values).toStrictEqual(LIVE);
+    await expect(reader.holds()).resolves.toStrictEqual({
+      shown: ["oshi"],
+      values: LIVE,
+    });
     await setCalendar(phone, 3000, "oshi", undefined);
     await push(makerId);
-    expect((await reader()).held).toStrictEqual({ shown: [], values: {} });
+    await expect(reader.holds()).resolves.toStrictEqual({
+      shown: [],
+      values: {},
+    });
+  });
+
+  it("send the group nothing when only what it is not shown changes", async () => {
+    const { groupId, guest, makerId, phone } = await sharing();
+    const reader = awayDevice(groupId, guest, makerId);
+    await reader.catchUp();
+    await setCalendar(phone, 2000, "oshi", { ...OSHI, name: "ライブ" });
+    await push(makerId);
+    const changes = await reader.catchUp();
+    expect(changes.filter(({ kind }) => !isNotice(kind))).toStrictEqual([]);
   });
 });
 
 describe("a choice of calendars for a group", () => {
-  it("goes to the person's devices of protocol 3, the newest of two made at once", async () => {
+  it("is the newest of two devices' made at once", async () => {
     const { groupId, guest, maker, makerId, phone } = await sharing();
     const tablet = await device(maker);
     await show(phone, groupId, 2000, ["oshi"], "phone");
     await show(tablet, groupId, 1500, [], "tablet");
     await push(makerId);
-    expect(
-      (await awayDevice(groupId, guest, makerId)()).held.shown
-    ).toStrictEqual(["oshi"]);
+    await expect(
+      awayDevice(groupId, guest, makerId).holds()
+    ).resolves.toStrictEqual({ shown: ["oshi"], values: LIVE });
+  });
 
-    const sharesSent = async (protocol: number) => {
-      const { frames } = await device(maker, 0n, protocol);
-      return changesIn(await frames.next()).flatMap(({ kind }) =>
-        kind.case === "calendarShares" ? [kind.value] : []
-      );
-    };
-    await expect(sharesSent(3)).resolves.toMatchObject([
+  it("goes to the person's devices of protocol 3 alone", async () => {
+    const { groupId, maker, share } = await sharing();
+    await share(2000, ["oshi"]);
+    await expect(sharesSent(maker, 3)).resolves.toMatchObject([
       { calendars: [{ calendarId: "oshi" }], groupId, hlc: clock(2000) },
     ]);
-    await expect(sharesSent(2)).resolves.toStrictEqual([]);
+    await expect(sharesSent(maker, 2)).resolves.toStrictEqual([]);
   });
 
   it("is corrected to each calendar once, of those kept", async () => {
-    const { groupId, makerId, phone, user } = await sharing();
-    const sharesNow = async () =>
-      await runInDurableObject(user, (_, { storage }) =>
-        storage.sql
-          .exec("select data, hlc_device from calendar_shares")
-          .toArray()
-      );
-    await show(phone, groupId, 2000, ["oshi", "gone", "", "oshi"]);
-    await expect(sharesNow()).resolves.toStrictEqual([
+    const { share, user } = await sharing();
+    await share(2000, ["oshi", "gone", "", "oshi"]);
+    await expect(sharesKept(user)).resolves.toStrictEqual([
       {
-        data: JSON.stringify({
-          calendars: [{ calendarId: "oshi" }, {}],
-        }),
+        data: JSON.stringify({ calendars: [{ calendarId: "oshi" }, {}] }),
         hlc_device: "server",
       },
     ]);
-    await push(makerId);
+  });
 
-    // As many as an account keeps, and never more.
+  it("may name as many calendars as an account keeps", async () => {
+    const { phone, share, user } = await sharing();
     const ids = Array.from(
       { length: syncLimits.calendars - 2 },
       (_, at) => `c${at}`
     );
     for (const id of ids) {
       // oxlint-disable-next-line no-await-in-loop -- one after another
-      await setCalendar(phone, 3000, id, { name: id });
+      await setCalendar(phone, 2000, id, { name: id });
     }
-    await show(phone, groupId, 3000, ["", "oshi", ...ids]);
-    const [all] = await sharesNow();
-    expect(all?.hlc_device).toBe("phone");
-    // An edit with no clock a device stamped is only acknowledged.
-    await show(phone, groupId, 9000, [], "server");
-    await expect(sharesNow()).resolves.toStrictEqual([all]);
+    await share(2000, ["", "oshi", ...ids]);
+    await expect(sharesKept(user)).resolves.toMatchObject([
+      { hlc_device: "phone" },
+    ]);
   });
 
-  it("is only acknowledged for a group the person is not in, and dropped with one they leave", async () => {
-    const { groupId, guest, inviteCode, maker, makerId, phone, user } =
-      await sharing();
-    const kept = async (table: string) =>
-      await runInDurableObject(user, (_, { storage }) =>
-        storage.sql.exec(`select group_id from ${table}`).toArray()
-      );
+  it("is only acknowledged with a clock no device stamped", async () => {
+    const { groupId, phone, share, user } = await sharing();
+    await share(2000, ["oshi"]);
+    const kept = await sharesKept(user);
+    await show(phone, groupId, 9000, [], "server");
+    await expect(sharesKept(user)).resolves.toStrictEqual(kept);
+  });
+
+  it("is only acknowledged for a group the person is not in", async () => {
+    const { phone, user } = await sharing();
     await show(phone, "elsewhere", 2000, ["oshi"]);
-    await expect(kept("calendar_shares")).resolves.toStrictEqual([]);
-
-    await show(phone, groupId, 2000, ["oshi"]);
-    await push(makerId);
-    const reader = awayDevice(groupId, guest, makerId);
-    await reader();
-    await call("GroupService/LeaveGroup", { groupId }, maker);
-    await expect(kept("calendar_pushes")).resolves.toStrictEqual([]);
-    await call(
-      "GroupService/JoinGroup",
-      { displayName: "さくら", inviteCode },
-      maker
-    );
-    await push(makerId);
-
-    // In again, the group is shown the "" calendar alone, as at first, and
-    // every device of theirs hears so, one away throughout among them.
-    const back = await reader();
-    expect(back.held.shown).toStrictEqual([""]);
-    expect(back.held.values).toMatchObject(OWN);
-    await expect(keptOf(groupId, "oshi")).resolves.toStrictEqual([0, 0, 0, 0]);
-    const { frames } = await device(maker);
-    expect(
-      changesIn(await frames.next()).flatMap(({ kind }) =>
-        kind.case === "calendarShares" ? [kind.value] : []
-      )
-    ).toMatchObject([
-      { calendars: [{ calendarId: "" }], hlc: { deviceId: "server" } },
-    ]);
+    await expect(sharesKept(user)).resolves.toStrictEqual([]);
   });
 });
 
-describe("a choice of calendars made before the person left", () => {
+describe("a group the person left and is in again", () => {
+  it('is shown the "" calendar alone, as at first', async () => {
+    const { groupId, guest, makerId, rejoin, share } = await sharing();
+    await share(2000, ["oshi"]);
+    const reader = awayDevice(groupId, guest, makerId);
+    await reader.catchUp();
+    await rejoin();
+    await push(makerId);
+    await expect(reader.holds()).resolves.toMatchObject({
+      shown: [""],
+      values: OWN,
+    });
+    await expect(keptOf(groupId, "oshi")).resolves.toStrictEqual([0, 0, 0, 0]);
+  });
+
+  it("has every device of theirs hear so, one away throughout among them", async () => {
+    const { groupId, maker, rejoin, share } = await sharing();
+    await share(2000, ["oshi"]);
+    await rejoin();
+    await expect(sharesSent(maker)).resolves.toMatchObject([
+      {
+        calendars: [{ calendarId: "" }],
+        groupId,
+        hlc: { deviceId: "server" },
+      },
+    ]);
+  });
+
+  it("is owed no calendar that was still to go to it whole", async () => {
+    const { groupId, maker, phone, user } = await sharing();
+    await amidPush(user, () => {
+      throw new Error("unreachable");
+    });
+    await show(phone, groupId, 2000, ["oshi"]);
+    const owed = async () =>
+      await runInDurableObject(user, (_, { storage }) =>
+        storage.sql.exec("select calendar_id from calendar_pushes").toArray()
+      );
+    await expect(owed()).resolves.toStrictEqual([{ calendar_id: "oshi" }]);
+    await call("GroupService/LeaveGroup", { groupId }, maker);
+    await expect(owed()).resolves.toStrictEqual([]);
+  });
+
   it.each([
     { chosen: false, name: "nothing was chosen for" },
     { chosen: true, name: "another was chosen for" },
   ])(
-    "loses to the leaving when sent once they are back in a group $name",
+    "takes no choice made before the leaving and sent after, one $name",
     async ({ chosen }) => {
-      const { groupId, guest, inviteCode, maker, makerId, phone } =
-        await sharing();
+      const { groupId, guest, makerId, rejoin, share } = await sharing();
       if (chosen) {
-        await show(phone, groupId, 2000, []);
-        await push(makerId);
+        await share(2000, []);
       }
       // Made offline, on a clock as a device has it.
       const before = Date.now() - 1000;
-      await call("GroupService/LeaveGroup", { groupId }, maker);
-      await call(
-        "GroupService/JoinGroup",
-        { displayName: "さくら", inviteCode },
-        maker
-      );
-      await show(phone, groupId, before, ["", "oshi"]);
-      await push(makerId);
-      const { held } = await awayDevice(groupId, guest, makerId)();
-      expect(held.shown).toStrictEqual([""]);
-      expect(held.values).toStrictEqual(OWN);
+      await rejoin();
+      await share(before, ["", "oshi"]);
+      await expect(
+        awayDevice(groupId, guest, makerId).holds()
+      ).resolves.toStrictEqual({ shown: [""], values: OWN });
       // One made since they are back is taken.
-      await show(phone, groupId, Date.now() + 1000, ["oshi"]);
-      await push(makerId);
-      expect(
-        (await awayDevice(groupId, guest, makerId)()).held.values
-      ).toStrictEqual(LIVE);
+      await share(Date.now() + 1000, ["oshi"]);
+      await expect(
+        awayDevice(groupId, guest, makerId).holds()
+      ).resolves.toStrictEqual({ shown: ["oshi"], values: LIVE });
     }
   );
 });
 
 describe("a push and a choice of calendars that cross", () => {
+  const LATE = { ...LIVE, ...filled("oshi", "live", "late") };
+
   it("leave the same, an edit and the choice in either order", async () => {
-    const { groupId, guest, makerId, phone } = await sharing();
+    const { groupId, guest, makerId, phone, share } = await sharing();
     const reader = awayDevice(groupId, guest, makerId);
     // Shown, then changed, in one push; then changed and hidden in one.
     await show(phone, groupId, 2000, ["", "oshi"]);
     await setDay(phone, 2500, "oshi", "2026-12-01", "late");
     await push(makerId);
-    expect((await reader()).held.values).toStrictEqual({
-      ...OWN,
-      'calendar "oshi"': LIVE['calendar "oshi"'],
-      ...filled("oshi", "live", "late"),
+    await expect(reader.holds()).resolves.toStrictEqual({
+      shown: ["", "oshi"],
+      values: { ...OWN, ...LATE },
     });
     await setDay(phone, 3000, "oshi", "2026-12-01", "live");
-    await show(phone, groupId, 3500, [""]);
-    await push(makerId);
-    expect((await reader()).held.values).toStrictEqual(OWN);
+    await share(3500, [""]);
+    await expect(reader.holds()).resolves.toStrictEqual({
+      shown: [""],
+      values: OWN,
+    });
     // Changed, then shown.
     await setDay(phone, 4000, "oshi", "2026-12-01", "late");
-    await show(phone, groupId, 4500, ["oshi"]);
-    await push(makerId);
-    expect((await reader()).held.values).toStrictEqual({
-      'calendar "oshi"': LIVE['calendar "oshi"'],
-      ...filled("oshi", "live", "late"),
+    await share(4500, ["oshi"]);
+    await expect(reader.holds()).resolves.toStrictEqual({
+      shown: ["oshi"],
+      values: LATE,
     });
   });
 
   it("keep nothing of a calendar hidden before a push of it arrives, or comes again", async () => {
-    const { groupId, guest, makerId, phone } = await sharing();
-    await show(phone, groupId, 2000, ["", "oshi"]);
-    await push(makerId);
-    await show(phone, groupId, 3000, [""]);
-    await push(makerId);
+    const { groupId, guest, makerId, share } = await sharing();
+    await share(2000, ["", "oshi"]);
+    await share(3000, [""]);
     const reader = awayDevice(groupId, guest, makerId);
-    const { held } = await reader();
-    expect(held.values).toStrictEqual(OWN);
+    const held = { shown: [""], values: OWN };
+    await expect(reader.holds()).resolves.toStrictEqual(held);
 
     // The push that showed it, come late: as of a cursor long past.
     const group = env.GROUPS.getByName(groupId);
@@ -786,9 +882,8 @@ describe("a push and a choice of calendars that cross", () => {
     ]);
     await group.takeMemberShifts(makerId, late, ["oshi"]);
     await group.takeMemberShifts(makerId, late, ["oshi"]);
-    const after = await reader();
-    expect(after.changes).toStrictEqual([]);
-    expect(after.held.shown).toStrictEqual([""]);
+    await expect(reader.catchUp()).resolves.toStrictEqual([]);
+    await expect(reader.holds()).resolves.toStrictEqual(held);
   });
 
   it("bring a calendar whole when it is shown as another push is on its way", async () => {
@@ -799,17 +894,17 @@ describe("a push and a choice of calendars that cross", () => {
     await setDay(phone, 2000, "", "2026-12-05", "day");
     await push(makerId);
     await push(makerId);
-    expect(
-      (await awayDevice(groupId, guest, makerId)()).held.values
-    ).toMatchObject(LIVE);
+    await expect(
+      awayDevice(groupId, guest, makerId).holds()
+    ).resolves.toMatchObject({ shown: ["", "oshi"], values: LIVE });
   });
 
   it("bring a calendar whole when it was hidden and shown again before a push whose answer was lost came again", async () => {
-    const { groupId, guest, makerId, phone, user } = await sharing();
-    await show(phone, groupId, 2000, ["", "oshi"]);
-    await push(makerId);
+    const { groupId, guest, makerId, phone, share, user } = await sharing();
+    await share(2000, ["", "oshi"]);
     const reader = awayDevice(groupId, guest, makerId);
-    const had = structuredClone((await reader()).held.values);
+    const had = await reader.holds();
+    expect(had.values).toStrictEqual(BOTH);
 
     await amidPush(
       user,
@@ -821,48 +916,33 @@ describe("a push and a choice of calendars that cross", () => {
     await show(phone, groupId, 3000, [""]);
     await push(makerId);
     await push(makerId);
-    const { held } = await reader();
-    expect(held.shown).toStrictEqual(["", "oshi"]);
-    expect(held.values).toStrictEqual(had);
-    // Hidden and shown again before any push: the group never hears.
-    await show(phone, groupId, 5000, [""]);
-    await show(phone, groupId, 6000, ["", "oshi"]);
-    await push(makerId);
-    expect((await reader()).held.values).toStrictEqual(had);
+    await expect(reader.holds()).resolves.toStrictEqual(had);
+  });
+
+  it("leave a calendar hidden and shown again before any push as it was", async () => {
+    const { groupId, guest, makerId, phone, share } = await sharing();
+    await share(2000, ["", "oshi"]);
+    const reader = awayDevice(groupId, guest, makerId);
+    await reader.catchUp();
+    await show(phone, groupId, 3000, [""]);
+    await share(4000, ["", "oshi"]);
+    await expect(reader.holds()).resolves.toStrictEqual({
+      shown: ["", "oshi"],
+      values: BOTH,
+    });
   });
 
   it("give everything to a group joined again as a push to it was on its way", async () => {
-    const { groupId, guest, maker, makerId, inviteCode, phone, user } =
-      await sharing();
-    await amidPush(user, async () => {
-      await call("GroupService/LeaveGroup", { groupId }, maker);
-      await call(
-        "GroupService/JoinGroup",
-        { displayName: "さくら", inviteCode },
-        maker
-      );
-    });
+    const { groupId, guest, makerId, phone, rejoin, user } = await sharing();
+    await amidPush(user, rejoin);
     await setDay(phone, 2000, "", "2026-12-05", "day");
     await push(makerId);
     await push(makerId);
-    expect(
-      (await awayDevice(groupId, guest, makerId)()).held.values
-    ).toStrictEqual({
-      ...OWN,
-      [`day "" 2026-12-05 ${DayField.PATTERN}`]: "day",
+    await expect(
+      awayDevice(groupId, guest, makerId).holds()
+    ).resolves.toStrictEqual({
+      shown: [""],
+      values: { ...OWN, [`day "" 2026-12-05 ${DayField.PATTERN}`]: "day" },
     });
-  });
-});
-
-describe("a member whose calendars change", () => {
-  it("is sent to the group only when what it shows does", async () => {
-    const { groupId, guest, makerId, phone } = await sharing();
-    const reader = awayDevice(groupId, guest, makerId);
-    await reader();
-    // Another calendar's value, not shown, and the "" calendar's switch.
-    await setCalendar(phone, 2000, "oshi", { ...OSHI, name: "ライブ" });
-    await push(makerId);
-    const { changes } = await reader();
-    expect(changes.filter(({ kind }) => !isNotice(kind))).toStrictEqual([]);
   });
 });

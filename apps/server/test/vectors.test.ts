@@ -462,6 +462,7 @@ describe("spec/vectors/calendars.json", () => {
     ["off", Calendar_Blanks.OFF],
     ["none", Calendar_Blanks.NONE],
   ]);
+
   it.each(calendarCases.notify)(
     "notify: $name",
     ({ blanks, set, expected }) => {
