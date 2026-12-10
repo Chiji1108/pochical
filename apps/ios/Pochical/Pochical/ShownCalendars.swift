@@ -2,36 +2,44 @@ import PochicalKit
 import SQLiteData
 import SwiftUI
 
-/// The person's calendars and the one カレンダー shows (spec/calendar.md,
-/// Calendars), for every screen that reads or enters it: the month, a
+/// The person's calendars and those カレンダー shows (spec/calendar.md,
+/// Calendars): one its month, several side by side, the first of them the
+/// calendar shown for every screen that reads or enters one: the month, a
 /// day's detail, 設定's pages of its patterns and work, the save menu's
 /// picture and 端末カレンダーに追加. Held by the root, read again as the
 /// database or the device's pick changes, and given to the screens UIKit
-/// hosts too. The calendar shown is a `BoundCalendar`, so a screen that
-/// opens on it keeps that calendar (`CalendarBound`) as another is shown.
+/// hosts too. Each shown is a `BoundCalendar`, so a screen that opens on
+/// one keeps that calendar (`CalendarBound`) as another is shown.
 @MainActor @Observable final class ShownCalendars {
   @ObservationIgnored @Fetch(CalendarsRequest()) private var listed: [KeptCalendar] = []
   /// The device's pick, nil for none.
-  private var picked: CalendarID?
-  /// The calendar last shown, made again only as another is.
-  @ObservationIgnored private var last: BoundCalendar?
+  private var picked: [CalendarID]?
+  /// Those last shown, each made again only as it comes back.
+  @ObservationIgnored private var last: [BoundCalendar] = []
 
   init() {
-    picked = DeviceSettings.kept().shownCalendar
+    picked = DeviceSettings.kept().shownCalendars
   }
 
   /// The person's calendars in their order.
   var all: [KeptCalendar] { listed }
 
-  /// The calendar shown: the pick while it is listed, else the first of
-  /// the order.
-  var bound: BoundCalendar {
-    let id = pickedCalendar(picked, of: listed.map(\.id)) ?? ""
-    if let last, last.id == id { return last }
-    let bound = BoundCalendar(id)
-    last = bound
-    return bound
+  /// The calendars shown, in their order, never none: those picked that
+  /// are listed, else the first of the order.
+  var together: [BoundCalendar] {
+    let shown = togetherCalendars(picked, of: listed.map(\.id))
+    let ids = shown.isEmpty ? [""] : shown
+    if ids != last.map(\.id) {
+      last = ids.map { id in last.first { $0.id == id } ?? BoundCalendar(id) }
+    }
+    return last
   }
+
+  /// Several are shown, side by side.
+  var sideBySide: Bool { together.count > 1 }
+
+  /// The calendar shown, the first of them, where one is read.
+  var bound: BoundCalendar { together[0] }
 
   /// The calendar shown, its id and days, always one listed.
   var id: CalendarID { bound.id }
@@ -39,8 +47,20 @@ import SwiftUI
   /// The calendar shown as listed.
   var shown: KeptCalendar? { bound.kept }
 
-  /// Shows the calendar `picked` from now on, else the first of the order.
-  func show(_ picked: CalendarID?) {
+  /// What is shown in words, 推し活 or 2つのカレンダー; nil while the person
+  /// keeps one calendar, which nothing needs to name.
+  var name: String? {
+    guard all.count > 1 else { return nil }
+    return sideBySide ? "\(together.count)つのカレンダー" : shown?.name
+  }
+
+  /// Those shown once `id` is tapped in the calendar menu.
+  func checking(_ id: CalendarID) -> [CalendarID] {
+    checkedCalendars(together.map(\.id), tapping: id, of: all.map(\.id))
+  }
+
+  /// Shows the calendars `picked` from now on, else the first of the order.
+  func show(_ picked: [CalendarID]?) {
     self.picked = picked
   }
 }

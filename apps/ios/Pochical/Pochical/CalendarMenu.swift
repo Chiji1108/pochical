@@ -12,16 +12,18 @@ private func nowMs() -> Int64 {
 }
 
 /// The heading's trailing group, one piece of glass as a bar's group of
-/// buttons: the save menu (/design's), and the calendar button, which says
-/// the calendar shown, its icon alone while the person keeps one, and
-/// opens the calendar menu; not there while entering.
+/// buttons: 今月 while another month is shown, the save menu (/design's),
+/// and the calendar button, its icon alone, which opens the calendar menu.
+/// Several calendars side by side are only looked over, so nothing is
+/// saved from them.
 struct CalendarActions: View {
   @Environment(ShownCalendars.self) private var calendars
   @Environment(Settings.self) private var settings
+  let position: PagerPosition
+  /// The page 今月 goes back to.
+  let todayPage: Int
   let period: ShiftPeriod
-  /// The calendar button is offered: not while entering, whose days are
-  /// of the calendar it began on.
-  let choosesCalendar: Bool
+  let onToday: () -> Void
   let onPicture: () -> Void
   let onAddToCalendar: () -> Void
   /// カレンダーを追加 and カレンダーを編集….
@@ -30,71 +32,55 @@ struct CalendarActions: View {
 
   var body: some View {
     HStack(spacing: 0) {
-      Menu {
-        Button("画像で保存", systemImage: "photo", action: onPicture)
-        Button("端末カレンダーに追加", systemImage: "calendar.badge.plus", action: onAddToCalendar)
-      } label: {
-        Label(
-          period.byPeriod ? "この期間のシフトを保存" : "この月のシフトを保存",
-          systemImage: "square.and.arrow.down")
-          .labelStyle(.iconOnly)
-          .padding(.horizontal, 10)
-          .frame(minWidth: Metrics.touch, minHeight: Metrics.touch)
-          .contentShape(.rect)
+      TodayFade(position: position, todayPage: todayPage, grouped: true) {
+        // A period's page is no month: its way back is to today's.
+        TodayButton(unit: period.byPeriod ? "日" : "月", grouped: true, action: onToday)
       }
-      if choosesCalendar {
+      if !calendars.sideBySide {
         Menu {
-          menu
+          Button("画像で保存", systemImage: "photo", action: onPicture)
+          Button("端末カレンダーに追加", systemImage: "calendar.badge.plus", action: onAddToCalendar)
         } label: {
-          label
-            .padding(.horizontal, 10)
-            .frame(minWidth: Metrics.touch, minHeight: Metrics.touch)
-            .contentShape(.rect)
+          icon(
+            period.byPeriod ? "この期間のシフトを保存" : "この月のシフトを保存",
+            systemImage: "square.and.arrow.down")
         }
+      }
+      Menu {
+        menu
+      } label: {
+        icon(calendars.name.map { "カレンダー、\($0)" } ?? "カレンダー", systemImage: "calendar")
       }
     }
     .padding(.horizontal, 4)
     .glassEffect(.regular.interactive(), in: .capsule)
   }
 
-  /// 〔📅 推し活 ▾〕, the name cut short past its room and whole in the menu.
-  @ViewBuilder private var label: some View {
-    if calendars.all.count > 1 {
-      HStack(spacing: 4) {
-        Image(systemName: "calendar")
-        Text(calendars.shown?.name ?? "")
-          .lineLimit(1)
-          .truncationMode(.tail)
-          .frame(maxWidth: 120)
-          .fixedSize(horizontal: false, vertical: true)
-        Image(systemName: "chevron.down")
-          .font(.footnote.weight(.semibold))
-      }
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel("カレンダー、\(calendars.shown?.name ?? "")")
-    } else {
-      Label("カレンダー", systemImage: "calendar")
-        .labelStyle(.iconOnly)
-    }
+  private func icon(_ name: String, systemImage: String) -> some View {
+    Label(name, systemImage: systemImage)
+      .labelStyle(.iconOnly)
+      .padding(.horizontal, 10)
+      .frame(minWidth: Metrics.touch, minHeight: Metrics.touch)
+      .contentShape(.rect)
   }
 
-  /// The calendars to pick the one shown from, once there are two, then
+  /// The calendars to check those shown among, once there are two, then
   /// adding one and the calendars' page.
   @ViewBuilder private var menu: some View {
     if calendars.all.count > 1 {
-      // Checked items rather than a Picker: the system leaves out an inline
-      // Picker's title in a menu, and that of a section around it.
       Section("表示するカレンダー") {
         ForEach(calendars.all) { calendar in
           Toggle(
             calendar.name,
             isOn: Binding(
-              get: { calendar.id == calendars.id },
-              set: { _ in settings.device.shownCalendar = calendar.id }))
+              get: { calendars.together.contains { $0.id == calendar.id } },
+              set: { _ in settings.device.shownCalendars = calendars.checking(calendar.id) }))
         }
       }
       // The menu's own, not the app's switch, which a menu cannot hold.
       .toggleStyle(.automatic)
+      // Open on a tap, for several to be checked one after another.
+      .menuActionDismissBehavior(.disabled)
     }
     Section {
       if calendars.all.count < SyncLimits.calendars {
@@ -303,9 +289,9 @@ struct CalendarAddSheet: View {
     if kept, let id { show(id) }
   }
 
-  /// The calendar made is shown at once.
+  /// The calendar made is shown at once, alone.
   private func show(_ id: CalendarID) {
-    settings.device.shownCalendar = id
+    settings.device.shownCalendars = [id]
     dismiss()
   }
 }
@@ -440,14 +426,9 @@ private struct CalendarSettings: View {
     write { try OwnValues.setBlanks(blank, of: id, now: nowMs(), in: $0) }
   }
 
-  /// Gone from every device with what it held; the first of the order is
-  /// shown in its place while it was the one shown, and the page goes as
-  /// it is gone.
+  /// Gone from every device with what it held, and from those shown
+  /// (`ShownCalendars.together`); the page goes as it is gone.
   private func delete() {
-    let id = bound.id
-    guard write({ try OwnValues.deleteCalendar(id, now: nowMs(), in: $0) }) else { return }
-    if settings.device.shownCalendar == id {
-      settings.device.shownCalendar = nil
-    }
+    write { try OwnValues.deleteCalendar(bound.id, now: nowMs(), in: $0) }
   }
 }

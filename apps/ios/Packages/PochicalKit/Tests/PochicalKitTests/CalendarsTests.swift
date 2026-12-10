@@ -304,13 +304,31 @@ private func calendarChanges(_ calendarID: String, shift: String, cursor: UInt64
 }
 
 /// spec/vectors/calendars.json: the calendars in the order the apps list
-/// them, the one a widget reads, the one the shortcuts read, the
+/// them, those its page shows and what a tap in its menu makes of them,
+/// the one a widget reads, the one the shortcuts read, the
 /// switches' defaults, and the シフトの期間 each pages by.
 struct CalendarsVectors: Decodable, Sendable {
   struct ShownCase: VectorCase {
     let name: String
     let kept: [String]
     let order: [String]
+    let expected: [String]
+  }
+
+  struct TogetherCase: VectorCase {
+    let name: String
+    let kept: [String]
+    let order: [String]
+    let picked: [String]?
+    let expected: [String]
+  }
+
+  struct CheckedCase: VectorCase {
+    let name: String
+    let kept: [String]
+    let order: [String]
+    let picked: [String]
+    let tapped: String
     let expected: [String]
   }
 
@@ -353,6 +371,8 @@ struct CalendarsVectors: Decodable, Sendable {
   }
 
   let shown: [ShownCase]
+  let together: [TogetherCase]
+  let checked: [CheckedCase]
   let widget: [WidgetCase]
   let fixed: [FixedCase]
   let switches: [SwitchesCase]
@@ -362,6 +382,18 @@ struct CalendarsVectors: Decodable, Sendable {
 @Test(arguments: try vectors("calendars", as: CalendarsVectors.self).shown)
 func calendarsShown(_ vector: CalendarsVectors.ShownCase) {
   #expect(shownCalendars(kept: Set(vector.kept), order: vector.order) == vector.expected)
+}
+
+@Test(arguments: try vectors("calendars", as: CalendarsVectors.self).together)
+func theCalendarsTogether(_ vector: CalendarsVectors.TogetherCase) {
+  let shown = shownCalendars(kept: Set(vector.kept), order: vector.order)
+  #expect(togetherCalendars(vector.picked, of: shown) == vector.expected)
+}
+
+@Test(arguments: try vectors("calendars", as: CalendarsVectors.self).checked)
+func aCalendarTappedInTheMenu(_ vector: CalendarsVectors.CheckedCase) {
+  let shown = shownCalendars(kept: Set(vector.kept), order: vector.order)
+  #expect(checkedCalendars(vector.picked, tapping: vector.tapped, of: shown) == vector.expected)
 }
 
 @Test(arguments: try vectors("calendars", as: CalendarsVectors.self).widget)
