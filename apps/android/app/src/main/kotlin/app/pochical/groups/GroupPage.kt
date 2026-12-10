@@ -65,13 +65,13 @@ fun members(groupId: String): List<GroupMemberRow> {
   return members
 }
 
-/** Something the person asked for did not go through: [title], and to try again online. */
+/** Something the person asked for did not go through: [title], and to try again online, unless trying again changes nothing. */
 @Composable
-fun FailedDialog(title: String, onDismiss: () -> Unit) {
+fun FailedDialog(title: String, again: Boolean = true, onDismiss: () -> Unit) {
   AlertDialog(
     onDismissRequest = onDismiss,
     title = { Text(title) },
-    text = { Text(stringResource(R.string.try_again_online)) },
+    text = if (again) ({ Text(stringResource(R.string.try_again_online)) }) else null,
     confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
   )
 }

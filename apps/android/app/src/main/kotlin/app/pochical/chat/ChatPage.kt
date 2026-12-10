@@ -116,7 +116,14 @@ import app.pochical.R
 import app.pochical.design.Chat
 import app.pochical.design.SyncSocket
 import app.pochical.groups.HoldSocket
+import app.pochical.groups.GiveSheet
+import app.pochical.groups.LocalDatabase
 import app.pochical.groups.LocalGroupCalls
+import app.pochical.groups.ReceiveSheet
+import app.pochical.groups.rememberOwnerCall
+import app.pochical.kit.OwnerCardPart
+import app.pochical.kit.nothingEntered
+import app.pochical.v1.OwnerChange
 import app.pochical.groups.rememberGroupDays
 import app.pochical.groups.rememberGroupMembers
 import app.pochical.groups.LocalValues
@@ -567,9 +574,13 @@ fun ChatPage(
     }
   }
   val groupCalls = LocalGroupCalls.current
+  val database = LocalDatabase.current
   // Polls (spec/chat.md, Polls): 行ける, the sheet a poll is settled with, and who can come on a day.
   var deciding by remember { mutableStateOf<Long?>(null) }
   var listing by remember { mutableStateOf<Pair<LocalDate, List<String>>?>(null) }
+  // A calendar's change of owner: the one being answered on its sheet, and one called off at once.
+  var changingOwner by remember { mutableStateOf<Triple<Long, OwnerChange, OwnerCardPart>?>(null) }
+  val callOff = rememberOwnerCall()
   val vote = { seq: Long, day: String, on: Boolean ->
     scope.launch { keeping({ notKept = true }) { chats.vote(groupId, threadId, seq, day, on) } }
     Unit
@@ -650,6 +661,10 @@ fun ChatPage(
       together = { from, through -> rememberGroupDays(dayMembers, from, through).together.days.toSet() },
       vote = vote,
       decide = { deciding = it },
+      owner = { seq, part ->
+        if (part == OwnerCardPart.Cancel) callOff.run { groupCalls.answerOwner(groupId, seq, confirmed = false) }
+        else (chat.line(seq)?.content as? LineContent.Notice)?.let { changingOwner = Triple(seq, it.notice.ownerChange, part) }
+      },
       voters = { day, people -> listing = day to people },
       groupId = groupId,
       openShifts = { day -> open(RootPage.GroupShifts(groupId, day.toString())) },
@@ -849,6 +864,22 @@ fun ChatPage(
           snackbar.showSnackbar(resources.getString(R.string.chat_poll_decided_said, day.fullText))
           if (step.dropped != null) snackbar.showSnackbar(resources.getString(R.string.chat_pin_dropped, Chat.maxPins))
         }
+      }
+    }
+  }
+  callOff.Failure()
+  // The card as it was pressed, so its sheet stays to say how it went as the card changes under it.
+  changingOwner?.let { (seq, change, part) ->
+    val confirm = suspend { groupCalls.answerOwner(groupId, seq, confirmed = true) }
+    if (part == OwnerCardPart.Give) {
+      GiveSheet(change.calendarId, change.toUserId, nameOf, onDismiss = { changingOwner = null }, give = confirm)
+    } else if (part == OwnerCardPart.Receive) {
+      ReceiveSheet(change.fromUserId, change.calendarId, change.calendarName, onDismiss = { changingOwner = null }) {
+        // Asked before, as what comes with the calendar is entered in it.
+        val first = database.nothingEntered()
+        confirm()
+        changingOwner = null
+        say(resources.getString(if (first) R.string.owner_received_widgets else R.string.owner_received_said, change.calendarName))
       }
     }
   }

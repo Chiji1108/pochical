@@ -50,7 +50,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pochical.design.GoogleButtonColors
 import app.pochical.design.Metrics
+import app.pochical.groups.HoldSockets
+import app.pochical.groups.LeavingSheet
+import app.pochical.groups.rememberLeavingAsks
 import app.pochical.kit.AccountState
+import app.pochical.kit.CalendarPassed
 import app.pochical.kit.DeletionFailure
 import app.pochical.kit.Holdings
 import app.pochical.kit.LinkedAccount
@@ -83,6 +87,11 @@ fun AccountPage(onBack: () -> Unit) {
   val account = LocalAccount.current
   val actions = LocalAccountActions.current
   val state by account.state.collectAsStateWithLifecycle()
+  // Who is in the groups, for whom the calendars others edit may go to as the account does.
+  HoldSockets()
+  val asks = rememberLeavingAsks(null)
+  var passing by remember { mutableStateOf(false) }
+  var deleting by remember { mutableStateOf<List<CalendarPassed>?>(null) }
   SettingsPage(stringResource(R.string.account), onBack) { padding ->
     LazyColumn(contentPadding = padding) {
       val linked = state.linked
@@ -115,6 +124,7 @@ fun AccountPage(onBack: () -> Unit) {
             // the session ends on the server and the app shows the device erasing in place of every
             // page (AccountRoot), then はじめの設定.
             row {
+              var confirming by remember { mutableStateOf(false) }
               AccountActionRow(
                 actions.signOut,
                 enabled,
@@ -123,6 +133,9 @@ fun AccountPage(onBack: () -> Unit) {
                 confirmTitle = R.string.account_sign_out_title,
                 confirmBody = R.string.account_sign_out_body,
                 confirm = R.string.account_sign_out,
+                input = Unit.takeIf { confirming },
+                onAsk = { confirming = true },
+                onAnswered = { confirming = false },
                 notDone = R.string.account_not_signed_out,
                 whatToDo = { R.string.account_not_deleted_later },
               )
@@ -133,12 +146,16 @@ fun AccountPage(onBack: () -> Unit) {
             row {
               AccountActionRow(
                 actions.deletion,
-                enabled,
+                enabled && asks != null,
                 R.string.account_delete,
                 R.drawable.ic_person_remove,
                 confirmTitle = R.string.account_delete_title,
                 confirmBody = R.string.account_delete_body,
                 confirm = R.string.account_delete_confirm,
+                input = deleting,
+                // Calendars others edit are asked about before the question of deleting.
+                onAsk = { if (asks.isNullOrEmpty()) deleting = emptyList() else passing = true },
+                onAnswered = { deleting = null },
                 notDone = R.string.account_not_deleted,
                 whatToDo = ::whatToDo,
               )
@@ -148,6 +165,12 @@ fun AccountPage(onBack: () -> Unit) {
       } else {
         item { SignInSection(state) }
       }
+    }
+  }
+  if (passing && asks != null) {
+    LeavingSheet(asks, groupId = null, onDismiss = { passing = false }) {
+      passing = false
+      deleting = it
     }
   }
 }
@@ -268,44 +291,46 @@ private fun summary(held: Holdings): String {
 }
 
 /**
- * A row of 設定 › アカウント changing the account, asked first, on the spot, offered while
- * [enabled]. The change is the app's ([AccountAction]), so
+ * A row of 設定 › アカウント changing the account, asked first, on the spot ([onAsk], then while there is
+ * an [input] to change it with, until [onAnswered]), offered while [enabled]. The change is the app's ([AccountAction]), so
  * a page made anew meanwhile shows it going on and says how it went: titled [notDone], with what to
  * do next.
  */
 @Composable
-private fun <F : Any> AccountActionRow(
-  action: AccountAction<F>,
+private fun <I : Any, F : Any> AccountActionRow(
+  action: AccountAction<I, F>,
   enabled: Boolean,
   @StringRes title: Int,
   @DrawableRes icon: Int,
   @StringRes confirmTitle: Int,
   @StringRes confirmBody: Int,
   @StringRes confirm: Int,
+  input: I?,
+  onAsk: () -> Unit,
+  onAnswered: () -> Unit,
   @StringRes notDone: Int,
   whatToDo: (F) -> Int,
 ) {
-  var confirming by remember { mutableStateOf(false) }
   SettingsRow(
     stringResource(title),
     icon,
-    onClick = { confirming = true },
+    onClick = onAsk,
     end = RowEnd.None,
     endContent = if (action.running) ({ CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) }) else null,
     enabled = enabled,
     danger = true,
   )
-  if (confirming) {
+  if (input != null) {
     AlertDialog(
-      onDismissRequest = { confirming = false },
+      onDismissRequest = onAnswered,
       title = { Text(stringResource(confirmTitle)) },
       text = { Text(stringResource(confirmBody)) },
-      dismissButton = { TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.cancel)) } },
+      dismissButton = { TextButton(onClick = onAnswered) { Text(stringResource(R.string.cancel)) } },
       confirmButton = {
         TextButton(
           onClick = {
-            confirming = false
-            action.run()
+            onAnswered()
+            action.run(input)
           },
           colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
         ) {
@@ -332,6 +357,7 @@ private fun whatToDo(reason: DeletionFailure.Reason): Int =
     DeletionFailure.Reason.Offline -> R.string.account_not_deleted_offline
     DeletionFailure.Reason.AppleUnconfirmed -> R.string.account_not_deleted_apple_unconfirmed
     DeletionFailure.Reason.AppleRefused -> R.string.account_not_deleted_apple_refused
+    DeletionFailure.Reason.NewOwnerFull -> R.string.account_not_deleted_owner_full
     DeletionFailure.Reason.ServerFailed, DeletionFailure.Reason.SessionEnded -> R.string.account_not_deleted_later
   }
 

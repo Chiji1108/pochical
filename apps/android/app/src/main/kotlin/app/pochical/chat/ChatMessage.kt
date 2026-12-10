@@ -98,6 +98,7 @@ import app.pochical.kit.inviteLink
 import app.pochical.kit.GroupMemberRow
 import app.pochical.kit.LineContent
 import app.pochical.kit.LineReaction
+import app.pochical.kit.OwnerCardPart
 import app.pochical.kit.PhotoShelf
 import app.pochical.kit.WaitingLine
 import app.pochical.kit.ownerOf
@@ -215,6 +216,8 @@ class MessageHandlers(
   val vote: (seq: Long, day: String, on: Boolean) -> Unit,
   /** 日にちを決める or 決め直す: the sheet a poll is settled with. */
   val decide: (seq: Long) -> Unit,
+  /** What a calendar's change of owner waiting offers the reader, pressed (spec/chat.md, Changing a calendar's owner). */
+  val owner: (seq: Long, part: OwnerCardPart) -> Unit = { _, _ -> },
   /** Who can come on a poll's day, by name. */
   val voters: (day: LocalDate, people: List<String>) -> Unit,
   /** The chat's group, whose photos its lines show. */

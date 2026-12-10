@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import app.pochical.kit.AccountState
+import app.pochical.kit.CalendarPassed
 import app.pochical.kit.DeletionFailure
 import app.pochical.kit.NotSignedIn
 import kotlinx.coroutines.CancellationException
@@ -20,11 +21,12 @@ val LocalAccountActions = staticCompositionLocalOf<AccountActions> { error("No a
  * 設定 › アカウント's ログアウト and アカウントを削除 (spec/sync-protocol.md, Signing out; Deleting an
  * account), kept by the app, in [scope] on the main thread, as [SignIns] keeps a sign-in. [signOut] is
  * `SyncAccount.signOut`, [deleteAccount] `SyncAccount.deleteAccount` with Apple asked for its code,
- * and [account] their account's state.
+ * given the calendars to pass on first (spec/calendar.md, Changing its owner), and [account] their
+ * account's state.
  */
 class AccountActions(
   signOut: suspend () -> Unit,
-  deleteAccount: suspend () -> Unit,
+  deleteAccount: suspend (List<CalendarPassed>) -> Unit,
   account: Flow<AccountState>,
   scope: CoroutineScope,
 ) {
@@ -32,7 +34,7 @@ class AccountActions(
    * ログアウト: any failure said as one, as the device is signed in as before; a session the server
    * does not know is said in place of the app, not here.
    */
-  val signOut = AccountAction(signOut, { if (it is NotSignedIn) null else Unit }, scope)
+  val signOut = AccountAction({ _: Unit -> signOut() }, { if (it is NotSignedIn) null else Unit }, scope)
 
   /** アカウントを削除, saying why it did not go, an ended session again in place of the app. */
   val deletion =
@@ -68,10 +70,10 @@ class AccountActions(
  * One change of the account the person asked for, kept by the app rather than the page that asked:
  * an activity made anew meanwhile, as it is turned or while Apple's page is open for a deletion's code
  * ([AppleSignIn.authorizationCode]), shows the same change going on, and hears how it went. [act] is
- * the account's own call, and [failureOf] what is said of what it threw, null for nothing.
+ * the account's own call, given what the person chose, and [failureOf] what is said of what it threw, null for nothing.
  */
-class AccountAction<F : Any>(
-  private val act: suspend () -> Unit,
+class AccountAction<I, F : Any>(
+  private val act: suspend (I) -> Unit,
   private val failureOf: (Exception) -> F?,
   private val scope: CoroutineScope,
 ) {
@@ -84,12 +86,12 @@ class AccountAction<F : Any>(
     private set
 
   /** Asked once, one at a time. */
-  fun run() {
+  fun run(input: I) {
     if (running) return
     running = true
     scope.launch {
       try {
-        act()
+        act(input)
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {

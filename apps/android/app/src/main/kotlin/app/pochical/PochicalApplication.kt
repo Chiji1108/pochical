@@ -95,7 +95,7 @@ interface AppGraph : MetroAppComponentProviders {
   fun accountActions(kit: PochicalKit, apple: AppleSignIn): AccountActions =
     AccountActions(
       kit.account::signOut,
-      { kit.account.deleteAccount(apple::authorizationCode) },
+      { passes -> kit.account.deleteAccount(passes, apple::authorizationCode) },
       kit.account.state,
       CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     )

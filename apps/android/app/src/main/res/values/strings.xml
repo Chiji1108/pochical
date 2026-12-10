@@ -158,6 +158,7 @@
   <string name="account_not_deleted_offline">サーバーに接続できませんでした。インターネット接続を確かめて、もう一度お試しください。</string>
   <string name="account_not_deleted_apple_unconfirmed">Appleで確認できませんでした。もう一度お試しください。</string>
   <string name="account_not_deleted_apple_refused">このアカウントのApple IDか確かめられませんでした。ログインしたときと同じApple IDで、もう一度お試しください。</string>
+  <string name="account_not_deleted_owner_full">新しい持ち主のカレンダーがいっぱいです。ほかの人を選ぶか、「変えない」を選んでください。</string>
   <string name="account_not_deleted_later">時間をおいて、もう一度お試しください。</string>
   <string name="account_deleted">アカウントを削除しました</string>
   <string name="signed_out">ログアウトしました</string>
@@ -315,6 +316,7 @@
   <string name="group_leave_body">「%1$s」のシフトとチャットが見られなくなります。もう一度入るには、招待してもらう必要があります。</string>
   <string name="group_leave_confirm">抜ける</string>
   <string name="group_not_left">グループから抜けられませんでした</string>
+  <string name="group_not_left_full">新しい持ち主のカレンダーがいっぱいで、グループから抜けられませんでした</string>
   <string name="member_remove">このグループから外す</string>
   <string name="member_remove_title">%1$sを外しますか？</string>
   <string name="member_remove_body">%1$sは「%2$s」のシフトとチャットを見られなくなります。</string>

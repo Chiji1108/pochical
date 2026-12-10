@@ -5,6 +5,7 @@ import app.pochical.ReviewPrompt
 import app.pochical.kit.AppDatabase
 import app.pochical.kit.Blanks
 import app.pochical.kit.CalendarId
+import app.pochical.kit.CalendarMoves
 import app.pochical.kit.Editors
 import app.pochical.kit.KeptCalendar
 import app.pochical.design.PlanSet
@@ -26,6 +27,7 @@ import app.pochical.kit.RepeatOrder
 import app.pochical.kit.ShiftPeriod
 import app.pochical.kit.ShownDay
 import app.pochical.kit.daysShowing
+import app.pochical.kit.moves
 import app.pochical.kit.newId
 import app.pochical.kit.nextDayOff
 import app.pochical.kit.ownCalendar
@@ -73,10 +75,16 @@ class SyncedDays(
 ) : OwnDays {
   private val unread = Synced(CalendarId.original, KitCalendar.empty)
 
+  /** Those [picked] as they are now, one whose owner changed its new owner's (spec/calendar.md, Changing its owner). */
+  private fun together(calendars: List<CalendarId>, picked: List<CalendarId>?, moves: CalendarMoves?) =
+    calendarsTogether(if (moves == null) picked else picked?.let { moves.followed(it, calendars) }, calendars)
+
+  private val moves = database.moves().stateIn(scope, SharingStarted.Eagerly, null)
+
   override val calendars: StateFlow<List<KeptCalendar>> = kept.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
   override val shown: StateFlow<List<OwnCalendar>> =
-    combine(kept, picked) { calendars, ids -> calendarsTogether(ids, calendars.home) }
+    combine(kept, picked, database.moves()) { calendars, ids, moves -> together(calendars.home, ids, moves) }
       .distinctUntilChanged()
       .flatMapLatest { ids -> combine(ids.map(::calendar)) { it.asList() } }
       .stateIn(scope, SharingStarted.Lazily, listOf(unread))
@@ -164,7 +172,7 @@ class SyncedDays(
 
   override fun check(id: CalendarId) {
     val all = calendars.value.home
-    pick { picked -> calendarsChecked(id, calendarsTogether(picked, all), all) }
+    pick { picked -> calendarsChecked(id, together(all, picked, moves.value), all) }
   }
 
   override fun calendar(id: CalendarId): Flow<OwnCalendar> = database.ownCalendar(id).map { Synced(id, it) }

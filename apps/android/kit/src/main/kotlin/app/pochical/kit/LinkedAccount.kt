@@ -108,6 +108,9 @@ class DeletionFailure(val reason: Reason, cause: Throwable? = null) : Exception(
     /** The server could not revoke Apple's tokens (FAILED_PRECONDITION). */
     AppleRefused,
 
+    /** The person a calendar was passed on to keeps as many as an account may, so its group was not left. */
+    NewOwnerFull,
+
     /** The server was not reached: offline, the connection dropped, or the call timed out. */
     Offline,
 

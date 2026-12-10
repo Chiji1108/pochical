@@ -45,6 +45,15 @@
   <string name="chat_notice_renamed_and_mark">%1$sがグループ名を「%2$s」にして、アイコンを変更しました</string>
   <string name="chat_notice_end_set">%1$sが終了日を%2$sに設定しました</string>
   <string name="chat_notice_end_cleared">%1$sが終了日を解除しました</string>
+  <!-- A calendar's change of owner (spec/chat.md, Changing a calendar's owner). -->
+  <string name="chat_owner_offered">%1$sが「%2$s」の持ち主を%3$sに変えようとしています</string>
+  <string name="chat_owner_asked">%1$sが「%2$s」の持ち主になりたいそうです</string>
+  <string name="chat_owner_changed">%1$sが「%2$s」の持ち主になりました</string>
+  <string name="chat_owner_cancelled">「%1$s」の持ち主の変更は取り消されました</string>
+  <string name="chat_owner_cancelled_unnamed">カレンダーの持ち主の変更は取り消されました</string>
+  <string name="chat_owner_cancel">取り消す</string>
+  <string name="chat_owner_waits_to_receive">受け取り待ち</string>
+  <string name="chat_owner_waits_for_owner">返事待ち</string>
   <string name="deleted_account">削除されたアカウント</string>
   <string name="chat_start">個人チャットを始める</string>
   <string name="chat_start_note">%1$sでの名前とアイコンで話します。</string>

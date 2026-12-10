@@ -263,7 +263,7 @@ fun VotersSheet(day: LocalDate, people: List<String>, writers: Map<String, Group
 }
 
 /** As wide as a card can be where the row has room. */
-private val CARD_WIDTH = 264.dp
+internal val CARD_WIDTH = 264.dp
 private val FACE_SIZE = 22.dp
 private const val MOST_FACES = 3
 private const val FADED = 0.45f

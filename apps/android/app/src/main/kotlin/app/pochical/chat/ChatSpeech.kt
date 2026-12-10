@@ -155,7 +155,7 @@ fun Spoken(id: Long, words: String) {
 @Composable
 private fun lineSaid(line: ChatLine, nameOf: (String) -> String): String {
   val content = line.content
-  if (content is LineContent.Notice) return noticeWords(content.notice, nameOf(line.authorId), nameOf(content.notice.subjectId))
+  if (content is LineContent.Notice) return noticeWords(content.notice, line.authorId, nameOf)
   return stringResource(R.string.chat_line_said, nameOf(line.authorId), lineWords(content, nameOf))
 }
 

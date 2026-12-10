@@ -251,7 +251,7 @@ private fun RowWords(summary: ChatSummary, me: String, names: Map<String, String
           last == null -> empty
           else ->
             when (val content = last.content) {
-              is LineContent.Notice -> noticeWords(content.notice, nameOf(last.authorId), nameOf(content.notice.subjectId))
+              is LineContent.Notice -> noticeWords(content.notice, last.authorId, nameOf)
               LineContent.Unsent ->
                 if (last.authorId == me) stringResource(R.string.chat_unsent_mine) else stringResource(R.string.chat_unsent, nameOf(last.authorId))
               // Never the latest line: not the reader's to see (`lastLine`).

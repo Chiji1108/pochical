@@ -49,7 +49,7 @@ class GroupEndWordsTest {
             case.string("day")?.let { endsAtMs = groupEndsAt(LocalDate.parse(it), zone) }
           }
           // The line that the group ends soon is no one's: its author's name is empty, and not said.
-          val got = noticeWords(resources, notice, case.string("by").orEmpty(), subject = "", LocalDate.parse(case.string("today")), zone)
+          val got = noticeWords(resources, notice, case.string("by").orEmpty(), { it }, LocalDate.parse(case.string("today")), zone)
           if (got == case.string("expected")) null else "$case in $zone: got $got"
         }
       }

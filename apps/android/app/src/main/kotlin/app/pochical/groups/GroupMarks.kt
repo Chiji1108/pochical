@@ -22,6 +22,7 @@ import app.pochical.LocalThemeColors
 import app.pochical.MarkText
 import app.pochical.chat.Picture
 import app.pochical.design.Radius
+import app.pochical.kit.AppDatabase
 import app.pochical.kit.GroupCalls
 import app.pochical.kit.GroupMarkValue
 import app.pochical.kit.NewGroupDraft
@@ -36,6 +37,9 @@ import coil3.compose.AsyncImage
 
 /** GroupService, the profile and the photos, as the user the device is signed in as. */
 val LocalGroupCalls = staticCompositionLocalOf<GroupCalls> { error("No group calls provided") }
+
+/** The person's database, for what the kit works out of it (OwnerChanges.kt). */
+val LocalDatabase = staticCompositionLocalOf<AppDatabase> { error("No database provided") }
 
 /** What the screens read of the database, as it changes. */
 val LocalValues = staticCompositionLocalOf<Values> { error("No values provided") }

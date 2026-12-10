@@ -61,8 +61,10 @@ internal class UserCalls(http: OkHttpClient, server: HttpUrl, private val token:
    * (spec/calendar.md, Changing its owner).
    */
   suspend fun deleteAccount(appleCode: String, passes: List<CalendarPassed> = emptyList()) {
+    for (groupId in passes.map { it.groupId }.distinct()) {
+      groups.leaveGroup(leaveRequest(groupId, passes), headers).answer { DeletionFailure(leavingReasonOf(it), it) }
+    }
     try {
-      for (groupId in passes.map { it.groupId }.distinct()) groups.leaveGroup(leaveRequest(groupId, passes), headers).answer()
       users
         .deleteAccount(
           deleteAccountRequest {
@@ -95,6 +97,14 @@ internal fun reasonOf(e: ConnectException): DeletionFailure.Reason =
     // No answer: OkHttp failed short of an HTTP status (a 503 carries none of this), or it timed out.
     e.exception is IOException || e.code == Code.DEADLINE_EXCEEDED -> DeletionFailure.Reason.Offline
     else -> DeletionFailure.Reason.ServerFailed
+  }
+
+/** What the server's answer to leaving a group, its calendars passed on, says: no word of Apple's. */
+private fun leavingReasonOf(e: ConnectException): DeletionFailure.Reason =
+  when (e.code) {
+    Code.RESOURCE_EXHAUSTED -> DeletionFailure.Reason.NewOwnerFull
+    Code.FAILED_PRECONDITION -> DeletionFailure.Reason.ServerFailed
+    else -> reasonOf(e)
   }
 
 private val ProviderToken.proto

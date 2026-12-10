@@ -29,6 +29,7 @@ import app.pochical.design.SyncLimits
 import app.pochical.groups.CalendarEditorsPage
 import app.pochical.groups.GroupCalendarPage
 import app.pochical.groups.GroupCalendars
+import app.pochical.groups.LocalDatabase
 import app.pochical.groups.LocalGroupCalls
 import app.pochical.groups.LocalValues
 import app.pochical.kit.Blanks
@@ -82,6 +83,7 @@ class CalendarPagesTest {
       CompositionLocalProvider(
         LocalDeviceSettings provides DeviceSettingsState(settings) {},
         LocalOwnDays provides test.days,
+        LocalDatabase provides test.database,
         LocalValues provides test.database.values(),
         LocalGroupCalls provides kit.groups,
         LocalAccount provides kit.account,
