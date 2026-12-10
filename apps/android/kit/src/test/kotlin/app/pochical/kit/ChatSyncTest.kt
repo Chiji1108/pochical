@@ -2,6 +2,7 @@ package app.pochical.kit
 
 import app.pochical.design.Chat
 import app.pochical.v1.ChatEdit
+import app.pochical.v1.ChatLine as WireLine
 import app.pochical.v1.ChatPoll
 import app.pochical.v1.block
 import app.pochical.v1.change
@@ -489,18 +490,23 @@ class ChatValuesTest {
   }
 
   @Test
-  fun aResetTakesTheLinesAndKeepsTheOutboxAndLeavingTakesBoth() = runTest {
+  fun aResetKeepsTheLinesUntilItsCatchUpReplacesThemAndTheOutboxAndLeavingTakesAll() = runTest {
     database.listGroup()
     send("待ってる", now = 0)
-    database.write {
-      takeChanges(listOf(wordsLine(1, "u2")), "g1")
-      resetGroup("g1")
-    }
-    val reset = database.read { chatState("g1", GROUP_THREAD, "me", null, now = 0) }
-    assertTrue(reset.lines.isEmpty())
-    assertEquals(1, reset.waiting.size)
+    suspend fun chat() = database.read { chatState("g1", GROUP_THREAD, "me", null, now = 0) }
+    suspend fun take(vararg lines: WireLine) =
+      database.write { take(lines.map { change { cursor = it.seq; chatLine = it } }, "g1") }
+    take(wordsLine(1, "u2"), wordsLine(2, "u2"))
+    database.write { deleteGroupCursor("g1") }
+    assertEquals(listOf(1L, 2L), chat().lines.map { it.seq })
+    // The latest page alone comes, and what follows is taken over it.
+    take(wordsLine(2, "u2"))
+    take(wordsLine(3, "u2"))
+    assertEquals(listOf(2L, 3L), chat().lines.map { it.seq })
+    assertEquals(1, chat().waiting.size)
 
     database.write { take(listOf(change { membership = membership { groupId = "g1"; left = true } })) }
+    assertTrue(chat().lines.isEmpty())
     assertTrue(database.read { chatOutbox("g1") }.isEmpty())
   }
 
@@ -525,8 +531,8 @@ class ChatValuesTest {
       content = chatContent { photos = chatAlbum { photos += listOf("p1", "p2").map { chatPhoto { id = it; width = 1; height = 1 } } } }
     }
     database.write {
-      takeChanges(listOf(wordsLine(1, "u2"), album), "g1")
       take(listOf(change { member = member { userId = "u2"; displayName = "さくら"; photoId = "face" } }), "g1")
+      takeChanges(listOf(wordsLine(1, "u2"), album), "g1")
     }
     assertEquals(listOf("p1", "p2"), database.read { photosHeld("g1") })
 
@@ -553,8 +559,8 @@ class ChatValuesTest {
       content = chatContent { photos = chatAlbum { photos += chatPhoto { id = "p1"; width = 1; height = 1 } } }
     }
     database.write {
-      takeChanges(listOf(album), "g1")
       take(listOf(change { member = member { userId = "u2"; displayName = "さくら"; photoId = "face" } }), "g1")
+      takeChanges(listOf(album), "g1")
     }
 
     // The Reset empties the list; its catch-up brings g2 again, says g3 was left, which goes with

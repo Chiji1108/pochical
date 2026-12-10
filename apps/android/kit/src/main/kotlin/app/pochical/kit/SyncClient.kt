@@ -3,6 +3,7 @@ package app.pochical.kit
 import android.util.Log
 import app.pochical.design.Chat
 import app.pochical.design.SyncSocket
+import app.pochical.v1.Change
 import app.pochical.v1.ChatEdit
 import app.pochical.v1.ClientFrame
 import app.pochical.v1.ServerError
@@ -162,6 +163,12 @@ class SyncClient internal constructor(
   private var catchUpNonce = 0
 
   /**
+   * A place's changes while its catch-up is one from the start, null in any other: taken as one once
+   * it has ended, as they replace what is held, of which the first of several frames is only a part.
+   */
+  private var fromStart: MutableList<Change>? = null
+
+  /**
    * The groups held before a Reset of the user's socket, with their faces then, until its catch-up
    * has come: kept over the sockets in between, as the catch-up starts again on each.
    */
@@ -244,6 +251,7 @@ class SyncClient internal constructor(
       } catch (_: NotTheOwner) {
         return@coroutineScope SocketEvent.Refused(Stop.NotTheOwner)
       }
+    fromStart = if (place != null && cursor == 0L) mutableListOf() else null
     // What the OS said before this socket opens is not of the network it goes over.
     while (network.tryReceive().isSuccess) continue
     val messages = Channel<SocketMessage>(Channel.UNLIMITED)
@@ -337,15 +345,7 @@ class SyncClient internal constructor(
       ServerFrame.KindCase.CHANGES -> {
         val changes = frame.changes.changesList
         if (place != null) {
-          // The photos of a line taken back go from the device as it does.
-          var letGo = emptyList<String>()
-          takeInto(place) {
-            letGo = photosLetGo(changes, place)
-            take(changes, place)
-          }
-          linePhotos.files.forget(place, letGo)
-          // A line of the member's the group took stops waiting, as its Acked would say.
-          linePhotos.uploads.forget(changes.filter { it.hasChatLine() && it.chatLine.opId.isNotEmpty() }.map { it.chatLine.opId })
+          fromStart?.addAll(changes) ?: take(place, changes)
         } else {
           // A group left goes from the device with its lines' photos (spec/chat.md, Photos).
           var leaving = emptyMap<String, List<String>>()
@@ -366,10 +366,9 @@ class SyncClient internal constructor(
       }
       ServerFrame.KindCase.RESET ->
         if (place != null) {
-          // The lines come again, those taken back while away only as taken back: the photos held go with the lines.
-          var letGo = emptyList<String>()
-          takeInto(place) { letGo = takeAgain(place) }
-          linePhotos.files.forget(place, letGo)
+          // What is held stays until the changes that replace it.
+          takeInto(place) { deleteGroupCursor(place) }
+          fromStart = mutableListOf()
         } else {
           // Those held before an earlier Reset whose catch-up has not come yet are still to be found.
           val before = heldBeforeReset.orEmpty()
@@ -384,17 +383,15 @@ class SyncClient internal constructor(
         val acked = frame.acked
         if (place != null) {
           var ended = emptySet<CalendarId.Others>()
-          var letGo = emptyList<String>()
           takeInto(place) {
             acknowledgeChat(acked.opIdsList, acked.refusedList.map { it.opId })
             ended = acknowledgeEditor(acked)
-            if (ended.isNotEmpty()) letGo = takeAgain(place)
+            if (ended.isNotEmpty()) deleteGroupCursor(place)
           }
           // Done with, their photos' rings go with them.
           linePhotos.uploads.forget(acked.opIdsList)
           if (ended.isNotEmpty()) {
             log("Edits ${ended.size} calendars no more")
-            linePhotos.files.forget(place, letGo)
             editingEnded(ended)
             // The next socket's Hello, at no cursor now, brings the group's values again.
             return SocketEvent.TakeAgain
@@ -415,6 +412,9 @@ class SyncClient internal constructor(
         }
       ServerFrame.KindCase.PONG ->
         if (frame.pong.nonce == catchUpNonce) {
+          val whole = fromStart
+          fromStart = null
+          if (place != null && whole != null) take(place, whole)
           // A group a Reset's catch-up did not mention at all (the User DO restored from an older
           // copy that does not know it) comes again in no change: it goes as a group left does.
           heldBeforeReset?.let { held ->
@@ -622,6 +622,18 @@ class SyncClient internal constructor(
     block()
   }
 
+  /** Takes changes of the group [place], the photos of the lines they take back going from the device as those do. */
+  private suspend fun take(place: String, changes: List<Change>) {
+    var letGo = emptyList<String>()
+    takeInto(place) {
+      letGo = photosLetGo(changes, place)
+      take(changes, place)
+    }
+    linePhotos.files.forget(place, letGo)
+    // A line of the member's the group took stops waiting, as its Acked would say.
+    linePhotos.uploads.forget(changes.filter { it.hasChatLine() && it.chatLine.opId.isNotEmpty() }.map { it.chatLine.opId })
+  }
+
   /** Takes what the group's socket brought, only while the user is in the group (`intoGroup`). */
   private suspend fun takeInto(groupId: String, block: suspend SyncDao.() -> Unit) = write { intoGroup(groupId, block) }
 
@@ -681,9 +693,6 @@ class SyncClient internal constructor(
     private const val PHOTO_RETRY_FIRST_MS = 1_000L
   }
 }
-
-/** The group's values go to come again from the start (a Reset): the photos the device held of it go with its lines. */
-private suspend fun SyncDao.takeAgain(groupId: String): List<String> = photosHeld(groupId).also { resetGroup(groupId) }
 
 /** Throws unless the database is the user's [credentials] are of and the account has not changed since. */
 internal suspend fun SyncDao.ownedBy(credentials: Credentials) {

@@ -82,7 +82,7 @@ private suspend fun SyncDao.show(edit: EditorOutboxRow) {
   edit.clearFrom?.let { deleteMemberDaysFrom(edit.groupId, edit.ownerId, edit.calendarId, it) }
 }
 
-/** The group's values went (a Reset): its edits still waiting show again, in their order. */
+/** The group's values went, to come again from the start: its edits still waiting show again, in their order. */
 internal suspend fun SyncDao.showEditorEdits(groupId: String) {
   for (edit in editorOutbox(groupId)) show(edit)
 }

@@ -137,11 +137,15 @@ class GroupEndStoreTest {
   }
 
   @Test
-  fun theEndGoesWithAResetOfTheGroupAndWithTheUser() = runTest {
+  fun theEndGoesWithAResetsCatchUpThatHasNoneAndWithTheUser() = runTest {
     database.write {
       take(listOf(listed()))
       take(listOf(profile(END)), GROUP)
-      resetGroup(GROUP)
+      deleteGroupCursor(GROUP)
+    }
+    assertEquals(END, end())
+    database.write {
+      take(listOf(profile(0)), GROUP)
     }
     assertEquals(0, end())
     database.write {

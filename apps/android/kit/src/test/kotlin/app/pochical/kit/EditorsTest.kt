@@ -27,9 +27,14 @@ import app.pochical.v1.patternValue
 import app.pochical.v1.refusedSend
 import app.pochical.v1.calendarIds
 import java.time.LocalDate
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
@@ -46,6 +51,7 @@ private val october: LocalDate = LocalDate.parse("2026-10-01")
 private val sakuras = CalendarId.Others("g", "sakura", ORIGINAL_CALENDAR)
 
 private fun memberOf(userId: String, at: Long, everyoneEdits: Boolean = false) = change {
+  cursor = 1
   member = member {
     this.userId = userId
     displayName = userId
@@ -107,7 +113,7 @@ class EditorsTest {
         reason = RefusedSend.Reason.REASON_NOT_AN_EDITOR
       }
     }
-    acknowledgeEditor(acked).also { if (it.isNotEmpty()) resetGroup("g") }
+    acknowledgeEditor(acked).also { if (it.isNotEmpty()) deleteGroupCursor("g") }
   }
 
   @Test
@@ -181,6 +187,24 @@ class EditorsTest {
     val edit = sent().single()
     assertEquals("sakura", edit.ownerId)
     assertEquals("day", edit.dayEdits.editsList.single().value.value)
+  }
+
+  @Test
+  fun theirOwnDaysShowAtOnceInTheGroupsShownThem() = runTest {
+    inG()
+    edits.savePattern(CalendarId.original, "after", markedPattern("明け"))
+    edits.savePattern(CalendarId.original, "night", markedPattern("夜勤") { nextDay = "after" })
+    edits.enter(CalendarId.original, "night", october)
+    suspend fun mine(calendar: CalendarId = CalendarId.original) =
+      database.read { listOf(october, october.plusDays(1)).map { memberDay("g", "me", calendar.id, it.toString())?.pattern } }
+    assertEquals(listOf("night", "after"), mine())
+    // Cleared there as here.
+    edits.enter(CalendarId.original, null, october)
+    assertEquals(null, mine().first())
+    // None of a calendar the group is not shown.
+    val plans = checkNotNull(edits.makeCalendar("推し活"))
+    edits.enter(plans, "night", october)
+    assertEquals(listOf(null, null), mine(plans))
   }
 
   @Test
@@ -258,17 +282,21 @@ class EditorsTest {
     assertEquals(setOf(sakuras), refuse(sent().first().dayEdits.getEdits(0).opId))
     // The group comes again from the start; another's edits still wait, and show.
     assertEquals(listOf("yuki"), sent().map { it.ownerId })
-    assertEquals(0L, database.read { cursorOf("g") })
+    inG(memberOf("yuki", 2, everyoneEdits = true), sakurasPattern("day"))
     assertEquals(emptyMap<String, String>(), shifts())
     assertEquals(setOf(october), calendar(yukis).own.keys)
   }
 
   @Test
-  fun aResetShowsWhatWaitsAgain() = runTest {
+  fun aResetKeepsTheGroupUntilItsCatchUpReplacesItAndShowsWhatWaits() = runTest {
     inG(sakurasPattern("day"), sakurasDay("2026-10-02", "day", 10))
     edits.enter(sakuras, "day", october)
-    database.write { resetGroup("g") }
-    assertEquals(mapOf("2026-10-01" to "day"), shifts())
+    database.write { deleteGroupCursor("g") }
+    // Until the catch-up, the calendar is listed and shows what it did: no page on it closes.
+    assertEquals(listOf(CalendarId.original, sakuras), database.calendars().first().map { it.id })
+    assertEquals(mapOf("2026-10-01" to "day", "2026-10-02" to "day"), shifts())
+    inG(sakurasPattern("day"), sakurasDay("2026-10-03", "day", 10))
+    assertEquals(mapOf("2026-10-01" to "day", "2026-10-03" to "day"), shifts())
   }
 
   @Test
@@ -378,6 +406,8 @@ class EditorSocketTest {
 
   private suspend fun calendar() = phone.database.ownCalendar(sakuras).first()
 
+  private suspend fun members() = phone.database.read { groupMembers("g") }.size
+
   private suspend fun waiting() = phone.database.read { allEditorOutbox() }.size
 
   @Test
@@ -394,15 +424,44 @@ class EditorSocketTest {
   @Test
   fun refusedTheGroupIsTakenAgainAndItIsSaid() = runBlocking {
     editing()
+    // Someone else's calendar is listed all along, so nothing holding the group for it lets go.
+    val listed = CopyOnWriteArrayList<Int>()
+    val watching = launch(Dispatchers.Default) { phone.database.calendars().collect { listed += it.size } }
     server.refuseEditors = true
     val ended = async(start = CoroutineStart.UNDISPATCHED) { phone.account.editingEnded.first() }
     val hold = phone.account.hold("g")
     OwnEdits(phone.database).enter(sakuras, "day", october)
     assertEquals(setOf(sakuras), withTimeout(10_000) { ended.await() })
     assertEquals(0, waiting())
-    // Its members and patterns come again, without the day.
-    eventually { calendar().patterns.isNotEmpty() }
-    assertEquals(emptyMap<LocalDate, OwnDay>(), calendar().own)
+    // The group comes again, without the day.
+    eventually { calendar().own.isEmpty() }
+    assertEquals(listOf("day"), calendar().patterns.map { it.id })
+    assertEquals(setOf(2), listed.toSet())
+    watching.cancel()
+    hold.release()
+  }
+
+  @Test
+  fun aCatchUpFromTheStartInSeveralFramesIsTakenWhole() = runBlocking {
+    editing()
+    val socket = phone.account.chatSocket("g").filterNotNull().first()
+    withTimeout(10_000) { socket.state.first { it == SocketState.Closed } }
+    // Its members come last, as those whose values changed latest do.
+    server.groupValue("g", memberOf(server.userId, 5))
+    server.groupValue("g", memberOf("sakura", 1, everyoneEdits = true))
+    server.groupValue("g", memberOf("yuki", 2))
+    server.splitGroupCatchUps()
+    phone.database.write { deleteGroupCursor("g") }
+    val hold = phone.account.hold("g")
+    // All but the last frame have come: what the device held still shows.
+    withTimeout(10_000) { socket.state.first { it is SocketState.CatchingUp } }
+    delay(300)
+    assertEquals(0L, phone.database.read { cursorOf("g") })
+    assertEquals(2, members())
+    assertEquals(2, phone.database.calendars().first().size)
+    server.releaseCatchUp()
+    eventually { phone.database.read { cursorOf("g") } > 0 }
+    assertEquals(3, members())
     hold.release()
   }
 }

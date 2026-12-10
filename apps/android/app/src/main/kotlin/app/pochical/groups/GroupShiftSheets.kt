@@ -44,13 +44,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pochical.ListSheet
 import app.pochical.LocalThemeColors
 import app.pochical.R
 import app.pochical.Tip
 import app.pochical.calendar.LocalOwnDays
 import app.pochical.calendar.Pattern
-import app.pochical.calendar.boundCalendar
 import app.pochical.calendar.fullText
 import app.pochical.calendar.holidayName
 import app.pochical.calendar.pattern
@@ -143,8 +143,9 @@ fun DaySheetContent(
 @Composable
 private fun ShiftButton(calendar: CalendarId, day: LocalDate, picked: String?, shown: @Composable () -> Unit) {
   val days = LocalOwnDays.current
-  // The calendar's own patterns, read as the person's other pages read them.
-  val patterns = boundCalendar(calendar)?.patterns.orEmpty().filterNot { it.archived }
+  // The row's own calendar as its group holds it: one editable in several groups is listed as the first's alone.
+  val entered by remember(days, calendar) { days.calendar(calendar) }.collectAsStateWithLifecycle(null)
+  val patterns = entered?.patterns.orEmpty().filterNot { it.archived }
   var picking by remember { mutableStateOf(false) }
   fun enter(shift: String?) {
     days.enter(calendar, day, shift)
