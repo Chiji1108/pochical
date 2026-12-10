@@ -127,6 +127,10 @@ public actor SyncClient {
   private var caughtUp = false
   /// The nonce of that Ping.
   private var catchUpNonce: UInt32 = 0
+  /// A place's changes while its catch-up is from the start, taken as one
+  /// once it has ended: they take the place of what the device holds, which
+  /// the first of several frames alone would leave with a part of it.
+  private var fromStart: [Pochical_V1_Change]?
   /// The groups held before a Reset of the user's socket, until its
   /// catch-up has come: kept over the sockets in between, as the catch-up
   /// starts again on each; the user's own, so another signing in starts
@@ -440,6 +444,7 @@ public actor SyncClient {
       guard let placeID = peer.placeID else { return try Sync.cursor(in: db) }
       return try GroupSync.cursor(of: placeID, in: db)
     }
+    fromStart = peer.placeID != nil && hello.cursor == 0 ? [] : nil
     var request = URLRequest(url: socketURL)
     for (name, values) in credentials.headers {
       request.setValue(values.joined(separator: ","), forHTTPHeaderField: name)
@@ -517,6 +522,10 @@ public actor SyncClient {
       sending?.task.cancel()
       sending = (socket, Task { await sendWaiting(on: socket, as: credentials) })
     case .changes(let changes):
+      if fromStart != nil {
+        fromStart?.append(contentsOf: changes.changes)
+        return
+      }
       // Those held before a Reset whose catch-up this is, should it say
       // the user left one.
       let before =
@@ -541,6 +550,7 @@ public actor SyncClient {
           try Self.owned(by: credentials, db)
           try GroupSync.reset(placeID, in: db)
         }
+        fromStart = []
       } else {
         // Those held before an earlier Reset whose catch-up has not come
         // yet are still to be found.
@@ -608,6 +618,14 @@ public actor SyncClient {
       }
     case .pong(let pong):
       if pong.nonce == catchUpNonce {
+        if let placeID = peer.placeID, let changes = fromStart {
+          try await database.write { db in
+            try Self.owned(by: credentials, db)
+            try GroupSync.take(changes, of: placeID, in: db)
+          }
+          fromStart = nil
+          Logger.sync.info("Took \(changes.count) changes from the start")
+        }
         // A group a Reset's catch-up did not mention at all (the User DO
         // restored from an older copy that does not know it) goes as a group
         // left does.

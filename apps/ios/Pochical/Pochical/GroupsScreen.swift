@@ -635,6 +635,31 @@ private struct GroupHeading: View {
   }
 }
 
+extension View {
+  /// Holds the group's socket while the view shows and the app is in front,
+  /// for a page that reads the group from outside it (a calendar's page
+  /// opened in カレンダー).
+  func holdsSocket(of groupID: String) -> some View {
+    modifier(SocketHold(groupID: groupID))
+  }
+}
+
+private struct SocketHold: ViewModifier {
+  @Environment(AccountSession.self) private var session
+  @Environment(\.scenePhase) private var scenePhase
+  let groupID: String
+
+  func body(content: Content) -> some View {
+    content.task(id: scenePhase == .active) {
+      guard scenePhase == .active else { return }
+      let hold = await session.hold(groupID)
+      // Nothing comes: it ends as the task is cancelled.
+      for await _ in AsyncStream.makeStream(of: Never.self).stream {}
+      await session.release(hold, of: groupID)
+    }
+  }
+}
+
 /// The group open in グループ: the one picked, the first until one is or
 /// once the one picked is gone.
 func openGroup(_ openID: String?, among groups: [GroupRow]) -> GroupRow? {

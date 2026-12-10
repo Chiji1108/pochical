@@ -225,3 +225,43 @@ private final class LettingGo: Sendable {
   #expect(await eventually { server.opened.withLock { $0 } == 3 })
   await client.stop()
 }
+
+/// A catch-up from the start in several frames takes the place of what the
+/// device holds of the group only once it is whole.
+@Test func aGroupsCatchUpFromTheStartIsTakenWhole() async throws {
+  func changes(_ changes: [Pochical_V1_Change]) -> Pochical_V1_ServerFrame {
+    .with { $0.changes.changes = changes }
+  }
+  let typing = Pochical_V1_ServerFrame.with { $0.typing.userID = "aya" }
+  let all = ayasChanges()
+  // The server's data went back: its head is behind the device's cursor.
+  let server = try WelcomingServer(
+    frames: [.with { $0.reset = .init() }, changes([all[0]]), typing])
+  defer { server.listener.cancel() }
+  server.welcome()
+  let url = try await server.start()
+  let credentials = try #require(CurrentAccount().begin(StoredSession(token: "t", userID: "me")))
+  let database = try groupWithAnEditableCalendar()
+  try await database.write { db in
+    try GroupSync.take([dayValue("2026-10-05", "night", at: clock(20))], of: "g", in: db)
+  }
+  func listed() async throws -> [CalendarID] {
+    try await database.read { try OwnValues.listedCalendars(in: $0).home.map(\.id) }
+  }
+  let client = SyncClient(database: database, peer: .group("g"), server: url)
+  var typed = await client.typing().makeAsyncIterator()
+  await client.start(as: credentials)
+
+  // Told of the typing, the device has come past the first frame.
+  _ = await typed.next()
+  #expect(try await listed() == ["", ayas])
+  #expect(try await database.read { try shift("2026-10-05", in: $0) } == "night")
+
+  #expect(await eventually { server.pinged })
+  server.pong(after: [changes(Array(all.dropFirst()))])
+  await client.catchUp(within: .seconds(5))
+  #expect(try await listed() == ["", ayas])
+  #expect(try await database.read { try shift("2026-10-05", in: $0) } == nil)
+  #expect(try await database.read { try GroupSync.cursor(of: "g", in: $0) } == 5)
+  await client.stop()
+}
