@@ -94,7 +94,7 @@ fun GroupSettingsPage(
   val meId = rememberMeId()
   val me = members.firstOrNull { it.userId == meId }
   var confirmingLeave by remember { mutableStateOf(false) }
-  val leaving = rememberOwnerCall(stringResource(R.string.group_not_left_full), stringResource(R.string.group_not_left))
+  val leaving = rememberOwnerCall(stringResource(R.string.group_not_left))
   val asks = rememberLeavingAsks(groupId)
   var failed by remember { mutableStateOf<String?>(null) }
   val reportAndBlock = remember { ReportAndBlockState() }
@@ -216,7 +216,7 @@ fun GroupSettingsPage(
     }
     val leave = { passes: List<CalendarPassed> ->
       confirmingLeave = false
-      leaving.run(onLeft) { calls.leave(groupId, passes) }
+      leaving.run(resources.getString(R.string.group_not_left_full), onLeft) { calls.leave(groupId, passes) }
     }
     // Calendars others edit here are asked about in place of the question (spec/calendar.md, Changing its owner).
     if (confirmingLeave && !asks.isNullOrEmpty()) {

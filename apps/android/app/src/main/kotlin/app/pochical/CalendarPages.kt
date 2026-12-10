@@ -240,7 +240,7 @@ fun CalendarOptionsPage(id: CalendarId, navigation: PageNavigation) {
   val resources = LocalResources.current
   val scope = rememberCoroutineScope()
   val snackbar = remember { SnackbarHostState() }
-  val ask = rememberOwnerCall(stringResource(R.string.owner_my_calendars_full))
+  val ask = rememberOwnerCall()
   val me = rememberMeId()
   val newOwners = if (id is CalendarId.Own && calendars.own.size > 1) rememberNewOwners(id) else emptyList()
   var offering by rememberSaveable { mutableStateOf(false) }
@@ -265,7 +265,7 @@ fun CalendarOptionsPage(id: CalendarId, navigation: PageNavigation) {
                 stringResource(R.string.owner_ask),
                 R.drawable.ic_person,
                 onClick = {
-                  if (me != null) ask.run(onDone = { say(R.string.owner_asked_waits) }) { calls.proposeOwner(id.groupId, id.ownerId, id.id, me) }
+                  if (me != null) ask.run(resources.getString(R.string.owner_my_calendars_full), { say(R.string.owner_asked_waits) }) { calls.proposeOwner(id.groupId, id.ownerId, id.id, me) }
                 },
                 supporting = stringResource(R.string.owner_ask_note, owner.name),
                 end = RowEnd.None,

@@ -153,6 +153,18 @@ class EditorsTest {
   }
 
   @Test
+  fun aHiddenCalendarGivenToThePersonStaysHiddenOnceTheyLeaveItsGroup() = runTest {
+    inG()
+    val mine = checkNotNull(edits.makeCalendar("Aさん"))
+    edits.setOffHome(sakuras, true)
+    val moved = change { memberCalendar = memberCalendar { userId = "sakura"; calendar = calendarValue { movedToUser = "me"; movedToCalendar = mine.id } } }
+    database.write { take(listOf(moved), "g") }
+    assertEquals(false, database.calendars().first().single { it.id == mine }.onHome)
+    database.write { leaveGroup("g") }
+    assertEquals(false, database.calendars().first().single { it.id == mine }.onHome)
+  }
+
+  @Test
   fun leavingAsksAboutTheCalendarsOthersEditThere() = runTest {
     inG()
     val other = checkNotNull(edits.makeCalendar("さくら"))

@@ -70,6 +70,7 @@
   <string name="owner_not_changed">持ち主を変えられませんでした</string>
   <string name="owner_their_calendars_full">%1$sのカレンダーがいっぱいで、持ち主を変えられませんでした</string>
   <string name="owner_my_calendars_full">自分のカレンダーがいっぱいで、持ち主になれませんでした</string>
+  <string name="owner_last_calendar">持ち主のカレンダーを1つは残すため、持ち主を変えられませんでした</string>
   <string name="owner_leaving_title">あなたが持ち主のカレンダーがあります</string>
   <string name="owner_leaving_new">「%1$s」の新しい持ち主</string>
   <string name="owner_leaving_keep">変えない</string>

@@ -111,7 +111,11 @@ class ChatNotifier(
     // without them is told to update, as for any body it cannot word (`Localized.body`).
     val key = stoodIn(alert.body).key
     if (key == GROUP_ENDS) return showEnd(alert, me)
-    if (key in OWNER_KEYS) return showOfGroup(alert, me, ownerTagOf(alert.groupId))
+    if (key in OWNER_KEYS) {
+      // One the server tried again finds the one shown saying the same.
+      val words = worded(alert.body, me)
+      return showOfGroup(alert, me, ownerTagOf(alert.groupId)) { it.extras.getCharSequence(NotificationCompat.EXTRA_TEXT)?.toString() == words }
+    }
     // A group left while the line is made ready ([forgetPlace]) shows nothing of it: its leaving
     // is counted under the lock the post takes, so it comes either before the post, which then
     // shows nothing, or after it, taking it away.

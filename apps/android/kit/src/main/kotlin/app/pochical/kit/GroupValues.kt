@@ -40,6 +40,10 @@ internal suspend fun SyncDao.takeMembership(change: Change) {
 
 /** A group left goes from the device, with everything it holds of it. */
 internal suspend fun SyncDao.leaveGroup(groupId: String) {
+  // Where a calendar kept off home went is known from the group alone, so it is kept as it is now.
+  val hidden = hiddenNow()
+  deleteHiddenCalendars()
+  insertHiddenCalendars(hidden)
   deleteGroup(groupId)
   deleteEditorOutbox(groupId)
   deleteGroupValues(groupId)

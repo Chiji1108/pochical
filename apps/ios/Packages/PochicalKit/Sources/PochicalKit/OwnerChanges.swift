@@ -260,14 +260,11 @@ public struct LeavingCalendarsRequest: FetchKeyRequest, Hashable {
     public var id: CalendarID { calendar.id }
   }
 
-  public struct Value: Hashable, Sendable {
+  public struct Asked: Hashable, Sendable {
     public let calendars: [Leaving]
     /// How many of them may be passed on, as an account keeps one calendar
     /// at least.
     public let most: Int
-
-    /// Before it is read.
-    public static let unread = Value(calendars: [], most: 0)
   }
 
   /// Nil for every group.
@@ -277,7 +274,7 @@ public struct LeavingCalendarsRequest: FetchKeyRequest, Hashable {
     self.groupID = groupID
   }
 
-  public func fetch(_ db: Database) throws -> Value {
+  public func fetch(_ db: Database) throws -> Asked? {
     let me = try SyncState.current(in: db).owner
     let own = try OwnValues.calendars(in: db)
     let groupIDs = try GroupRow.order(by: \.joinedAtMs).fetchAll(db).map(\.id)
@@ -292,7 +289,7 @@ public struct LeavingCalendarsRequest: FetchKeyRequest, Hashable {
       own: own.map(\.id.id),
       groups: groupIDs.map { ($0, (editing[$0] ?? [:]).mapValues { $0.map(\.userID) }) })
     let members = editing.values.flatMap { $0.values.flatMap { $0 } }
-    return Value(
+    return Asked(
       calendars: asked.compactMap { asked in
         own.first { $0.id.id == asked.calendar }.map { calendar in
           Leaving(
@@ -422,10 +419,16 @@ extension Pochical_V1_LeaveGroupRequest {
 }
 
 /// Whether a call that changes a calendar's owner failed as the new one
-/// keeps as many calendars as an account may (RESOURCE_EXHAUSTED): the one
-/// refusal trying again does not get past.
+/// keeps as many calendars as an account may (RESOURCE_EXHAUSTED), which
+/// trying again does not get past.
 public func newOwnerIsFull(_ error: any Error) -> Bool {
   (error as? ConnectError)?.code == .resourceExhausted
+}
+
+/// Whether one failed as the calendar is the only one its owner keeps
+/// (FAILED_PRECONDITION), which trying again does not get past either.
+public func isOwnersLastCalendar(_ error: any Error) -> Bool {
+  (error as? ConnectError)?.code == .failedPrecondition
 }
 
 extension GroupCalls {

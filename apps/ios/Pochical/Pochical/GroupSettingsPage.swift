@@ -27,8 +27,9 @@ struct GroupSettingsPage: View {
   @State private var confirmingLeave = false
   @State private var leaving = false
   @State private var failure: CallFailure?
-  /// The calendars others edit here, which leaving asks new owners for.
-  @Fetch private var leavingCalendars = LeavingCalendarsRequest.Value.unread
+  /// The calendars others edit here, which leaving asks new owners for; nil
+  /// before it is read, and leaving waits for it.
+  @Fetch private var leavingCalendars: LeavingCalendarsRequest.Asked?
   @State private var pickingOwners = false
   /// A member's profile, opened from their row (/design's member sheet).
   @State private var profileOf: ProfileOf?
@@ -150,7 +151,7 @@ struct GroupSettingsPage: View {
 
       Section {
         Button(role: .destructive) {
-          if leavingCalendars.calendars.isEmpty {
+          if leavingCalendars?.calendars.isEmpty != false {
             confirmingLeave = true
           } else {
             pickingOwners = true
@@ -166,7 +167,7 @@ struct GroupSettingsPage: View {
             Spacer()
           }
         }
-        .disabled(leaving)
+        .disabled(leaving || leavingCalendars == nil)
       }
       .settingsRows()
     }
@@ -208,12 +209,14 @@ struct GroupSettingsPage: View {
     }
     // In place of asking whether to leave, which it says itself.
     .sheet(isPresented: $pickingOwners) {
-      LeavingCalendarsSheet(
-        leaving: leavingCalendars,
-        note:
-          "変えると、すぐに相手が持ち主になります。変えないカレンダーの持ち主はあなたのままで、このグループには見えなくなります。",
-        action: "グループから抜ける"
-      ) { leave(passing: $0) }
+      if let leavingCalendars {
+        LeavingCalendarsSheet(
+          leaving: leavingCalendars,
+          note:
+            "変えると、すぐに相手が持ち主になります。変えないカレンダーの持ち主はあなたのままで、このグループには見えなくなります。",
+          action: "グループから抜ける"
+        ) { leave(passing: $0) }
+      }
     }
     .callFailureAlert($failure)
   }

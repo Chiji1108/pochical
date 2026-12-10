@@ -46,6 +46,7 @@ private struct NewOwnerSheet: View {
   let calendar: KeptCalendar
   let people: [GroupMemberRow]
   let onDone: (String?) -> Void
+  @State private var changing = false
 
   var body: some View {
     NavigationStack {
@@ -54,7 +55,8 @@ private struct NewOwnerSheet: View {
           OwnerChangePage(
             change: OwnerChange(
               step: .offer, groupID: person.groupID, calendarID: calendar.id.id,
-              calendarName: calendar.name, fromUserID: meID ?? "", toUserID: person.userID)
+              calendarName: calendar.name, fromUserID: meID ?? "", toUserID: person.userID),
+            changing: $changing
           ) { said in
             dismiss()
             onDone(said)
@@ -165,15 +167,17 @@ struct OwnerChangePage: View {
   @Environment(\.groupCalls) private var groupCalls
   @Dependency(\.defaultDatabase) private var database
   let change: OwnerChange
+  /// While it is being made, and the page stays to say how it went.
+  @Binding var changing: Bool
   let onDone: (String?) -> Void
   @FetchAll private var members: [GroupMemberRow]
   @FetchAll(GroupRow.order(by: \.joinedAtMs)) private var groups
   @Fetch private var editors: [EditorsAfterRequest.Editors]
-  @State private var changing = false
   @State private var failure: CallFailure?
 
-  init(change: OwnerChange, onDone: @escaping (String?) -> Void) {
+  init(change: OwnerChange, changing: Binding<Bool>, onDone: @escaping (String?) -> Void) {
     self.change = change
+    _changing = changing
     self.onDone = onDone
     _members = FetchAll(GroupMemberRow.inGroup(change.groupID))
     _editors = Fetch(
@@ -240,6 +244,7 @@ struct OwnerChangePage: View {
     .navigationTitle(receives ? "受け取る" : "持ち主を変える")
     .navigationBarTitleDisplayMode(.inline)
     .interactiveDismissDisabled(changing)
+    .navigationBarBackButtonHidden(changing)
     .callFailureAlert($failure)
     // Who edits it in the other groups the two are in comes by their
     // sockets too.
@@ -295,16 +300,18 @@ struct OwnerChangeSheet: View {
   @Environment(\.dismiss) private var dismiss
   let change: OwnerChange
   let onDone: (String?) -> Void
+  @State private var changing = false
 
   var body: some View {
     NavigationStack {
-      OwnerChangePage(change: change) { said in
+      OwnerChangePage(change: change, changing: $changing) { said in
         dismiss()
         onDone(said)
       }
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
           Button("閉じる", systemImage: "xmark", role: .close) { dismiss() }
+            .disabled(changing)
         }
       }
     }
@@ -363,7 +370,7 @@ struct OwnerChangeCard: View {
 struct LeavingCalendarsSheet: View {
   @Environment(\.themeColors) private var colors
   @Environment(\.dismiss) private var dismiss
-  let leaving: LeavingCalendarsRequest.Value
+  let leaving: LeavingCalendarsRequest.Asked
   /// What becomes of those not changed.
   let note: String
   /// What the person is doing: グループから抜ける, アカウントを削除.
@@ -447,6 +454,9 @@ struct CallFailure: Hashable {
   /// Why a calendar's owner did not change: `becoming` who was to be it,
   /// nil for the person.
   static func ownerUnchanged(_ error: any Error, becoming name: String?) -> CallFailure {
+    if isOwnersLastCalendar(error) {
+      return CallFailure(title: "持ち主のカレンダーを1つは残すため、持ち主を変えられませんでした", triesAgain: false)
+    }
     guard newOwnerIsFull(error) else { return CallFailure(title: "持ち主を変えられませんでした") }
     return CallFailure(
       title: name.map { "\($0)のカレンダーがいっぱいで、持ち主を変えられませんでした" }

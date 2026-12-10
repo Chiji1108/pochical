@@ -44,10 +44,11 @@ import app.pochical.v1.RepeatOrdersEdits
  * `MemberPatternOrder`) and the calendars kept off home (`HiddenCalendars`), sent before the app
  * read them. 17: those read, the editors and the patterns' order kept for each member.
  * 18: where a calendar whose owner changed went (`CalendarValue.moved_to_user`,
- * `moved_to_calendar`) and the notice of it (`ChatNotice.owner_change`).
+ * `moved_to_calendar`) and the notice of it (`ChatNotice.owner_change`), sent before the app read
+ * them. 19: those read.
  * `mise run sync:check` fails when `Change`'s messages in proto/ change while this stays.
  */
-const val SYNC_SCHEMA = 18
+const val SYNC_SCHEMA = 19
 
 // What the user's socket brings into the device's database (spec/sync-protocol.md, Sockets; Change
 // log and cursor), each in one transaction with the cursor it moves.

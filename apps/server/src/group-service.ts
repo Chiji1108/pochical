@@ -109,7 +109,7 @@ const ownerChangeErrors: Record<
   full: ["The new owner has no room for it", Code.ResourceExhausted],
   gone: ["No such calendar, member or card here", Code.NotFound],
   last: ["An account keeps one calendar at least", Code.FailedPrecondition],
-  settled: ["The card was answered otherwise", Code.FailedPrecondition],
+  settled: ["The card was answered otherwise", Code.Aborted],
 };
 
 const requireChanged = (refused: PassRefusal | "settled" | null): void => {

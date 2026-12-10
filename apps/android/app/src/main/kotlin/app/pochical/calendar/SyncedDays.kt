@@ -108,6 +108,11 @@ class SyncedDays(
   private val writes = Channel<suspend () -> Unit>(Channel.UNLIMITED)
 
   init {
+    // Picked anew as what it is now: the group that says where it went may be left.
+    scope.launch {
+      combine(kept, picked, database.moves()) { calendars, ids, moves -> ids?.let { it to moves.followed(it, calendars.map(KeptCalendar::id)) } }
+        .collect { found -> if (found != null && found.first != found.second && found.first.size == found.second.size) pick { found.second } }
+    }
     scope.launch {
       for (write in writes) {
         try {

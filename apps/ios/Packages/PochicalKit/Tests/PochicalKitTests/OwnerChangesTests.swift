@@ -242,12 +242,12 @@ private func theCardOfAnOwnerChanging(_ vector: OwnerCardVectors.Card) {
     #expect(after.first?.isEveryone == false)
     #expect(after.first?.people.map(\.userID) == ["me"])
 
-    let leaving = try LeavingCalendarsRequest(groupID: "g").fetch(db)
+    let leaving = try #require(try LeavingCalendarsRequest(groupID: "g").fetch(db))
     #expect(leaving.calendars.map(\.id) == [shared])
     #expect(leaving.calendars.first?.people.map(\.userID) == ["aya"])
     #expect(leaving.most == 1)
     #expect(try LeavingCalendarsRequest(groupID: nil).fetch(db) == leaving)
-    #expect(try LeavingCalendarsRequest(groupID: "other").fetch(db).calendars.isEmpty)
+    #expect(try LeavingCalendarsRequest(groupID: "other").fetch(db)?.calendars.isEmpty == true)
   }
 }
 

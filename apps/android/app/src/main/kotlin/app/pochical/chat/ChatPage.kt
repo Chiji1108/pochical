@@ -662,7 +662,7 @@ fun ChatPage(
       vote = vote,
       decide = { deciding = it },
       owner = { seq, part ->
-        if (part == OwnerCardPart.Cancel) callOff.run { groupCalls.answerOwner(groupId, seq, confirmed = false) }
+        if (part == OwnerCardPart.Cancel) callOff.run("") { groupCalls.answerOwner(groupId, seq, confirmed = false) }
         else (chat.line(seq)?.content as? LineContent.Notice)?.let { changingOwner = Triple(seq, it.notice.ownerChange, part) }
       },
       voters = { day, people -> listing = day to people },

@@ -61,9 +61,10 @@ struct AccountPage: View {
   @Binding var linked: LinkedAccount?
   @State private var confirmingDelete = false
   /// The calendars others edit, which deleting the account asks new owners
-  /// for first, as they go with it otherwise.
-  @Fetch(LeavingCalendarsRequest(groupID: nil)) private var leavingCalendars =
-    LeavingCalendarsRequest.Value.unread
+  /// for first, as they go with it otherwise; nil before it is read, and
+  /// deleting waits for it.
+  @Fetch(LeavingCalendarsRequest(groupID: nil)) private var leavingCalendars:
+    LeavingCalendarsRequest.Asked? = nil
   @Fetch(CalendarSharingRequest()) private var sharing = CalendarSharing.unread
   @State private var pickingOwners = false
   /// The new owners picked, nil until they are.
@@ -143,13 +144,13 @@ struct AccountPage: View {
         Section {
           Button("アカウントを削除", role: .destructive) {
             passes = nil
-            if leavingCalendars.calendars.isEmpty {
+            if leavingCalendars?.calendars.isEmpty != false {
               confirmingDelete = true
             } else {
               pickingOwners = true
             }
           }
-            .disabled(busy || !hasSession)
+            .disabled(busy || !hasSession || leavingCalendars == nil)
         } footer: {
           if session.phase == .starting {
             Text("インターネットにつながると、ログアウトとアカウントの削除ができます。")
@@ -170,10 +171,13 @@ struct AccountPage: View {
     .sheet(isPresented: $pickingOwners) {
       confirmingDelete = passes != nil
     } content: {
-      LeavingCalendarsSheet(
-        leaving: leavingCalendars, note: "変えないカレンダーは、アカウントと一緒に消えます。",
-        action: "アカウントを削除"
-      ) { passes = $0 }
+      if let leavingCalendars {
+        LeavingCalendarsSheet(
+          leaving: leavingCalendars,
+          note: "変えると、すぐに相手が持ち主になります。変えないカレンダーは、アカウントと一緒に消えます。",
+          action: "アカウントを削除"
+        ) { passes = $0 }
+      }
     }
     // Who edits them comes by those groups' sockets.
     .holdsSockets(of: linked == nil ? [] : sharing.groupsOthersEditIn)

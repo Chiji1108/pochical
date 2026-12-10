@@ -107,7 +107,10 @@ class SyncedDaysTest {
       )
       connection.executeSQL("INSERT INTO memberCalendars (groupId, userId, calendarId, calendar, movedToUser, movedToCalendar) VALUES ('g', 'sakura', '', x'', 'yuki', 'moved'), ('g', 'yuki', 'moved', x'', '', '')")
     }
-    test.awaitCalendar { it.id == CalendarId.Others("g", "yuki", "moved") }
+    val moved = CalendarId.Others("g", "yuki", "moved")
+    test.awaitCalendar { it.id == moved }
+    // Picked as what it is now, whatever becomes of the group that said so.
+    withTimeout(5_000) { test.picked.first { it == listOf(moved) } }
     Unit
   }
 

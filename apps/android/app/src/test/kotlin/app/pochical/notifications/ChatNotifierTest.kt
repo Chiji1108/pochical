@@ -18,6 +18,7 @@ import java.time.ZoneId
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -484,6 +485,9 @@ class ChatNotifierTest {
     assertEquals("さくらが「推し活」の持ち主をあなたに変えようとしています", shown.notification.extras.getCharSequence(NotificationCompat.EXTRA_TEXT).toString())
     assertNull(shown.notification.actions)
     assertEquals(AppLink.Chat(GROUP, "group"), ChatNotifier.openedChat(shadowOf(shown.notification.contentIntent).savedIntent))
+    // Tried again by the server, it is not posted, so it does not sound, again.
+    notifier.show(offered)
+    assertSame(shown.notification, shown().single().notification)
     // The latest alone, the card of each in the chat.
     notifier.show(offered.copy(body = Localized("OWNER_CHANGED", listOf("けんた"))))
     assertEquals("「けんた」の持ち主になりました", shown().single().notification.extras.getCharSequence(NotificationCompat.EXTRA_TEXT).toString())

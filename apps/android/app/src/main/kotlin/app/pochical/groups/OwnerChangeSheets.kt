@@ -13,6 +13,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -45,6 +46,7 @@ import app.pochical.kit.CalendarLeft
 import app.pochical.kit.CalendarPassed
 import app.pochical.kit.CalendarsFull
 import app.pochical.kit.EditorsAfter
+import app.pochical.kit.LastCalendar
 import app.pochical.kit.NewOwner
 import app.pochical.kit.PhotoShelf
 import app.pochical.kit.editorsAfter
@@ -90,7 +92,8 @@ fun HoldSockets() {
 fun OfferOwnerSheet(calendar: CalendarId.Own, people: List<NewOwner>, onDismiss: () -> Unit, onAsked: () -> Unit) {
   val calls = LocalGroupCalls.current
   val me = rememberMeId() ?: return
-  val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+  val ask = rememberOwnerCall()
+  val sheet = rememberOwnerSheet(ask)
   var picked by remember { mutableStateOf<NewOwner?>(null) }
   val to = picked
   if (to == null) {
@@ -117,6 +120,7 @@ fun OfferOwnerSheet(calendar: CalendarId.Own, people: List<NewOwner>, onDismiss:
       to.userId,
       to.shownName(),
       stringResource(R.string.owner_stays_editor, myName) + stringResource(R.string.owner_offer_note),
+      ask,
       sheet,
       onDismiss,
       onAsked,
@@ -132,12 +136,14 @@ fun OfferOwnerSheet(calendar: CalendarId.Own, people: List<NewOwner>, onDismiss:
 fun GiveSheet(calendarId: String, to: String, nameOf: (String) -> String, onDismiss: () -> Unit, give: suspend () -> Unit) {
   val me = rememberMeId() ?: return
   HoldSockets()
+  val ask = rememberOwnerCall()
   GivenSheet(
     calendarId,
     to,
     nameOf(to),
     stringResource(R.string.owner_stays_editor, nameOf(me)),
-    rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ask,
+    rememberOwnerSheet(ask),
     onDismiss,
     onDone = onDismiss,
     give,
@@ -152,6 +158,7 @@ private fun GivenSheet(
   to: String,
   toName: String,
   note: String,
+  ask: OwnerCall,
   sheet: SheetState,
   onDismiss: () -> Unit,
   onDone: () -> Unit,
@@ -165,6 +172,7 @@ private fun GivenSheet(
     note,
     stringResource(R.string.owner_change),
     stringResource(R.string.owner_their_calendars_full, toName),
+    ask,
     sheet,
     onDismiss,
     onDone,
@@ -178,6 +186,7 @@ private fun GivenSheet(
 fun ReceiveSheet(ownerId: String, calendarId: String, name: String, onDismiss: () -> Unit, receive: suspend () -> Unit) {
   val me = rememberMeId() ?: return
   HoldSockets()
+  val ask = rememberOwnerCall()
   OwnerSheet(
     stringResource(R.string.owner_receive),
     stringResource(R.string.owner_received, name),
@@ -185,7 +194,8 @@ fun ReceiveSheet(ownerId: String, calendarId: String, name: String, onDismiss: (
     stringResource(R.string.owner_receive_note),
     stringResource(R.string.owner_receive),
     stringResource(R.string.owner_my_calendars_full),
-    rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ask,
+    rememberOwnerSheet(ask),
     onDismiss,
     onDone = {},
     receive,
@@ -212,17 +222,17 @@ private fun OwnerSheet(
   note: String,
   action: String,
   full: String,
+  ask: OwnerCall,
   sheet: SheetState,
   onDismiss: () -> Unit,
   onDone: () -> Unit,
   act: suspend () -> Unit,
 ) {
-  val ask = rememberOwnerCall(full)
   ListSheet(
     onDismiss,
     title,
     sheetState = sheet,
-    footer = { SheetAction(action, ask.busy) { ask.run(onDone, act) } },
+    footer = { SheetAction(action, ask.busy) { ask.run(full, onDone, act) } },
   ) {
     lead(lead)
     if (editors.isNotEmpty()) {
@@ -256,31 +266,31 @@ private fun OwnerSheet(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LeavingSheet(asks: List<CalendarLeft>, groupId: String?, onDismiss: () -> Unit, onLeave: (List<CalendarPassed>) -> Unit) {
-  val picks = remember { mutableStateMapOf<CalendarId, NewOwner>() }
+  val picks = remember { mutableStateMapOf<CalendarId, String>() }
   val calendars by LocalOwnDays.current.calendars.collectAsStateWithLifecycle()
-  val full = picks.size >= calendars.own.size - 1
+  // One who may be its owner no more meanwhile is picked no more.
+  val picked = asks.mapNotNull { ask -> ask.people.find { it.userId == picks[ask.calendar.id] }?.let { ask.calendar.id to it } }.toMap()
+  val full = picked.size >= calendars.own.size - 1
   ListSheet(
     onDismiss,
     stringResource(R.string.owner_leaving_title),
     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     footer = {
       SheetAction(stringResource(if (groupId == null) R.string.account_delete else R.string.owner_leaving_leave), danger = true) {
-        // One who may be its owner no more meanwhile is picked no more.
-        onLeave(asks.mapNotNull { ask -> picks[ask.calendar.id]?.takeIf { it in ask.people }?.let { CalendarPassed(it.groupId, ask.calendar.id.id, it.userId) } })
+        onLeave(asks.mapNotNull { ask -> picked[ask.calendar.id]?.let { CalendarPassed(it.groupId, ask.calendar.id.id, it.userId) } })
       }
     },
   ) {
     items(asks, key = { it.calendar.id.key }) { ask ->
       val id = ask.calendar.id
-      val picked = picks[id]?.takeIf { it in ask.people }
       SettingsSection(stringResource(R.string.owner_leaving_new, calendarName(ask.calendar)), modifier = Modifier.selectableGroup()) {
-        row { SettingsRadioRow(stringResource(R.string.owner_leaving_keep), picked == null, onClick = { picks.remove(id) }) }
+        row { SettingsRadioRow(stringResource(R.string.owner_leaving_keep), id !in picked, onClick = { picks.remove(id) }) }
         for (person in ask.people) {
-          row { SettingsRadioRow(person.shownName(), picked == person, onClick = { picks[id] = person }, enabled = !full || id in picks) }
+          row { SettingsRadioRow(person.shownName(), picked[id] == person, onClick = { picks[id] = person.userId }, enabled = !full || id in picked) }
         }
       }
     }
-    if (full && asks.size > picks.size) item { Footnote(stringResource(R.string.owner_leaving_last)) }
+    if (full && asks.size > picked.size) item { Footnote(stringResource(R.string.owner_leaving_last)) }
     item { Footnote(stringResource(if (groupId == null) R.string.owner_leaving_account_note else R.string.owner_leaving_note)) }
   }
 }
@@ -305,13 +315,14 @@ private fun SheetAction(label: String, busy: Boolean = false, danger: Boolean = 
 }
 
 /** A call changing a calendar's owner, one at a time, and what is said of one that failed. */
-class OwnerCall internal constructor(private val start: (suspend () -> Unit) -> Unit, private val failedWords: (Exception) -> Pair<String, Boolean>) {
+class OwnerCall internal constructor(private val start: (suspend () -> Unit) -> Unit, private val failedWords: (Exception, String) -> Pair<String, Boolean>) {
   var busy by mutableStateOf(false)
     private set
 
   private var failed by mutableStateOf<Pair<String, Boolean>?>(null)
 
-  fun run(onDone: () -> Unit = {}, act: suspend () -> Unit) {
+  /** Runs [act], then [onDone]; [full] is said when the new owner keeps as many calendars as an account may. */
+  fun run(full: String, onDone: () -> Unit = {}, act: suspend () -> Unit) {
     if (busy) return
     busy = true
     start {
@@ -322,7 +333,7 @@ class OwnerCall internal constructor(private val start: (suspend () -> Unit) -> 
         throw e
       } catch (e: Exception) {
         ReviewPrompt.troubled = true
-        failed = failedWords(e)
+        failed = failedWords(e, full)
       } finally {
         busy = false
       }
@@ -335,11 +346,24 @@ class OwnerCall internal constructor(private val start: (suspend () -> Unit) -> 
   }
 }
 
-/** A change of owner's call from here, [full] said when the new owner keeps as many calendars as an account may, else [failed]. */
+/** A change of owner's call from here, [failed] said of one that may go through tried again. */
 @Composable
-fun rememberOwnerCall(full: String = "", failed: String = stringResource(R.string.owner_not_changed)): OwnerCall {
+fun rememberOwnerCall(failed: String = stringResource(R.string.owner_not_changed)): OwnerCall {
   val scope = rememberCoroutineScope()
-  return remember(full, failed) {
-    OwnerCall({ scope.launch { it() } }) { e -> if (e is CalendarsFull) full to false else failed to true }
+  val last = stringResource(R.string.owner_last_calendar)
+  return remember(failed, last) {
+    OwnerCall({ scope.launch { it() } }) { e, full ->
+      when (e) {
+        is CalendarsFull -> full to false
+        is LastCalendar -> last to false
+        else -> failed to true
+      }
+    }
   }
 }
+
+/** A sheet that opens whole, and stays while [ask] runs, as how it went is said on it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun rememberOwnerSheet(ask: OwnerCall): SheetState =
+  rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != SheetValue.Hidden || !ask.busy })

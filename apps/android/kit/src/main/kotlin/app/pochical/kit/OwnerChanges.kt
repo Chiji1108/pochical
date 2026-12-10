@@ -177,5 +177,13 @@ suspend fun AppDatabase.nothingEntered(): Boolean = read { shiftDayCount() == 0 
 /** The calendar did not change its owner, as the new one keeps as many as an account may. */
 class CalendarsFull(cause: ConnectException) : Exception(cause)
 
-/** The server's refusal of a change of owner: [CalendarsFull], or as it is. */
-internal fun ownerChangeFailure(e: ConnectException): Exception = if (e.code == Code.RESOURCE_EXHAUSTED) CalendarsFull(e) else e
+/** The calendar did not change its owner, as it is the only one they keep. */
+class LastCalendar(cause: ConnectException) : Exception(cause)
+
+/** The server's refusal of a change of owner: one trying again does not get past, or as it is. */
+internal fun ownerChangeFailure(e: ConnectException): Exception =
+  when (e.code) {
+    Code.RESOURCE_EXHAUSTED -> CalendarsFull(e)
+    Code.FAILED_PRECONDITION -> LastCalendar(e)
+    else -> e
+  }

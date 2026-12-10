@@ -39,11 +39,12 @@ public enum Sync {
   /// read, with a member's archived patterns kept as archived (#1314).
   /// 20: where a calendar whose owner changed went
   /// (`CalendarValue.moved_to_user`, `moved_to_calendar`) and the notice of
-  /// it (`ChatNotice.owner_change`).
+  /// it (`ChatNotice.owner_change`) on the wire, not read yet. 21: those
+  /// read.
   /// `mise run sync:check` fails when `Change`'s messages in proto/ change
   /// while this stays, and its `--write` records each raise in
   /// `sync-wire.json`.
-  static let schema = 20
+  static let schema = 21
 
   /// A device that took its values under an older schema moves every
   /// cursor back to the start, its User DO's and every place's, so its
