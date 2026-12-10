@@ -35,12 +35,19 @@ struct TodayShiftIntent: AppIntent {
   static let description = IntentDescription("今日のシフトと時間を答えて、カレンダーを今日で開きます。")
   static let supportedModes: IntentModes = .foreground
 
+  @Parameter(title: "カレンダー")
+  var calendar: CalendarEntity?
+
+  static var parameterSummary: some ParameterSummary {
+    Summary("\(\.$calendar)の今日のシフト")
+  }
+
   @AppDependency private var opener: LinkOpener
 
   @MainActor func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
     let settings = DeviceSettings.kept()
     let english = settings.heading.english
-    let entry = currentWidgetEntry(settings)
+    let entry = currentWidgetEntry(calendar: calendar?.id, settings)
     opener.open(OpenedPlace.today.link(in: entry))
     return .result(
       dialog: IntentDialog(stringLiteral: entry.spokenToday(english: english)),
@@ -59,11 +66,14 @@ struct NextOffShortcutIntent: AppIntent {
     "次の休みがいつかを答えて、その日を開きます。一緒に休む人を選ぶと、その人と一緒に休める日を答えます。")
   static let supportedModes: IntentModes = .foreground
 
+  @Parameter(title: "カレンダー")
+  var calendar: CalendarEntity?
+
   @Parameter(title: "一緒に休む人")
   var with: CompanionEntity?
 
   static var parameterSummary: some ParameterSummary {
-    Summary("次の休み、一緒に休む人は\(\.$with)")
+    Summary("\(\.$calendar)の次の休み、一緒に休む人は\(\.$with)")
   }
 
   @AppDependency private var opener: LinkOpener
@@ -72,7 +82,8 @@ struct NextOffShortcutIntent: AppIntent {
     let settings = DeviceSettings.kept()
     let english = settings.heading.english
     let words = WidgetWords(english: english)
-    let entry = currentWidgetEntry(choice: with.flatMap { WidgetChoice(id: $0.id) }, settings)
+    let entry = currentWidgetEntry(
+      calendar: calendar?.id, choice: with.flatMap { WidgetChoice(id: $0.id) }, settings)
     let soonest = entry.soonestOff
     let pickAgain = english ? "Pick who again" : "一緒に休む人を選び直してください"
     opener.open(OpenedPlace.nextOff.link(in: entry))

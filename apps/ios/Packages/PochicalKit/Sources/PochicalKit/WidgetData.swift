@@ -161,11 +161,11 @@ private func readWidget(
 }
 
 /// The entry now, which a control or a shortcut answers from, of the
-/// calendar they read, which no one picks (`fixedCalendar(of:)`); before
-/// the app has made its database, as before anything is entered.
-public func currentWidgetEntry(choice: WidgetChoice? = nil, _ settings: DeviceSettings)
-  -> WidgetEntry
-{
-  readWidget(choice: choice, calendar: fixedCalendar(of:))?.entry(at: .now, settings)
+/// calendar picked for it, nil for none (`answeringCalendar(_:of:)`);
+/// before the app has made its database, as before anything is entered.
+public func currentWidgetEntry(
+  calendar picked: CalendarID?, choice: WidgetChoice? = nil, _ settings: DeviceSettings
+) -> WidgetEntry {
+  readWidget(choice: choice) { answeringCalendar(picked, of: $0) }?.entry(at: .now, settings)
     ?? .nothingYet(at: .now, week: settings.week)
 }

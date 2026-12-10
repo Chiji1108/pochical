@@ -115,7 +115,7 @@ What a gallery shows of a kind before it is placed: on the iPhone the person's o
 
 ## Shortcuts and controls
 
-On the iPhone the same entry also answers the app's shortcuts and its controls (Control Center, the lock screen and the Action button), of the calendar they read, which no one picks: the first calendar of shifts, else the first (`spec/shortcuts.md`).
+On the iPhone the same entry also answers the app's shortcuts and its controls (Control Center, the lock screen and the Action button), of the calendar picked for each, as a widget's is; with none picked, the first calendar of shifts, else the first, which Siri answers of (`spec/shortcuts.md`).
 
 ## Colors
 
