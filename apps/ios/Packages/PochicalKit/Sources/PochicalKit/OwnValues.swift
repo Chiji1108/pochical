@@ -315,9 +315,11 @@ extension Pochical_V1_Change {
       change.calendar = value
     case .calendarOrder:
       change.calendarOrder = Pochical_V1_CalendarOrder()
+    case .calendarShares(let shares):
+      change.calendarShares = .unset(for: shares.groupID)
     // The device edits none of these, so none is ever shown without the
     // server's.
-    case .calendarShares, .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
+    case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
       .chatLine, .readMark, .entryFinished, .memberCalendar, nil:

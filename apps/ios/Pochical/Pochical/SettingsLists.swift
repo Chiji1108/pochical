@@ -155,6 +155,24 @@ private struct QuietButton: ViewModifier {
   }
 }
 
+/// A row's name with a quiet note of how it stands under it.
+struct NotedName: View {
+  @Environment(\.themeColors) private var colors
+  let name: String
+  let note: String?
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      Text(name).lineLimit(1)
+      if let note {
+        Text(note)
+          .font(.footnote)
+          .foregroundStyle(colors.textTertiary)
+      }
+    }
+  }
+}
+
 /// 並び替え in a list's bar, and 完了 while sorting, which confirms and so
 /// is prominent, as /design's and iOS 26's 完了 are.
 struct SortButton: View {

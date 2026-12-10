@@ -60,7 +60,7 @@ private func change(_ cursor: UInt64, _ fill: (inout Pochical_V1_Change) -> Void
     let october = (Day(year: 2026, month: 10, day: 1), Day(year: 2026, month: 10, day: 31))
     let members = try GroupSync.members(of: "g1", from: october.0, through: october.1, in: db)
     #expect(members.map(\.name) == ["さくら"])
-    let shown = try #require(members.first).calendar.shown(
+    let shown = try #require(members.first).calendars[0].shown(
       from: Day(year: 2026, month: 10, day: 1), through: Day(year: 2026, month: 10, day: 3))
     // The order fills the days; the day cleared on purpose stays empty.
     #expect(shown[Day(year: 2026, month: 10, day: 1)]?.shift == "night")

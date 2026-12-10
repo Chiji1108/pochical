@@ -140,11 +140,13 @@ func nextOff(_ vector: BlanksVectors.NextOff) {
   let people = (vector.with ?? []).map { them in
     GroupMember(
       userID: them.name, name: them.name,
-      calendar: MemberCalendar(
-        patterns: own.patterns,
-        days: Dictionary(
-          uniqueKeysWithValues: them.shown.compactMap { date, id in Day(date).map { ($0, id) } }),
-        blanks: blank(them.blanks)))
+      calendars: [
+        MemberCalendar(
+          id: "", name: nil, patterns: own.patterns,
+          days: Dictionary(
+            uniqueKeysWithValues: them.shown.compactMap { date, id in Day(date).map { ($0, id) } }),
+          blanks: blank(them.blanks))
+      ])
   }
   let shown =
     vector.group == true

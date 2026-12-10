@@ -81,6 +81,12 @@ struct ShiftChangeCard: View {
   }
 }
 
+/// The row of a member's whose days their lines of shifts changed name,
+/// their `""` calendar's (spec/chat.md, Shifts changed).
+func shiftChangesRow(of userID: String) -> MemberRow.ID {
+  MemberRow.ID(userID: userID, calendarID: "")
+}
+
 /// The days a line of shifts changed names, shown in the shift table: its
 /// writer's in 1人ずつ, the first day's month, each day dotted in the
 /// accent until the table is left.
@@ -88,11 +94,15 @@ struct ChangedDays: Hashable {
   let userID: String
   let days: Set<Day>
 
+  /// The writer's row they are of: a line says the changes of their `""`
+  /// calendar alone (spec/chat.md, Shifts changed).
+  var row: MemberRow.ID { shiftChangesRow(of: userID) }
+
   /// Its first day, the month the table opens on.
   var first: Day? { days.min() }
 
-  func dotted(_ day: Day, of userID: String) -> Bool {
-    userID == self.userID && days.contains(day)
+  func dotted(_ day: Day, of row: MemberRow.ID) -> Bool {
+    row == self.row && days.contains(day)
   }
 }
 
@@ -294,11 +304,13 @@ extension ChatLineRow {
   }
 }
 
-/// When a member's day last changed, from their latest line of shifts
+/// When a row's day last changed, from its member's latest line of shifts
 /// changed naming it, for a day's sheet in the shift table: 今日
 /// 22:00に変更（出勤から）, or 今日 22:00に入力 for a day filled.
-func dayChangeText(of userID: String, on day: Day, in lines: [ChatLineRow]) -> String? {
-  guard let latest = latestChange(of: userID, on: day, in: lines) else { return nil }
+func dayChangeText(of row: MemberRow.ID, on day: Day, in lines: [ChatLineRow]) -> String? {
+  guard row == shiftChangesRow(of: row.userID),
+    let latest = latestChange(of: row.userID, on: day, in: lines)
+  else { return nil }
   let written = Day(ChatTime.date(latest.sentAtMs), in: .current)
   let when = "\(ChatTime.day(written)) \(ChatTime.clock(latest.sentAtMs))"
   return latest.change.before.map { "\(when)に変更（\($0.name)から）" } ?? "\(when)に入力"
