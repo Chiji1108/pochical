@@ -50,7 +50,7 @@ import kotlinx.coroutines.launch
  * with the calendar behind, which draws the days faint as it would fill them. Unless the pattern
  * picked showed blank as the sheet opened, カレンダーでは空白で見せる turns its 休みの見せ方 to 空白
  * as the days are filled, for a person who keeps days off blank for the look. Under the button,
- * 休みの日は入れない（次から聞かない） ([onAlwaysOff]) makes the calendar's blank days 休み,
+ * 入れていない日はいつも休み（次から聞かない） ([onAlwaysOff]) makes the calendar's blank days 休み,
  * filling nothing, for a person who leaves every day off blank (spec/calendar.md, Days left blank).
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)

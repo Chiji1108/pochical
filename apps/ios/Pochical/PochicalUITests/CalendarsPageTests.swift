@@ -48,7 +48,12 @@ final class CalendarsPageTests: XCTestCase {
     XCTAssertTrue(row(renamed).waitForExistence(timeout: 5), "renamed as it is left")
     row("シフト").tap()
     XCTAssertTrue(app.navigationBars["シフト"].waitForExistence(timeout: 5), "titled with its name")
-    XCTAssertEqual(app.switches["休みの日は入れない"].firstMatch.value as? String, "0", "off to begin with")
+    let off = app.switches["休みの日は入れない"].switches.firstMatch
+    XCTAssertEqual(off.value as? String, "0", "off to begin with")
+    off.tap()
+    XCTAssertTrue(settled { off.value as? String == "1" }, "blank days are off")
+    off.tap()
+    XCTAssertTrue(settled { off.value as? String == "0" }, "and back")
     snap("settings-shifts", of: app)
     back(from: "シフト")
     delete(renamed)

@@ -212,7 +212,7 @@ fun CalendarOptionsPage(id: String, navigation: PageNavigation) {
       if (!calendar.plans) {
         item { PeriodSection(calendar.period(accountPeriod).start) { days.setPeriod(id, ShiftPeriod(it)) } }
         item {
-          SettingsSection {
+          SettingsSection(footnote = stringResource(R.string.calendar_blanks_note)) {
             row {
               SettingsSwitchRow(
                 stringResource(R.string.calendar_blanks_off),
@@ -222,7 +222,6 @@ fun CalendarOptionsPage(id: String, navigation: PageNavigation) {
               )
             }
           }
-          Footnote(stringResource(R.string.calendar_blanks_note))
         }
       }
       item {

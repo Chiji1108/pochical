@@ -3,6 +3,7 @@ package app.pochical
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -101,6 +102,7 @@ class CalendarPagesTest {
     compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("休みの日は入れない"))
     compose.onNodeWithText("休みの日は入れない").performClick()
     compose.waitUntil(5_000) { blanks() == Blanks.Off }
+    compose.onNodeWithText("休みの日は入れない").assertIsOn()
     compose.onNodeWithText("休みの日は入れない").performClick()
     compose.waitUntil(5_000) { blanks() == Blanks.Unentered }
   }

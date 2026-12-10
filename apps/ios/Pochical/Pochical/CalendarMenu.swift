@@ -380,7 +380,7 @@ private struct CalendarSettings: View {
                 get: { calendar.blanks == .off },
                 set: { set($0 ? .off : .unentered, of: calendar.id) }))
           } footer: {
-            Text("オンにすると、入れていない日を休みとして数えます。")
+            Text("オンにすると、シフトの間の空いた日を休みとして数えます。")
           }
           .settingsRows()
         }
