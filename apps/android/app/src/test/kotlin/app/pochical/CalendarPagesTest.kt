@@ -29,6 +29,7 @@ import app.pochical.design.SyncLimits
 import app.pochical.groups.CalendarEditorsPage
 import app.pochical.groups.GroupCalendarPage
 import app.pochical.groups.GroupCalendars
+import app.pochical.groups.LocalDatabase
 import app.pochical.groups.LocalGroupCalls
 import app.pochical.groups.LocalValues
 import app.pochical.kit.Blanks
@@ -82,6 +83,7 @@ class CalendarPagesTest {
       CompositionLocalProvider(
         LocalDeviceSettings provides DeviceSettingsState(settings) {},
         LocalOwnDays provides test.days,
+        LocalDatabase provides test.database,
         LocalValues provides test.database.values(),
         LocalGroupCalls provides kit.groups,
         LocalAccount provides kit.account,
@@ -238,11 +240,24 @@ class CalendarPagesTest {
     val sakuras = test.editsSakuras()
     show { CalendarOptionsPage(sakuras, navigation) }
     compose.onNodeWithText("持ち主").assertExists()
-    compose.onNodeWithText("持ち主のさくらさんが変えられます").assertExists()
+    compose.onNodeWithText("名前と設定は、持ち主のさくらさんが変えられます").assertExists()
     compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("休みの日は入れない"))
     compose.onNodeWithText("休みの日は入れない").assertIsNotEnabled()
     compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("ホームに表示しない"))
     for (theirs in listOf("リマインド", "端末カレンダーに追加", "グループに見せる", "カレンダーを消す")) compose.onNodeWithText(theirs).assertDoesNotExist()
+  }
+
+  /** spec/calendar.md, Changing its owner: offered while there is someone to change it to. */
+  @Test
+  fun theOwnerOfACalendarShownToOthersMayChange() {
+    calendars("推し活")
+    val added = test.days.calendars.value.last().id
+    test.editsSakuras()
+    show { CalendarOptionsPage(added, navigation) }
+    compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("端末カレンダーに追加"))
+    compose.onNodeWithText("持ち主を変える").assertDoesNotExist()
+    test.days.setShown("g", added, true)
+    compose.waitUntil(5_000) { compose.onAllNodesWithText("持ち主を変える").fetchSemanticsNodes().isNotEmpty() }
   }
 
   /** spec/calendar.md, Home. */

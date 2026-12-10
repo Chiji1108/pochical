@@ -11,7 +11,8 @@ import app.pochical.v1.createGroupRequest
 import app.pochical.v1.getInviteLinkRequest
 import app.pochical.v1.getInviteRequest
 import app.pochical.v1.joinGroupRequest
-import app.pochical.v1.leaveGroupRequest
+import app.pochical.v1.answerOwnerChangeRequest
+import app.pochical.v1.proposeOwnerChangeRequest
 import app.pochical.v1.registerPushTokenRequest
 import app.pochical.v1.remakeInviteLinkRequest
 import app.pochical.v1.removeMemberRequest
@@ -454,9 +455,47 @@ class GroupCalls internal constructor(
     Unit
   }
 
-  /** Takes the user out of the group. */
-  suspend fun leave(groupId: String) = call { headers ->
-    groups.leaveGroup(leaveGroupRequest { this.groupId = groupId }, headers).answer()
+  /**
+   * Takes the user out of the group, their calendars [passes] given new owners first
+   * (spec/sync-protocol.md, Passing a calendar on): one that cannot be leaves them in it,
+   * [CalendarsFull] for a new owner who keeps as many as an account may.
+   */
+  suspend fun leave(groupId: String, passes: List<CalendarPassed> = emptyList()) = changingOwner { headers ->
+    groups.leaveGroup(leaveRequest(groupId, passes), headers).answer()
+    Unit
+  }
+
+  /**
+   * Proposes that [ownerId]'s calendar [calendarId] in the group becomes [toUserId]'s, one of the two
+   * the user: a card in 全体チャット (spec/chat.md, Changing a calendar's owner).
+   */
+  suspend fun proposeOwner(groupId: String, ownerId: String, calendarId: String, toUserId: String) = changingOwner { headers ->
+    groups
+      .proposeOwnerChange(
+        proposeOwnerChangeRequest {
+          this.groupId = groupId
+          this.ownerId = ownerId
+          this.calendarId = calendarId
+          this.toUserId = toUserId
+        },
+        headers,
+      )
+      .answer()
+    Unit
+  }
+
+  /** Confirms the change of owner the group's card at [seq] waits for, or calls it off; [CalendarsFull] as [leave]. */
+  suspend fun answerOwner(groupId: String, seq: Long, confirmed: Boolean) = changingOwner { headers ->
+    groups
+      .answerOwnerChange(
+        answerOwnerChangeRequest {
+          this.groupId = groupId
+          this.seq = seq
+          this.confirmed = confirmed
+        },
+        headers,
+      )
+      .answer()
     Unit
   }
 
@@ -562,6 +601,14 @@ class GroupCalls internal constructor(
         if (e.code == Code.UNAUTHENTICATED) throw SessionRefused()
         throw e
       }
+    }
+
+  /** A call that changes a calendar's owner: what the server refuses as [ownerChangeFailure]. */
+  private suspend fun <T> changingOwner(call: suspend (Map<String, List<String>>) -> T): T =
+    try {
+      call(call)
+    } catch (e: ConnectException) {
+      throw ownerChangeFailure(e)
     }
 
   /** A call on an invitation: what the server says of it as [InviteFailure]. */

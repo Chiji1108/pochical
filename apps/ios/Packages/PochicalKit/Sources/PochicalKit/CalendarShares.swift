@@ -62,6 +62,14 @@ public struct CalendarSharing: Hashable, Sendable {
     kept(calendar, with: groupID).map { CalendarEditors(kept: $0.editors) } ?? .noOne
   }
 
+  /// The groups that let others edit any of the person's calendars.
+  public var groupsOthersEditIn: [String] {
+    shares.filter { _, kept in
+      kept.calendars.contains { $0.editors.everyone || !$0.editors.people.isEmpty }
+    }
+    .keys.sorted()
+  }
+
   /// What the group is shown of the calendar.
   public func share(of calendar: KeptCalendar, with groupID: String) -> CalendarShare {
     guard let share = kept(calendar.id, with: groupID) else { return .hidden }

@@ -154,6 +154,9 @@ struct ChatScreen: View {
   @State private var pickingDays: DaysPick?
   /// The poll whose day is being picked.
   @State private var deciding: ChatLineRow?
+  /// The change of a calendar's owner about to be confirmed from its card.
+  @State private var changingOwner: OwnerChange?
+  @State private var failure: CallFailure?
   /// The photos opened large.
   @State private var viewing: PhotoViewing?
   /// Something that may be dropped on the chat is held over it.
@@ -490,6 +493,12 @@ struct ChatScreen: View {
         }
       }
     }
+    .sheet(item: $changingOwner) { change in
+      OwnerChangeSheet(change: change) { said in
+        if let said { notice.say(said) }
+      }
+    }
+    .callFailureAlert($failure)
     .sheet(item: $reactingTo) { line in
       EmojiKeyboardSheet(title: "リアクション") { react($0, on: line) }
     }
@@ -779,16 +788,26 @@ struct ChatScreen: View {
       case .notice(let notice):
         // A line from the app, as an unsent line sits: who did what, by
         // the names the group shows now.
-        Text(
-          notice.words(
-            by: memberName(line.authorID, in: names),
-            subject: memberName(notice.subjectID, in: names)))
-          .font(.caption)
-          .foregroundStyle(colors.textTertiary)
-          .multilineTextAlignment(.center)
-          .frame(maxWidth: .infinity)
-          .padding(.horizontal, 24)
-          .padding(.vertical, 8)
+        let words = notice.words(by: line.authorID) { memberName($0, in: names) }
+        if let change = notice.ownerChange, let part = change.part(of: meID) {
+          OwnerChangeCard(words: words, part: part) {
+            changingOwner = OwnerChange(
+              step: part == .give ? .give(seq: line.seq) : .receive(seq: line.seq),
+              groupID: place.id, calendarID: change.calendarID,
+              calendarName: change.calendarName, fromUserID: change.fromUserID,
+              toUserID: change.toUserID)
+          } onCancel: {
+            callOff(line)
+          }
+        } else {
+          Text(words)
+            .font(.caption)
+            .foregroundStyle(colors.textTertiary)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 8)
+        }
       case .unsent:
         Text(
           unsentLine(
@@ -875,7 +894,7 @@ struct ChatScreen: View {
     case .hidden, .unsent:
       return nil
     case .notice(let notice):
-      return notice.words(by: name, subject: nameOf(notice.subjectID))
+      return notice.words(by: line.authorID, nameOf: nameOf)
     case .photos(let photos):
       words = photoWords(photos)
     case .words, .sticker, .days, .poll, .shifts, .unknown:
@@ -1580,6 +1599,17 @@ struct ChatScreen: View {
     decide.day = day.key
     guard keep(.decide(decide)) else { return }
     notice.say("\(day.fullText)に決めました")
+  }
+
+  /// 取り消す on the card of a calendar's change of owner one proposed.
+  private func callOff(_ line: ChatLineRow) {
+    Task {
+      do {
+        try await groupCalls.answerOwnerChange(line.seq, in: place.id, confirmed: false)
+      } catch {
+        failure = CallFailure(title: "取り消せませんでした")
+      }
+    }
   }
 
   /// The composer's send: a word still being converted goes too,

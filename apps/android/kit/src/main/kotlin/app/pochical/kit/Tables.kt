@@ -300,9 +300,22 @@ data class MemberPatternOrderRow(val groupId: String, val userId: String, @Embed
 @Entity(tableName = "memberOrders", primaryKeys = ["groupId", "userId", "calendarId", "position"])
 data class MemberOrderRow(val groupId: String, val userId: String, @Embedded val order: RepeatOrderRow)
 
-/** One of a member's calendars the group is shown (`MemberCalendar`): its `pochical.v1.Calendar` encoded, its name, what its blank days mean and its シフトの期間. */
+/**
+ * One of a member's calendars the group is shown (`MemberCalendar`): its `pochical.v1.Calendar`
+ * encoded, its name, what its blank days mean and its シフトの期間. One whose owner changed
+ * ([movedToUser] not empty; spec/sync-protocol.md, Passing a calendar on) is theirs no more, its
+ * calendar an empty one, and says where it went, to whom and by which id, for what the device keeps
+ * of it to find it there ([CalendarMoves]); it stays after they left.
+ */
 @Entity(tableName = "memberCalendars", primaryKeys = ["groupId", "userId", "calendarId"])
-class MemberCalendarRow(val groupId: String, val userId: String, val calendarId: String, val calendar: ByteArray)
+class MemberCalendarRow(
+  val groupId: String,
+  val userId: String,
+  val calendarId: String,
+  val calendar: ByteArray,
+  @ColumnInfo(defaultValue = "") val movedToUser: String = "",
+  @ColumnInfo(defaultValue = "") val movedToCalendar: String = "",
+)
 
 /**
  * When a group ends for everyone (spec/sync-protocol.md, A group's end), in ms since the epoch, as

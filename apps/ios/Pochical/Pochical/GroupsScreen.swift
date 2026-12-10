@@ -636,11 +636,13 @@ private struct GroupHeading: View {
 }
 
 extension View {
-  /// Holds the group's socket while the view shows and the app is in front,
-  /// for a page that reads the group from outside it (a calendar's page
-  /// opened in カレンダー).
-  func holdsSocket(of groupID: String) -> some View {
-    modifier(SocketHold(groupID: groupID))
+  /// Holds the groups' sockets while the view shows and the app is in
+  /// front, for a page that reads groups from outside them (a calendar's
+  /// page opened in カレンダー).
+  func holdsSockets(of groupIDs: [String]) -> some View {
+    background {
+      ForEach(groupIDs, id: \.self) { Color.clear.modifier(SocketHold(groupID: $0)) }
+    }
   }
 }
 

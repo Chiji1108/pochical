@@ -116,6 +116,68 @@ class EditorsTest {
     acknowledgeEditor(acked, "g").ended
   }
 
+  /** さくら's "" calendar, kept off home, is now [toOwner]'s, as the group says. */
+  private suspend fun sakurasMoved(toOwner: String, id: String) {
+    inG(memberOf("yuki", 7, everyoneEdits = true))
+    edits.setOffHome(sakuras, true)
+    database.write {
+      take(
+        listOf(
+          change { memberCalendar = memberCalendar { userId = "sakura"; calendar = calendarValue { movedToUser = toOwner; movedToCalendar = id } } },
+          change {
+            member = member {
+              userId = toOwner
+              displayName = toOwner
+              joinedAtMs = 7
+              shownCalendars = calendarIds { ids += id }
+              editedCalendars += calendarShare { calendarId = id; editors = calendarEditors { everyone = true } }
+            }
+          },
+          change { memberCalendar = memberCalendar { userId = toOwner; calendar = calendarValue { this.id = id; calendar = Calendar.getDefaultInstance() } } },
+        ),
+        "g",
+      )
+    }
+  }
+
+  @Test
+  fun aCalendarWhoseOwnerChangedIsHiddenAndShownAsItWas() = runTest {
+    sakurasMoved("yuki", "moved")
+    val now = CalendarId.Others("g", "yuki", "moved")
+    val calendars = database.calendars().first()
+    assertEquals(false, calendars.single { it.id == now }.onHome)
+    assertEquals(listOf(now), database.moves().first().followed(listOf(sakuras), calendars.map { it.id }))
+    // Put back on home as what it is now, nothing of what it was left kept.
+    edits.setOffHome(now, false)
+    assertEquals(true, database.calendars().first().single { it.id == now }.onHome)
+  }
+
+  @Test
+  fun aHiddenCalendarGivenToThePersonStaysHiddenOnceTheyLeaveItsGroup() = runTest {
+    inG()
+    val mine = checkNotNull(edits.makeCalendar("Aさん"))
+    edits.setOffHome(sakuras, true)
+    val moved = change { memberCalendar = memberCalendar { userId = "sakura"; calendar = calendarValue { movedToUser = "me"; movedToCalendar = mine.id } } }
+    database.write { take(listOf(moved), "g") }
+    assertEquals(false, database.calendars().first().single { it.id == mine }.onHome)
+    database.write { leaveGroup("g") }
+    assertEquals(false, database.calendars().first().single { it.id == mine }.onHome)
+  }
+
+  @Test
+  fun leavingAsksAboutTheCalendarsOthersEditThere() = runTest {
+    inG()
+    val other = checkNotNull(edits.makeCalendar("さくら"))
+    edits.setShown("g", other, true)
+    assertEquals(emptyList<CalendarLeft>(), database.leavingAsks("g").first())
+    edits.setEditors("g", other, Editors(people = listOf(Editors.Editor("sakura", 1))))
+    val (calendar, people) = database.leavingAsks("g").first().single()
+    assertEquals(other to listOf("sakura"), calendar.id to people.map { it.userId })
+    assertEquals(listOf("sakura"), database.newOwners(other).first().map { it.userId })
+    // The new owner is named no more, and the old one is.
+    assertEquals(listOf("me"), database.editorsAfter("me", other.id, "sakura").first().single().people.map { it.userId })
+  }
+
   @Test
   fun anothersCalendarIsListedAfterTheirOwnWithItsOwner() = runTest {
     inG()

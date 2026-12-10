@@ -368,7 +368,7 @@ describe("a calendar's owner changed", () => {
     const card = await onlyCard(groupId, maker);
     await answer(maker, card.seq, false);
     await expect(codeOf(await answer(guest, card.seq, true))).resolves.toBe(
-      "failed_precondition"
+      "aborted"
     );
 
     const third = await joined(inviteCode, "B");

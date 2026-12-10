@@ -175,6 +175,10 @@ protocol AccountServer: Sendable {
   /// Whose the session is, and the provider they are linked to, nil while
   /// still anonymous.
   func me(_ token: String) async throws -> (userID: String, linked: LinkedAccount.Provider?)
+  /// Leaves the group before the account is deleted, those of `passes` in
+  /// it passed on first.
+  func leave(_ groupID: String, passing passes: [CalendarPass], on token: String)
+    async throws(DeletionFailure)
   func deleteAccount(_ token: String, appleAuthorizationCode: String) async throws(DeletionFailure)
 }
 
@@ -199,6 +203,9 @@ public enum DeletionFailure: Error, Equatable, Sendable {
   /// The server could not revoke Apple's tokens (FAILED_PRECONDITION): no
   /// code, or one Apple does not take or of another Apple account.
   case appleRefused
+  /// A calendar was not passed on, as who was picked for it keeps as many
+  /// as an account may.
+  case newOwnerFull
   /// The server was not reached: offline, the connection dropped, or the
   /// call timed out.
   case offline
@@ -218,6 +225,13 @@ public enum DeletionFailure: Error, Equatable, Sendable {
     default: self = .serverFailed
     }
   }
+
+  /// What the server's answer to leaving a group before it says: Apple has
+  /// no part in that one's refusals.
+  init(leaving error: ConnectError) {
+    self = newOwnerIsFull(error) ? .newOwnerFull : Self(error)
+    if self == .appleRefused { self = .serverFailed }
+  }
 }
 
 /// The server's account calls: better-auth's (`/api/auth/*`), and
@@ -228,15 +242,17 @@ struct Account: AccountServer {
   let server: URL
   let send: Send
   let users: Pochical_V1_UserServiceClient
+  let groups: Pochical_V1_GroupServiceClient
 
   init(server: URL = Server.url, send: @escaping Send = { try await uncached.data(for: $0) }) {
     self.server = server
     self.send = send
-    users = Pochical_V1_UserServiceClient(
-      client: ProtocolClient(
-        httpClient: URLSessionHTTPClient(configuration: uncachedConfiguration),
-        config: ProtocolClientConfig(
-          host: server.absoluteString, networkProtocol: .connect, codec: ProtoCodec())))
+    let client = ProtocolClient(
+      httpClient: URLSessionHTTPClient(configuration: uncachedConfiguration),
+      config: ProtocolClientConfig(
+        host: server.absoluteString, networkProtocol: .connect, codec: ProtoCodec()))
+    users = Pochical_V1_UserServiceClient(client: client)
+    groups = Pochical_V1_GroupServiceClient(client: client)
   }
 
   /// better-auth's anonymous sign-in, which answers 415 without the JSON
@@ -286,6 +302,16 @@ struct Account: AccountServer {
     let me = try await users.getMe(request: Pochical_V1_GetMeRequest(), headers: bearer(token))
       .result.get()
     return (me.userID, LinkedAccount.Provider(me.provider))
+  }
+
+  func leave(_ groupID: String, passing passes: [CalendarPass], on token: String)
+    async throws(DeletionFailure)
+  {
+    let request = Pochical_V1_LeaveGroupRequest(groupID, passing: passes)
+    let answer = await groups.leaveGroup(request: request, headers: bearer(token))
+    if case .failure(let error) = answer.result {
+      throw DeletionFailure(leaving: error)
+    }
   }
 
   /// Deletes the user of the session `token` and everything of theirs

@@ -109,7 +109,13 @@ class ChatNotifier(
     if (tag == onScreen.get()) return
     // That its group ends, to an app that has words for it: the group's own notification. One
     // without them is told to update, as for any body it cannot word (`Localized.body`).
-    if (stoodIn(alert.body).key == GROUP_ENDS) return showEnd(alert, me)
+    val key = stoodIn(alert.body).key
+    if (key == GROUP_ENDS) return showEnd(alert, me)
+    if (key in OWNER_KEYS) {
+      // One the server tried again finds the one shown saying the same.
+      val words = worded(alert.body, me)
+      return showOfGroup(alert, me, ownerTagOf(alert.groupId)) { it.extras.getCharSequence(NotificationCompat.EXTRA_TEXT)?.toString() == words }
+    }
     // A group left while the line is made ready ([forgetPlace]) shows nothing of it: its leaving
     // is counted under the lock the post takes, so it comes either before the post, which then
     // shows nothing, or after it, taking it away.
@@ -138,16 +144,24 @@ class ChatNotifier(
    */
   private suspend fun showEnd(alert: PushedAlert, me: String) {
     val endsAtMs = groupEndOf(alert.body) ?: return
-    val tag = endTagOf(alert.groupId)
+    // One the server tried again after a try that did reach the device is shown once; an end moved
+    // is said anew.
+    showOfGroup(alert, me, endTagOf(alert.groupId), Bundle().apply { putLong(ENDS_AT, endsAtMs) }) { it.extras.getLong(ENDS_AT) == endsAtMs }
+  }
+
+  /**
+   * [alert], of no line, as a notification of the group's own: that it ends, or a calendar's change
+   * of owner that waits for the user or made it theirs (spec/chat.md, Changing a calendar's owner).
+   * [extras] are kept in it, and [same] is whether one shown says it already.
+   */
+  private suspend fun showOfGroup(alert: PushedAlert, me: String, tag: String, extras: Bundle = Bundle(), same: (Notification) -> Boolean = { false }) {
     val leaves = leftCount[alert.groupId]
     val mark = group(alert.groupId)?.let { conversations.mark(it.mark, it.name, it.id) }
     val words = worded(alert.body, me)
     synchronized(lock) {
       if (leftCount[alert.groupId] != leaves) return
-      // One the server tried again after a try that did reach the device is shown once; an end
-      // moved is said anew.
       val shown = posted[tag] ?: manager.activeNotifications.find { it.tag == tag && it.id == ID }?.notification
-      if (shown?.extras?.getLong(ENDS_AT) == endsAtMs) return
+      if (shown != null && same(shown)) return
       post(
         tag,
         NotificationCompat.Builder(context, Channels.CHAT)
@@ -156,7 +170,7 @@ class ChatNotifier(
           .setContentTitle(worded(alert.title, me))
           .setContentText(words)
           .setStyle(NotificationCompat.BigTextStyle().bigText(words))
-          .addExtras(Bundle().apply { putLong(ENDS_AT, endsAtMs) })
+          .addExtras(extras)
           .setContentIntent(opening(alert))
           .setDeleteIntent(dismissing(tag))
           .build(),
@@ -286,12 +300,15 @@ class ChatNotifier(
 
   /**
    * The chat's notification was tapped, opening it: it goes, as the system's auto cancel would, and
-   * with 全体チャット's the group's word that it ends, whose line the chat then shows.
+   * with 全体チャット's the group's own, whose lines the chat then shows.
    */
   fun opened(groupId: String, threadId: String) =
     synchronized(lock) {
       cancel(tagOf(groupId, threadId))
-      if (threadId == GROUP_THREAD) cancel(endTagOf(groupId))
+      if (threadId == GROUP_THREAD) {
+        cancel(endTagOf(groupId))
+        cancel(ownerTagOf(groupId))
+      }
     }
 
   /** The person dismissed the chat [tag]'s notification. */
@@ -570,6 +587,9 @@ class ChatNotifier(
      */
     fun endTagOf(groupId: String) = tagOf(groupId, "$GROUP_THREAD#end")
 
+    /** The tag of the notification of a calendar's change of owner in the group, the latest alone, as [endTagOf]. */
+    fun ownerTagOf(groupId: String) = tagOf(groupId, "$GROUP_THREAD#owner")
+
     /** Where the notification that a group ends keeps the end it said, in ms since the epoch. */
     private const val ENDS_AT = "app.pochical.endsAt"
 
@@ -584,6 +604,9 @@ class ChatNotifier(
     private val SHIFTS_LINE_KEY = LINE_KEY + SHIFTS_KEY.removePrefix(GROUP_LINE_KEY)
 
     private val SHIFTS_KEYS = setOf(SHIFTS_KEY, SHIFTS_LINE_KEY)
+
+    /** A calendar's change of owner, waiting for the user's answer or done (spec/sync-protocol.md, Push). */
+    private val OWNER_KEYS = setOf("OWNER_OFFERED", "OWNER_ASKED", "OWNER_CHANGED")
 
     /** The strings each key the server sends is worded with (spec/sync-protocol.md, Push). */
     private val WORDS =
@@ -605,6 +628,9 @@ class ChatNotifier(
         "SUPPORT_TITLE" to R.string.push_support_title,
         // Its argument the end in ms, worded as a day (`groupEndsWords`).
         GROUP_ENDS to R.string.group_ends_on,
+        "OWNER_OFFERED" to R.string.push_owner_offered,
+        "OWNER_ASKED" to R.string.push_owner_asked,
+        "OWNER_CHANGED" to R.string.push_owner_changed,
         // What stands in for a body this app has no words for (`Localized.body`); the server sends neither.
         "CHAT_MESSAGE" to R.string.push_chat_message,
         "UPDATE_TO_SEE" to R.string.push_update_to_see,

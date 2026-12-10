@@ -26,7 +26,7 @@
   <string name="calendar_move">%1$sを移動</string>
   <string name="calendar_owner">持ち主</string>
   <string name="calendar_owner_note">持ち主 %1$s</string>
-  <string name="calendar_owner_changes">持ち主の%1$sさんが変えられます</string>
+  <string name="calendar_owner_changes">名前と設定は、持ち主の%1$sさんが変えられます</string>
   <string name="calendar_off_home">ホームに表示しない</string>
   <string name="calendar_off_home_about">グループの表には、これまでどおり出ます</string>
   <string name="calendar_off_home_note">非表示</string>
@@ -51,4 +51,31 @@
   <string name="calendar_hidden">見せない</string>
   <string name="calendar_shown_told">見せる・変更を知らせる</string>
   <string name="calendar_shown_untold">見せる・知らせない</string>
+
+  <!-- A calendar's owner changing (spec/calendar.md, Changing its owner). -->
+  <string name="owner_change">持ち主を変える</string>
+  <string name="owner_new">新しい持ち主</string>
+  <string name="owner_given">持ち主を%1$sに変えます。</string>
+  <string name="owner_stays_editor">%1$sは編集できる人として残ります（新しい持ち主が外せます）。</string>
+  <string name="owner_offer_note">全体チャットにカードが出て、相手が受け取ると持ち主が変わります。</string>
+  <string name="owner_offered_waits">全体チャットで受け取りを待っています</string>
+  <string name="owner_ask">持ち主になりたい</string>
+  <string name="owner_ask_note">%1$sに、持ち主を変えてほしいと伝えます</string>
+  <string name="owner_asked_waits">全体チャットで返事を待っています</string>
+  <string name="owner_receive">受け取る</string>
+  <string name="owner_received">「%1$s」の持ち主になります。</string>
+  <string name="owner_receive_note">編集できる人は、持ち主になってから変えられます。</string>
+  <string name="owner_received_said">「%1$s」の持ち主になりました</string>
+  <string name="owner_received_widgets">ウィジェットに出すときは、ウィジェットの編集で「%1$s」を選んでください</string>
+  <string name="owner_not_changed">持ち主を変えられませんでした</string>
+  <string name="owner_their_calendars_full">%1$sのカレンダーがいっぱいで、持ち主を変えられませんでした</string>
+  <string name="owner_my_calendars_full">自分のカレンダーがいっぱいで、持ち主になれませんでした</string>
+  <string name="owner_last_calendar">持ち主のカレンダーを1つは残すため、持ち主を変えられませんでした</string>
+  <string name="owner_leaving_title">あなたが持ち主のカレンダーがあります</string>
+  <string name="owner_leaving_new">「%1$s」の新しい持ち主</string>
+  <string name="owner_leaving_keep">変えない</string>
+  <string name="owner_leaving_last">カレンダーを1つは残すため、これ以上は変えられません。</string>
+  <string name="owner_leaving_note">変えると、すぐに相手が持ち主になります。変えないカレンダーの持ち主はあなたのままで、このグループには見えなくなります。</string>
+  <string name="owner_leaving_account_note">変えると、すぐに相手が持ち主になります。変えないカレンダーは、アカウントと一緒に消えます。</string>
+  <string name="owner_leaving_leave">グループから抜ける</string>
 </resources>

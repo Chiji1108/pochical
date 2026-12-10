@@ -49,7 +49,7 @@ class AccountActionTest {
   private val signedOut = CompletableDeferred<Unit>()
 
   private fun actions(deleteAccount: suspend () -> Unit = ::deleteWithApple) =
-    AccountActions(signOut = { signedOut.await() }, deleteAccount = deleteAccount, account = account, scope = scope)
+    AccountActions(signOut = { signedOut.await() }, deleteAccount = { deleteAccount() }, account = account, scope = scope)
 
   private suspend fun deleteWithApple() {
     val code =
@@ -91,7 +91,7 @@ class AccountActionTest {
   @Test
   fun aDeletionWhosePageFailsAfterTheActivityIsTurnedSaysSo() {
     val first = activity()
-    deletion.run()
+    deletion.run(emptyList())
     val opened = checkNotNull(shadowOf(first.get()).nextStartedActivity?.data) { "No page opened" }
     val returnTo = Uri.parse("pochical://apple-sign-in?state=${opened.getQueryParameter("challenge")}&error=failed")
 
@@ -110,7 +110,7 @@ class AccountActionTest {
   @Test
   fun aPageClosedAfterTheActivityIsTurnedDeletesNothingAndSaysNothing() {
     val first = activity()
-    deletion.run()
+    deletion.run(emptyList())
 
     val turned = turn(first)
     assertTrue("Still deleting in the activity made anew", deletion.running)
@@ -126,9 +126,9 @@ class AccountActionTest {
   @Test
   fun aSecondTapWhileDeletingAsksNothingMore() {
     val first = activity()
-    deletion.run()
+    deletion.run(emptyList())
     shadowOf(first.get()).nextStartedActivity
-    deletion.run()
+    deletion.run(emptyList())
 
     assertNull("Apple's page opened once", shadowOf(first.get()).nextStartedActivity)
   }
@@ -136,7 +136,7 @@ class AccountActionTest {
   @Test
   fun anEndedSessionIsSaidInPlaceOfTheAppNotHere() {
     val ended = actions { throw DeletionFailure(DeletionFailure.Reason.SessionEnded) }.deletion
-    ended.run()
+    ended.run(emptyList())
     idle()
 
     assertFalse(ended.running)
@@ -146,7 +146,7 @@ class AccountActionTest {
   @Test
   fun aFailureGoesWithTheUserTheDeviceLetsGoOf() {
     val failing = actions { throw DeletionFailure(DeletionFailure.Reason.Offline) }.deletion
-    failing.run()
+    failing.run(emptyList())
     idle()
     assertEquals(DeletionFailure.Reason.Offline, failing.failure)
 
@@ -158,7 +158,7 @@ class AccountActionTest {
 
   @Test
   fun aSignOutIsHeldByTheAppUntilTheServerAnswersAndSaysItFailed() {
-    signOut.run()
+    signOut.run(Unit)
     idle()
     assertTrue("Signing out while the server is waited on", signOut.running)
     assertTrue("No other change offered meanwhile", actions.running)
@@ -176,8 +176,8 @@ class AccountActionTest {
   fun aSecondTapWhileSigningOutAsksNothingMore() {
     var asked = 0
     val counting = AccountActions({ asked++; signedOut.await() }, {}, account, scope).signOut
-    counting.run()
-    counting.run()
+    counting.run(Unit)
+    counting.run(Unit)
     idle()
 
     assertEquals(1, asked)
@@ -186,7 +186,7 @@ class AccountActionTest {
   @Test
   fun aSignOutWhoseSessionTheServerDoesNotKnowIsSaidInPlaceOfTheApp() {
     signedOut.completeExceptionally(NotSignedIn())
-    signOut.run()
+    signOut.run(Unit)
     idle()
 
     assertFalse(signOut.running)
@@ -196,7 +196,7 @@ class AccountActionTest {
   @Test
   fun aSignOutFailureGoesWithTheEndedSession() {
     signedOut.completeExceptionally(IOException("offline"))
-    signOut.run()
+    signOut.run(Unit)
     idle()
     assertEquals(Unit, signOut.failure)
 

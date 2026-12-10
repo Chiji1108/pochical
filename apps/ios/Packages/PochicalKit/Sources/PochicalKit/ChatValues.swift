@@ -1167,6 +1167,7 @@ public struct LineNotice: Codable, Hashable, Sendable {
   public enum Kind: String, Codable, Sendable {
     case joined, left, removed, removedByPochical, inviteRemade, profileChanged
     case endSet, endCleared, endsSoon
+    case ownerChange
   }
   public var kind: Kind
   /// Who was taken out.
@@ -1178,16 +1179,19 @@ public struct LineNotice: Codable, Hashable, Sendable {
   /// When the group ends, in ms since the epoch, on a line of its end set
   /// or coming (spec/sync-protocol.md, A group's end).
   public var endsAtMs: Int64 = 0
+  /// Which calendar's owner changes, and to whom, on an `ownerChange`.
+  public var ownerChange: OwnerChange?
 
   init(
     kind: Kind, subjectID: String = "", name: String = "", markChanged: Bool = false,
-    endsAtMs: Int64 = 0
+    endsAtMs: Int64 = 0, ownerChange: OwnerChange? = nil
   ) {
     self.kind = kind
     self.subjectID = subjectID
     self.name = name
     self.markChanged = markChanged
     self.endsAtMs = endsAtMs
+    self.ownerChange = ownerChange
   }
 
   init?(_ wire: Pochical_V1_ChatNotice) {
@@ -1195,24 +1199,29 @@ public struct LineNotice: Codable, Hashable, Sendable {
       .joined: .joined, .left: .left, .removed: .removed,
       .removedByPochical: .removedByPochical, .inviteRemade: .inviteRemade,
       .profileChanged: .profileChanged, .endSet: .endSet, .endCleared: .endCleared,
-      .endsSoon: .endsSoon,
+      .endsSoon: .endsSoon, .ownerChange: .ownerChange,
     ]
     guard let kind = kinds[wire.kind] else { return nil }
+    let ownerChange = kind == .ownerChange ? OwnerChange(wire.ownerChange) : nil
+    if kind == .ownerChange, ownerChange == nil { return nil }
     self.init(
       kind: kind, subjectID: wire.subjectID, name: wire.name, markChanged: wire.markChanged,
-      endsAtMs: wire.endsAtMs)
+      endsAtMs: wire.endsAtMs, ownerChange: ownerChange)
   }
 
-  /// Its words, `by` and `subject` the names the group shows now (/design's
-  /// notices), and the group's end the day a device in `zone` shows for it,
-  /// as said on `today` (spec/vectors/group-end.json, notices).
+  /// Its words on a line of `authorID`'s, `nameOf` the names the group
+  /// shows now (/design's notices), and the group's end the day a device in
+  /// `zone` shows for it, as said on `today` (spec/vectors/group-end.json,
+  /// notices).
   public func words(
-    by: String, subject: String, zone: TimeZone = .current, today: Day = .today
+    by authorID: String, nameOf: (String) -> String, zone: TimeZone = .current,
+    today: Day = .today
   ) -> String {
-    switch kind {
+    let by = nameOf(authorID)
+    return switch kind {
     case .joined: "\(by)がグループに参加しました"
     case .left: "\(by)がグループを抜けました"
-    case .removed: "\(by)が\(subject)をグループから外しました"
+    case .removed: "\(by)が\(nameOf(subjectID))をグループから外しました"
     // Pochical's people took them out (spec/admin.md): the line's writer
     // is who was taken out.
     case .removedByPochical: "\(by)がグループから外されました"
@@ -1230,6 +1239,7 @@ public struct LineNotice: Codable, Hashable, Sendable {
     case .endCleared: "\(by)が終了日を解除しました"
     // The group's own line, with no author.
     case .endsSoon: GroupEnd.coming(endsAtMs, in: zone, today: today)
+    case .ownerChange: ownerChange?.words(nameOf: nameOf) ?? ""
     }
   }
 }

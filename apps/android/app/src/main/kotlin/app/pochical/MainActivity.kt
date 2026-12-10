@@ -19,6 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import app.pochical.calendar.LocalOwnDays
 import app.pochical.calendar.OwnDays
+import app.pochical.groups.LocalDatabase
 import app.pochical.groups.LocalGroupCalls
 import app.pochical.groups.LocalValues
 import app.pochical.chat.LocalChats
@@ -113,6 +114,7 @@ class MainActivity(
         LocalSignIns provides signIns,
         LocalAccountActions provides accountActions,
         LocalGroupCalls provides kit.groups,
+        LocalDatabase provides kit.database,
         LocalValues provides kit.database.values(),
         LocalChats provides kit.chats,
         LocalPhotoUploads provides kit.photoUploads,

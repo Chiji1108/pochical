@@ -1,5 +1,6 @@
 package app.pochical.kit
 
+import app.pochical.v1.GroupServiceClient
 import app.pochical.v1.SignInProvider
 import app.pochical.v1.UserServiceClient
 import app.pochical.v1.deleteAccountRequest
@@ -18,15 +19,15 @@ import java.io.IOException
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 
-/** UserService, as the session [token]'s user. */
+/** UserService, and leaving a group as the account goes, as the session [token]'s user. */
 internal class UserCalls(http: OkHttpClient, server: HttpUrl, private val token: String) {
-  private val users =
-    UserServiceClient(
-      ProtocolClient(
-        ConnectOkHttpClient(http),
-        ProtocolClientConfig(host = server.toString().trimEnd('/'), serializationStrategy = GoogleJavaLiteProtobufStrategy()),
-      )
+  private val client =
+    ProtocolClient(
+      ConnectOkHttpClient(http),
+      ProtocolClientConfig(host = server.toString().trimEnd('/'), serializationStrategy = GoogleJavaLiteProtobufStrategy()),
     )
+  private val users = UserServiceClient(client)
+  private val groups = GroupServiceClient(client)
 
   private val headers
     get() = mapOf("Authorization" to listOf("Bearer $token"))
@@ -55,9 +56,14 @@ internal class UserCalls(http: OkHttpClient, server: HttpUrl, private val token:
 
   /**
    * Deletes the user and everything of theirs (spec/sync-protocol.md, Deleting an account), with the
-   * fresh authorization code Apple's web page gave when the user is linked to Apple, empty otherwise.
+   * fresh authorization code Apple's web page gave when the user is linked to Apple, empty otherwise;
+   * the calendars [passes] given their new owners first, as their groups are left
+   * (spec/calendar.md, Changing its owner).
    */
-  suspend fun deleteAccount(appleCode: String) {
+  suspend fun deleteAccount(appleCode: String, passes: List<CalendarPassed> = emptyList()) {
+    for (groupId in passes.map { it.groupId }.distinct()) {
+      groups.leaveGroup(leaveRequest(groupId, passes), headers).answer { DeletionFailure(leavingReasonOf(it), it) }
+    }
     try {
       users
         .deleteAccount(
@@ -91,6 +97,14 @@ internal fun reasonOf(e: ConnectException): DeletionFailure.Reason =
     // No answer: OkHttp failed short of an HTTP status (a 503 carries none of this), or it timed out.
     e.exception is IOException || e.code == Code.DEADLINE_EXCEEDED -> DeletionFailure.Reason.Offline
     else -> DeletionFailure.Reason.ServerFailed
+  }
+
+/** What the server's answer to leaving a group, its calendars passed on, says: no word of Apple's. */
+private fun leavingReasonOf(e: ConnectException): DeletionFailure.Reason =
+  when (e.code) {
+    Code.RESOURCE_EXHAUSTED -> DeletionFailure.Reason.NewOwnerFull
+    Code.FAILED_PRECONDITION -> DeletionFailure.Reason.ServerFailed
+    else -> reasonOf(e)
   }
 
 private val ProviderToken.proto

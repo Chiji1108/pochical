@@ -108,6 +108,8 @@ extension KeptCalendar {
 /// カレンダー from the calendar menu: the page in a stack of its own.
 struct CalendarsSheet: View {
   @Environment(\.dismiss) private var dismiss
+  /// What its pages say, over the sheet, as the root's is under it.
+  @State private var notice = Notice()
 
   var body: some View {
     NavigationStack {
@@ -118,6 +120,13 @@ struct CalendarsSheet: View {
             Button("閉じる", systemImage: "xmark", role: .close) { dismiss() }
           }
         }
+    }
+    .environment(\.say, SayAction(say: notice.say))
+    .overlay(alignment: .top) {
+      if let words = notice.words {
+        NoticeCapsule(words: words)
+          .comesAsNotice()
+      }
     }
   }
 }
@@ -346,9 +355,10 @@ private struct CalendarSettingsPage: View {
 
 /// A calendar's settings, titled with its name: the name, シフトの期間 and
 /// 休みの日は入れない for a calendar of shifts, what each group is shown of it,
-/// its switches, ホームに表示しない, and deleting it, not offered for the
-/// account's last. Someone else's has its 持ち主 first, what its group is
-/// shown of these dimmed, as its owner's to change, and ホームに表示しない.
+/// 持ち主を変える, its switches, ホームに表示しない, and deleting it, not
+/// offered for the account's last. Someone else's has its 持ち主 first, with
+/// 持ち主になりたい, what its group is shown of these dimmed, as its owner's
+/// to change, and ホームに表示しない.
 private struct CalendarSettings: View {
   @Environment(\.write) private var write
   @Environment(Settings.self) private var settings
@@ -365,6 +375,12 @@ private struct CalendarSettings: View {
   /// The calendar the page edits, while it is kept.
   private var calendar: KeptCalendar? { bound.kept }
 
+  /// The groups shown one of the person's own.
+  private var groupsShown: [String] {
+    guard let calendar, calendar.owner == nil else { return [] }
+    return groups.map(\.id).filter { sharing.share(of: calendar, with: $0) != .hidden }
+  }
+
   var body: some View {
     List {
       if let calendar {
@@ -379,8 +395,11 @@ private struct CalendarSettings: View {
                   size: 28, userID: owner.userID)
               }
             }
+            // From the row's own words, not from the owner's name.
+            .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+            AskToOwnButton(calendarID: calendar.id.id, owner: owner)
           } footer: {
-            Text("持ち主の\(owner.name)さんが変えられます")
+            Text("名前と設定は、持ち主の\(owner.name)さんが変えられます")
           }
           .settingsRows()
         }
@@ -456,6 +475,7 @@ private struct CalendarSettings: View {
           .settingsRows()
         }
         if calendar.owner == nil {
+          OwnerChangeSection(calendar: calendar)
           switches(of: calendar)
         }
         // The last one on the home stays there.
@@ -484,6 +504,9 @@ private struct CalendarSettings: View {
     .settingsList()
     .navigationTitle(calendar?.name ?? "")
     .navigationBarTitleDisplayMode(.inline)
+    // Who its owner may change to comes by the sockets of the groups shown
+    // it.
+    .holdsSockets(of: groupsShown)
     .bound(to: bound)
     .onChange(of: calendar?.id, initial: true) {
       name = calendar?.ownName ?? ""

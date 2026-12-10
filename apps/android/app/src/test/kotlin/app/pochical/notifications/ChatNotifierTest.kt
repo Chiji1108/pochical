@@ -18,6 +18,7 @@ import java.time.ZoneId
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -472,6 +473,26 @@ class ChatNotifierTest {
     notifier.show(groupEnds())
     notifier.opened(GROUP, "group")
     assertEquals(listOf("g2/group"), shown().map { it.tag })
+  }
+
+  @Test
+  fun aCalendarsChangeOfOwnerIsTheGroupsOwnNotificationUntilItsChatIsOpened() = runTest {
+    val offered = groupEnds().copy(body = Localized("OWNER_OFFERED", listOf("さくら", "推し活")))
+    notifier.show(offered)
+    val shown = shown().single()
+    assertEquals(ChatNotifier.ownerTagOf(GROUP), shown.tag)
+    assertEquals("いとこ会", shown.notification.extras.getCharSequence(NotificationCompat.EXTRA_TITLE).toString())
+    assertEquals("さくらが「推し活」の持ち主をあなたに変えようとしています", shown.notification.extras.getCharSequence(NotificationCompat.EXTRA_TEXT).toString())
+    assertNull(shown.notification.actions)
+    assertEquals(AppLink.Chat(GROUP, "group"), ChatNotifier.openedChat(shadowOf(shown.notification.contentIntent).savedIntent))
+    // Tried again by the server, it is not posted, so it does not sound, again.
+    notifier.show(offered)
+    assertSame(shown.notification, shown().single().notification)
+    // The latest alone, the card of each in the chat.
+    notifier.show(offered.copy(body = Localized("OWNER_CHANGED", listOf("けんた"))))
+    assertEquals("「けんた」の持ち主になりました", shown().single().notification.extras.getCharSequence(NotificationCompat.EXTRA_TEXT).toString())
+    notifier.opened(GROUP, "group")
+    assertTrue(shown().isEmpty())
   }
 
   /** As the server sends that a group ends: of no line, its body's one argument the end in ms (2026-12-31 in Tokyo). */

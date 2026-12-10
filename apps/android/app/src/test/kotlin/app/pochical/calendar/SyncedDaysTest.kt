@@ -1,7 +1,9 @@
 package app.pochical.calendar
 
 import app.pochical.kit.CalendarId
+import androidx.room3.executeSQL
 import androidx.room3.useReaderConnection
+import androidx.room3.useWriterConnection
 import app.pochical.kit.RepeatOrder
 import app.pochical.design.PlanSet
 import app.pochical.design.ReadyPatterns
@@ -89,6 +91,27 @@ class SyncedDaysTest {
     // Deleted, it gives way to the first of the order.
     days.deleteCalendar(made)
     assertEquals(CalendarId.original, test.awaitCalendar { it.id != made }.id)
+  }
+
+  /** spec/calendar.md, Changing its owner: one shown stays shown as its new owner's. */
+  @Test
+  fun aCalendarShownWhoseOwnerChangedIsShownAsItIsNow() = runBlocking {
+    val sakuras = test.editsSakuras()
+    days.show(sakuras)
+    test.awaitCalendar { it.id == sakuras }
+    test.database.useWriterConnection { connection ->
+      connection.executeSQL("UPDATE groupMembers SET editedCalendars = NULL WHERE userId = 'sakura'")
+      connection.executeSQL(
+        "INSERT INTO groupMembers (groupId, userId, displayName, joinedAtMs, left, deleted, ownName, photoId, ownPhoto, markStyle, markFill, shownCalendars, editedCalendars) " +
+          "VALUES ('g', 'yuki', 'ゆき', 1, 0, 0, 0, '', 0, '', 1, '[\"moved\"]', '{\"moved\":{\"everyone\":true}}')"
+      )
+      connection.executeSQL("INSERT INTO memberCalendars (groupId, userId, calendarId, calendar, movedToUser, movedToCalendar) VALUES ('g', 'sakura', '', x'', 'yuki', 'moved'), ('g', 'yuki', 'moved', x'', '', '')")
+    }
+    val moved = CalendarId.Others("g", "yuki", "moved")
+    test.awaitCalendar { it.id == moved }
+    // Picked as what it is now, whatever becomes of the group that said so.
+    withTimeout(5_000) { test.picked.first { it == listOf(moved) } }
+    Unit
   }
 
   /** spec/calendar.md, Calendars: a calendar of shifts is made with the job its questions gave, and shown. */

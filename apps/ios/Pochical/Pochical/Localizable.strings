@@ -31,6 +31,14 @@
    came, the extension not run, or where the argument is no moment. */
 "GROUP_ENDS" = "このグループはまもなく終了し、チャットや写真も消えます";
 
+/* A calendar's owner changing (spec/sync-protocol.md, Push), said to one
+   person alone: who it is offered to, the owner asked for it, and the new
+   owner once someone else made it theirs. The names are the other
+   member's and the calendar's. */
+"OWNER_OFFERED" = "%1$@が「%2$@」の持ち主をあなたに変えようとしています";
+"OWNER_ASKED" = "%1$@が「%2$@」の持ち主になりたいそうです";
+"OWNER_CHANGED" = "「%@」の持ち主になりました";
+
 /* What stands in for a body whose key this app has no words for
    (spec/vectors/chat.json, pushBody): a chat line of a kind added after
    it is a message of no kind it can name, and anything else asks to

@@ -50,6 +50,7 @@ import app.pochical.chat.ReportAndBlock
 import app.pochical.chat.ReportAndBlockState
 import app.pochical.design.TextLimits
 import app.pochical.kit.CalendarId
+import app.pochical.kit.CalendarPassed
 import app.pochical.kit.GroupMarkValue
 import app.pochical.kit.GroupMemberRow
 import app.pochical.kit.GroupRow
@@ -93,7 +94,8 @@ fun GroupSettingsPage(
   val meId = rememberMeId()
   val me = members.firstOrNull { it.userId == meId }
   var confirmingLeave by remember { mutableStateOf(false) }
-  var leaving by remember { mutableStateOf(false) }
+  val leaving = rememberOwnerCall(stringResource(R.string.group_not_left))
+  val asks = rememberLeavingAsks(groupId)
   var failed by remember { mutableStateOf<String?>(null) }
   val reportAndBlock = remember { ReportAndBlockState() }
   val values = LocalValues.current
@@ -164,8 +166,8 @@ fun GroupSettingsPage(
                 R.drawable.ic_logout,
                 onClick = { confirmingLeave = true },
                 end = RowEnd.None,
-                endContent = if (leaving) ({ CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) }) else null,
-                enabled = !leaving,
+                endContent = if (leaving.busy) ({ CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) }) else null,
+                enabled = !leaving.busy && asks != null,
                 danger = true,
               )
             }
@@ -212,36 +214,27 @@ fun GroupSettingsPage(
         dismissButton = { TextButton(onClick = { confirmingRemove = null }) { Text(stringResource(R.string.cancel)) } },
       )
     }
-    if (confirmingLeave) {
+    val leave = { passes: List<CalendarPassed> ->
+      confirmingLeave = false
+      leaving.run(resources.getString(R.string.group_not_left_full), onLeft) { calls.leave(groupId, passes) }
+    }
+    // Calendars others edit here are asked about in place of the question (spec/calendar.md, Changing its owner).
+    if (confirmingLeave && !asks.isNullOrEmpty()) {
+      LeavingSheet(asks, groupId, onDismiss = { confirmingLeave = false }, onLeave = leave)
+    } else if (confirmingLeave) {
       AlertDialog(
         onDismissRequest = { confirmingLeave = false },
         title = { Text(stringResource(R.string.group_leave_title)) },
         text = { Text(stringResource(R.string.group_leave_body, group.name)) },
         confirmButton = {
-          TextButton(
-            onClick = {
-              confirmingLeave = false
-              leaving = true
-              scope.launch {
-                try {
-                  calls.leave(groupId)
-                  onLeft()
-                } catch (e: CancellationException) {
-                  throw e
-                } catch (_: Exception) {
-                  ReviewPrompt.troubled = true
-                  failed = resources.getString(R.string.group_not_left)
-                }
-                leaving = false
-              }
-            }
-          ) {
+          TextButton(onClick = { leave(emptyList()) }) {
             Text(stringResource(R.string.group_leave_confirm), color = MaterialTheme.colorScheme.error)
           }
         },
         dismissButton = { TextButton(onClick = { confirmingLeave = false }) { Text(stringResource(R.string.cancel)) } },
       )
     }
+    leaving.Failure()
     failed?.let { FailedDialog(it) { failed = null } }
   }
 }

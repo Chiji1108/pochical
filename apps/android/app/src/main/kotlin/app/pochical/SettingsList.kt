@@ -324,14 +324,15 @@ fun SettingsSwitchRow(
  * section is a selectable group.
  */
 @Composable
-fun SettingsRadioRow(headline: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, supporting: String? = null, trailing: (@Composable () -> Unit)? = null) {
+fun SettingsRadioRow(headline: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, supporting: String? = null, enabled: Boolean = true, trailing: (@Composable () -> Unit)? = null) {
   SegmentedListItem(
     selected = selected,
     onClick = onClick,
     shapes = segmentShapes(),
     modifier = modifier,
+    enabled = enabled,
     colors = rowColors(),
-    leadingContent = { RadioButton(selected = selected, onClick = null) },
+    leadingContent = { RadioButton(selected = selected, onClick = null, enabled = enabled) },
     trailingContent = trailing,
     supportingContent = supporting?.let { { Text(it) } },
   ) {

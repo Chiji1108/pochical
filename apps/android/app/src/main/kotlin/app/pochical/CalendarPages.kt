@@ -5,12 +5,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -23,6 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -34,7 +38,12 @@ import app.pochical.groups.CalendarGroups
 import app.pochical.design.Metrics
 import app.pochical.design.SyncLimits
 import app.pochical.design.TextLimits
+import app.pochical.groups.LocalGroupCalls
 import app.pochical.groups.MemberAvatar
+import app.pochical.groups.OfferOwnerSheet
+import app.pochical.groups.rememberMeId
+import app.pochical.groups.rememberNewOwners
+import app.pochical.groups.rememberOwnerCall
 import app.pochical.kit.Blanks
 import app.pochical.kit.CalendarId
 import app.pochical.kit.KeptCalendar
@@ -205,10 +214,11 @@ private fun homeNote(calendar: KeptCalendar): String? =
  * カレンダーの設定, the calendar [id]'s own page over カレンダー, titled with its name (spec/calendar.md,
  * Calendars): its 名前, kept as the field is left; シフトの期間, showing the account's of before while it
  * has none of its own, and 休みの日は入れない for a calendar of shifts (The shift period, Days left blank);
- * グループに見せる, which of the person's groups it is shown to; its リマインド and 端末カレンダーに追加;
+ * グループに見せる, which of the person's groups it is shown to, with 持ち主を変える under it while there is
+ * someone to change it to; its リマインド and 端末カレンダーに追加;
  * ホームに表示しない, not for the last one on home; and カレンダーを消す, asked once first, never for the last
  * calendar. Each but ホームに表示しない is the calendar's value, sent whole. Someone else's has its 持ち主
- * first, then its name, シフトの期間 and 休みの日は入れない dimmed, as they are its owner's to change, and
+ * first, with 持ち主になりたい to ask for it, then its name, シフトの期間 and 休みの日は入れない dimmed, as they are its owner's to change, and
  * ホームに表示しない. Once this calendar is gone, deleted or no longer the person's to edit, the page goes
  * with it, back to カレンダー (RootNavigator.calendarsKept).
  */
@@ -226,8 +236,17 @@ fun CalendarOptionsPage(id: CalendarId, navigation: PageNavigation) {
     }
   var deleting by rememberSaveable { mutableStateOf(false) }
   val owner = calendar.owner
+  val calls = LocalGroupCalls.current
+  val resources = LocalResources.current
+  val scope = rememberCoroutineScope()
+  val snackbar = remember { SnackbarHostState() }
+  val ask = rememberOwnerCall()
+  val me = rememberMeId()
+  val newOwners = if (id is CalendarId.Own && calendars.own.size > 1) rememberNewOwners(id) else emptyList()
+  var offering by rememberSaveable { mutableStateOf(false) }
+  val say = { words: Int -> scope.launch { snackbar.showSnackbar(resources.getString(words)) } }
 
-  SettingsPage(title, navigation::back) { padding ->
+  SettingsPage(title, navigation::back, snackbar = snackbar) { padding ->
     LazyColumn(contentPadding = padding) {
       if (id is CalendarId.Others && owner != null) {
         item {
@@ -239,6 +258,19 @@ fun CalendarOptionsPage(id: CalendarId, navigation: PageNavigation) {
                 onClick = null,
                 leading = { MemberAvatar(owner.name, owner.photoId, PhotoShelf.Group(id.groupId), 28.dp) },
                 value = owner.name,
+              )
+            }
+            row {
+              SettingsRow(
+                stringResource(R.string.owner_ask),
+                R.drawable.ic_person,
+                onClick = {
+                  if (me != null) ask.run(resources.getString(R.string.owner_my_calendars_full), { say(R.string.owner_asked_waits) }) { calls.proposeOwner(id.groupId, id.ownerId, id.id, me) }
+                },
+                supporting = stringResource(R.string.owner_ask_note, owner.name),
+                end = RowEnd.None,
+                endContent = if (ask.busy) ({ CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) }) else null,
+                enabled = me != null && !ask.busy,
               )
             }
           }
@@ -274,6 +306,9 @@ fun CalendarOptionsPage(id: CalendarId, navigation: PageNavigation) {
       }
       if (owner == null) {
         item { CalendarGroups(calendar) { navigation.open(RootPage.GroupCalendar(it, id, titledByGroup = true)) } }
+        if (newOwners.isNotEmpty()) {
+          item { SettingsSection { row { SettingsRow(stringResource(R.string.owner_change), R.drawable.ic_person, onClick = { offering = true }) } } }
+        }
         item {
           SettingsSection {
             row {
@@ -307,6 +342,13 @@ fun CalendarOptionsPage(id: CalendarId, navigation: PageNavigation) {
           }
         }
       }
+    }
+  }
+  ask.Failure()
+  if (offering && id is CalendarId.Own) {
+    OfferOwnerSheet(id, newOwners, onDismiss = { offering = false }) {
+      offering = false
+      say(R.string.owner_offered_waits)
     }
   }
   if (deleting) {
