@@ -95,7 +95,8 @@ extension View {
 enum DayRowHeads {
   /// Whose the column is, their face as the group `groupID` shows it,
   /// opening its シフトパターン where the table offers it, and its name while
-  /// few, over theirs where it is a calendar's.
+  /// few, over theirs where it is a calendar's; with no room for names, a
+  /// calendar's own small under the face.
   case faces(groupID: String)
   /// The person's own calendars side by side (spec/calendar.md,
   /// Calendars): a calendar's name alone, its tap given the calendar's id.
@@ -103,9 +104,9 @@ enum DayRowHeads {
 }
 
 /// 一覧's heading (/design's DayRowsTable): a column for each of the
-/// members' rows under its head. A big group's follows the rows under it as they scroll sideways:
-/// the viewer's head kept over their pinned column, the others moving
-/// with theirs, past either edge too.
+/// members' rows under its head. A big group's follows the rows under it as
+/// they scroll sideways: the viewer's head kept over their pinned column,
+/// the others moving with theirs, past either edge too.
 struct GroupDayHeader: View {
   @Environment(\.themeColors) private var colors
   @Environment(\.english) private var english
@@ -161,25 +162,42 @@ struct GroupDayHeader: View {
   @ViewBuilder private func head(_ column: MemberRow, density: DayRowsDensity) -> some View {
     switch heads {
     case .faces(let groupID):
-      HStack(spacing: 4) {
-        MemberAvatar(
-          name: column.member.name, photoID: column.member.photoID, shelf: .group(groupID),
-          size: 24, userID: column.member.userID)
-        .opensLegend(of: column)
+      let face = MemberAvatar(
+        name: column.member.name, photoID: column.member.photoID, shelf: .group(groupID),
+        size: 24, userID: column.member.userID
+      )
+      .opensLegend(of: column)
+      Group {
         if density == .names {
-          VStack(alignment: .leading, spacing: 0) {
-            Text(column.name)
-              .font(.footnote.weight(.semibold))
-              .foregroundStyle(colors.textPrimary)
-            if let owner = column.ownerName {
-              Text(owner)
-                .font(.caption2)
-                .foregroundStyle(colors.textTertiary)
+          HStack(spacing: 4) {
+            face
+            VStack(alignment: .leading, spacing: 0) {
+              Text(column.name)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(colors.textPrimary)
+              if let owner = column.ownerName {
+                Text(owner)
+                  .font(.caption2)
+                  .foregroundStyle(colors.textTertiary)
+              }
             }
           }
-          .lineLimit(1)
+        } else {
+          VStack(spacing: 2) {
+            face
+            // One person's columns are told apart by their calendars'
+            // names, in the size of the rows' words, as the columns do not
+            // widen with the text. Every head keeps the line once one has
+            // it, so the faces stay level.
+            if members.rows.contains(where: { $0.ownerName != nil }) {
+              Text(column.ownerName == nil ? " " : column.name)
+                .font(.system(size: 10))
+                .foregroundStyle(colors.textSecondary)
+            }
+          }
         }
       }
+      .lineLimit(1)
       .padding(.vertical, 8)
       .modifier(HeadColumn(density: density))
       .accessibilityElement(children: .ignore)
