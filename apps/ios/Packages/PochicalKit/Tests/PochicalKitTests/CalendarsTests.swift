@@ -469,6 +469,16 @@ func theShortcutsCalendar(_ vector: CalendarsVectors.FixedCase) {
   #expect(fixedCalendar(of: shown) == vector.expected)
 }
 
+/// A control and a shortcut read the calendar picked for them, plans'
+/// too, and Siri's once it is deleted or with none picked.
+@Test(arguments: [("oshi", "oshi"), ("gone", "kenta"), (nil, "kenta")] as [(String?, String)])
+func aControlsCalendar(picked: String?, expected: String) {
+  let shown = [("oshi", "none"), ("kenta", "off"), ("", "unentered")].map { id, blanks in
+    KeptCalendar(id: id, .with { $0.blanks = blank(blanks).wire })
+  }
+  #expect(answeringCalendar(picked, of: shown) == expected)
+}
+
 @Test(arguments: try vectors("calendars", as: CalendarsVectors.self).switches)
 func calendarSwitchesOn(_ vector: CalendarsVectors.SwitchesCase) throws {
   let on = calendarSwitches(

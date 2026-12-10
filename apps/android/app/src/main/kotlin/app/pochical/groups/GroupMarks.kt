@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -15,13 +14,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pochical.IconLayers
 import app.pochical.LocalThemeColors
+import app.pochical.MarkText
 import app.pochical.chat.Picture
 import app.pochical.design.Radius
 import app.pochical.kit.GroupCalls
@@ -83,7 +81,6 @@ fun GroupMarkView(mark: GroupMarkValue, size: Dp, modifier: Modifier = Modifier,
   val color = LocalThemeColors.current.mark(mark.color)
   val shape = markShape(size)
   val glyph = if (bare) size else size * INNER
-  val fontSize = with(LocalDensity.current) { (size * INNER).toSp() }
   when {
     mark.photoId.isNotEmpty() -> PhotoPicture(mark.photoId, shelf, modifier.size(size).clip(shape))
     mark.icon.isNotEmpty() && markLayers(mark.icon, filled = true) != null ->
@@ -95,16 +92,9 @@ fun GroupMarkView(mark: GroupMarkValue, size: Dp, modifier: Modifier = Modifier,
       }
     mark.letter.isNotEmpty() ->
       Box(modifier.size(size).background(color.tint, shape), contentAlignment = Alignment.Center) {
-        Text(
-          mark.letter,
-          color = color.color,
-          fontSize = fontSize * 0.6f,
-          fontWeight = FontWeight.Bold,
-          maxLines = 1,
-          overflow = TextOverflow.Clip,
-        )
+        MarkText(mark.letter, size * INNER * 0.6f, color.color, FontWeight.Bold)
       }
-    else -> Box(modifier.size(size), contentAlignment = Alignment.Center) { Text(mark.emoji, fontSize = fontSize * 0.85f) }
+    else -> Box(modifier.size(size), contentAlignment = Alignment.Center) { MarkText(mark.emoji, size * INNER * 0.85f) }
   }
 }
 

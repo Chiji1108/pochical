@@ -77,12 +77,14 @@ import app.pochical.design.Radius
 import app.pochical.design.SHARED_DAYS_MAX
 import app.pochical.groups.MemberAvatar
 import app.pochical.groups.MemberMark
+import app.pochical.groups.MemberRow
 import app.pochical.groups.MemberShift
 import app.pochical.groups.ShiftWords
 import app.pochical.groups.groupDays
 import app.pochical.groups.rememberGroupDays
 import app.pochical.groups.rememberGroupMembers
 import app.pochical.groups.shiftWords
+import app.pochical.groups.spokenName
 import app.pochical.kit.Blanks
 import app.pochical.kit.GroupMember
 import app.pochical.kit.PhotoShelf
@@ -107,7 +109,8 @@ data class DaysPart(val first: LocalDate) : LinePart {
 }
 
 /**
- * Shared days with each person's shift (/design's DayCard). One day spreads out, wrapping when the
+ * Shared days with each person's shift (/design's DayCard), of the first calendar they show the group,
+ * their shifts; someone who shows it none is not in it. One day spreads out, wrapping when the
  * people are many; several become a small table, a row a day, or a row a person when the people do
  * not fit across. Either keeps to `chatRules.dayCardRows` days (or `dayCardColumns` across), so a
  * month shared does not fill the chat; ほか{n}日 says the rest, which シフト表で見る under it shows.
@@ -115,14 +118,15 @@ data class DaysPart(val first: LocalDate) : LinePart {
 @Composable
 fun DayCard(days: List<LocalDate>, members: List<GroupMember>, groupId: String, modifier: Modifier = Modifier) = CardScale {
   val colors = LocalThemeColors.current
-  val shown = if (days.size > 1 && members.size > Chat.dayCardColumns) days.take(Chat.dayCardColumns) else days.take(Chat.dayCardRows)
+  val people = remember(members) { members.mapNotNull { member -> member.calendars.firstOrNull()?.let { MemberRow(member, it) } } }
+  val shown = if (days.size > 1 && people.size > Chat.dayCardColumns) days.take(Chat.dayCardColumns) else days.take(Chat.dayCardRows)
   val group = rememberGroupDays(members, shown.first(), shown.last())
   val shape = RoundedCornerShape(Radius.lg)
-  val card = CardDays(members, group, PhotoShelf.Group(groupId))
+  val card = CardDays(people, group, PhotoShelf.Group(groupId))
   Column(modifier.background(MaterialTheme.colorScheme.surfaceContainerLow, shape).border(1.dp, colors.borderDefault, shape)) {
     when {
       days.size == 1 -> card.OneDay(days.single())
-      members.size > Chat.dayCardColumns -> card.ByPerson(shown)
+      people.size > Chat.dayCardColumns -> card.ByPerson(shown)
       else -> card.ByDay(shown)
     }
     if (days.size > shown.size) {
@@ -137,14 +141,12 @@ fun DayCard(days: List<LocalDate>, members: List<GroupMember>, groupId: String, 
 }
 
 /** What a card of days draws its parts with: each person's shift on the days shown. */
-private class CardDays(val members: List<GroupMember>, val days: app.pochical.groups.GroupDays, val shelf: PhotoShelf) {
-  fun shift(index: Int, day: LocalDate): MemberShift? = days.shifts.getOrNull(index)?.get(day)
-
+private class CardDays(val people: List<MemberRow>, val days: app.pochical.groups.GroupDays, val shelf: PhotoShelf) {
   fun together(day: LocalDate): Boolean = day in days.together.days
 
   /** What a person's day says: their shift's name, else their blank day as their calendar means it (未入力, 休み, or nothing). */
-  fun said(index: Int, day: LocalDate, words: ShiftWords): String? =
-    shift(index, day)?.pattern?.name ?: words.blank(days.blank(index, day) ?: Blanks.Unentered)
+  fun said(person: MemberRow, day: LocalDate, words: ShiftWords): String? =
+    days.shift(person, day)?.pattern?.name ?: words.blank(days.blank(person, day) ?: Blanks.Unentered)
 
   /** [who]'s day read aloud, [said] it as [said] gives it: who alone where it says nothing. */
   @Composable
@@ -160,22 +162,21 @@ private class CardDays(val members: List<GroupMember>, val days: app.pochical.gr
         if (together(day)) TogetherTag()
       }
       // The people in even columns across the card, many wrapping onto more lines in the same columns.
-      val columns = members.size.coerceIn(1, Chat.dayCardColumns)
+      val columns = people.size.coerceIn(1, Chat.dayCardColumns)
       val column = maxOf(LEAST_COLUMN, ONE_DAY_INSIDE / columns).cardDp
-      members.indices.chunked(columns).forEach { row ->
+      people.chunked(columns).forEach { row ->
         Row {
-          for (index in row) {
-            val member = members[index]
-            val shift = shift(index, day)
-            val name = said(index, day, words)
-            val said = spoken(member.name, name)
+          for (person in row) {
+            val shift = days.shift(person, day)
+            val name = said(person, day, words)
+            val said = spoken(person.spokenName(), name)
             Column(
               Modifier.width(column).clearAndSetSemantics { contentDescription = said },
               horizontalAlignment = Alignment.CenterHorizontally,
               verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-              MemberAvatar(member.name, member.photoId, shelf, 24.cardDp)
-              Mark(member, shift, 16.cardDp)
+              Face(person, 24.cardDp)
+              Mark(person, shift, 16.cardDp)
               Text(name.orEmpty(), fontSize = 9.sp, color = colors.textTertiary, maxLines = 1)
             }
           }
@@ -192,9 +193,7 @@ private class CardDays(val members: List<GroupMember>, val days: app.pochical.gr
     Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.End) {
       Row(Modifier.heightIn(min = 30.cardDp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         Spacer(Modifier.width(dateWidth))
-        for (member in members) {
-          Box(Modifier.width(26.cardDp), contentAlignment = Alignment.Center) { MemberAvatar(member.name, member.photoId, shelf, 22.cardDp, Modifier.semantics { contentDescription = member.name }) }
-        }
+        for (person in people) NamedFace(person)
       }
       for (day in shown) {
         Row(
@@ -205,10 +204,9 @@ private class CardDays(val members: List<GroupMember>, val days: app.pochical.gr
           verticalAlignment = Alignment.CenterVertically,
         ) {
           DateText(day, Modifier.width(dateWidth).padding(start = DATE_INSET))
-          members.forEachIndexed { index, member ->
-            val shift = shift(index, day)
-            val said = spoken(member.name, said(index, day, words))
-            Cell(member, shift, Modifier.width(26.cardDp).clearAndSetSemantics { contentDescription = said })
+          for (person in people) {
+            val said = spoken(person.spokenName(), said(person, day, words))
+            Cell(person, days.shift(person, day), Modifier.width(26.cardDp).clearAndSetSemantics { contentDescription = said })
           }
         }
       }
@@ -246,37 +244,46 @@ private class CardDays(val members: List<GroupMember>, val days: app.pochical.gr
           }
         }
       }
-      members.forEachIndexed { index, member ->
+      for (person in people) {
         Row(
           Modifier.heightIn(min = 28.cardDp).semantics(mergeDescendants = true) {},
           horizontalArrangement = Arrangement.spacedBy(4.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          Box(Modifier.width(26.cardDp), contentAlignment = Alignment.Center) { MemberAvatar(member.name, member.photoId, shelf, 22.cardDp, Modifier.semantics { contentDescription = member.name }) }
+          NamedFace(person)
           for (day in shown) {
-            val shift = shift(index, day)
-            val said = spoken(day.fullText, said(index, day, words))
-            Cell(member, shift, Modifier.width(28.cardDp).clearAndSetSemantics { contentDescription = said })
+            val said = spoken(day.fullText, said(person, day, words))
+            Cell(person, days.shift(person, day), Modifier.width(28.cardDp).clearAndSetSemantics { contentDescription = said })
           }
         }
       }
     }
   }
 
+  @Composable
+  fun Face(person: MemberRow, size: Dp, modifier: Modifier = Modifier) = MemberAvatar(person.member.name, person.member.photoId, shelf, size, modifier)
+
+  /** A person's face heading their column or row, read by name. */
+  @Composable
+  fun NamedFace(person: MemberRow) {
+    val name = person.spokenName()
+    Box(Modifier.width(26.cardDp), contentAlignment = Alignment.Center) { Face(person, 22.cardDp, Modifier.semantics { contentDescription = name }) }
+  }
+
   /** A person's shift on a day in a table, on the tile's color when off. */
   @Composable
-  fun Cell(member: GroupMember, shift: MemberShift?, modifier: Modifier) {
+  fun Cell(person: MemberRow, shift: MemberShift?, modifier: Modifier) {
     Box(
       modifier.heightIn(min = 24.cardDp).background(if (shift?.pattern?.countsAsOff == true) LocalThemeColors.current.accentContainer else Color.Transparent, RoundedCornerShape(Radius.sm)),
       contentAlignment = Alignment.Center,
     ) {
-      Mark(member, shift, 15.cardDp)
+      Mark(person, shift, 15.cardDp)
     }
   }
 
   @Composable
-  fun Mark(member: GroupMember, shift: MemberShift?, size: Dp) {
-    if (shift != null) MemberMark(member, shift, size) else Spacer(Modifier.size(size))
+  fun Mark(person: MemberRow, shift: MemberShift?, size: Dp) {
+    if (shift != null) MemberMark(person.member, shift, size) else Spacer(Modifier.size(size))
   }
 
   /**

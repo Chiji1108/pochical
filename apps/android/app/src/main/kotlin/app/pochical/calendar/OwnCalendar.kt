@@ -176,6 +176,12 @@ interface OwnDays {
   /** Sets the calendar [id]'s シフトの期間 (カレンダーの設定's シフトの期間). */
   fun setPeriod(id: String, period: ShiftPeriod)
 
+  /** Shows the group [group] the calendar [id], or shows it no more (グループに見せる's 見せる). */
+  fun setShown(group: String, id: String, on: Boolean)
+
+  /** Turns 変更を知らせる of the calendar [id] in the group [group] on or off. */
+  fun setTells(group: String, id: String, on: Boolean)
+
   /** Puts the calendars in this order. */
   fun orderCalendars(ids: List<String>)
 

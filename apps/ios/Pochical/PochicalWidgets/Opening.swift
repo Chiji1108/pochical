@@ -52,21 +52,29 @@ struct OpenPlaceIntent: AppIntent {
   static let description = IntentDescription("カレンダーを今日か次の休みで開きます。")
   static let supportedModes: IntentModes = .foreground
 
+  @Parameter(title: "カレンダー")
+  var calendar: CalendarEntity?
+
   @Parameter(title: "開く日", default: .today)
   var place: OpenedPlace
+
+  static var parameterSummary: some ParameterSummary {
+    Summary("\(\.$calendar)を\(\.$place)で開く")
+  }
 
   @AppDependency private var opener: LinkOpener
 
   init() {}
 
-  init(_ place: OpenedPlace) {
+  init(_ place: OpenedPlace, calendar: CalendarEntity?) {
     self.place = place
+    self.calendar = calendar
   }
 
   func perform() async throws -> some IntentResult {
     // Worked out from the days as the device holds them now, so it never
     // opens a day that has gone by.
-    let entry = currentWidgetEntry(DeviceSettings.kept())
+    let entry = currentWidgetEntry(calendar: calendar?.id, DeviceSettings.kept())
     await opener.open(place.link(in: entry))
     return .result()
   }

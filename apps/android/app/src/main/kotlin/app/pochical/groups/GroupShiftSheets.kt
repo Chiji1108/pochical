@@ -17,7 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -58,7 +57,7 @@ import app.pochical.chat.dayWords
 import app.pochical.kit.ChatLine
 import app.pochical.kit.DayChanged
 import app.pochical.kit.Blanks
-import app.pochical.kit.GroupMember
+import app.pochical.kit.OwnCalendar
 import app.pochical.kit.dayChanged
 import java.time.ZoneId
 import app.pochical.kit.PhotoShelf
@@ -67,15 +66,15 @@ import app.pochical.kit.hoursText
 import java.time.LocalDate
 
 /**
- * Everyone's shifts on a day (/design's PickedDaySheet): a row a member, their face and name, their
- * mark, the pattern's name and hours, 早出 and 残業 said in words with the day's own hours; みんな休み
+ * Everyone's shifts on a day (/design's PickedDaySheet): a row for each calendar they show, its owner's
+ * face and its name, another calendar's over its owner's, its mark, the pattern's name and hours, 早出 and 残業 said in words with the day's own hours; みんな休み
  * under the date when it is one. 全体チャットで共有 at its head opens 全体チャット with the day over its
  * composer ([onShare]; spec/chat.md, Polls).
  */
 @Composable
 fun DaySheetContent(
   day: LocalDate,
-  members: List<GroupMember>,
+  rows: List<MemberRow>,
   days: GroupDays,
   groupId: String,
   meId: String?,
@@ -96,18 +95,22 @@ fun DaySheetContent(
       val share = stringResource(R.string.chat_share_in_chat)
       Tip(share, Modifier.align(Alignment.CenterEnd).padding(end = 4.dp)) { IconButton(onClick = { onShare(day) }) { Icon(painterResource(R.drawable.ic_share), share) } }
     }
-    members.forEachIndexed { index, member ->
-      val shift = days.shifts[index][day]
-      val changed = remember(shiftChanges, member.userId, day) { dayChanged(shiftChanges, member.userId, day.toString()) }
+    for (row in rows) {
+      val member = row.member
+      val shift = days.shift(row, day)
+      val changed = remember(shiftChanges, row.key, day) { if (row.tellsChanges) dayChanged(shiftChanges, member.userId, day.toString()) else null }
+      val under = listOfNotNull(member.name.takeIf { row.shown.named }, changed?.let { dayChangedText(it) })
       ListItem(
-        headlineContent = { Text(member.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supportingContent = changed?.let { { Text(dayChangedText(it), style = PochicalTextStyles.caption, color = colors.textTertiary) } },
+        headlineContent = { Text(row.title(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent =
+          if (under.isEmpty()) null
+          else ({ Column { for (line in under) Text(line, style = PochicalTextStyles.caption, color = colors.textTertiary) } }),
         leadingContent = { MemberAvatar(member.name, member.photoId, PhotoShelf.Group(groupId), 28.dp, me = member.userId == meId) },
         trailingContent = {
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (shift != null) MemberMark(member, shift, 18.dp)
             // A blank day as their calendar means it: 未入力, 休み for a blank day off, nothing for one of plans.
-            (shift?.pattern?.name ?: words.blank(days.blank(index, day) ?: Blanks.Unentered))?.let {
+            (shift?.pattern?.name ?: words.blank(days.blank(row, day) ?: Blanks.Unentered))?.let {
               Text(it, color = if (shift == null) colors.textTertiary else colors.textSecondary)
             }
             shift?.let { hours(it) }?.let { Text(it, style = PochicalTextStyles.caption, color = colors.textTertiary) }
@@ -184,9 +187,9 @@ fun TogetherSheet(title: String, days: List<LocalDate>, country: String, onPick:
 }
 
 /**
- * What each mark means, one person at a time in their own shape, picked by the chips over the list as
- * 1人ずつ picks whom to show (/design's LegendSheet). It opens on [first]: the face pressed, or from
- * the menu the first of the others.
+ * What each mark means, one of the group's [rows] at a time in its owner's shape, picked by the chips
+ * over the list as 1人ずつ picks whom to show (/design's LegendSheet). It opens on the row [first] is
+ * the key of: the face pressed, or from the menu the first of the others'.
  *
  * It is a [ListSheet] with the chips as its header, so it fills the screen whoever is picked: its
  * height never follows one person's patterns, and the chips stay under the finger from one person
@@ -194,26 +197,19 @@ fun TogetherSheet(title: String, days: List<LocalDate>, country: String, onPick:
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LegendSheet(members: List<GroupMember>, groupId: String, first: String, onDismiss: () -> Unit) {
+fun LegendSheet(rows: List<MemberRow>, groupId: String, first: String, onDismiss: () -> Unit) {
   var picked by rememberSaveable { mutableStateOf(first) }
-  val member = members.firstOrNull { it.userId == picked } ?: members.firstOrNull() ?: return
+  val row = rows.firstOrNull { it.key == picked } ?: rows.firstOrNull() ?: return
   val chips = rememberLazyListState()
-  LaunchedEffect(Unit) { chips.scrollToItem(members.indexOf(member).coerceAtLeast(0)) }
-  val patterns = legendPatterns(member)
+  LaunchedEffect(Unit) { chips.scrollToItem(rows.indexOf(row).coerceAtLeast(0)) }
+  val patterns = legendPatterns(row.shown.days)
   ListSheet(
     onDismiss,
     stringResource(R.string.patterns),
     titleStyle = PochicalTextStyles.headline,
     header = {
       LazyRow(state = chips, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(members, key = { it.userId }) { candidate ->
-          FilterChip(
-            selected = candidate.userId == member.userId,
-            onClick = { picked = candidate.userId },
-            label = { Text(candidate.name, maxLines = 1) },
-            leadingIcon = { MemberAvatar(candidate.name, candidate.photoId, PhotoShelf.Group(groupId), 24.dp) },
-          )
-        }
+        items(rows, key = { it.key }) { candidate -> RowChip(candidate, groupId, selected = candidate.key == row.key, onClick = { picked = candidate.key }) }
       }
     },
   ) {
@@ -230,7 +226,7 @@ fun LegendSheet(members: List<GroupMember>, groupId: String, first: String, onDi
     items(patterns, key = { it.id }) { pattern ->
       ListItem(
         headlineContent = { Text(pattern.name) },
-        leadingContent = { MemberMark(member, MemberShift(pattern, change = null), 20.dp) },
+        leadingContent = { MemberMark(row.member, MemberShift(pattern, change = null), 20.dp) },
         trailingContent = pattern.time?.let { time -> { Text(hoursText(time.start, time.end)) } },
         colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
       )
@@ -240,9 +236,9 @@ fun LegendSheet(members: List<GroupMember>, groupId: String, first: String, onDi
 
 private const val NO_PATTERNS = "none"
 
-/** A member's patterns in a steady order: shifts by when they start, then those without hours, then days off, each by name. */
-fun legendPatterns(member: GroupMember): List<Pattern> =
-  member.calendar.patterns
+/** A calendar's patterns in a steady order: shifts by when they start, then those without hours, then days off, each by name. */
+fun legendPatterns(calendar: OwnCalendar): List<Pattern> =
+  calendar.patterns
     .map { it.pattern }
     .sortedWith(
       compareBy<Pattern>({ if (it.countsAsOff) 2 else if (it.time == null) 1 else 0 }, { it.time?.start.orEmpty() }, { it.name })

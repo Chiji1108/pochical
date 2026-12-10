@@ -328,7 +328,7 @@ What a member enters of their shifts is said in 全体チャット as a line of 
 A message may be as long as `textLimits.chatMessage` and share up to `SHARED_DAYS_MAX` days (`design/src/limits.ts`), but the chat keeps either from filling the screen.
 
 - A message's words longer than `chatRules.foldLines` lines are cut at the last with `…`, and 続きを読む under them, in the color the bubble's links take, opens the rest in place, as LINE's 全文表示 does. Whether words run past it is measured as they are laid out, not guessed from their length. Opened stays opened while the chat is open.
-- A card of shared days shows `chatRules.dayCardRows` of them, a week, in rows (or `chatRules.dayCardColumns` across when its people do not fit across, as it turns), and ほか{n}日 under them; シフト表で見る under the card shows them all.
+- A card of shared days shows `chatRules.dayCardRows` of them, a week, in rows (or `chatRules.dayCardColumns` across when its people do not fit across, as it turns), and ほか{n}日 under them; シフト表で見る under the card shows them all. Its people are the members who show the group a calendar, each once, by their first (spec/shift-patterns.md, Calendars in a group), one of plans too; a day with no plan is empty there.
 - Choosing days to share stops at `SHARED_DAYS_MAX`: a day past it stays unpicked and a problem toast says 一度に送れるのは{n}日までです. The server refuses a message with more.
 
 ## The chat with Pochical's people

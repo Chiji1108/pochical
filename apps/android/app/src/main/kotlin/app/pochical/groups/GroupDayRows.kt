@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -44,7 +45,6 @@ import app.pochical.calendar.weekdayColor
 import app.pochical.calendar.weekdayLetter
 import app.pochical.design.PochicalTextStyles
 import app.pochical.kit.Blanks
-import app.pochical.kit.GroupMember
 import app.pochical.kit.Look
 import app.pochical.kit.PhotoShelf
 import app.pochical.kit.weekday
@@ -52,17 +52,18 @@ import java.time.LocalDate
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.size
 
-// 一覧's table, a row a day: a group's, a column a member, and the person's own calendars side by
-// side, a column a calendar (calendar/SideBySide.kt), one piece, so the two read alike.
+// 一覧's table, a row a day: a group's, a column a calendar its members show it, and the person's own
+// calendars side by side, a column each (calendar/SideBySide.kt), one piece, so the two read alike.
 
 /** A column of the table: whose days it is by the [name] they are read under, and the [look] their marks are drawn in. */
 class DayColumn(val name: String, val look: Look)
 
-/** [members]' columns, each one's marks in their own shape. */
+/** The group's [rows] as columns, each one's marks in its owner's shape. */
 @Composable
-fun rememberMemberColumns(members: List<GroupMember>): List<DayColumn> {
+fun rememberMemberColumns(rows: List<MemberRow>): List<DayColumn> {
   val look = LocalDeviceSettings.current.device.look
-  return remember(members, look) { members.map { DayColumn(it.name, look.drawing(it)) } }
+  val names = rows.map { it.spokenName() }
+  return remember(rows, names, look) { rows.mapIndexed { index, row -> DayColumn(names[index], look.drawing(row.member)) } }
 }
 
 /** How much of a column fits across 一覧 (/design's densityOf): names up to four, marks alone up to seven; more scroll sideways. */
@@ -91,17 +92,70 @@ private val DATE_WIDTH = 46.dp
 /** Today's bar at a row's start, where every row keeps the room for it. */
 private val TODAY_BAR = 3.dp
 
+/** A calendar's name under its owner's face, where a column has no room beside it. */
+private val CAPTION_SIZE = 10.dp
+private val CAPTION_LINE = 14.dp
+
 /** A column, shared out across the row or as wide as [DayRowsDensity.columnWidth]. */
 private fun Modifier.column(row: RowScope, density: DayRowsDensity): Modifier =
   density.columnWidth?.let { width(it) } ?: with(row) { weight(1f) }
 
 /**
- * 一覧's heading over a group (/design's DayRowsTable): a column a member, their face, which shows
- * what their marks mean ([onFace]), and their name while few.
+ * 一覧's heading over a group (/design's DayRowsTable): each of its [rows] a column, its owner's face,
+ * which shows what its marks mean ([onFace]), and its title while few; with more, only those a name of
+ * their own tells from their owner's shifts are named, small under the face.
  */
 @Composable
-fun GroupDayHeader(members: List<GroupMember>, groupId: String, meId: String?, sideways: ScrollState?, onFace: ((GroupMember) -> Unit)?, modifier: Modifier = Modifier) =
-  DayRowsHeader(members.size, sideways, modifier) { index, density, column -> Face(members[index], groupId, meId, density, onFace, column) }
+fun GroupDayHeader(rows: List<MemberRow>, groupId: String, meId: String?, sideways: ScrollState?, onFace: ((MemberRow) -> Unit)?, modifier: Modifier = Modifier) {
+  val anyNamed = rows.any { it.shown.named }
+  DayRowsHeader(rows.size, sideways, modifier) { index, density, column ->
+    val row = rows[index]
+    val face = column.face(row, onFace)
+    if (density == DayRowsDensity.Names) {
+      Row(face, horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+        HeadAvatar(row, groupId, meId)
+        Text(
+          row.title(),
+          style = PochicalTextStyles.footnote,
+          fontWeight = FontWeight.SemiBold,
+          color = LocalThemeColors.current.textPrimary,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
+    } else {
+      Column(face, horizontalAlignment = Alignment.CenterHorizontally) {
+        HeadAvatar(row, groupId, meId)
+        // Every column keeps the line where one has it, so the faces stand level. As large as the
+        // column takes at any text size, as the month's names are (DayCell).
+        if (anyNamed) {
+          Text(
+            if (row.shown.named) row.title() else "",
+            fontSize = with(LocalDensity.current) { CAPTION_SIZE.toSp() },
+            lineHeight = with(LocalDensity.current) { CAPTION_LINE.toSp() },
+            color = LocalThemeColors.current.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun HeadAvatar(row: MemberRow, groupId: String, meId: String?) =
+  MemberAvatar(row.member.name, row.member.photoId, PhotoShelf.Group(groupId), 24.dp, me = row.member.userId == meId)
+
+/** A column's head over a group: pressed, what the row's marks mean. */
+@Composable
+private fun Modifier.face(row: MemberRow, onFace: ((MemberRow) -> Unit)?): Modifier {
+  val spoken = row.spokenName()
+  return this
+    .then(if (onFace != null) Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.legend_open)) { onFace(row) } else Modifier)
+    .padding(horizontal = 4.dp)
+    .clearAndSetSemantics { contentDescription = spoken }
+}
 
 /**
  * The table's heading, each of its [columns] headed by [head], by its place and in its width's
@@ -124,30 +178,6 @@ fun DayRowsHeader(columns: Int, sideways: ScrollState?, modifier: Modifier = Mod
       }
     }
     HorizontalDivider(color = colors.separator)
-  }
-}
-
-@Composable
-private fun Face(member: GroupMember, groupId: String, meId: String?, density: DayRowsDensity, onFace: ((GroupMember) -> Unit)?, modifier: Modifier) {
-  Row(
-    modifier
-      .then(if (onFace != null) Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.legend_open)) { onFace(member) } else Modifier)
-      .padding(horizontal = 4.dp)
-      .clearAndSetSemantics { contentDescription = member.name },
-    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    MemberAvatar(member.name, member.photoId, PhotoShelf.Group(groupId), 24.dp, me = member.userId == meId)
-    if (density == DayRowsDensity.Names) {
-      Text(
-        member.name,
-        style = PochicalTextStyles.footnote,
-        fontWeight = FontWeight.SemiBold,
-        color = LocalThemeColors.current.textPrimary,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-      )
-    }
   }
 }
 
@@ -196,8 +226,8 @@ fun DayRow(
             day.spokenText(todayWord.takeIf { isToday }, day.holidayName(country)),
             togetherWord.takeIf { together },
             columns.mapIndexed { index, column ->
-              spokenShift(column.name, shifts[index]?.pattern?.name, shifts[index]?.change, words, blanks[index] ?: Blanks.Unentered) +
-                if (changedAt(index)) "、$changedWord" else ""
+              val said = spokenShift(column.name, shifts[index]?.pattern?.name, shifts[index]?.change, words, blanks[index] ?: Blanks.Unentered)
+              if (changedAt(index)) "${said ?: column.name}、$changedWord" else said
             },
           )
         if (onPick != null) selected = picked

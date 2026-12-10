@@ -201,11 +201,17 @@ public func pickedCalendar(_ picked: CalendarID?, of shown: [CalendarID]) -> Cal
 }
 
 /// The calendar what answers without a calendar picked reads (Siri's
-/// 今日のシフト and 次の休み, the controls; spec/shortcuts.md): the first
+/// 今日のシフト and 次の休み; spec/shortcuts.md): the first
 /// of `shown` that is a calendar of shifts, else the first
 /// (spec/vectors/calendars.json, fixed); nil while none is.
 public func fixedCalendar(of shown: [KeptCalendar]) -> CalendarID? {
   (shown.first(where: \.ofShifts) ?? shown.first)?.id
+}
+
+/// The calendar a control or a shortcut reads (spec/shortcuts.md): the one
+/// `picked` for it while it is kept, else the one read with none picked.
+public func answeringCalendar(_ picked: CalendarID?, of shown: [KeptCalendar]) -> CalendarID? {
+  shown.first { $0.id == picked }?.id ?? fixedCalendar(of: shown)
 }
 
 /// The calendars' order: calendar ids, each once, each `""` or an id, and

@@ -21,4 +21,9 @@
   <string name="today">今日</string>
   <string name="tomorrow">明日</string>
   <string name="days_later">%1$d日後</string>
+  <!-- A member's calendar other than their shifts, read aloud with whose it is: 推し活、さくら. -->
+  <string name="member_calendar">%1$s、%2$s</string>
+  <string name="member_only_looks">見るだけ</string>
+  <!-- A group none of whose members shows it a calendar, the viewer among them. -->
+  <string name="group_shows_none">まだ誰もカレンダーを見せていません</string>
 </resources>

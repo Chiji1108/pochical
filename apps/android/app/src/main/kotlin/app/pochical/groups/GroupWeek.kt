@@ -19,6 +19,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -92,8 +93,8 @@ fun GroupWeekdays(modifier: Modifier = Modifier, compact: Boolean = false, days:
 }
 
 /**
- * A week of a group's shifts (/design's WeekBlock): its dates across, then a row a member, their face
- * and each day's mark in their own shape. A day off is on its tile, a day everyone is off (みんな休み)
+ * A week of a group's shifts (/design's WeekBlock): its dates across, then a row for each calendar its
+ * [members] show, their face and each day's mark in their own shape. A day off is on its tile, a day everyone is off (みんな休み)
  * one band down its column, date and all, and the picked day framed the same way.
  */
 @Composable
@@ -108,8 +109,8 @@ fun GroupWeek(
   picked: LocalDate? = null,
   /** Picks a day, to show everyone's that day; none leaves days alone. */
   onPick: ((LocalDate) -> Unit)? = null,
-  /** A face pressed, to show what that member's marks mean; none leaves faces alone. */
-  onFace: ((GroupMember) -> Unit)? = null,
+  /** A row's face pressed, to show what its marks mean; none leaves faces alone. */
+  onFace: ((MemberRow) -> Unit)? = null,
   /** The hub's card draws its rows tighter. */
   compact: Boolean = false,
   /** Today in the accent; not where it is always the first column. */
@@ -119,7 +120,8 @@ fun GroupWeek(
   val week = LocalDeviceSettings.current.device.week
   val country = holidayCountry()
   val groupDays = rememberGroupDays(members, days.first(), days.last())
-  val shifts = groupDays.shifts
+  val rows = remember(members) { members.rows }
+  val names = rows.map { it.spokenName() }
   val together = groupDays.together.days.toSet()
   val dateHeight = if (compact) 24.dp else 26.dp
   val rowHeight = if (compact) 26.dp else 30.dp
@@ -131,14 +133,14 @@ fun GroupWeek(
   Row(modifier) {
     Column(Modifier.width(facesWidth(compact)), horizontalAlignment = Alignment.CenterHorizontally) {
       Spacer(Modifier.height(dateHeight))
-      for (member in members) {
+      rows.forEachIndexed { index, row ->
         Box(
           Modifier.height(rowHeight)
-            .then(if (onFace != null) Modifier.clickable(role = Role.Button, onClickLabel = legend) { onFace(member) } else Modifier)
-            .clearAndSetSemantics { contentDescription = member.name },
+            .then(if (onFace != null) Modifier.clickable(role = Role.Button, onClickLabel = legend) { onFace(row) } else Modifier)
+            .clearAndSetSemantics { contentDescription = names[index] },
           contentAlignment = Alignment.Center,
         ) {
-          MemberAvatar(member.name, member.photoId, PhotoShelf.Group(groupId), if (compact) 20.dp else 24.dp, me = member.userId == meId)
+          MemberAvatar(row.member.name, row.member.photoId, PhotoShelf.Group(groupId), if (compact) 20.dp else 24.dp, me = row.member.userId == meId)
         }
       }
     }
@@ -154,8 +156,9 @@ fun GroupWeek(
               spokenGroupDay(
                 day.spokenText(todayWord.takeIf { day == today }, day.holidayName(country)),
                 togetherWord.takeIf { isTogether },
-                members.mapIndexed { index, member ->
-                  spokenShift(member.name, shifts[index][day]?.pattern?.name, shifts[index][day]?.change, words, groupDays.blank(index, day) ?: Blanks.Unentered)
+                rows.mapIndexed { index, row ->
+                  val shift = groupDays.shift(row, day)
+                  spokenShift(names[index], shift?.pattern?.name, shift?.change, words, groupDays.blank(row, day) ?: Blanks.Unentered)
                 },
               )
             if (onPick != null) selected = day == picked
@@ -172,8 +175,9 @@ fun GroupWeek(
             color = if (isToday) colors.accentDefault else dateColor(day, week, country),
           )
         }
-        members.forEachIndexed { index, member ->
-          val shift = shifts[index][day]
+        for (row in rows) {
+          val shift = groupDays.shift(row, day)
+          val blank = groupDays.blank(row, day)
           val tiled = shift?.pattern?.countsAsOff == true && !isTogether
           Box(
             Modifier.fillMaxWidth().height(rowHeight).dayMarks(band = colors.accentContainer.takeIf { tiled }, frame = null, inset = 3.dp, vertical = 2.dp),
@@ -181,9 +185,9 @@ fun GroupWeek(
           ) {
             // A blank day: a dot where not entered, 休み quietly for a blank day off, nothing for one of plans.
             when {
-              shift != null -> MemberMark(member, shift, 18.dp)
-              groupDays.blank(index, day) == Blanks.Off -> Text(words.blankOff, fontSize = 9.sp, color = colors.textDisabled, maxLines = 1)
-              groupDays.blank(index, day) == Blanks.Unentered -> Box(Modifier.size(6.dp).background(colors.fillSecondary, CircleShape))
+              shift != null -> MemberMark(row.member, shift, 18.dp)
+              blank == Blanks.Off -> Text(words.blankOff, fontSize = 9.sp, color = colors.textDisabled, maxLines = 1)
+              blank == Blanks.Unentered -> Box(Modifier.size(6.dp).background(colors.fillSecondary, CircleShape))
             }
           }
         }
@@ -223,7 +227,7 @@ private fun dateColor(day: LocalDate, week: Week, country: String): Color =
   weekdayColor(day.weekday, holiday = day.holidayName(country) != null, week, plain = LocalThemeColors.current.textPrimary)
 
 /**
- * The next seven days for everyone in the group on the hub's card (/design's MemberTable, compact),
+ * The next seven days for everyone in the group who shows it a calendar on the hub's card (/design's MemberTable, compact),
  * then the next day everyone is off; pressed, the group's month ([onOpen]), on that day for the
  * latter.
  */
@@ -231,9 +235,13 @@ private fun dateColor(day: LocalDate, week: Week, country: String): Color =
 fun MemberWeek(members: List<GroupMember>, groupId: String, today: LocalDate, onOpen: ((LocalDate?) -> Unit)?, modifier: Modifier = Modifier) {
   val colors = LocalThemeColors.current
   val days = upcomingWeek(today)
-  val shape = RoundedCornerShape(Radius.xxl)
+  val card = modifier.border(1.dp, colors.separator, RoundedCornerShape(Radius.xxl))
+  if (members.rows.isEmpty()) {
+    NoCalendarShown(card.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp))
+    return
+  }
   Column(
-    modifier.border(1.dp, colors.separator, shape).padding(start = 4.dp, top = 8.dp, end = 8.dp, bottom = 12.dp),
+    card.padding(start = 4.dp, top = 8.dp, end = 8.dp, bottom = 12.dp),
     verticalArrangement = Arrangement.spacedBy(4.dp),
   ) {
     Column(
