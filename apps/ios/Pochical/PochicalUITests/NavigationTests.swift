@@ -138,6 +138,35 @@ final class NavigationTests: XCTestCase {
     }
   }
 
+  /// The calendar's frame stands at スタイル's foot, under the shifts'
+  /// looks (spec/calendar.md): 月と曜日 first, 色をつける日 last.
+  func testStyleEndsInTheCalendarsFrame() throws {
+    continueAfterFailure = false
+    app.launchPastFirstRun(["-sample"])
+    let tab = app.tab("設定")
+    XCTAssertTrue(tab.waitForExistence(timeout: 15), "the tabs show")
+    tab.tap()
+    open("スタイル")
+    XCTAssertTrue(app.navigationBars["スタイル"].waitForExistence(timeout: 5), "スタイル opens")
+    snap("style", of: app)
+    let names = app.segmentedControls.firstMatch
+    for _ in 0..<4 where !(names.exists && names.isHittable) {
+      app.collectionViews.firstMatch.swipeUp(velocity: .slow)
+    }
+    // 英語, then back to 日本語.
+    for index in [1, 0] {
+      let name = names.buttons.element(boundBy: index)
+      name.tap()
+      XCTAssertTrue(name.isSelected, "月と曜日 is picked")
+    }
+    let holiday = app.switches["祝日"].firstMatch
+    for _ in 0..<4 where !(holiday.exists && holiday.isHittable) {
+      app.collectionViews.firstMatch.swipeUp()
+    }
+    XCTAssertTrue(holiday.isHittable, "色をつける日 ends the page")
+    snap("style foot", of: app)
+  }
+
   /// The tab bar gives way to ポチポチ入力's tray, as the calendar asks
   /// of the tab bar controller it is in (spec/calendar.md).
   func testTheTabBarGivesWayToTheTray() throws {

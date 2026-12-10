@@ -54,6 +54,9 @@ struct CalendarScreen: View {
   @State private var picturing: Day?
   /// The month being put in the device's calendar.
   @State private var addingToCalendar: Day?
+  /// カレンダーを追加 and カレンダー, from the calendar menu.
+  @State private var addingCalendar = false
+  @State private var editingCalendars = false
   /// Something was put on the days since entering or a day was opened,
   /// so closing them is a moment to ask for a review (spec/review.md).
   private var changed: Bool {
@@ -342,6 +345,8 @@ struct CalendarScreen: View {
     .sheet(item: $addingToCalendar, id: \.self) { month in
       CalendarBound(calendars.bound) { DeviceCalendarSheet(month: month, own: $0) }
     }
+    .sheet(isPresented: $addingCalendar) { CalendarAddSheet() }
+    .sheet(isPresented: $editingCalendars) { CalendarsSheet() }
     .modifier(WorkingCalendar(place: place))
     // 完了's question is of the page entered, of the calendar shown then.
     .onChange(of: calendars.id) { gaps = [] }
@@ -953,6 +958,10 @@ struct CalendarScreen: View {
           picturing = shownMonth ?? thisMonth
         } onAddToCalendar: {
           addingToCalendar = shownMonth ?? thisMonth
+        } onAddCalendar: {
+          addingCalendar = true
+        } onEditCalendars: {
+          editingCalendars = true
         }
       }
     }

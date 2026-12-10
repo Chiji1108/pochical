@@ -3,18 +3,16 @@ import PochicalKit
 import SQLiteData
 import SwiftUI
 
-/// The preview at the top of スタイル and カレンダー (/design's
-/// StylePreview): this week and the next as a made-up run of the person's
+/// The preview at the top of スタイル (/design's StylePreview): this week
+/// and the next under the month's heading, as a made-up run of the person's
 /// own patterns, drawn in the settings being chosen, on a card with
 /// ☀︎ / ☾ on its edge; swiped aside, the home screen with the カレンダー
 /// widget drawn from the same fortnight, the page shown named at the
-/// card's top end and its dots under it. Under the month's heading, as
-/// カレンダー shows its weekdays, one week is enough on the calendar's page.
+/// card's top end and its dots under it.
 struct StylePreview: View {
   @Environment(Settings.self) private var settings
   @Environment(\.colorScheme) private var colorScheme
   @Environment(ShownCalendars.self) private var calendars
-  var heading = false
   /// The light or dark picked by its ☀︎ / ☾, kept by the page, which may
   /// show more in it (スタイル's テーマ cards); the screen's until picked.
   @Binding var picked: ColorScheme?
@@ -73,22 +71,20 @@ struct StylePreview: View {
 
   private func card(_ preview: PreviewDays) -> some View {
     let today = preview.today
-    let days = heading ? Array(preview.fortnight.prefix(7)) : preview.fortnight
+    let days = preview.fortnight
     let pageDays = PageDays(
       today: today, calendar: preview.calendar, colorsHolidays: preview.week.holiday,
       offShown: .hidden, selected: nil,
       isEntering: false, onSelect: nil)
+    // The page holding today, as the calendar shown heads it: by its days
+    // with a シフトの期間.
+    let period = calendars.bound.period(account: settings.device.period)
     return VStack(alignment: .leading, spacing: 4) {
-      if heading {
-        // The page holding today, as the calendar shown heads it: by its
-        // days with a シフトの期間.
-        let period = calendars.bound.period(account: settings.device.period)
-        MonthName(
-          position: PagerPosition(pages: 0), monthAt: { _ in period.month(holding: today) },
-          period: period)
-          .padding(.horizontal, 8)
-          .padding(.bottom, 8)
-      }
+      MonthName(
+        position: PagerPosition(pages: 0), monthAt: { _ in period.month(holding: today) },
+        period: period)
+        .padding(.horizontal, 8)
+        .padding(.bottom, 8)
       WeekdayRow(week: preview.week)
       ForEach(stride(from: 0, to: days.count, by: 7).map { $0 }, id: \.self) { start in
         pageDays.row(Array(days[start..<start + 7]), shown: preview.shown, fadingOutside: nil)
@@ -97,7 +93,7 @@ struct StylePreview: View {
     .padding(12)
     .modifier(PreviewGround())
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel(heading ? "今週の見え方" : "今週と来週の見え方")
+    .accessibilityLabel("今週と来週の見え方")
   }
 }
 

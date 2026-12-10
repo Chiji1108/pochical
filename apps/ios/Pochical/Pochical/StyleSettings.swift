@@ -4,8 +4,9 @@ import SQLiteData
 import SwiftUI
 
 /// スタイル (/design's MarkPage): how shifts are marked and the テーマ, each
-/// choice drawn on the person's own patterns, and this week in the look
-/// over them, so there is nothing to confirm.
+/// choice drawn on the person's own patterns, then the calendar's frame,
+/// and this week and the next in the look over them, so there is nothing
+/// to confirm.
 struct StyleSettings: View {
   @Environment(Settings.self) private var settings
   @Environment(\.colorScheme) private var colorScheme
@@ -80,8 +81,9 @@ struct StyleSettings: View {
         .settingsOnPage()
       }
       // Each day off its own, so 休み can be left blank while 有休 is
-      // tinted; named once there is more than one. Last, as it grows with
-      // the patterns that count as off, so the rest keep their place.
+      // tinted; named once there is more than one. Last of the shifts'
+      // looks, as it grows with the patterns that count as off, so the rest
+      // of them keep their place.
       if !offs.isEmpty {
         Section("休みの見せ方") {
           VStack(alignment: .leading, spacing: 16) {
@@ -108,6 +110,7 @@ struct StyleSettings: View {
           .settingsOnPage()
         }
       }
+      CalendarFrame()
     }
     .settingsList()
     .navigationTitle("スタイル")
@@ -132,6 +135,89 @@ struct StyleSettings: View {
       )
       .frame(width: 44)
       .environment(\.look, look)
+    }
+  }
+}
+
+/// The calendar's frame, every calendar's alike, in the order it comes down
+/// the calendar: 月と曜日 and what a tap on the month's name does, 週の始まり
+/// and 色をつける日. Only this person's screens change; what a calendar's
+/// blank days count as is that calendar's own, in its カレンダーの設定
+/// (spec/calendar.md, Calendars).
+private struct CalendarFrame: View {
+  @Environment(Settings.self) private var settings
+  @Environment(\.themeColors) private var colors
+
+  var body: some View {
+    @Bindable var settings = settings
+    // The month's name and the weekdays' together: a heading reads in
+    // one language, so English names both.
+    Section("月と曜日") {
+      let today = Day.today
+      Picker("月と曜日", selection: $settings.device.heading.english) {
+        Text("\(today.shortMonth(english: false))・\(today.weekdayName)")
+          .accessibilityLabel("日本語")
+          .accessibilityInputLabels(["日本語", "\(today.shortMonth(english: false))・\(today.weekdayName)"])
+          .tag(false)
+        Text("\(today.shortMonth(english: true))・\(today.weekdayName(english: true))")
+          .accessibilityLabel("英語")
+          .accessibilityInputLabels(
+            ["英語", "\(today.shortMonth(english: true))・\(today.weekdayName(english: true))"])
+          .tag(true)
+      }
+      .pickerStyle(.segmented)
+      .labelsHidden()
+      .settingsOnPage()
+    }
+    // おたのしみ lights a sky over the calendar's month, a tap on its
+    // name drifting it to another; never before the first tap, not even
+    // in the preview above.
+    Section("月名をタップしたとき") {
+      Picker("月名をタップしたとき", selection: $settings.device.heading.surprise) {
+        Text("月を選ぶ").tag(false)
+        Text("おたのしみ").tag(true)
+      }
+      .pickerStyle(.segmented)
+      .labelsHidden()
+      .settingsOnPage()
+    }
+    Section("週の始まり") {
+      Picker("週の始まり", selection: $settings.device.week.start) {
+        ForEach(0..<7, id: \.self) { day in
+          Text(Day.weekdayNames[day])
+            .accessibilityLabel("\(Day.weekdayNames[day])曜")
+            .tag(day)
+        }
+      }
+      .pickerStyle(.segmented)
+      .labelsHidden()
+      // On the page, as /design's segments sit, not in a card.
+      .settingsOnPage()
+    }
+    Section {
+      Toggle(isOn: $settings.device.week.saturday) {
+        swatch("土曜", colors.calendarSaturday)
+      }
+      Toggle(isOn: $settings.device.week.sunday) {
+        swatch("日曜", colors.calendarHoliday)
+      }
+      Toggle(isOn: $settings.device.week.holiday) {
+        swatch("祝日", colors.calendarHoliday)
+      }
+    } header: {
+      Text("色をつける日")
+    } footer: {
+      Text("土曜と日曜は曜日の見出しに、祝日は日付に色がつきます。祝日は日曜と同じ赤です。グループの画面やウィジェットでも、この並びと色で表示されます。")
+    }
+    .settingsRows()
+  }
+
+  /// A day's name after a dot of the color it takes.
+  private func swatch(_ name: String, _ color: Color) -> some View {
+    Label {
+      Text(name)
+    } icon: {
+      Circle().fill(color).frame(width: 10, height: 10)
     }
   }
 }
