@@ -36,7 +36,6 @@ import app.pochical.kit.ShownDay
 import app.pochical.v1.pattern
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -45,9 +44,10 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class PatternPagesTest {
-  @get:Rule val compose = createComposeRule()
+  // Outside the page, so its reads are over before the database closes.
+  @get:Rule(order = 0) val test = TestDays()
+  @get:Rule(order = 1) val compose = createComposeRule()
 
-  private val test = TestDays()
   private val pages = NavBackStack<RootPage>()
   private val navigator = RootNavigator(pages, mutableStateOf(RootTab.Settings))
   private val owner =
@@ -55,8 +55,6 @@ class PatternPagesTest {
       override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
     }
   private val navigation = PageNavigation(navigator, owner.lifecycle)
-
-  @After fun close() = test.close()
 
   /** 日勤 in an order from January, 遅番 in none, and 遅番 on two days of October. */
   private fun dayInAnOrderAndLateOnTwoDays() = runBlocking {

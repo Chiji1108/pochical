@@ -30,7 +30,6 @@ import app.pochical.kit.DeviceSettings
 import app.pochical.kit.RepeatOrder
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -42,9 +41,10 @@ import org.robolectric.annotation.Config
 // A phone's screen, so the order's month and its keys show whole.
 @Config(qualifiers = "w411dp-h891dp")
 class RepeatPagesTest {
-  @get:Rule val compose = createComposeRule()
+  // Outside the page, so its reads are over before the database closes.
+  @get:Rule(order = 0) val test = TestDays()
+  @get:Rule(order = 1) val compose = createComposeRule()
 
-  private val test = TestDays()
   private val pages = NavBackStack<RootPage>()
   private val navigator = RootNavigator(pages, mutableStateOf(RootTab.Settings))
   private val owner =
@@ -52,8 +52,6 @@ class RepeatPagesTest {
       override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
     }
   private val navigation = PageNavigation(navigator, owner.lifecycle)
-
-  @After fun close() = test.close()
 
   /** 日勤 and 休み, in an order of 日勤 from January. */
   private fun dayAndOffInAnOrder() = runBlocking {

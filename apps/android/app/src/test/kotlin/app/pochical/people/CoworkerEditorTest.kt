@@ -26,7 +26,6 @@ import app.pochical.groups.LocalValues
 import app.pochical.kit.ownCalendar
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -35,17 +34,16 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class CoworkerEditorTest {
-  @get:Rule val compose = createComposeRule()
+  // Outside the page, so its reads are over before the database closes.
+  @get:Rule(order = 0) val test = TestDays()
+  @get:Rule(order = 1) val compose = createComposeRule()
 
-  private val test = TestDays()
   private val navigator = RootNavigator(NavBackStack(RootPage.Coworkers, RootPage.CoworkerEditor("satou")), mutableStateOf(RootTab.Settings))
   private val owner =
     object : LifecycleOwner {
       override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
     }
   private var open by mutableStateOf(true)
-
-  @After fun close() = test.close()
 
   /** 佐藤's page, open until [open] is turned off, as leaving it takes it away. */
   private fun showSatou() {
