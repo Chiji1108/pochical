@@ -205,10 +205,11 @@ export const memberCalendars = sqliteTable(
 
 // Each member's days, of each calendar whose changes are said here, as
 // they were before the first push since their last lines of shifts changed
-// (spec/chat.md, Shifts changed): the day's projected pattern then (member_days' value, none for a day not
-// entered), kept until their finish of entering, or the alarm in its
-// place, compares them with the days now and writes the lines. Each row
-// of a member has when their latest push came, for that alarm.
+// (spec/chat.md, Shifts changed): the day's projected pattern then
+// (member_days' value, none for a day not entered), kept until their
+// finish of entering, or the alarm in its place, compares them with the
+// days now and writes the lines. Each row of a member has when their
+// latest push came, for that alarm.
 export const shiftChangeBefore = sqliteTable(
   "shift_change_before",
   {

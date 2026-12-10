@@ -238,11 +238,11 @@ fun DayCell(
   }
 }
 
-/** A dot after the date, at its top, clear of the corners 早出 and 残業 take on the mark. */
+/** A dot after the date, at its top, clear of its digits and of the corners 早出 and 残業 take on the mark. */
 private fun Modifier.changedDot(color: androidx.compose.ui.graphics.Color): Modifier = drawWithContent {
   drawContent()
   val radius = 3.dp.toPx()
-  drawCircle(color, radius, androidx.compose.ui.geometry.Offset(size.width, radius))
+  drawCircle(color, radius, androidx.compose.ui.geometry.Offset(size.width + radius, radius))
 }
 
 /** What a screen reader hears: the date, a holiday, the shift and its moved hours, and a memo. */
