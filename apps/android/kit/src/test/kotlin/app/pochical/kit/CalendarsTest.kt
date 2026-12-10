@@ -627,7 +627,7 @@ class CalendarVectorsTest {
   @Test
   fun followed() =
     cases.followed.checkEach({ it.expected }) { case ->
-      val moves = CalendarMoves(case.moves.map { CalendarMoveRow(it.owner.orEmpty(), it.calendar, it.toOwner, it.toCalendar) }, case.me)
+      val moves = CalendarMoves(case.moves.map { MemberCalendarRow("g", it.owner.orEmpty(), it.calendar, byteArrayOf(), it.toOwner, it.toCalendar) }, case.me)
       val now = moves.followed(HiddenCalendarRow(case.calendar.owner.orEmpty(), case.calendar.calendar))
       CalendarVectors.Owned(now.ownerId.ifEmpty { null }, now.calendarId)
     }

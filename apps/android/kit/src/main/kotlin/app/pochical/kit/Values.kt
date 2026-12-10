@@ -89,7 +89,7 @@ interface Values {
   fun memberOrders(groupId: String): Flow<List<MemberOrderRow>>
 
   /** What each of the members' calendars is: its name and what its blank days mean. */
-  @Query("SELECT * FROM memberCalendars WHERE groupId = :groupId")
+  @Query("SELECT * FROM memberCalendars WHERE groupId = :groupId AND movedToUser = ''")
   fun memberCalendars(groupId: String): Flow<List<MemberCalendarRow>>
 
   /** Whom the user has blocked (spec/chat.md, Reporting and blocking). */

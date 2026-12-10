@@ -182,6 +182,6 @@ val List<KeptCalendar>.own: List<KeptCalendar>
  */
 fun AppDatabase.calendars(): Flow<List<KeptCalendar>> =
   invalidationTracker
-    .createFlow("calendars", "calendarOrder", "serverValues", "outbox", "hiddenCalendars", "calendarMoves", "groups", "groupMembers", "memberCalendars", "syncState")
+    .createFlow("calendars", "calendarOrder", "serverValues", "outbox", "hiddenCalendars", "groups", "groupMembers", "memberCalendars", "syncState")
     .map { read { listedCalendars() } }
     .distinctUntilChanged()

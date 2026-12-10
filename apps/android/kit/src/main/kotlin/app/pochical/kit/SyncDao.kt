@@ -78,11 +78,8 @@ internal interface SyncDao : ChatDao {
 
   @Query("DELETE FROM hiddenCalendars") suspend fun deleteHiddenCalendars()
 
-  @Query("SELECT * FROM calendarMoves") suspend fun calendarMoves(): List<CalendarMoveRow>
-
-  @Upsert suspend fun upsert(move: CalendarMoveRow)
-
-  @Query("DELETE FROM calendarMoves") suspend fun deleteCalendarMoves()
+  /** The members' calendars whose owner changed, each saying where it went. */
+  @Query("SELECT * FROM memberCalendars WHERE movedToUser != ''") suspend fun calendarsMoved(): List<MemberCalendarRow>
 
   @Upsert suspend fun upsert(coworker: CoworkerRow)
 
@@ -251,7 +248,7 @@ internal interface SyncDao : ChatDao {
   @Query("SELECT * FROM memberOrders WHERE groupId = :groupId AND userId = :userId AND calendarId = :calendarId ORDER BY position")
   suspend fun othersOrders(groupId: String, userId: String, calendarId: String): List<MemberOrderRow>
 
-  @Query("SELECT * FROM memberCalendars WHERE groupId = :groupId AND userId = :userId AND calendarId = :calendarId")
+  @Query("SELECT * FROM memberCalendars WHERE groupId = :groupId AND userId = :userId AND calendarId = :calendarId AND movedToUser = ''")
   suspend fun memberCalendar(groupId: String, userId: String, calendarId: String): MemberCalendarRow?
 
   @Query("SELECT * FROM memberDays WHERE groupId = :groupId AND userId = :userId AND calendarId = :calendarId AND date = :date")
@@ -293,7 +290,8 @@ internal interface SyncDao : ChatDao {
   @Query("DELETE FROM memberCalendars WHERE groupId = :groupId AND userId = :userId AND calendarId = :calendarId")
   suspend fun deleteMemberCalendar(groupId: String, userId: String, calendarId: String)
 
-  @Query("DELETE FROM memberCalendars WHERE groupId = :groupId AND userId = :userId")
+  /** Where those whose owner changed went stays. */
+  @Query("DELETE FROM memberCalendars WHERE groupId = :groupId AND userId = :userId AND movedToUser = ''")
   suspend fun deleteMemberCalendars(groupId: String, userId: String)
 
   @Query("DELETE FROM memberCalendars WHERE groupId = :groupId") suspend fun deleteGroupCalendars(groupId: String)

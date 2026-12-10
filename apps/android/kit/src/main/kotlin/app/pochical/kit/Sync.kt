@@ -85,7 +85,6 @@ internal suspend fun SyncDao.eraseUserData() {
   deleteAllMemberPatternOrders()
   deleteAllMemberOrders()
   deleteAllMemberCalendars()
-  deleteCalendarMoves()
   deleteGroupCursors()
   deleteGroupEnds()
   eraseChats()

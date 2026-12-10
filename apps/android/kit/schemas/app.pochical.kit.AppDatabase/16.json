@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 16,
-    "identityHash": "5cfef7a6ab6c35b69d9e4acfbdcaeb71",
+    "identityHash": "5887ff3bd38aac47e5181e4c1f5d8a5d",
     "entities": [
       {
         "tableName": "days",
@@ -315,43 +315,6 @@
           {
             "fieldPath": "calendarId",
             "columnName": "calendarId",
-            "affinity": "TEXT",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "ownerId",
-            "calendarId"
-          ]
-        }
-      },
-      {
-        "tableName": "calendarMoves",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`ownerId` TEXT NOT NULL, `calendarId` TEXT NOT NULL, `toOwnerId` TEXT NOT NULL, `toCalendarId` TEXT NOT NULL, PRIMARY KEY(`ownerId`, `calendarId`))",
-        "fields": [
-          {
-            "fieldPath": "ownerId",
-            "columnName": "ownerId",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "calendarId",
-            "columnName": "calendarId",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "toOwnerId",
-            "columnName": "toOwnerId",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "toCalendarId",
-            "columnName": "toCalendarId",
             "affinity": "TEXT",
             "notNull": true
           }
@@ -1101,7 +1064,7 @@
       },
       {
         "tableName": "memberCalendars",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`groupId` TEXT NOT NULL, `userId` TEXT NOT NULL, `calendarId` TEXT NOT NULL, `calendar` BLOB NOT NULL, PRIMARY KEY(`groupId`, `userId`, `calendarId`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`groupId` TEXT NOT NULL, `userId` TEXT NOT NULL, `calendarId` TEXT NOT NULL, `calendar` BLOB NOT NULL, `movedToUser` TEXT NOT NULL DEFAULT '', `movedToCalendar` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`groupId`, `userId`, `calendarId`))",
         "fields": [
           {
             "fieldPath": "groupId",
@@ -1126,6 +1089,20 @@
             "columnName": "calendar",
             "affinity": "BLOB",
             "notNull": true
+          },
+          {
+            "fieldPath": "movedToUser",
+            "columnName": "movedToUser",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "movedToCalendar",
+            "columnName": "movedToCalendar",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
           }
         ],
         "primaryKey": {
@@ -1587,7 +1564,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '5cfef7a6ab6c35b69d9e4acfbdcaeb71')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '5887ff3bd38aac47e5181e4c1f5d8a5d')"
     ]
   }
 }

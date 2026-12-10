@@ -167,7 +167,6 @@ private suspend fun SyncDao.show(change: Change, floors: Floors) {
     KindCase.CALENDAR -> {
       val value = change.calendar
       if (value.hasCalendar()) upsert(CalendarRow(value.id, value.calendar.toByteArray())) else deleteCalendar(value.id)
-      takeMove("", value)
     }
     KindCase.CALENDAR_ORDER -> {
       deleteCalendarOrder()

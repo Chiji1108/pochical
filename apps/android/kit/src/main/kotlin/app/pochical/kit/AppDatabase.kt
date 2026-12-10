@@ -54,7 +54,6 @@ import kotlinx.serialization.json.Json
       CalendarOrderRow::class,
       CalendarSharesRow::class,
       HiddenCalendarRow::class,
-      CalendarMoveRow::class,
       CoworkerRow::class,
       CoworkerOrderRow::class,
       PreferenceRow::class,

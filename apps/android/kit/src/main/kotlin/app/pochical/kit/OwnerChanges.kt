@@ -1,7 +1,5 @@
 package app.pochical.kit
 
-import androidx.room3.Entity
-import app.pochical.v1.CalendarValue
 import app.pochical.v1.LeaveGroupRequest
 import app.pochical.v1.OwnerChange
 import app.pochical.v1.calendarPass
@@ -17,21 +15,12 @@ import kotlinx.coroutines.flow.map
 // (spec/vectors/calendars.json and chat.json), and where each calendar whose owner changed went.
 
 /**
- * Where a calendar whose owner changed went (spec/sync-protocol.md, Passing a calendar on), as the
- * user's own value of it or a group's says: whose it was, empty for the user's own, and whose and
- * which it is now.
+ * Where the calendars whose owner changed went, as their groups say ([rows]), for what the device
+ * keeps of a calendar to find it again (followed): the new owner's comes by the same group, so one
+ * of the user's own given is found as it shows. [me] is the user, whose own have no owner named.
  */
-@Entity(tableName = "calendarMoves", primaryKeys = ["ownerId", "calendarId"])
-data class CalendarMoveRow(val ownerId: String, val calendarId: String, val toOwnerId: String, val toCalendarId: String)
-
-/** Keeps where the calendar of [ownerId], empty for the user's own, went, when its value says it did. */
-internal suspend fun SyncDao.takeMove(ownerId: String, value: CalendarValue) {
-  if (value.movedToUser.isNotEmpty()) upsert(CalendarMoveRow(ownerId, value.id, value.movedToUser, value.movedToCalendar))
-}
-
-/** The calendars whose owner changed, for what the device keeps of a calendar to find it again (followed). */
-class CalendarMoves internal constructor(rows: List<CalendarMoveRow>, private val me: String) {
-  private val to = rows.associate { reference(it.ownerId, it.calendarId) to reference(it.toOwnerId, it.toCalendarId) }
+class CalendarMoves internal constructor(rows: List<MemberCalendarRow>, private val me: String) {
+  private val to = rows.associate { reference(it.userId, it.calendarId) to reference(it.movedToUser, it.movedToCalendar) }
 
   private fun reference(ownerId: String, calendarId: String) = HiddenCalendarRow(if (ownerId == me) "" else ownerId, calendarId)
 
@@ -43,13 +32,13 @@ class CalendarMoves internal constructor(rows: List<CalendarMoveRow>, private va
     calendars.mapNotNull { calendar -> followed(calendar.hidden).let { now -> among.find { it.hidden == now } } }
 }
 
-internal suspend fun SyncDao.moves() = CalendarMoves(calendarMoves(), state().owner)
+internal suspend fun SyncDao.moves() = CalendarMoves(calendarsMoved(), state().owner)
 
 /** The calendars kept off home, each as what it is now. */
 internal suspend fun SyncDao.hiddenNow(): List<HiddenCalendarRow> = moves().let { moves -> hiddenCalendars().map(moves::followed).distinct() }
 
 /** The calendars whose owner changed, again whenever another does. */
-fun AppDatabase.moves(): Flow<CalendarMoves> = invalidationTracker.createFlow("calendarMoves").map { read { moves() } }
+fun AppDatabase.moves(): Flow<CalendarMoves> = invalidationTracker.createFlow("memberCalendars").map { read { moves() } }
 
 /** Someone in a group, by the group they are met in. */
 internal data class PersonIn(val person: String, val group: String)

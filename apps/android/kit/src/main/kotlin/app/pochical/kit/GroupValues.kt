@@ -200,12 +200,11 @@ internal suspend fun SyncDao.showMember(groupId: String, value: MemberValue) {
     }
     KindCase.CALENDAR -> {
       val calendar = change.calendar
-      if (calendar.hasCalendar()) {
-        upsert(MemberCalendarRow(groupId, userId, calendar.id, calendar.calendar.toByteArray()))
+      if (calendar.hasCalendar() || calendar.movedToUser.isNotEmpty()) {
+        upsert(MemberCalendarRow(groupId, userId, calendar.id, calendar.calendar.toByteArray(), calendar.movedToUser, calendar.movedToCalendar))
       } else {
         deleteMemberCalendar(groupId, userId, calendar.id)
       }
-      takeMove(userId, calendar)
     }
     else -> return
   }
