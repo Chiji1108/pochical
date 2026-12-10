@@ -247,6 +247,19 @@ class CalendarPagesTest {
     for (theirs in listOf("リマインド", "端末カレンダーに追加", "グループに見せる", "カレンダーを消す")) compose.onNodeWithText(theirs).assertDoesNotExist()
   }
 
+  /** spec/calendar.md, Changing its owner: offered while there is someone to change it to. */
+  @Test
+  fun theOwnerOfACalendarShownToOthersMayChange() {
+    calendars("推し活")
+    val added = test.days.calendars.value.last().id
+    test.editsSakuras()
+    show { CalendarOptionsPage(added, navigation) }
+    compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("端末カレンダーに追加"))
+    compose.onNodeWithText("持ち主を変える").assertDoesNotExist()
+    test.days.setShown("g", added, true)
+    compose.waitUntil(5_000) { compose.onAllNodesWithText("持ち主を変える").fetchSemanticsNodes().isNotEmpty() }
+  }
+
   /** spec/calendar.md, Home. */
   @Test
   fun aCalendarKeptOffHomeIsListedAsHiddenAndNotShown() {

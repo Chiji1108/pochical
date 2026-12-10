@@ -474,6 +474,23 @@ class ChatNotifierTest {
     assertEquals(listOf("g2/group"), shown().map { it.tag })
   }
 
+  @Test
+  fun aCalendarsChangeOfOwnerIsTheGroupsOwnNotificationUntilItsChatIsOpened() = runTest {
+    val offered = groupEnds().copy(body = Localized("OWNER_OFFERED", listOf("さくら", "推し活")))
+    notifier.show(offered)
+    val shown = shown().single()
+    assertEquals(ChatNotifier.ownerTagOf(GROUP), shown.tag)
+    assertEquals("いとこ会", shown.notification.extras.getCharSequence(NotificationCompat.EXTRA_TITLE).toString())
+    assertEquals("さくらが「推し活」の持ち主をあなたに変えようとしています", shown.notification.extras.getCharSequence(NotificationCompat.EXTRA_TEXT).toString())
+    assertNull(shown.notification.actions)
+    assertEquals(AppLink.Chat(GROUP, "group"), ChatNotifier.openedChat(shadowOf(shown.notification.contentIntent).savedIntent))
+    // The latest alone, the card of each in the chat.
+    notifier.show(offered.copy(body = Localized("OWNER_CHANGED", listOf("けんた"))))
+    assertEquals("「けんた」の持ち主になりました", shown().single().notification.extras.getCharSequence(NotificationCompat.EXTRA_TEXT).toString())
+    notifier.opened(GROUP, "group")
+    assertTrue(shown().isEmpty())
+  }
+
   /** As the server sends that a group ends: of no line, its body's one argument the end in ms (2026-12-31 in Tokyo). */
   private fun groupEnds(endsAtMs: String = "1798729200000", recipient: String = ME) =
     PushedAlert(
