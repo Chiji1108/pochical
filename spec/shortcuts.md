@@ -24,12 +24,12 @@ Each is an App Shortcut that answers as well as opens, as Siri is asked a questi
 
 In the Shortcuts app, each takes カレンダー, one of the person's calendars as a widget's editing lists them (spec/widgets.md, カレンダー), and answers of it and opens the app on it. With none picked, or once the one picked is deleted, it reads the calendar Siri does. 次の休み also takes 一緒に休む人 as the widget's editing offers it: someone (一緒に休める日) or a group (みんな休み). It then says those days and opens the group's table at the day, as the widget set so does; one whose group either has left says 一緒に休む人を選び直してください and opens the group's top.
 
-The app's controls, for Control Center, the lock screen and the Action button, open the same places, each of the カレンダー picked when editing the control, else of the calendar Siri reads, as the shortcuts do: two 次の休み can stand side by side, one for each job. Like the shortcuts, each works out its day as it is tapped.
+The app's controls, for Control Center, the lock screen and the Action button, open the same places, each of the カレンダー picked when editing the control, else of the calendar Siri reads, as the shortcuts do: two 次の休み can stand side by side, one for each job, each saying which. Like the shortcuts, each works out its day as it is tapped.
 
 | Control | Shows | Opens |
 | --- | --- | --- |
-| 今日を開く | its name | today |
-| 次の休み | the date of the day 次の休み opens (today's on a day off), or why none is ahead | that day, else today |
+| 今日を開く | its name, and under it the picked calendar's | today |
+| 次の休み | its name, バイトの次の休み with a calendar picked, and the date of the day 次の休み opens (today's on a day off), or why none is ahead | that day, else today |
 
 次の休み's value is the date rather than how soon (3日後): the system keeps a control's value until it asks for it again, and a date stays true as days go by until that day has passed. The app asks for the controls' values again whenever it asks the widgets for new entries (spec/widgets.md, When an entry is made). The controls open the app through the intent ポチカルを開く (カレンダー, and 今日 or 次の休み), which the Shortcuts app offers too. It is built into the widgets as well as the app, and so is no App Shortcut: the system looks for an App Shortcut's intent in every target that has it. The two App Shortcuts are the app's alone.
 

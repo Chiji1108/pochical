@@ -20,7 +20,12 @@ struct TodayControl: ControlWidget {
   var body: some ControlWidgetConfiguration {
     AppIntentControlConfiguration(kind: "today", intent: CalendarControlIntent.self) { set in
       ControlWidgetButton(action: OpenPlaceIntent(.today, calendar: set.calendar)) {
-        Label("今日を開く", systemImage: "calendar")
+        Label {
+          Text("今日を開く")
+          if let calendar = set.calendar { Text(calendar.name) }
+        } icon: {
+          Image(systemName: "calendar")
+        }
       }
     }
     .displayName("今日を開く")
@@ -36,7 +41,7 @@ struct NextOffControl: ControlWidget {
       // before it changed never opens a day gone by.
       ControlWidgetButton(action: OpenPlaceIntent(.nextOff, calendar: value.calendar)) {
         Label {
-          Text("次の休み")
+          Text(value.calendar.map { "\($0.name)の次の休み" } ?? "次の休み")
           Text(value.words)
         } icon: {
           Image(systemName: "moon.zzz")

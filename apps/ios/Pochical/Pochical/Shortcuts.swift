@@ -123,8 +123,11 @@ private struct DaySnippet: View {
         if let day {
           Text(words.date(day.date))
             .font(.headline)
-          Text(words.joined([words.shift(day), day.time]))
-            .font(.subheadline)
+          // None on a blank day of plans, as the widgets leave it empty.
+          if let shift = words.shift(day) {
+            Text(words.joined([shift, day.time]))
+              .font(.subheadline)
+          }
         } else {
           Text(otherwise)
             .font(.headline)
