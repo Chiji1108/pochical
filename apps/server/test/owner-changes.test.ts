@@ -489,6 +489,31 @@ describe("a calendar's owner changed", () => {
     );
   });
 
+  it("keeps where it went when its old owner leaves as it goes", async () => {
+    const { answer, groupId, guest, guestId, maker, makerId, propose } =
+      await shop();
+    await propose(maker, guestId);
+    const { seq } = await onlyCard(groupId, guest);
+    const [confirmed] = await Promise.all([
+      answer(guest, seq, true),
+      call("GroupService/LeaveGroup", { groupId }, maker),
+    ]);
+    const { state } = await onlyCard(groupId, guest);
+    const held = await groupOf(groupId, guest);
+    const went = held.some(
+      (kind) =>
+        kind.case === "memberCalendar" &&
+        kind.value.userId === makerId &&
+        kind.value.calendar?.movedToUser === guestId
+    );
+    // Whichever came first stands whole.
+    expect([state, went]).toStrictEqual(
+      confirmed.ok
+        ? [OwnerChange_State.DONE, true]
+        : [OwnerChange_State.CANCELLED, false]
+    );
+  });
+
   it("is told to another group of both, whose own cards of it settle", async () => {
     const { answer, groupId, guest, guestId, maker, makerId, phone, propose } =
       await shop();
