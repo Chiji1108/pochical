@@ -84,7 +84,7 @@ struct StylePreview: View {
         position: PagerPosition(pages: 0), monthAt: { _ in period.month(holding: today) },
         period: period)
         .padding(.horizontal, 8)
-        .padding(.bottom, 8)
+        .padding(.vertical, 8)
       WeekdayRow(week: preview.week)
       ForEach(stride(from: 0, to: days.count, by: 7).map { $0 }, id: \.self) { start in
         pageDays.row(Array(days[start..<start + 7]), shown: preview.shown, fadingOutside: nil)
