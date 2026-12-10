@@ -232,8 +232,6 @@ private struct NoGroups: View {
   @Environment(Settings.self) private var settings
   @Environment(\.themeColors) private var colors
   @Environment(\.look) private var look
-  /// The sample's rows pick nothing.
-  @State private var pickNothing = Handler<Day>()
   let onNew: () -> Void
   let onScan: () -> Void
 
@@ -263,12 +261,10 @@ private struct NoGroups: View {
       .frame(minHeight: 180, maxHeight: .infinity)
       .overlay(alignment: .top) {
         VStack(spacing: 0) {
-          GroupDayHeader(members: members, groupID: "sample")
+          GroupDayHeader(members: members, heads: .faces(groupID: "sample"))
           ForEach(days, id: \.self) { day in
-            GroupDayRow(
-              day: day, members: members, picked: false, onPick: pickNothing, drawing: drawing
-            )
-            .equatable()
+            GroupDayRow(day: day, members: members, drawing: drawing)
+              .equatable()
           }
         }
         .fixedSize(horizontal: false, vertical: true)

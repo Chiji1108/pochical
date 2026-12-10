@@ -199,6 +199,7 @@ private fun ShiftsPage(group: GroupRow, opening: LocalDate?, person: String?, ch
   fun changedOf(member: GroupMember): Set<LocalDate> = if (member.userId == person) changed else emptySet()
   // 一覧's columns: the viewer's own first in a big group, pinned beside the dates, as /design's.
   val tableMembers = remember(shown, meId, wide) { if (wide) shown.sortedByDescending { it.userId == meId } else shown }
+  val columns = rememberMemberColumns(tableMembers)
   // Where each of 一覧's columns is among the members.
   val tableColumns = remember(tableMembers, shown) { tableMembers.map(shown::indexOf) }
   val places = remember(layout, thisMonth, weekStart) { places(layout, thisMonth, weekStart) }
@@ -300,9 +301,9 @@ private fun ShiftsPage(group: GroupRow, opening: LocalDate?, person: String?, ch
               MonthHeading(place.month, thisMonth, layout, daysOf(place.month).together.takeIf { members.shareDaysOff }) { togetherOf = place.month.toString() }
             is Place.Day -> {
               val days = daysOf(place.month)
-              GroupDayRow(
+              DayRow(
                 place.day,
-                tableMembers,
+                columns,
                 tableColumns.map { column -> days.shifts[column][place.day] },
                 tableColumns.map { column -> days.blank(column, place.day) },
                 together = place.day in days.together.days,

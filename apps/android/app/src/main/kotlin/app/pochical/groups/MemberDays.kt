@@ -32,7 +32,9 @@ import java.time.LocalDate
  * A member's day as the group's screens draw it: its pattern, its own hours where they differ from the
  * pattern's, and how they moved.
  */
-data class MemberShift(val pattern: Pattern, val change: TimeChange?, val start: String? = null, val end: String? = null)
+data class MemberShift(val pattern: Pattern, val change: TimeChange?, val start: String? = null, val end: String? = null) {
+  constructor(pattern: Pattern, start: String?, end: String?) : this(pattern, timeChange(start, end, pattern.time), start, end)
+}
 
 /** Each day from [from] through [through] that shows a shift for the member. */
 fun GroupMember.shifts(from: LocalDate, through: LocalDate): Map<LocalDate, MemberShift> = shifts(calendar.shown(from, through))
@@ -41,7 +43,7 @@ fun GroupMember.shifts(from: LocalDate, through: LocalDate): Map<LocalDate, Memb
 private fun GroupMember.shifts(shown: Map<LocalDate, ShownDay>): Map<LocalDate, MemberShift> =
   shown.mapNotNull { (day, shown) ->
     val pattern = calendar.pattern(shown.shift)?.pattern ?: return@mapNotNull null
-    day to MemberShift(pattern, timeChange(shown.start, shown.end, pattern.time), shown.start, shown.end)
+    day to MemberShift(pattern, shown.start, shown.end)
   }.toMap()
 
 /** The words a member's day is read in by a screen reader. */
@@ -134,7 +136,12 @@ fun Look.drawing(markStyle: String, markFill: Boolean): Look {
 
 /** A member's pattern's mark, in their own shape and the viewer's colors. */
 @Composable
-fun MemberMark(member: GroupMember, shift: MemberShift, size: Dp, modifier: Modifier = Modifier) {
+fun MemberMark(member: GroupMember, shift: MemberShift, size: Dp, modifier: Modifier = Modifier) =
+  MemberMark(shift, LocalDeviceSettings.current.device.look.drawing(member), size, modifier)
+
+/** A day's pattern's mark in [look], with how its hours moved. */
+@Composable
+fun MemberMark(shift: MemberShift, look: Look, size: Dp, modifier: Modifier = Modifier) {
   val pattern = shift.pattern
   ShiftMark(
     pattern.icon,
@@ -144,7 +151,7 @@ fun MemberMark(member: GroupMember, shift: MemberShift, size: Dp, modifier: Modi
     size,
     modifier,
     change = shift.change,
-    look = LocalDeviceSettings.current.device.look.drawing(member),
+    look = look,
   )
 }
 

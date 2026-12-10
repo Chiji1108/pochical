@@ -627,14 +627,8 @@ final class StoreScreenshotTests: XCTestCase {
   /// it.
   @MainActor private func pick(period: String) throws {
     app.tab("カレンダー").tap()
-    // The heading's calendar button, beside the save menu on its line, not
-    // the tab of the name.
-    let save = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'のシフトを保存'")).firstMatch
-    XCTAssertTrue(save.waitForExistence(timeout: 5), "the calendar's heading shows")
-    let calendarButton = app.buttons
-      .matching(NSPredicate(format: "label BEGINSWITH 'カレンダー'")).allElementsBoundByIndex
-      .first { abs($0.frame.midY - save.frame.midY) < 4 && $0.frame.minX >= save.frame.maxX - 4 }
-    try XCTUnwrap(calendarButton, "the calendar button is beside the save menu").tap()
+    XCTAssertTrue(app.monthTitle.waitForExistence(timeout: 5), "the calendar's heading shows")
+    try XCTUnwrap(app.calendarButton, "its calendar button is on its line").tap()
     app.buttons["カレンダーを編集…"].tap()
     let calendarsBar = app.navigationBars["カレンダー"]
     XCTAssertTrue(calendarsBar.waitForExistence(timeout: 5), "カレンダー opens")

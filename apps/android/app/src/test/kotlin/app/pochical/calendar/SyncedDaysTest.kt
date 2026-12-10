@@ -80,7 +80,7 @@ class SyncedDaysTest {
   @Test
   fun aCalendarAddedIsShownAndTakesTheEditsUntilDeleted() = runBlocking {
     assertEquals(true, days.addCalendar("推し活", ReadyPatterns.planSets.first()))
-    val made = checkNotNull(test.picked.value)
+    val made = checkNotNull(test.picked.value).single()
     val shown = test.awaitCalendar { it.id == made }
     assertEquals(ReadyPatterns.planSets.first().patterns.map { it.id }, shown.patterns.map { it.id })
     days.enter(made, day, "live")
@@ -97,7 +97,7 @@ class SyncedDaysTest {
   @Test
   fun aCalendarOfShiftsIsMadeWithItsJobAndShown() = runBlocking {
     assertEquals(true, days.addCalendar("けんた", listOf("day", "night", "off"), listOf("day", "night", "off"), LocalDate.parse("2026-10-01"), null))
-    val made = checkNotNull(test.picked.value)
+    val made = checkNotNull(test.picked.value).single()
     val shown = test.awaitCalendar { it.id == made && it.patterns.size == 3 }
     assertEquals("day", shown.shown(LocalDate.parse("2026-10-01"), LocalDate.parse("2026-10-01")).values.single().shift)
     assertEquals(true, days.holdsPatterns.value)
@@ -110,7 +110,7 @@ class SyncedDaysTest {
   @Test
   fun shortcutsShowTheFirstCalendarOfShiftsAndALinkItsKeptCalendar() = runBlocking {
     assertEquals(true, days.addCalendar("推し活", ReadyPatterns.planSets.first()))
-    val plans = checkNotNull(test.picked.value)
+    val plans = checkNotNull(test.picked.value).single()
     days.orderCalendars(listOf(plans, ORIGINAL_CALENDAR))
     test.awaitCalendar { it.id == plans }
     withTimeout(5_000) { days.calendars.first { it.firstOrNull()?.id == plans } }
@@ -118,15 +118,49 @@ class SyncedDaysTest {
     val fixed = days.showFixed()
     assertEquals(ORIGINAL_CALENDAR, fixed.id)
     assertEquals(listOf("day", "night"), fixed.patterns.map { it.id })
-    assertEquals(ORIGINAL_CALENDAR, test.picked.value)
+    assertEquals(listOf(ORIGINAL_CALENDAR), test.picked.value)
 
     // One not kept leaves the one shown; one kept is given once it is the one shown.
     assertEquals(ORIGINAL_CALENDAR, days.showKept("gone").id)
-    assertEquals(ORIGINAL_CALENDAR, test.picked.value)
+    assertEquals(listOf(ORIGINAL_CALENDAR), test.picked.value)
     assertEquals(ORIGINAL_CALENDAR, days.showKept(null).id)
     assertEquals(plans, days.showKept(plans).id)
-    assertEquals(plans, test.picked.value)
-    assertEquals(plans, days.calendar.value.id)
+    assertEquals(listOf(plans), test.picked.value)
+    assertEquals(listOf(plans), days.shown.value.map { it.id })
+
+    // With several side by side, the one a link names is shown alone, and with none named the first.
+    days.check(ORIGINAL_CALENDAR)
+    awaitShown(plans, ORIGINAL_CALENDAR)
+    assertEquals(plans, days.showKept(null).id)
+    assertEquals(listOf(plans), days.shown.value.map { it.id })
+  }
+
+  private suspend fun awaitShown(vararg ids: String) = withTimeout(5_000) { days.shown.first { shown -> shown.map { it.id } == ids.toList() } }
+
+  /**
+   * spec/calendar.md, Calendars: those checked are shown in the calendars' order, the first of them
+   * the calendar shown, the last one on staying; one deleted goes from them.
+   */
+  @Test
+  fun calendarsAreShownSideBySideInTheirOrder() = runBlocking {
+    val plans = checkNotNull(test.edits.makeCalendar("推し活", ReadyPatterns.planSets.first()))
+    val other = checkNotNull(test.edits.makeCalendar("けんた"))
+    withTimeout(5_000) { days.calendars.first { it.size == 3 } }
+
+    days.check(ORIGINAL_CALENDAR)
+    assertEquals("the last one stays", listOf(ORIGINAL_CALENDAR), test.picked.value)
+    days.check(other)
+    days.check(plans)
+    awaitShown(ORIGINAL_CALENDAR, plans, other)
+    days.check(ORIGINAL_CALENDAR)
+    awaitShown(plans, other)
+    withTimeout(5_000) { days.calendar.first { it.id == plans } }
+
+    days.deleteCalendar(plans)
+    awaitShown(other)
+    days.show(ORIGINAL_CALENDAR)
+    awaitShown(ORIGINAL_CALENDAR)
+    Unit
   }
 
   @Test

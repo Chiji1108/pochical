@@ -392,6 +392,14 @@ extension GroupMember {
   public init(userID: String, name: String, calendar: MemberCalendar) {
     self.init(userID: userID, name: name, ownName: false, calendar: calendar)
   }
+
+  /// One of the person's own calendars, `kept` with the days `calendar`
+  /// holds, as a table of several side by side shows it (spec/calendar.md,
+  /// Calendars): a column read as a member's is, its marks in the
+  /// person's own look.
+  public init(_ kept: KeptCalendar, calendar: OwnCalendar) {
+    self.init(userID: kept.id, name: kept.name, calendar: MemberCalendar(calendar))
+  }
 }
 
 /// A member's shifts as the group sees them: their days over their
@@ -413,6 +421,13 @@ public struct MemberCalendar: Hashable, Sendable {
     self.days = days
     self.orders = orders
     self.blanks = BlankDays(blanks, own: days, orders: orders, known: Set(patternsByID.keys))
+  }
+
+  /// The person's own calendar, read as a member's is.
+  init(_ calendar: OwnCalendar) {
+    self.init(
+      patternsByID: calendar.patternsByID, days: calendar.own, orders: calendar.orders,
+      blanks: calendar.blanks.blanks)
   }
 
   /// Only these days, each a pattern of `patterns`, as a sample's are,

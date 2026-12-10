@@ -1,5 +1,5 @@
 {
-  "about": "The person's own calendars as the apps list and read them (spec/sync-protocol.md, Calendars). `kept` are the calendars the device keeps, by id, \"\" the calendar there was before calendars, which is kept until deleted even with no value of it; `order` is the CalendarOrder as last set, which may name a calendar no longer kept or leave out one kept since. shown: the calendars in the order the apps list them (the calendar menu, the widgets' カレンダー), `expected`: those `order` names that are kept, each once, in its order, then the kept ones it does not name by id, \"\" first. widget: the calendar a widget reads, `picked` its own pick or null for none yet: the pick while it is kept, else the first of `shown`. fixed: the calendar what answers without a calendar picked reads (Siri's and the launcher's 今日のシフト and 次の休み, the controls; spec/shortcuts.md), `kept` the calendars kept with what their blank days mean (unentered, off or none, as blanks.json): the first of `shown` that is a calendar of shifts (not none), else the first of `shown`. switches: whether リマインド and 端末カレンダーに追加 are on for a calendar of `blanks` (unentered, off or none, as blanks.json) when `remind` and `deviceCalendar` are as kept (null unset): as set, else on, but for a calendar of plans (none) off. period: the シフトの期間 a calendar of `blanks` pages by, as the day its pages start on (1 for the month itself, as periods.json), when its own `periodStartDay` is as kept (null unset) and the account's period.v2 is `account` (null for nothing chosen): its own while it is 1 to 28, else the account's, else the month; a calendar of plans (none) pages by the month whatever is kept.",
+  "about": "The person's own calendars as the apps list and read them (spec/sync-protocol.md, Calendars). `kept` are the calendars the device keeps, by id, \"\" the calendar there was before calendars, which is kept until deleted even with no value of it; `order` is the CalendarOrder as last set, which may name a calendar no longer kept or leave out one kept since. shown: the calendars in the order the apps list them (the calendar menu, the widgets' カレンダー), `expected`: those `order` names that are kept, each once, in its order, then the kept ones it does not name by id, \"\" first. together: the calendars the calendar's page shows, `picked` those checked in the calendar menu as the device keeps them, or null for none yet: those of them still kept, in the order of `shown`, else the first of `shown` alone; one shows its month, more are laid out side by side, and the first of them is the calendar shown wherever one is read. checked: what a tap on `tapped` in the menu makes of `picked` (what the page shows): taken out while another stays, put in when it is not there, the last one left staying. widget: the calendar a widget reads, `picked` its own pick or null for none yet: the pick while it is kept, else the first of `shown`. fixed: the calendar what answers without a calendar picked reads (Siri's and the launcher's 今日のシフト and 次の休み, the controls; spec/shortcuts.md), `kept` the calendars kept with what their blank days mean (unentered, off or none, as blanks.json): the first of `shown` that is a calendar of shifts (not none), else the first of `shown`. switches: whether リマインド and 端末カレンダーに追加 are on for a calendar of `blanks` (unentered, off or none, as blanks.json) when `remind` and `deviceCalendar` are as kept (null unset): as set, else on, but for a calendar of plans (none) off. period: the シフトの期間 a calendar of `blanks` pages by, as the day its pages start on (1 for the month itself, as periods.json), when its own `periodStartDay` is as kept (null unset) and the account's period.v2 is `account` (null for nothing chosen): its own while it is 1 to 28, else the account's, else the month; a calendar of plans (none) pages by the month whatever is kept.",
   "shown": [
     {
       "name": "the one there was before calendars alone",
@@ -30,6 +30,69 @@
       "kept": ["oshi", "kenta"],
       "order": ["", "kenta", "oshi"],
       "expected": ["kenta", "oshi"]
+    }
+  ],
+  "together": [
+    {
+      "name": "none picked yet shows the first",
+      "kept": ["", "oshi"],
+      "order": ["oshi", ""],
+      "picked": null,
+      "expected": ["oshi"]
+    },
+    {
+      "name": "one picked",
+      "kept": ["", "oshi"],
+      "order": ["", "oshi"],
+      "picked": ["oshi"],
+      "expected": ["oshi"]
+    },
+    {
+      "name": "several, in the calendars' order rather than as picked",
+      "kept": ["", "oshi", "kenta"],
+      "order": ["kenta", "", "oshi"],
+      "picked": ["oshi", "kenta"],
+      "expected": ["kenta", "oshi"]
+    },
+    {
+      "name": "one of them deleted",
+      "kept": ["", "kenta"],
+      "order": ["", "oshi", "kenta"],
+      "picked": ["oshi", "kenta"],
+      "expected": ["kenta"]
+    },
+    {
+      "name": "all of them deleted",
+      "kept": ["", "kenta"],
+      "order": ["kenta", ""],
+      "picked": ["oshi"],
+      "expected": ["kenta"]
+    }
+  ],
+  "checked": [
+    {
+      "name": "one more is put in, in the calendars' order",
+      "kept": ["", "oshi"],
+      "order": ["", "oshi"],
+      "picked": ["oshi"],
+      "tapped": "",
+      "expected": ["", "oshi"]
+    },
+    {
+      "name": "one of several is taken out",
+      "kept": ["", "oshi", "kenta"],
+      "order": ["", "oshi", "kenta"],
+      "picked": ["", "oshi"],
+      "tapped": "",
+      "expected": ["oshi"]
+    },
+    {
+      "name": "the last one stays",
+      "kept": ["", "oshi"],
+      "order": ["", "oshi"],
+      "picked": ["oshi"],
+      "tapped": "oshi",
+      "expected": ["oshi"]
     }
   ],
   "widget": [
