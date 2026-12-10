@@ -409,6 +409,9 @@ private fun MemoField(day: LocalDate, note: String?, days: OwnDays, writing: Mem
   var draft by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(carried?.value ?: TextFieldValue(note.orEmpty())) }
   val focus = remember { FocusRequester() }
   LaunchedEffect(Unit) { if (carried != null) focus.requestFocus() }
+  // One that comes by sync shows, unless the field is being written, as keeping the words of before
+  // would take it back.
+  LaunchedEffect(note) { if (writing.draft?.day != day && draft.text != note.orEmpty()) draft = TextFieldValue(note.orEmpty()) }
   fun write(value: TextFieldValue) {
     draft = value
     if (writing.draft?.day == day) writing.draft = MemoDraft(day, value)
