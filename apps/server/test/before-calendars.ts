@@ -82,7 +82,11 @@ export const userBeforeCalendars = (sql: SqlStorage): void => {
   ]);
 };
 
-/** The Group DO's members' days, patterns and orders as 0048 left them, their calendars gone. */
+/**
+ * The Group DO's members' days, patterns and orders, and what is kept of
+ * them for their lines of shifts changed, as 0048 left them, their
+ * calendars gone.
+ */
 export const groupBeforeCalendars = (sql: SqlStorage): void => {
   sql.exec("DROP TABLE member_calendars");
   sql.exec("ALTER TABLE members DROP COLUMN shown_calendars");
@@ -108,6 +112,29 @@ export const groupBeforeCalendars = (sql: SqlStorage): void => {
       create: `CREATE TABLE member_repeat_orders (cursor integer NOT NULL,
         data text NOT NULL, ${HLC}, user_id text PRIMARY KEY NOT NULL)`,
       name: "member_repeat_orders",
+    },
+    {
+      columns: "date, pattern, pattern_data, pushed_at, user_id",
+      create: `CREATE TABLE shift_change_before (date text NOT NULL,
+        pattern text, pattern_data text, pushed_at integer NOT NULL,
+        user_id text NOT NULL, PRIMARY KEY(user_id, date))`,
+      index: false,
+      name: "shift_change_before",
+    },
+    {
+      columns: "data, pattern_id, pushed_at, user_id",
+      create: `CREATE TABLE shift_change_before_patterns (data text,
+        pattern_id text NOT NULL, pushed_at integer NOT NULL,
+        user_id text NOT NULL, PRIMARY KEY(user_id, pattern_id))`,
+      index: false,
+      name: "shift_change_before_patterns",
+    },
+    {
+      columns: "data, pushed_at, user_id",
+      create: `CREATE TABLE shift_change_before_orders (data text,
+        pushed_at integer NOT NULL, user_id text PRIMARY KEY NOT NULL)`,
+      index: false,
+      name: "shift_change_before_orders",
     },
   ]);
 };

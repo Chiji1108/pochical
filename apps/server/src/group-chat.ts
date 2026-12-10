@@ -366,6 +366,8 @@ const contentWire = (
         kind: {
           case: "shifts",
           value: {
+            calendarId: content.calendar?.id ?? "",
+            calendarName: content.calendar?.name ?? "",
             days: content.days.map(({ date, before, after }) => ({
               after: patternOfKept(after),
               before: patternOfKept(before),
@@ -1950,11 +1952,16 @@ const monthsOf = (days: ShiftChangeDay[]): string[] => [
  * its shift's name before and after ("" for a day emptied, 未入力), then
  * how many more days changed, as digits ("0" for none): [date, before,
  * after, ..., more]. A month and a day are told apart by their length.
+ * Last, for a calendar said by its own name, that name in brackets, 「name」.
  */
-export const shiftsArguments = ({ days }: ChatShiftChange): string[] => {
+export const shiftsArguments = ({
+  calendarName,
+  days,
+}: ChatShiftChange): string[] => {
+  const name = calendarName === "" ? [] : [`「${calendarName}」`];
   const changed = days.filter(({ before }) => before !== undefined);
   if (changed.length === 0) {
-    return monthsOf(days);
+    return [...monthsOf(days), ...name];
   }
   const named = changed.slice(0, SHIFT_CHANGE_LINES);
   return [
@@ -1964,6 +1971,7 @@ export const shiftsArguments = ({ days }: ChatShiftChange): string[] => {
       after?.name ?? "",
     ]),
     String(days.length - named.length),
+    ...name,
   ];
 };
 
