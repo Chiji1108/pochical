@@ -104,6 +104,60 @@ public object ChatShiftChangeKt {
     public fun com.google.protobuf.kotlin.DslList<app.pochical.v1.ShiftChangeDay, DaysProxy>.clear() {
       _builder.clearDays()
     }
+
+    /**
+     * ```
+     * The calendar they are of, "" the one there was before calendars.
+     * ```
+     *
+     * `string calendar_id = 2 [json_name = "calendarId"];`
+     */
+    public var calendarId: kotlin.String
+      @kotlin.jvm.JvmName("getCalendarId")
+        get() = _builder.calendarId
+      @kotlin.jvm.JvmName("setCalendarId")
+        set(value) {
+        _builder.calendarId = value
+      }
+    /**
+     * ```
+     * The calendar they are of, "" the one there was before calendars.
+     * ```
+     *
+     * `string calendar_id = 2 [json_name = "calendarId"];`
+     */
+    public fun clearCalendarId() {
+      _builder.clearCalendarId()
+    }
+
+    /**
+     * ```
+     * What the group's tables called it when the line was written, where
+     * they say it by its own name; empty for one said as the member's
+     * shifts (spec/shift-patterns.md, Calendars in a group).
+     * ```
+     *
+     * `string calendar_name = 3 [json_name = "calendarName"];`
+     */
+    public var calendarName: kotlin.String
+      @kotlin.jvm.JvmName("getCalendarName")
+        get() = _builder.calendarName
+      @kotlin.jvm.JvmName("setCalendarName")
+        set(value) {
+        _builder.calendarName = value
+      }
+    /**
+     * ```
+     * What the group's tables called it when the line was written, where
+     * they say it by its own name; empty for one said as the member's
+     * shifts (spec/shift-patterns.md, Calendars in a group).
+     * ```
+     *
+     * `string calendar_name = 3 [json_name = "calendarName"];`
+     */
+    public fun clearCalendarName() {
+      _builder.clearCalendarName()
+    }
   }
 }
 public inline fun app.pochical.v1.ChatShiftChange.copy(block: `app.pochical.v1`.ChatShiftChangeKt.Dsl.() -> kotlin.Unit): app.pochical.v1.ChatShiftChange =

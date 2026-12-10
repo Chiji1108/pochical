@@ -41,7 +41,7 @@ import app.pochical.v1.RepeatOrdersEdits
  * whether its changes are told there (`CalendarShares.calendars`).
  * `mise run sync:check` fails when `Change`'s messages in proto/ change while this stays.
  */
-const val SYNC_SCHEMA = 14
+const val SYNC_SCHEMA = 15
 
 // What the user's socket brings into the device's database (spec/sync-protocol.md, Sockets; Change
 // log and cursor), each in one transaction with the cursor it moves.

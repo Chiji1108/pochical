@@ -2483,6 +2483,14 @@ public nonisolated struct Pochical_V1_ChatShiftChange: Sendable {
 
   public var days: [Pochical_V1_ShiftChangeDay] = []
 
+  /// The calendar they are of, "" the one there was before calendars.
+  public var calendarID: String = String()
+
+  /// What the group's tables called it when the line was written, where
+  /// they say it by its own name; empty for one said as the member's
+  /// shifts (spec/shift-patterns.md, Calendars in a group).
+  public var calendarName: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -6924,7 +6932,7 @@ nonisolated extension Pochical_V1_ChatContent: SwiftProtobuf.Message, SwiftProto
 
 nonisolated extension Pochical_V1_ChatShiftChange: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ChatShiftChange"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}days\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}days\0\u{3}calendar_id\0\u{3}calendar_name\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -6933,6 +6941,8 @@ nonisolated extension Pochical_V1_ChatShiftChange: SwiftProtobuf.Message, SwiftP
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeRepeatedMessageField(value: &self.days) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.calendarID) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.calendarName) }()
       default: break
       }
     }
@@ -6942,11 +6952,19 @@ nonisolated extension Pochical_V1_ChatShiftChange: SwiftProtobuf.Message, SwiftP
     if !self.days.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.days, fieldNumber: 1)
     }
+    if !self.calendarID.isEmpty {
+      try visitor.visitSingularStringField(value: self.calendarID, fieldNumber: 2)
+    }
+    if !self.calendarName.isEmpty {
+      try visitor.visitSingularStringField(value: self.calendarName, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Pochical_V1_ChatShiftChange, rhs: Pochical_V1_ChatShiftChange) -> Bool {
     if lhs.days != rhs.days {return false}
+    if lhs.calendarID != rhs.calendarID {return false}
+    if lhs.calendarName != rhs.calendarName {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
