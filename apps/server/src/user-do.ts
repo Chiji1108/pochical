@@ -25,7 +25,11 @@ import type { OwnNumbers } from "./admin-numbers";
 import { Alarm } from "./alarm";
 import { deleteOrphans } from "./bucket-audit";
 import type { Orphan, OwnerCleanup } from "./bucket-audit";
-import { OWN_CALENDAR } from "./calendars";
+import {
+  applyCalendarShares,
+  dropCalendarShares,
+  shownTo,
+} from "./calendar-shares";
 import { hasKey, isDate, SHARED_DAY_FIELDS } from "./day-values";
 import {
   ChangesSchema,
@@ -92,7 +96,9 @@ import {
 import migrations from "./user-do-migrations/migrations.js";
 import {
   calendarOrder,
+  calendarPushes,
   calendars,
+  calendarShares,
   coworkerOrder,
   coworkers,
   dayFields,
@@ -117,6 +123,7 @@ import {
 import {
   calendarChange,
   calendarOrderChange,
+  calendarSharesChange,
   clockOfHlc,
   coworkerChange,
   coworkerOrderChange,
@@ -190,19 +197,29 @@ export type MembershipNews = {
   group: GroupProfile | null;
 };
 
-type MembershipRow = typeof memberships.$inferSelect;
-
 /**
  * A chat's unread lines for the user, how many mention them, and how many
  * are a member's shifts changed.
  */
 export type Unread = { count: number; mentions: number; shifts: number };
 
-/** One kind of value the user owns, as UserDO.logs lists them. */
+/**
+ * One kind of value the user owns, as UserDO.logs lists them: its rows
+ * changed after a cursor, every one for the user's devices, or only what
+ * groups see of one calendar, `shownOf`.
+ */
 type SyncedLog = {
-  after: (cursor: number, sharedOnly: boolean) => Change[];
-  shared: boolean;
+  after: (cursor: number, shownOf?: string) => Change[];
+  // What of it groups see: each calendar's they are shown, the whole of
+  // it, as it is the account's, or nothing.
+  shared: "calendar" | "account" | "none";
 };
+
+/**
+ * What a push brings a group: its changes in order, and the calendars it
+ * brings all of, as it was not shown them before.
+ */
+type GroupPush = { changes: Change[]; whole: string[] };
 
 /**
  * One Durable Object per signed-in user, named by their better-auth user
@@ -347,7 +364,7 @@ export class UserDO extends DurableObject<Env> {
     if (taken === undefined) {
       return;
     }
-    broadcastChanges(this.ctx, [membershipChange(taken.row)]);
+    broadcastChanges(this.ctx, taken.changes);
     if (taken.joined) {
       this.ctx.waitUntil(this.tellGroup(groupId));
       this.schedulePush();
@@ -361,7 +378,7 @@ export class UserDO extends DurableObject<Env> {
   private enterGroup(
     groupId: string,
     group: GroupProfile
-  ): { row: MembershipRow; joined: boolean } {
+  ): { changes: Change[]; joined: boolean } {
     const joined = !this.isMember(groupId);
     const set = {
       cursor: this.nextCursor(),
@@ -377,7 +394,7 @@ export class UserDO extends DurableObject<Env> {
       .onConflictDoUpdate({ set, target: memberships.groupId })
       .returning()
       .get();
-    return { joined, row };
+    return { changes: [membershipChange(row)], joined };
   }
 
   /**
@@ -539,11 +556,12 @@ export class UserDO extends DurableObject<Env> {
   /**
    * The user out of the group: it stays as left, at the next cursor, so
    * their devices catching up hear of it, and nothing more is pushed to
-   * it. Its unread counts go. None when they were not in it.
+   * it. Its unread counts go, and which calendars it was shown. None when
+   * they were not in it.
    */
   private leaveGroup(
     groupId: string
-  ): { row: MembershipRow; joined: false } | undefined {
+  ): { changes: Change[]; joined: false } | undefined {
     if (!this.isMember(groupId)) {
       return undefined;
     }
@@ -557,7 +575,15 @@ export class UserDO extends DurableObject<Env> {
       .where(eq(memberships.groupId, groupId))
       .returning()
       .get();
-    return row === undefined ? undefined : { joined: false, row };
+    return row === undefined
+      ? undefined
+      : {
+          changes: [
+            membershipChange(row),
+            dropCalendarShares(this.db, groupId, () => this.nextCursor()),
+          ],
+          joined: false,
+        };
   }
 
   /**
@@ -1320,15 +1346,13 @@ export class UserDO extends DurableObject<Env> {
       .from(memberships)
       .where(isNull(memberships.leftAt))
       .all();
-    for (const { groupId, pushedCursor } of groups) {
+    for (const { groupId, joinedAt, pushedCursor } of groups) {
+      let whole: string[] = [];
       try {
+        const push = this.pushAfter(groupId, pushedCursor);
+        ({ whole } = push);
         // oxlint-disable-next-line no-await-in-loop -- one group at a time
-        await this.pushTo(
-          groupId,
-          userId,
-          this.sharedAfter(pushedCursor),
-          pushedCursor === 0
-        );
+        await this.pushTo(groupId, userId, push);
       } catch (error) {
         console.error({
           error: errorFields(error),
@@ -1343,11 +1367,30 @@ export class UserDO extends DurableObject<Env> {
         continue;
       }
       this.pushSucceeded(groupId);
-      this.db
-        .update(memberships)
-        .set({ pushedCursor: head })
-        .where(eq(memberships.groupId, groupId))
-        .run();
+      this.ctx.storage.transactionSync(() => {
+        // Only as of the joining it was pushed for: one since, as it went,
+        // starts again.
+        this.db
+          .update(memberships)
+          .set({ pushedCursor: head })
+          .where(
+            and(
+              eq(memberships.groupId, groupId),
+              eq(memberships.joinedAt, joinedAt)
+            )
+          )
+          .run();
+        // A calendar shown since it went is still to go.
+        this.db
+          .delete(calendarPushes)
+          .where(
+            and(
+              eq(calendarPushes.groupId, groupId),
+              inArray(calendarPushes.calendarId, whole)
+            )
+          )
+          .run();
+      });
     }
     // After the groups, which a push service slow to answer would hold up.
     const pushesDue = await this.retryPushes(userId);
@@ -1387,52 +1430,51 @@ export class UserDO extends DurableObject<Env> {
 
   /**
    * Every kind of value the user owns, in one list so catch-up and the
-   * pushes to groups cover the same ones: its rows changed after a cursor
-   * as changes (only what groups see, when asked), and whether groups see
-   * it at all. Groups see the "" calendar alone, its value, days, patterns
-   * and orders, until they are shown others (spec/sync-protocol.md,
-   * Calendars).
+   * pushes to groups cover the same ones. Groups see the value, days,
+   * patterns and orders of the calendars they are shown, and no others'
+   * (spec/sync-protocol.md, Group projection).
    */
   private logs(): SyncedLog[] {
     const { db } = this;
     return [
       {
-        after: (cursor, sharedOnly) =>
+        after: (cursor, shownOf) =>
           db
             .select()
             .from(dayFields)
             .where(
               and(
                 gt(dayFields.cursor, cursor),
-                // Only what groups see: the "" calendar's days, and their
-                // fields named there; memos and people, and any field not
-                // named, stay with their owner.
-                sharedOnly
-                  ? and(
-                      eq(dayFields.calendarId, OWN_CALENDAR),
+                // Only the fields groups see, named there; memos and
+                // people, and any field not named, stay with their owner.
+                shownOf === undefined
+                  ? undefined
+                  : and(
+                      eq(dayFields.calendarId, shownOf),
                       inArray(dayFields.field, SHARED_DAY_FIELDS)
                     )
-                  : undefined
               )
             )
             .all()
             .map(dayChange),
-        shared: true,
+        shared: "calendar",
       },
       {
-        after: (cursor, sharedOnly) =>
+        after: (cursor, shownOf) =>
           db
             .select()
             .from(patterns)
             .where(
               and(
                 gt(patterns.cursor, cursor),
-                sharedOnly ? eq(patterns.calendarId, OWN_CALENDAR) : undefined
+                shownOf === undefined
+                  ? undefined
+                  : eq(patterns.calendarId, shownOf)
               )
             )
             .all()
             .map(patternChange),
-        shared: true,
+        shared: "calendar",
       },
       {
         after: (cursor) =>
@@ -1442,41 +1484,39 @@ export class UserDO extends DurableObject<Env> {
             .where(gt(patternOrder.cursor, cursor))
             .all()
             .map(orderChange),
-        shared: false,
+        shared: "none",
       },
       {
-        after: (cursor, sharedOnly) =>
+        after: (cursor, shownOf) =>
           db
             .select()
             .from(repeatOrders)
             .where(
               and(
                 gt(repeatOrders.cursor, cursor),
-                sharedOnly
-                  ? eq(repeatOrders.calendarId, OWN_CALENDAR)
-                  : undefined
+                shownOf === undefined
+                  ? undefined
+                  : eq(repeatOrders.calendarId, shownOf)
               )
             )
             .all()
             .map(repeatOrdersChange),
-        shared: true,
+        shared: "calendar",
       },
       {
-        after: (cursor, sharedOnly) =>
+        after: (cursor, shownOf) =>
           db
             .select()
             .from(calendars)
             .where(
               and(
                 gt(calendars.cursor, cursor),
-                // Groups are shown the "" calendar alone, and of it what
-                // its blank days mean, so members read them as the user does.
-                sharedOnly ? eq(calendars.id, OWN_CALENDAR) : undefined
+                shownOf === undefined ? undefined : eq(calendars.id, shownOf)
               )
             )
             .all()
-            .map(sharedOnly ? sharedCalendarChange : calendarChange),
-        shared: true,
+            .map(shownOf === undefined ? calendarChange : sharedCalendarChange),
+        shared: "calendar",
       },
       {
         after: (cursor) =>
@@ -1486,7 +1526,17 @@ export class UserDO extends DurableObject<Env> {
             .where(gt(calendarOrder.cursor, cursor))
             .all()
             .map(calendarOrderChange),
-        shared: false,
+        shared: "none",
+      },
+      {
+        after: (cursor) =>
+          db
+            .select()
+            .from(calendarShares)
+            .where(gt(calendarShares.cursor, cursor))
+            .all()
+            .map(calendarSharesChange),
+        shared: "none",
       },
       {
         after: (cursor) =>
@@ -1496,7 +1546,7 @@ export class UserDO extends DurableObject<Env> {
             .where(gt(coworkers.cursor, cursor))
             .all()
             .map(coworkerChange),
-        shared: false,
+        shared: "none",
       },
       {
         after: (cursor) =>
@@ -1506,7 +1556,7 @@ export class UserDO extends DurableObject<Env> {
             .where(gt(coworkerOrder.cursor, cursor))
             .all()
             .map(coworkerOrderChange),
-        shared: false,
+        shared: "none",
       },
       {
         after: (cursor) =>
@@ -1516,7 +1566,7 @@ export class UserDO extends DurableObject<Env> {
             .where(gt(preferences.cursor, cursor))
             .all()
             .map(preferenceChange),
-        shared: false,
+        shared: "none",
       },
       {
         after: (cursor) =>
@@ -1526,7 +1576,7 @@ export class UserDO extends DurableObject<Env> {
             .where(gt(memberships.cursor, cursor))
             .all()
             .map(membershipChange),
-        shared: false,
+        shared: "none",
       },
       {
         after: (cursor) =>
@@ -1536,7 +1586,7 @@ export class UserDO extends DurableObject<Env> {
             .where(gt(unreadCounts.cursor, cursor))
             .all()
             .map(unreadCountChange),
-        shared: false,
+        shared: "none",
       },
       {
         after: (cursor) =>
@@ -1546,7 +1596,7 @@ export class UserDO extends DurableObject<Env> {
             .where(gt(blocks.cursor, cursor))
             .all()
             .map(blockChange),
-        shared: false,
+        shared: "none",
       },
       {
         after: (cursor) =>
@@ -1556,7 +1606,7 @@ export class UserDO extends DurableObject<Env> {
             .where(gt(chatMutes.cursor, cursor))
             .all()
             .map(chatMuteChange),
-        shared: false,
+        shared: "none",
       },
       {
         after: (cursor) =>
@@ -1566,7 +1616,7 @@ export class UserDO extends DurableObject<Env> {
             .where(gt(chatSettings.cursor, cursor))
             .all()
             .map(chatSettingsChange),
-        shared: false,
+        shared: "none",
       },
       {
         after: (cursor) =>
@@ -1577,7 +1627,7 @@ export class UserDO extends DurableObject<Env> {
             .all()
             .map(profileChange),
         // The groups show it unless the user gave one a name of its own.
-        shared: true,
+        shared: "account",
       },
       {
         after: (cursor) =>
@@ -1588,7 +1638,7 @@ export class UserDO extends DurableObject<Env> {
             .all()
             .map(entryFinishedChange),
         // The groups say what the days before it changed.
-        shared: true,
+        shared: "account",
       },
     ];
   }
@@ -1622,32 +1672,55 @@ export class UserDO extends DurableObject<Env> {
 
   /** Every value changed after `cursor`, in cursor order. */
   private changesAfter(cursor: number): Change[] {
-    return byCursor(this.logs().flatMap(({ after }) => after(cursor, false)));
+    return byCursor(this.logs().flatMap(({ after }) => after(cursor)));
   }
 
   /**
-   * What a group sees of the user, changed after `cursor`: their ""
-   * calendar's value, days' pattern and times, never the memo or the
-   * people, their patterns and their repeating orders.
+   * What a group that took everything up to `pushedCursor` is to be
+   * pushed (spec/sync-protocol.md, Group projection): which calendars it
+   * is shown, then what changed since of them, and of the account's
+   * profile and finish of entering, in cursor order. Of a calendar it was
+   * not shown before, and of each on joining, all there is. Nothing when
+   * nothing of it changed.
    */
-  private sharedAfter(cursor: number): Change[] {
-    return byCursor(
-      this.logs().flatMap(({ after, shared }) =>
-        shared ? after(cursor, true) : []
-      )
+  private pushAfter(groupId: string, pushedCursor: number): GroupPush {
+    const { calendarIds, change } = shownTo(this.db, groupId);
+    const unpushed = new Set(
+      this.db
+        .select({ calendarId: calendarPushes.calendarId })
+        .from(calendarPushes)
+        .where(eq(calendarPushes.groupId, groupId))
+        .all()
+        .map(({ calendarId }) => calendarId)
     );
+    const whole =
+      pushedCursor === 0
+        ? calendarIds
+        : calendarIds.filter((id) => unpushed.has(id));
+    const values = this.logs().flatMap(({ after, shared }) => {
+      if (shared === "calendar") {
+        return calendarIds.flatMap((id) =>
+          after(whole.includes(id) ? 0 : pushedCursor, id)
+        );
+      }
+      return shared === "account" ? after(pushedCursor) : [];
+    });
+    const changes =
+      values.length === 0 && change.cursor <= BigInt(pushedCursor)
+        ? []
+        : [change, ...byCursor(values)];
+    return { changes, whole };
   }
 
   /**
-   * `changes` pushed to the group in order; `fromStart` when they are all
-   * the user has, as on joining, which the group takes as what they have
-   * rather than what they changed (spec/chat.md, Shifts changed).
+   * The push's changes sent to the group in order, with the calendars it
+   * brings whole, whose values the group takes as what the user has rather
+   * than what they changed (spec/chat.md, Shifts changed).
    */
   private async pushTo(
     groupId: string,
     userId: string,
-    changes: Change[],
-    fromStart: boolean
+    { changes, whole }: GroupPush
   ): Promise<void> {
     const group = this.env.GROUPS.getByName(groupId);
     // The usual photo goes into the group's photos before the group hears
@@ -1666,7 +1739,7 @@ export class UserDO extends DurableObject<Env> {
         })
       );
       // oxlint-disable-next-line no-await-in-loop -- in order, to one group
-      await group.takeMemberShifts(userId, pushed, fromStart);
+      await group.takeMemberShifts(userId, pushed, whole);
     }
   }
 
@@ -1819,9 +1892,9 @@ export class UserDO extends DurableObject<Env> {
   }
 
   /**
-   * The owner's calendars, each taken as a pattern is, and their order;
-   * which a group is shown is only acknowledged until groups are shown
-   * more than the "" calendar (spec/sync-protocol.md, Calendars).
+   * The owner's calendars, each taken as a pattern is, their order, and
+   * which a group is shown; of a group the user is not in, the last is
+   * only acknowledged (spec/sync-protocol.md, Calendars).
    */
   private takeCalendarEdits(ws: WebSocket, { edits }: CalendarEdits): void {
     this.takeEdits(
@@ -1834,6 +1907,9 @@ export class UserDO extends DurableObject<Env> {
         }
         if (kind.case === "order") {
           return applyCalendarOrder(this.db, kind.value, nextCursor);
+        }
+        if (kind.case === "shares" && this.isMember(kind.value.groupId)) {
+          return applyCalendarShares(this.db, kind.value, nextCursor);
         }
         return undefined;
       }

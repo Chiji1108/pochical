@@ -806,6 +806,7 @@ describe("a group ended", () => {
     await expect(closed).resolves.toBe(socketRules.notMemberCloseCode);
     expect(changesIn(await phone.frames.next())).toMatchObject([
       { kind: { case: "membership", value: { groupId, left: true } } },
+      { kind: { case: "calendarShares", value: { groupId } } },
     ]);
     await expect(
       Promise.all([

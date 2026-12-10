@@ -89,7 +89,7 @@ import type {
  * The clock a value is written with: the edit's own when the value fits,
  * else one just past it, so the device that made it takes the correction.
  */
-const writtenClock = (clock: Clock, fits: boolean): Clock =>
+export const writtenClock = (clock: Clock, fits: boolean): Clock =>
   fits ? clock : clockAfter(clock);
 
 const writeDay = (db: DrizzleSqliteDODatabase, row: DayRow): Change => {
@@ -386,8 +386,8 @@ export const applyRepeatOrders = (
   return changes;
 };
 
-/** The user's calendars kept, by id, with their values. */
-const keptCalendars = (db: DrizzleSqliteDODatabase) => {
+/** The ids of the calendars the user keeps. */
+export const keptCalendars = (db: DrizzleSqliteDODatabase): Set<string> => {
   const rows = db
     .select({ data: calendars.data, id: calendars.id })
     .from(calendars)

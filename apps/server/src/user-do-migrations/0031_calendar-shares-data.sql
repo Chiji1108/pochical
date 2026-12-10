@@ -1,0 +1,1 @@
+ALTER TABLE `calendar_shares` RENAME COLUMN "ids" TO "data";

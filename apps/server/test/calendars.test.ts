@@ -29,9 +29,10 @@ import {
 } from "./sync-helpers";
 
 // Calendars on the wire (spec/sync-protocol.md, Calendars): the User DO
-// holds the calendars the user makes beside the "" calendar, groups are
-// shown the "" calendar alone so far, and an app of protocol 2 is sent
-// nothing of any other.
+// holds the calendars the user makes beside the "" calendar, a group is
+// shown the "" calendar alone until the user chooses for it
+// (calendar-shares.test.ts), and an app of protocol 2 is sent nothing of
+// any other.
 
 /** An edit of a calendar's value, as a device sends it. */
 const calendarEdit = (
@@ -207,7 +208,7 @@ describe("calendars on the wire", () => {
     await expect(caughtUp(token, 3)).resolves.toStrictEqual(["calendar"]);
   });
 
-  it("takes the calendars made and their order, and drops which a group is shown", async () => {
+  it("takes the calendars made and their order, and drops what a group they are not in is shown", async () => {
     const token = await signInAnonymously();
     const phone = await device(token);
     const old = await device(token, 0n, 2);
@@ -231,7 +232,11 @@ describe("calendars on the wire", () => {
           {
             kind: {
               case: "shares",
-              value: { calendarIds: [""], groupId: "g", hlc: clock(1000) },
+              value: {
+                calendars: [{ calendarId: "" }],
+                groupId: "g",
+                hlc: clock(1000),
+              },
             },
             opId: "shares",
           },
@@ -609,7 +614,7 @@ const change = (kind: MessageInitShape<typeof ChangeSchema>["kind"]) =>
   create(ChangeSchema, { kind });
 
 describe("a member's calendar in their groups", () => {
-  it('shows the group what the "" calendar\'s blank days mean, to protocol 3 alone', async () => {
+  it('shows the group the "" calendar\'s name and what its blank days mean, to protocol 3 alone', async () => {
     const { groupId, guest, maker, makerId } = await pair();
     const group = await syncSocket(
       `/v1/groups/${groupId}/socket`,
@@ -631,7 +636,12 @@ describe("a member's calendar in their groups", () => {
           calendarEdit(
             "c-1",
             "",
-            { blanks: Calendar_Blanks.OFF, name: "シフト" },
+            {
+              blanks: Calendar_Blanks.OFF,
+              name: "シフト",
+              periodStartDay: 15,
+              planSet: "oshi",
+            },
             1000
           ),
         ],
@@ -647,17 +657,23 @@ describe("a member's calendar in their groups", () => {
         kind: {
           case: "memberCalendar",
           value: {
-            calendar: { calendar: { blanks: Calendar_Blanks.OFF }, id: "" },
+            calendar: {
+              calendar: { blanks: Calendar_Blanks.OFF, name: "シフト" },
+              id: "",
+            },
             userId: makerId,
           },
         },
       },
     ]);
-    // Its name is its owner's: a field goes to groups only once named.
+    // The rest is its owner's: a field goes to groups only once named.
     const [{ kind }] = reached;
-    expect(
-      kind.case === "memberCalendar" ? kind.value.calendar?.calendar?.name : "?"
-    ).toBe("");
+    const shown =
+      kind.case === "memberCalendar"
+        ? kind.value.calendar?.calendar
+        : undefined;
+    expect(shown?.planSet).toBe("");
+    expect(shown?.periodStartDay).toBeUndefined();
     // An app of protocol 2 reads every blank day as not entered, as ever.
     await expect(settled(old.socket, old.frames)).resolves.toMatchObject({
       kind: { case: "pong" },
@@ -707,7 +723,7 @@ describe("a calendar deleted, in groups", () => {
 });
 
 describe("a calendar made, in groups", () => {
-  it("shows the groups nothing of it yet", async () => {
+  it("shows the groups nothing of it until it is chosen for them", async () => {
     const { groupId, guest, maker, makerId } = await pair();
     const group = await syncSocket(
       `/v1/groups/${groupId}/socket`,

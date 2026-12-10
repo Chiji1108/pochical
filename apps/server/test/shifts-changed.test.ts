@@ -3,7 +3,7 @@ import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { DayField } from "../src/gen/pochical/v1/sync_pb";
+import { Calendar_Blanks, DayField } from "../src/gen/pochical/v1/sync_pb";
 import type { ChatLine } from "../src/gen/pochical/v1/sync_pb";
 import { alarmOf, runAlarm } from "./alarms";
 import { arrived, call, userIdOf } from "./helpers";
@@ -183,6 +183,55 @@ const entering = async () => {
     ms += 1;
     await pushed();
   };
+  /**
+   * Whether the maker's "" calendar is shown to the group, and its changes
+   * said there (unset when not given), pushed.
+   */
+  const share = async (shown: boolean, notifyChanges?: boolean) => {
+    ms += 1;
+    const opId = `s${ms}`;
+    sendFrame(phone.socket, {
+      case: "calendarEdits",
+      value: {
+        edits: [
+          {
+            kind: {
+              case: "shares",
+              value: {
+                calendars: shown ? [{ calendarId: "", notifyChanges }] : [],
+                groupId: group.groupId,
+                hlc: clock(ms),
+              },
+            },
+            opId,
+          },
+        ],
+      },
+    });
+    await untilAcked(phone.frames, opId);
+    await pushed();
+  };
+  /** What the blank days of the maker's "" calendar mean, pushed. */
+  const setBlanks = async (blanks: Calendar_Blanks) => {
+    ms += 1;
+    const opId = `b${ms}`;
+    sendFrame(phone.socket, {
+      case: "calendarEdits",
+      value: {
+        edits: [
+          {
+            kind: {
+              case: "calendar",
+              value: { calendar: { blanks }, hlc: clock(ms), id: "" },
+            },
+            opId,
+          },
+        ],
+      },
+    });
+    await untilAcked(phone.frames, opId);
+    await pushed();
+  };
   return {
     ...group,
     deleteOwn,
@@ -192,6 +241,8 @@ const entering = async () => {
     pushed,
     putPattern,
     repeat,
+    setBlanks,
+    share,
   };
 };
 
@@ -583,6 +634,61 @@ describe("a member's shifts changed", () => {
     const lines = await shiftLines(groupId, guest);
     expect(lines.map((line) => daysOf(line))).toStrictEqual([
       [{ after: "日勤", before: undefined, date: "2099-01-20" }],
+    ]);
+  });
+
+  it("are not said, nor kept, in a group they are turned off for, and are again from turned on", async () => {
+    const { groupId, guest, enter, finish, share } = await entering();
+    await enter([["2099-01-19", "day"]]);
+    await expect(kept(groupId)).resolves.toBe(1);
+    // Turned off, what was kept goes too.
+    await share(true, false);
+    await expect(kept(groupId)).resolves.toBe(0);
+    await enter([["2099-01-20", "day"]]);
+    await expect(kept(groupId)).resolves.toBe(0);
+    await finish("2099-01-01");
+    await expect(shiftLines(groupId, guest)).resolves.toStrictEqual([]);
+
+    await share(true, true);
+    await enter([["2099-01-21", "night"]]);
+    await finish("2099-01-01");
+    const lines = await shiftLines(groupId, guest);
+    expect(lines.map((line) => daysOf(line))).toStrictEqual([
+      [{ after: "夜勤", before: undefined, date: "2099-01-21" }],
+    ]);
+  });
+
+  it("are not said of a calendar whose blank days mean nothing, unless turned on for the group", async () => {
+    const { groupId, guest, enter, finish, setBlanks, share } =
+      await entering();
+    await setBlanks(Calendar_Blanks.NONE);
+    await enter([["2099-01-20", "day"]]);
+    await expect(kept(groupId)).resolves.toBe(0);
+    await finish("2099-01-01");
+    await expect(shiftLines(groupId, guest)).resolves.toStrictEqual([]);
+    await share(true, true);
+    await enter([["2099-01-21", "day"]]);
+    await finish("2099-01-01");
+    await expect(shiftLines(groupId, guest)).resolves.toHaveLength(1);
+  });
+
+  it("are not said of a calendar hidden, its going and coming back, nor what changed meanwhile", async () => {
+    const { groupId, guest, enter, finish, share } = await entering();
+    await enter([["2099-01-20", "day"]]);
+    await share(false);
+    await expect(kept(groupId)).resolves.toBe(0);
+    await enter([["2099-01-20", "night"]]);
+    await finish("2099-01-01");
+    await share(true);
+    await expect(kept(groupId)).resolves.toBe(0);
+    await finish("2099-01-01");
+    await expect(shiftLines(groupId, guest)).resolves.toStrictEqual([]);
+    // From then on as ever, compared with what it was shown with.
+    await enter([["2099-01-20", "day"]]);
+    await finish("2099-01-01");
+    const lines = await shiftLines(groupId, guest);
+    expect(lines.map((line) => daysOf(line))).toStrictEqual([
+      [{ after: "日勤", before: "夜勤", date: "2099-01-20" }],
     ]);
   });
 

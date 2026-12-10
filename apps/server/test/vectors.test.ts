@@ -18,6 +18,7 @@ import { drizzle } from "drizzle-orm/durable-sqlite";
 import { describe, expect, it } from "vitest";
 
 // The cases every platform checks its own code against (spec/vectors).
+import calendarCases from "../../../spec/vectors/calendars.json";
 import chatPhotos from "../../../spec/vectors/chat-photos.json";
 import chatText from "../../../spec/vectors/chat-text.json";
 import chat from "../../../spec/vectors/chat.json";
@@ -29,6 +30,7 @@ import patterns from "../../../spec/vectors/patterns.json";
 import shiftChanges from "../../../spec/vectors/shift-changes.json";
 import text from "../../../spec/vectors/text.json";
 import unread from "../../../spec/vectors/unread.json";
+import { calendarsInOrder, tellsGroup } from "../src/calendars";
 import type { LineContent } from "../src/chat-content";
 import { inviteCodeOf, textParts } from "../src/chat-links";
 import { pinStep } from "../src/chat-pins";
@@ -36,6 +38,7 @@ import { fitsField } from "../src/day-values";
 import { GroupMarkSchema } from "../src/gen/pochical/v1/marks_pb";
 import type { GroupMark } from "../src/gen/pochical/v1/marks_pb";
 import {
+  Calendar_Blanks,
   ChatContentSchema,
   ChatNotice_Kind,
   ChatEditSchema,
@@ -445,6 +448,29 @@ describe("spec/vectors/unread.json", () => {
           )
       );
       expect(counts.reduce((sum, count) => sum + count, 0)).toBe(expected);
+    }
+  );
+});
+
+describe("spec/vectors/calendars.json", () => {
+  it.each(calendarCases.shown)("shown: $name", ({ kept, order, expected }) => {
+    expect(calendarsInOrder(new Set(kept), order)).toStrictEqual(expected);
+  });
+
+  const blanksNamed = new Map([
+    ["unentered", Calendar_Blanks.UNSPECIFIED],
+    ["off", Calendar_Blanks.OFF],
+    ["none", Calendar_Blanks.NONE],
+  ]);
+
+  it.each(calendarCases.notify)(
+    "notify: $name",
+    ({ blanks, set, expected }) => {
+      const named = blanksNamed.get(blanks);
+      if (named === undefined) {
+        throw new Error(`no blanks ${blanks}`);
+      }
+      expect(tellsGroup(named, set ?? undefined)).toBe(expected);
     }
   );
 });

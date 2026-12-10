@@ -12,8 +12,11 @@ public inline fun calendarShares(block: app.pochical.v1.CalendarSharesKt.Dsl.() 
   app.pochical.v1.CalendarSharesKt.Dsl._create(app.pochical.v1.CalendarShares.newBuilder()).apply { block() }._build()
 /**
  * ```
- * Which of the user's calendars a group is shown: one last-writer-wins
- * value a group. A group with none is shown the "" calendar alone.
+ * Which of the user's calendars a group is shown, and how each is: one
+ * last-writer-wins value a group. A group with none is shown the ""
+ * calendar alone. A User DO begins each push to a group with one too: what
+ * the group is shown from then on, in the user's order, each with its
+ * notify_changes set (spec/sync-protocol.md, Group projection).
  * ```
  *
  * Protobuf type `pochical.v1.CalendarShares`
@@ -52,104 +55,6 @@ public object CalendarSharesKt {
     }
 
     /**
-     * An uninstantiable, behaviorless type to represent the field in
-     * generics.
-     */
-    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
-    public class CalendarIdsProxy private constructor() : com.google.protobuf.kotlin.DslProxy()
-    /**
-     * ```
-     * Each once; may be none.
-     * ```
-     *
-     * `repeated string calendar_ids = 2 [json_name = "calendarIds"];`
-     * @return A list containing the calendarIds.
-     */
-    public val calendarIds: com.google.protobuf.kotlin.DslList<kotlin.String, CalendarIdsProxy>
-    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
-      get() = com.google.protobuf.kotlin.DslList(
-        _builder.calendarIdsList
-      )
-    /**
-     * ```
-     * Each once; may be none.
-     * ```
-     *
-     * `repeated string calendar_ids = 2 [json_name = "calendarIds"];`
-     * @param value The calendarIds to add.
-     */
-    @kotlin.jvm.JvmSynthetic
-@kotlin.jvm.JvmName("addCalendarIds")
-    public fun com.google.protobuf.kotlin.DslList<kotlin.String, CalendarIdsProxy>.add(value: kotlin.String) {
-      _builder.addCalendarIds(value)
-    }
-    /**
-     * ```
-     * Each once; may be none.
-     * ```
-     *
-     * `repeated string calendar_ids = 2 [json_name = "calendarIds"];`
-     * @param value The calendarIds to add.
-     */
-    @kotlin.jvm.JvmSynthetic
-@kotlin.jvm.JvmName("plusAssignCalendarIds")
-    @Suppress("NOTHING_TO_INLINE")
-    public inline operator fun com.google.protobuf.kotlin.DslList<kotlin.String, CalendarIdsProxy>.plusAssign(value: kotlin.String) {
-      add(value)
-    }
-    /**
-     * ```
-     * Each once; may be none.
-     * ```
-     *
-     * `repeated string calendar_ids = 2 [json_name = "calendarIds"];`
-     * @param values The calendarIds to add.
-     */
-    @kotlin.jvm.JvmSynthetic
-@kotlin.jvm.JvmName("addAllCalendarIds")
-    public fun com.google.protobuf.kotlin.DslList<kotlin.String, CalendarIdsProxy>.addAll(values: kotlin.collections.Iterable<kotlin.String>) {
-      _builder.addAllCalendarIds(values)
-    }
-    /**
-     * ```
-     * Each once; may be none.
-     * ```
-     *
-     * `repeated string calendar_ids = 2 [json_name = "calendarIds"];`
-     * @param values The calendarIds to add.
-     */
-    @kotlin.jvm.JvmSynthetic
-@kotlin.jvm.JvmName("plusAssignAllCalendarIds")
-    @Suppress("NOTHING_TO_INLINE")
-    public inline operator fun com.google.protobuf.kotlin.DslList<kotlin.String, CalendarIdsProxy>.plusAssign(values: kotlin.collections.Iterable<kotlin.String>) {
-      addAll(values)
-    }
-    /**
-     * ```
-     * Each once; may be none.
-     * ```
-     *
-     * `repeated string calendar_ids = 2 [json_name = "calendarIds"];`
-     * @param index The index to set the value at.
-     * @param value The calendarIds to set.
-     */
-    @kotlin.jvm.JvmSynthetic
-@kotlin.jvm.JvmName("setCalendarIds")
-    public operator fun com.google.protobuf.kotlin.DslList<kotlin.String, CalendarIdsProxy>.set(index: kotlin.Int, value: kotlin.String) {
-      _builder.setCalendarIds(index, value)
-    }/**
-     * ```
-     * Each once; may be none.
-     * ```
-     *
-     * `repeated string calendar_ids = 2 [json_name = "calendarIds"];`
-     */
-    @kotlin.jvm.JvmSynthetic
-@kotlin.jvm.JvmName("setCalendarIds")
-    public fun com.google.protobuf.kotlin.DslList<kotlin.String, CalendarIdsProxy>.clear() {
-      _builder.clearCalendarIds()
-    }
-    /**
      * `.pochical.v1.Hlc hlc = 3 [json_name = "hlc"];`
      */
     public var hlc: app.pochical.v1.Hlc
@@ -175,6 +80,112 @@ public object CalendarSharesKt {
 
     public val CalendarSharesKt.Dsl.hlcOrNull: app.pochical.v1.Hlc?
       get() = _builder.hlcOrNull
+
+    /**
+     * An uninstantiable, behaviorless type to represent the field in
+     * generics.
+     */
+    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
+    public class CalendarsProxy private constructor() : com.google.protobuf.kotlin.DslProxy()
+    /**
+     * ```
+     * Each calendar once; may be none. One no longer kept is read as not
+     * there.
+     * ```
+     *
+     * `repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];`
+     */
+     public val calendars: com.google.protobuf.kotlin.DslList<app.pochical.v1.CalendarShare, CalendarsProxy>
+      @kotlin.jvm.JvmSynthetic
+  get() = com.google.protobuf.kotlin.DslList(
+        _builder.calendarsList
+      )
+    /**
+     * ```
+     * Each calendar once; may be none. One no longer kept is read as not
+     * there.
+     * ```
+     *
+     * `repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];`
+     * @param value The calendars to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addCalendars")
+    public fun com.google.protobuf.kotlin.DslList<app.pochical.v1.CalendarShare, CalendarsProxy>.add(value: app.pochical.v1.CalendarShare) {
+      _builder.addCalendars(value)
+    }
+    /**
+     * ```
+     * Each calendar once; may be none. One no longer kept is read as not
+     * there.
+     * ```
+     *
+     * `repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];`
+     * @param value The calendars to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignCalendars")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<app.pochical.v1.CalendarShare, CalendarsProxy>.plusAssign(value: app.pochical.v1.CalendarShare) {
+      add(value)
+    }
+    /**
+     * ```
+     * Each calendar once; may be none. One no longer kept is read as not
+     * there.
+     * ```
+     *
+     * `repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];`
+     * @param values The calendars to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addAllCalendars")
+    public fun com.google.protobuf.kotlin.DslList<app.pochical.v1.CalendarShare, CalendarsProxy>.addAll(values: kotlin.collections.Iterable<app.pochical.v1.CalendarShare>) {
+      _builder.addAllCalendars(values)
+    }
+    /**
+     * ```
+     * Each calendar once; may be none. One no longer kept is read as not
+     * there.
+     * ```
+     *
+     * `repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];`
+     * @param values The calendars to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignAllCalendars")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<app.pochical.v1.CalendarShare, CalendarsProxy>.plusAssign(values: kotlin.collections.Iterable<app.pochical.v1.CalendarShare>) {
+      addAll(values)
+    }
+    /**
+     * ```
+     * Each calendar once; may be none. One no longer kept is read as not
+     * there.
+     * ```
+     *
+     * `repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];`
+     * @param index The index to set the value at.
+     * @param value The calendars to set.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("setCalendars")
+    public operator fun com.google.protobuf.kotlin.DslList<app.pochical.v1.CalendarShare, CalendarsProxy>.set(index: kotlin.Int, value: app.pochical.v1.CalendarShare) {
+      _builder.setCalendars(index, value)
+    }
+    /**
+     * ```
+     * Each calendar once; may be none. One no longer kept is read as not
+     * there.
+     * ```
+     *
+     * `repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];`
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("clearCalendars")
+    public fun com.google.protobuf.kotlin.DslList<app.pochical.v1.CalendarShare, CalendarsProxy>.clear() {
+      _builder.clearCalendars()
+    }
   }
 }
 public inline fun app.pochical.v1.CalendarShares.copy(block: `app.pochical.v1`.CalendarSharesKt.Dsl.() -> kotlin.Unit): app.pochical.v1.CalendarShares =

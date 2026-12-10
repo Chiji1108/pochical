@@ -64,6 +64,9 @@ export const logHead = sqliteTable(
 // own calendar, which every row from before calendars is of.
 const calendarId = () => text("calendar_id").notNull().default("");
 
+/** One of a member's calendars the group is shown. */
+export type ShownCalendar = { id: string; notify: boolean };
+
 // Who is in the group, as they appear in it, each at the cursor it got
 // when it last changed. The Group DO is where membership is decided; each
 // member's User DO keeps a copy of their own groups, told by
@@ -91,9 +94,16 @@ export const members = sqliteTable("members", {
   // Who took them out (RemoveMember), set as they leave; none when they
   // left themselves.
   removedBy: text("removed_by"),
-  // The ids of their calendars they show the group, as JSON, as their
-  // User DO pushes them (#1314); none shows their own calendar alone.
-  shownCalendars: text("shown_calendars", { mode: "json" }).$type<string[]>(),
+  // Their calendars they show the group, in their order, and whether each
+  // one's changes are said here, as their User DO pushes them
+  // (spec/sync-protocol.md, Group projection); none before any push, which
+  // shows their "" calendar alone.
+  shownCalendars: text("shown_calendars", { mode: "json" }).$type<
+    ShownCalendar[]
+  >(),
+  // The cursor of their User DO's log those were as of, so a push that
+  // arrives late never puts an older choice back.
+  shownCursor: integer("shown_cursor").notNull().default(0),
   // The group's end they were last notified is coming (spec/sync-
   // protocol.md, A group's end), once their DO has taken it; none before,
   // and none again once they are back in after leaving.

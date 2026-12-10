@@ -1,5 +1,5 @@
 import { create, fromJsonString, toJsonString } from "@bufbuild/protobuf";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, isNotNull } from "drizzle-orm";
 import type { DrizzleSqliteDODatabase } from "drizzle-orm/durable-sqlite";
 
 import { SHARED_DAY_FIELDS } from "./day-values";
@@ -81,6 +81,22 @@ export const memberPatternChange = (row: PatternRow): Change =>
     },
   });
 
+const writeDay = (db: DrizzleSqliteDODatabase, row: DayRow): Change => {
+  db.insert(memberDays)
+    .values(row)
+    .onConflictDoUpdate({
+      set: row,
+      target: [
+        memberDays.userId,
+        memberDays.calendarId,
+        memberDays.date,
+        memberDays.field,
+      ],
+    })
+    .run();
+  return memberDayChange(row);
+};
+
 /**
  * A member's day value, written at the next cursor when it is newer. A field
  * groups do not see is dropped, whatever pushed it.
@@ -120,19 +136,22 @@ export const takeMemberDay = (
     userId,
     value: day.value ?? null,
   };
-  db.insert(memberDays)
+  return writeDay(db, row);
+};
+
+const writePattern = (db: DrizzleSqliteDODatabase, row: PatternRow): Change => {
+  db.insert(memberPatterns)
     .values(row)
     .onConflictDoUpdate({
       set: row,
       target: [
-        memberDays.userId,
-        memberDays.calendarId,
-        memberDays.date,
-        memberDays.field,
+        memberPatterns.userId,
+        memberPatterns.calendarId,
+        memberPatterns.patternId,
       ],
     })
     .run();
-  return memberDayChange(row);
+  return memberPatternChange(row);
 };
 
 /** A member's pattern, written at the next cursor when it is newer. */
@@ -169,18 +188,7 @@ export const takeMemberPattern = (
     patternId: value.id,
     userId,
   };
-  db.insert(memberPatterns)
-    .values(row)
-    .onConflictDoUpdate({
-      set: row,
-      target: [
-        memberPatterns.userId,
-        memberPatterns.calendarId,
-        memberPatterns.patternId,
-      ],
-    })
-    .run();
-  return memberPatternChange(row);
+  return writePattern(db, row);
 };
 
 export const memberRepeatOrdersChange = (row: OrdersRow): Change =>
@@ -191,6 +199,17 @@ export const memberRepeatOrdersChange = (row: OrdersRow): Change =>
       value: { orders: ordersOfRow(row), userId: row.userId },
     },
   });
+
+const writeOrders = (db: DrizzleSqliteDODatabase, row: OrdersRow): Change => {
+  db.insert(memberRepeatOrders)
+    .values(row)
+    .onConflictDoUpdate({
+      set: row,
+      target: [memberRepeatOrders.userId, memberRepeatOrders.calendarId],
+    })
+    .run();
+  return memberRepeatOrdersChange(row);
+};
 
 /** A member's repeating orders, at the next cursor when they are newer. */
 export const takeMemberRepeatOrders = (
@@ -221,14 +240,7 @@ export const takeMemberRepeatOrders = (
     data: encodeOrders(orders.orders),
     userId,
   };
-  db.insert(memberRepeatOrders)
-    .values(row)
-    .onConflictDoUpdate({
-      set: row,
-      target: [memberRepeatOrders.userId, memberRepeatOrders.calendarId],
-    })
-    .run();
-  return memberRepeatOrdersChange(row);
+  return writeOrders(db, row);
 };
 
 export const memberCalendarChange = (row: CalendarRow): Change =>
@@ -250,10 +262,24 @@ export const memberCalendarChange = (row: CalendarRow): Change =>
     },
   });
 
+const writeCalendar = (
+  db: DrizzleSqliteDODatabase,
+  row: CalendarRow
+): Change => {
+  db.insert(memberCalendars)
+    .values(row)
+    .onConflictDoUpdate({
+      set: row,
+      target: [memberCalendars.userId, memberCalendars.calendarId],
+    })
+    .run();
+  return memberCalendarChange(row);
+};
+
 /**
- * A member's calendar, its value alone (what its blank days mean), at the
- * next cursor when it is newer; where it went, should it move, is the
- * member's own to know.
+ * A member's calendar, its value alone (its name and what its blank days
+ * mean), at the next cursor when it is newer; where it went, should it
+ * move, is the member's own to know.
  */
 export const takeMemberCalendar = (
   db: DrizzleSqliteDODatabase,
@@ -285,12 +311,84 @@ export const takeMemberCalendar = (
         : toJsonString(CalendarSchema, value.calendar),
     userId,
   };
-  db.insert(memberCalendars)
-    .values(row)
-    .onConflictDoUpdate({
-      set: row,
-      target: [memberCalendars.userId, memberCalendars.calendarId],
-    })
-    .run();
-  return memberCalendarChange(row);
+  return writeCalendar(db, row);
+};
+
+/**
+ * The clock of a value the group holds nothing for, below every clock a
+ * value has: whatever comes for it is newer.
+ */
+const NO_CLOCK = clockColumns({ counter: 0, device: "", ms: 0 });
+
+/**
+ * A member's calendar the group is shown no more: each value the group
+ * holds of it cleared at a cursor of its own, so every device drops it as
+ * any value cleared, one that catches up later and one of protocol 2 too,
+ * and left with no clock, as one never pushed. So when the calendar is
+ * shown again, and comes whole, each value is taken as new, whatever its
+ * clock.
+ */
+export const hideMemberCalendar = (
+  db: DrizzleSqliteDODatabase,
+  userId: string,
+  calendarId: string,
+  nextCursor: () => number
+): Change[] => {
+  const days = db
+    .select()
+    .from(memberDays)
+    .where(
+      and(
+        eq(memberDays.userId, userId),
+        eq(memberDays.calendarId, calendarId),
+        isNotNull(memberDays.value)
+      )
+    )
+    .orderBy(asc(memberDays.date), asc(memberDays.field))
+    .all();
+  const patterns = db
+    .select()
+    .from(memberPatterns)
+    .where(
+      and(
+        eq(memberPatterns.userId, userId),
+        eq(memberPatterns.calendarId, calendarId),
+        isNotNull(memberPatterns.data)
+      )
+    )
+    .orderBy(asc(memberPatterns.patternId))
+    .all();
+  const orders = db
+    .select()
+    .from(memberRepeatOrders)
+    .where(
+      and(
+        eq(memberRepeatOrders.userId, userId),
+        eq(memberRepeatOrders.calendarId, calendarId)
+      )
+    )
+    .all();
+  const calendars = db
+    .select()
+    .from(memberCalendars)
+    .where(
+      and(
+        eq(memberCalendars.userId, userId),
+        eq(memberCalendars.calendarId, calendarId)
+      )
+    )
+    .all();
+  const cleared = () => ({ ...NO_CLOCK, cursor: nextCursor() });
+  return [
+    ...days.map((row) => writeDay(db, { ...row, ...cleared(), value: null })),
+    ...patterns.map((row) =>
+      writePattern(db, { ...row, ...cleared(), data: null })
+    ),
+    ...orders.map((row) =>
+      writeOrders(db, { ...row, ...cleared(), data: encodeOrders([]) })
+    ),
+    ...calendars.map((row) =>
+      writeCalendar(db, { ...row, ...cleared(), data: null })
+    ),
+  ];
 };

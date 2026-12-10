@@ -3,6 +3,7 @@ import { create, fromJsonString, toJsonString } from "@bufbuild/protobuf";
 import {
   CalendarOrderSchema,
   CalendarSchema,
+  CalendarSharesSchema,
   CalendarValueSchema,
   ChangeSchema,
   CoworkerOrderSchema,
@@ -16,6 +17,7 @@ import {
 } from "./gen/pochical/v1/sync_pb";
 import type {
   Calendar,
+  CalendarShare,
   Change,
   Hlc,
   Pattern,
@@ -29,6 +31,7 @@ import type {
   blocks,
   calendarOrder,
   calendars,
+  calendarShares,
   chatMutes,
   chatSettings,
   coworkerOrder,
@@ -49,6 +52,7 @@ import type {
 
 export type CalendarRow = typeof calendars.$inferSelect;
 export type CalendarOrderRow = typeof calendarOrder.$inferSelect;
+export type CalendarSharesRow = typeof calendarShares.$inferSelect;
 export type DayRow = typeof dayFields.$inferSelect;
 export type PatternRow = typeof patterns.$inferSelect;
 export type OrderRow = typeof patternOrder.$inferSelect;
@@ -208,10 +212,39 @@ export const calendarOrderChange = (row: CalendarOrderRow): Change =>
     },
   });
 
+/** What a group is shown as its row keeps it, without its group and clock. */
+export const encodeShares = (shares: readonly CalendarShare[]): string =>
+  toJsonString(
+    CalendarSharesSchema,
+    create(CalendarSharesSchema, { calendars: [...shares] })
+  );
+
+export const sharesOfRow = (row: CalendarSharesRow): CalendarShare[] =>
+  fromJsonString(CalendarSharesSchema, row.data).calendars;
+
+export const calendarSharesChange = (row: CalendarSharesRow): Change =>
+  create(ChangeSchema, {
+    cursor: BigInt(row.cursor),
+    kind: {
+      case: "calendarShares",
+      value: create(CalendarSharesSchema, {
+        calendars: sharesOfRow(row),
+        groupId: row.groupId,
+        hlc: hlcOf(row),
+      }),
+    },
+  });
+
+/** A calendar kept, as JSON, as groups are shown it. */
+const sharedCalendar = (data: string): Calendar => {
+  const { blanks, name } = fromJsonString(CalendarSchema, data);
+  return create(CalendarSchema, { blanks, name });
+};
+
 /**
- * A calendar as its owner's groups are shown it: what its blank days mean
- * alone, named here as a day's shared fields are, so anything added to a
- * calendar stays its owner's until it is named too; none once deleted.
+ * A calendar as its owner's groups are shown it: its name and what its
+ * blank days mean, named here as a day's shared fields are, so anything
+ * added to a calendar stays its owner's until it is named too.
  */
 export const sharedCalendarChange = (row: CalendarRow): Change =>
   create(ChangeSchema, {
@@ -219,12 +252,7 @@ export const sharedCalendarChange = (row: CalendarRow): Change =>
     kind: {
       case: "calendar",
       value: create(CalendarValueSchema, {
-        calendar:
-          row.data === null
-            ? undefined
-            : create(CalendarSchema, {
-                blanks: fromJsonString(CalendarSchema, row.data).blanks,
-              }),
+        calendar: row.data === null ? undefined : sharedCalendar(row.data),
         hlc: hlcOf(row),
         id: row.id,
       }),

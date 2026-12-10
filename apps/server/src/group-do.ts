@@ -13,6 +13,7 @@ import { migrate } from "drizzle-orm/durable-sqlite/migrator";
 import { Alarm } from "./alarm";
 import { deleteGroupOrphans, groupReferences } from "./bucket-audit";
 import type { GroupReferences, Orphan, OwnerCleanup } from "./bucket-audit";
+import { calendarOf, OWN_CALENDAR } from "./calendars";
 import type { Notice } from "./chat-content";
 import { mentions } from "./chat-links";
 import {
@@ -22,6 +23,7 @@ import {
   TypingSchema,
 } from "./gen/pochical/v1/sync_pb";
 import type {
+  CalendarShare,
   Change,
   ChatEdit,
   ChatEdits,
@@ -74,6 +76,7 @@ import {
   profile,
   supportSlackLines,
 } from "./group-do-schema";
+import type { ShownCalendar } from "./group-do-schema";
 import { endNoticeAt, isToldAnew } from "./group-end";
 import { markColumns, markOfRow, sameMark } from "./group-marks";
 import type { MarkValue } from "./group-marks";
@@ -90,6 +93,7 @@ import {
 } from "./group-photos";
 import type { PhotoNote } from "./group-photos";
 import {
+  hideMemberCalendar,
   memberCalendarChange,
   memberDayChange,
   memberPatternChange,
@@ -211,6 +215,14 @@ const profileChange = (row: ProfileRow): Change =>
     },
   });
 
+/** What a member out of the group leaves of what they showed it. */
+const NOTHING_SHOWN = {
+  ownPhoto: null,
+  shownCalendars: null,
+  shownCursor: 0,
+  usualPhoto: "",
+};
+
 const memberChange = ({
   cursor,
   deleted,
@@ -222,6 +234,7 @@ const memberChange = ({
   ownName,
   ownPhoto,
   removedBy,
+  shownCalendars,
   userId,
   usualPhoto,
 }: MemberRow): Change =>
@@ -240,6 +253,10 @@ const memberChange = ({
         ownPhoto: ownPhoto !== null,
         photoId: ownPhoto ?? usualPhoto,
         removedBy: removedBy ?? "",
+        shownCalendars:
+          shownCalendars === null
+            ? undefined
+            : { ids: shownCalendars.map(({ id }) => id) },
         userId,
       },
     },
@@ -876,9 +893,8 @@ export class GroupDO extends DurableObject<Env> {
         .set({
           cursor: this.nextCursor(),
           leftAt: new Date(),
-          ownPhoto: null,
+          ...NOTHING_SHOWN,
           removedBy: "member" in by ? by.member : null,
-          usualPhoto: "",
         })
         .where(eq(members.userId, userId))
         .returning()
@@ -939,9 +955,8 @@ export class GroupDO extends DurableObject<Env> {
           displayName: "",
           leftAt: known.leftAt ?? new Date(),
           ownName: null,
-          ownPhoto: null,
           usualName: "",
-          usualPhoto: "",
+          ...NOTHING_SHOWN,
         })
         .where(eq(members.userId, userId))
         .returning()
@@ -1610,21 +1625,83 @@ export class GroupDO extends DurableObject<Env> {
     });
   }
 
+  /** The calendars a member shows the group, as last pushed. */
+  private shownBy(userId: string): ShownCalendar[] {
+    return (
+      this.db
+        .select({ shown: members.shownCalendars })
+        .from(members)
+        .where(inGroup(userId))
+        .get()?.shown ?? [{ id: OWN_CALENDAR, notify: true }]
+    );
+  }
+
   /**
-   * A member's shared calendar, days and patterns, pushed by their User DO as
-   * pochical.v1.Changes' bytes: each value kept when newer, at the group's
+   * Which calendars a member shows the group from now on, as of `asOf` in
+   * their User DO's log: their Member with them, and everything of one
+   * shown no more cleared (hideMemberCalendar). What was kept for their
+   * line of shifts changed goes once its calendar no longer says so here.
+   * One as of no later than what the group has, a push come twice or late,
+   * changes nothing.
+   */
+  private takeShown(
+    userId: string,
+    asOf: number,
+    shares: CalendarShare[]
+  ): Change[] {
+    const known = this.db.select().from(members).where(inGroup(userId)).get();
+    if (known === undefined || asOf <= known.shownCursor) {
+      return [];
+    }
+    const before = this.shownBy(userId).map(({ id }) => id);
+    const shown = shares.map(({ calendarId, notifyChanges }) => ({
+      id: calendarId,
+      notify: notifyChanges ?? false,
+    }));
+    const ids = shown.map(({ id }) => id);
+    if (!shown.some(({ id, notify }) => id === OWN_CALENDAR && notify)) {
+      forgetKept(this.db, userId);
+    }
+    const changed = JSON.stringify(ids) !== JSON.stringify(before);
+    const row = this.db
+      .update(members)
+      .set({
+        cursor: changed ? this.nextCursor() : known.cursor,
+        shownCalendars: shown,
+        shownCursor: asOf,
+      })
+      .where(eq(members.userId, userId))
+      .returning()
+      .get();
+    return changed && row !== undefined
+      ? [
+          memberChange(row),
+          ...before
+            .filter((id) => !ids.includes(id))
+            .flatMap((id) =>
+              hideMemberCalendar(this.db, userId, id, () => this.nextCursor())
+            ),
+        ]
+      : [];
+  }
+
+  /**
+   * What a member shows the group, pushed by their User DO as
+   * pochical.v1.Changes' bytes: which calendars first, then of each its
+   * value, days, patterns and orders, each kept when newer, at the group's
    * own cursor, and sent to everyone with the group open. Pushes from
-   * someone no longer in the group are dropped. Unless the push is all
-   * they have (`fromStart`, as on joining), the days, patterns and orders
-   * it changes are kept as they were first (shift-changes.ts), each before
-   * it is taken, and its finish of entering
-   * writes what changed as their line in 全体チャット, the alarm coming
-   * in its place should none come.
+   * someone no longer in the group are dropped, and so is anything of a
+   * calendar they do not show. What it changes of the calendar whose
+   * changes are said here is kept as it was first (shift-changes.ts), each
+   * before it is taken, unless the push brings the calendar `whole`, as on
+   * joining or as it is first shown, which is what they have; and its
+   * finish of entering writes what changed as their line in 全体チャット,
+   * the alarm coming in its place should none come.
    */
   async takeMemberShifts(
     userId: string,
     pushed: Uint8Array,
-    fromStart = false
+    whole: string[] = []
   ): Promise<void> {
     if (!this.isMember(userId)) {
       return undefined;
@@ -1635,8 +1712,21 @@ export class GroupDO extends DurableObject<Env> {
     const taken = this.ctx.storage.transactionSync(() => {
       const kept: Change[] = [];
       const said: Change[] = [];
-      for (const { kind } of changes) {
-        if (!fromStart) {
+      let shown = this.shownBy(userId);
+      for (const { cursor, kind } of changes) {
+        if (kind.case === "calendarShares") {
+          kept.push(
+            ...this.takeShown(userId, Number(cursor), kind.value.calendars)
+          );
+          shown = this.shownBy(userId);
+          continue;
+        }
+        const calendarId = calendarOf(kind);
+        const share = shown.find(({ id }) => id === calendarId);
+        if (calendarId !== undefined && share === undefined) {
+          continue;
+        }
+        if (share?.notify === true && !whole.includes(share.id)) {
           keepBefore(this.db, userId, kind, new Date());
         }
         let change: Change | undefined;
@@ -1657,7 +1747,7 @@ export class GroupDO extends DurableObject<Env> {
           const usual = this.takeUsualProfile(userId, kind.value);
           ({ change } = usual);
           photosGoing ||= usual.photosGoing;
-        } else if (kind.case === "entryFinished" && !fromStart) {
+        } else if (kind.case === "entryFinished") {
           change = writeShiftsLine(
             this.db,
             userId,

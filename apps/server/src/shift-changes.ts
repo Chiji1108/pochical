@@ -13,7 +13,6 @@ import type { Change } from "./gen/pochical/v1/sync_pb";
 import { chatHead, chatLineChanges, GROUP_THREAD } from "./group-chat";
 import {
   chatLines,
-  memberCalendars,
   memberDays,
   memberPatterns,
   memberRepeatOrders,
@@ -29,8 +28,9 @@ import {
 // patterns and orders as they were then too, and once they finish
 // entering, or SHIFT_CHANGE_SETTLE_MINUTES after their latest push when
 // no finish comes, writes what differs from the days then. Only the
-// member's own calendar says so: its days, patterns and orders alone are
-// read.
+// member's "" calendar says so for now, while they show it to the group
+// with its changes told (GroupDO.takeMemberShifts): its days, patterns and
+// orders alone are read.
 
 const SETTLE_MS = SHIFT_CHANGE_SETTLE_MINUTES * 60_000;
 
@@ -172,34 +172,13 @@ const letGo = (db: DrizzleSqliteDODatabase, userId: string): void => {
     .run();
 };
 
-/** Whether the member deleted their own calendar, as the group holds it. */
-const ownCalendarGone = (
-  db: DrizzleSqliteDODatabase,
-  userId: string
-): boolean => {
-  const row = db
-    .select({ data: memberCalendars.data })
-    .from(memberCalendars)
-    .where(
-      and(
-        eq(memberCalendars.userId, userId),
-        eq(memberCalendars.calendarId, OWN_CALENDAR)
-      )
-    )
-    .get();
-  return row !== undefined && row.data === null;
-};
-
 /**
  * Keeps what a member's pushed change is about to change as it was when
  * they began entering, unless kept already since their last line: a
  * day's pattern as the day shows it, by their orders and patterns as they
  * were then, a pattern, or their orders. Notes the push's time on it, the
  * latest of theirs being when the alarm in place of a finish counts from.
- * Only the own calendar's are kept, as only it says shifts changed. A
- * calendar deleted is no change of shifts: its deletion lets go of what
- * was kept, and the clears that follow it keep nothing, so no line says
- * its days went (spec/chat.md, Shifts changed).
+ * Only the "" calendar's are kept, as only it says shifts changed for now.
  */
 export const keepBefore = (
   db: DrizzleSqliteDODatabase,
@@ -207,13 +186,7 @@ export const keepBefore = (
   kind: Change["kind"],
   now: Date
 ): void => {
-  if (kind.case === "calendar") {
-    if (kind.value.id === OWN_CALENDAR && kind.value.calendar === undefined) {
-      letGo(db, userId);
-    }
-    return;
-  }
-  if (calendarOf(kind) !== OWN_CALENDAR || ownCalendarGone(db, userId)) {
+  if (calendarOf(kind) !== OWN_CALENDAR) {
     return;
   }
   if (kind.case === "day" && kind.value.field === DayField.PATTERN) {
@@ -369,5 +342,8 @@ export const writeSettledLines = (
       return change === undefined ? [] : [change];
     });
 
-/** What is kept of the member, let go as they leave. */
+/**
+ * What is kept of the member, let go as they leave, or as the group no
+ * longer says their changes.
+ */
 export const forgetKept = letGo;

@@ -116,6 +116,7 @@ var migrator: DatabaseMigrator {
   migrator.registerShiftsWhenMuted()
   migrator.registerShiftChanges()
   migrator.registerCalendars()
+  migrator.registerCalendarSharesWhole()
   // A new step goes here.
   return migrator
 }

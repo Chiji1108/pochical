@@ -567,7 +567,7 @@ public  final class Member extends
   /**
    * <pre>
    * The ids of their calendars they show the group (CalendarShares), in
-   * their order; unset, the "" calendar alone.
+   * their order (CalendarOrder); unset, the "" calendar alone.
    * </pre>
    *
    * <code>.pochical.v1.CalendarIds shown_calendars = 11 [json_name = "shownCalendars"];</code>
@@ -579,7 +579,7 @@ public  final class Member extends
   /**
    * <pre>
    * The ids of their calendars they show the group (CalendarShares), in
-   * their order; unset, the "" calendar alone.
+   * their order (CalendarOrder); unset, the "" calendar alone.
    * </pre>
    *
    * <code>.pochical.v1.CalendarIds shown_calendars = 11 [json_name = "shownCalendars"];</code>
@@ -591,7 +591,7 @@ public  final class Member extends
   /**
    * <pre>
    * The ids of their calendars they show the group (CalendarShares), in
-   * their order; unset, the "" calendar alone.
+   * their order (CalendarOrder); unset, the "" calendar alone.
    * </pre>
    *
    * <code>.pochical.v1.CalendarIds shown_calendars = 11 [json_name = "shownCalendars"];</code>
@@ -604,7 +604,7 @@ public  final class Member extends
   /**
    * <pre>
    * The ids of their calendars they show the group (CalendarShares), in
-   * their order; unset, the "" calendar alone.
+   * their order (CalendarOrder); unset, the "" calendar alone.
    * </pre>
    *
    * <code>.pochical.v1.CalendarIds shown_calendars = 11 [json_name = "shownCalendars"];</code>
@@ -624,7 +624,7 @@ public  final class Member extends
   /**
    * <pre>
    * The ids of their calendars they show the group (CalendarShares), in
-   * their order; unset, the "" calendar alone.
+   * their order (CalendarOrder); unset, the "" calendar alone.
    * </pre>
    *
    * <code>.pochical.v1.CalendarIds shown_calendars = 11 [json_name = "shownCalendars"];</code>
@@ -1299,7 +1299,7 @@ public  final class Member extends
     /**
      * <pre>
      * The ids of their calendars they show the group (CalendarShares), in
-     * their order; unset, the "" calendar alone.
+     * their order (CalendarOrder); unset, the "" calendar alone.
      * </pre>
      *
      * <code>.pochical.v1.CalendarIds shown_calendars = 11 [json_name = "shownCalendars"];</code>
@@ -1311,7 +1311,7 @@ public  final class Member extends
     /**
      * <pre>
      * The ids of their calendars they show the group (CalendarShares), in
-     * their order; unset, the "" calendar alone.
+     * their order (CalendarOrder); unset, the "" calendar alone.
      * </pre>
      *
      * <code>.pochical.v1.CalendarIds shown_calendars = 11 [json_name = "shownCalendars"];</code>
@@ -1323,7 +1323,7 @@ public  final class Member extends
     /**
      * <pre>
      * The ids of their calendars they show the group (CalendarShares), in
-     * their order; unset, the "" calendar alone.
+     * their order (CalendarOrder); unset, the "" calendar alone.
      * </pre>
      *
      * <code>.pochical.v1.CalendarIds shown_calendars = 11 [json_name = "shownCalendars"];</code>
@@ -1336,7 +1336,7 @@ public  final class Member extends
     /**
      * <pre>
      * The ids of their calendars they show the group (CalendarShares), in
-     * their order; unset, the "" calendar alone.
+     * their order (CalendarOrder); unset, the "" calendar alone.
      * </pre>
      *
      * <code>.pochical.v1.CalendarIds shown_calendars = 11 [json_name = "shownCalendars"];</code>
@@ -1350,7 +1350,7 @@ public  final class Member extends
     /**
      * <pre>
      * The ids of their calendars they show the group (CalendarShares), in
-     * their order; unset, the "" calendar alone.
+     * their order (CalendarOrder); unset, the "" calendar alone.
      * </pre>
      *
      * <code>.pochical.v1.CalendarIds shown_calendars = 11 [json_name = "shownCalendars"];</code>
@@ -1363,7 +1363,7 @@ public  final class Member extends
     /**
      * <pre>
      * The ids of their calendars they show the group (CalendarShares), in
-     * their order; unset, the "" calendar alone.
+     * their order (CalendarOrder); unset, the "" calendar alone.
      * </pre>
      *
      * <code>.pochical.v1.CalendarIds shown_calendars = 11 [json_name = "shownCalendars"];</code>

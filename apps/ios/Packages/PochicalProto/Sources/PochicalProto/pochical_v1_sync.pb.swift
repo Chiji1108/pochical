@@ -1109,17 +1109,6 @@ public nonisolated struct Pochical_V1_Calendar: Sendable {
 
   public var blanks: Pochical_V1_Calendar.Blanks = .unspecified
 
-  /// Its changes tell the groups it is shown (spec/chat.md, Shifts
-  /// changed). Unset: on, but for a calendar of blanks NONE, off.
-  public var notifyChanges: Bool {
-    get {_notifyChanges ?? false}
-    set {_notifyChanges = newValue}
-  }
-  /// Returns true if `notifyChanges` has been explicitly set.
-  public var hasNotifyChanges: Bool {self._notifyChanges != nil}
-  /// Clears the value of `notifyChanges`. Subsequent reads from it will return its default value.
-  public mutating func clearNotifyChanges() {self._notifyChanges = nil}
-
   /// The set of plans it was made with (推し活, 趣味, ...), by the apps'
   /// own key, an id (syncLimits.idLength); empty for none.
   public var planSet: String = String()
@@ -1211,7 +1200,6 @@ public nonisolated struct Pochical_V1_Calendar: Sendable {
 
   public init() {}
 
-  fileprivate var _notifyChanges: Bool? = nil
   fileprivate var _remind: Bool? = nil
   fileprivate var _addToDeviceCalendar: Bool? = nil
   fileprivate var _periodStartDay: Int32? = nil
@@ -1290,17 +1278,17 @@ public nonisolated struct Pochical_V1_CalendarOrder: Sendable {
   fileprivate var _hlc: Pochical_V1_Hlc? = nil
 }
 
-/// Which of the user's calendars a group is shown: one last-writer-wins
-/// value a group. A group with none is shown the "" calendar alone.
+/// Which of the user's calendars a group is shown, and how each is: one
+/// last-writer-wins value a group. A group with none is shown the ""
+/// calendar alone. A User DO begins each push to a group with one too: what
+/// the group is shown from then on, in the user's order, each with its
+/// notify_changes set (spec/sync-protocol.md, Group projection).
 public nonisolated struct Pochical_V1_CalendarShares: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
   public var groupID: String = String()
-
-  /// Each once; may be none.
-  public var calendarIds: [String] = []
 
   public var hlc: Pochical_V1_Hlc {
     get {_hlc ?? Pochical_V1_Hlc()}
@@ -1311,6 +1299,10 @@ public nonisolated struct Pochical_V1_CalendarShares: Sendable {
   /// Clears the value of `hlc`. Subsequent reads from it will return its default value.
   public mutating func clearHlc() {self._hlc = nil}
 
+  /// Each calendar once; may be none. One no longer kept is read as not
+  /// there.
+  public var calendars: [Pochical_V1_CalendarShare] = []
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1318,7 +1310,35 @@ public nonisolated struct Pochical_V1_CalendarShares: Sendable {
   fileprivate var _hlc: Pochical_V1_Hlc? = nil
 }
 
-/// One of a member's calendars, as the group is shown it.
+/// One of the user's calendars as a group is shown it.
+public nonisolated struct Pochical_V1_CalendarShare: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var calendarID: String = String()
+
+  /// Its changes tell the group (spec/chat.md, Shifts changed). Unset: on,
+  /// but for a calendar of blanks NONE, off (spec/vectors/calendars.json,
+  /// notify).
+  public var notifyChanges: Bool {
+    get {_notifyChanges ?? false}
+    set {_notifyChanges = newValue}
+  }
+  /// Returns true if `notifyChanges` has been explicitly set.
+  public var hasNotifyChanges: Bool {self._notifyChanges != nil}
+  /// Clears the value of `notifyChanges`. Subsequent reads from it will return its default value.
+  public mutating func clearNotifyChanges() {self._notifyChanges = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _notifyChanges: Bool? = nil
+}
+
+/// One of a member's calendars, as the group is shown it: its name and what
+/// its blank days mean, the rest of it staying its owner's.
 public nonisolated struct Pochical_V1_MemberCalendar: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -1657,7 +1677,7 @@ public nonisolated struct Pochical_V1_Member: Sendable {
   public var removedBy: String = String()
 
   /// The ids of their calendars they show the group (CalendarShares), in
-  /// their order; unset, the "" calendar alone.
+  /// their order (CalendarOrder); unset, the "" calendar alone.
   public var shownCalendars: Pochical_V1_CalendarIds {
     get {_shownCalendars ?? Pochical_V1_CalendarIds()}
     set {_shownCalendars = newValue}
@@ -4942,7 +4962,7 @@ nonisolated extension Pochical_V1_Change: SwiftProtobuf.Message, SwiftProtobuf._
 
 nonisolated extension Pochical_V1_Calendar: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Calendar"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{1}blanks\0\u{3}notify_changes\0\u{3}plan_set\0\u{1}remind\0\u{3}add_to_device_calendar\0\u{3}period_start_day\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{1}blanks\0\u{4}\u{2}plan_set\0\u{1}remind\0\u{3}add_to_device_calendar\0\u{3}period_start_day\0\u{b}notify_changes\0\u{c}\u{3}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -4952,7 +4972,6 @@ nonisolated extension Pochical_V1_Calendar: SwiftProtobuf.Message, SwiftProtobuf
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.name) }()
       case 2: try { try decoder.decodeSingularEnumField(value: &self.blanks) }()
-      case 3: try { try decoder.decodeSingularBoolField(value: &self._notifyChanges) }()
       case 4: try { try decoder.decodeSingularStringField(value: &self.planSet) }()
       case 5: try { try decoder.decodeSingularBoolField(value: &self._remind) }()
       case 6: try { try decoder.decodeSingularBoolField(value: &self._addToDeviceCalendar) }()
@@ -4973,9 +4992,6 @@ nonisolated extension Pochical_V1_Calendar: SwiftProtobuf.Message, SwiftProtobuf
     if self.blanks != .unspecified {
       try visitor.visitSingularEnumField(value: self.blanks, fieldNumber: 2)
     }
-    try { if let v = self._notifyChanges {
-      try visitor.visitSingularBoolField(value: v, fieldNumber: 3)
-    } }()
     if !self.planSet.isEmpty {
       try visitor.visitSingularStringField(value: self.planSet, fieldNumber: 4)
     }
@@ -4994,7 +5010,6 @@ nonisolated extension Pochical_V1_Calendar: SwiftProtobuf.Message, SwiftProtobuf
   public static func ==(lhs: Pochical_V1_Calendar, rhs: Pochical_V1_Calendar) -> Bool {
     if lhs.name != rhs.name {return false}
     if lhs.blanks != rhs.blanks {return false}
-    if lhs._notifyChanges != rhs._notifyChanges {return false}
     if lhs.planSet != rhs.planSet {return false}
     if lhs._remind != rhs._remind {return false}
     if lhs._addToDeviceCalendar != rhs._addToDeviceCalendar {return false}
@@ -5103,7 +5118,7 @@ nonisolated extension Pochical_V1_CalendarOrder: SwiftProtobuf.Message, SwiftPro
 
 nonisolated extension Pochical_V1_CalendarShares: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".CalendarShares"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}group_id\0\u{3}calendar_ids\0\u{1}hlc\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}group_id\0\u{2}\u{2}hlc\0\u{1}calendars\0\u{b}calendar_ids\0\u{c}\u{2}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -5112,8 +5127,8 @@ nonisolated extension Pochical_V1_CalendarShares: SwiftProtobuf.Message, SwiftPr
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.groupID) }()
-      case 2: try { try decoder.decodeRepeatedStringField(value: &self.calendarIds) }()
       case 3: try { try decoder.decodeSingularMessageField(value: &self._hlc) }()
+      case 4: try { try decoder.decodeRepeatedMessageField(value: &self.calendars) }()
       default: break
       }
     }
@@ -5127,19 +5142,58 @@ nonisolated extension Pochical_V1_CalendarShares: SwiftProtobuf.Message, SwiftPr
     if !self.groupID.isEmpty {
       try visitor.visitSingularStringField(value: self.groupID, fieldNumber: 1)
     }
-    if !self.calendarIds.isEmpty {
-      try visitor.visitRepeatedStringField(value: self.calendarIds, fieldNumber: 2)
-    }
     try { if let v = self._hlc {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
     } }()
+    if !self.calendars.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.calendars, fieldNumber: 4)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Pochical_V1_CalendarShares, rhs: Pochical_V1_CalendarShares) -> Bool {
     if lhs.groupID != rhs.groupID {return false}
-    if lhs.calendarIds != rhs.calendarIds {return false}
     if lhs._hlc != rhs._hlc {return false}
+    if lhs.calendars != rhs.calendars {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Pochical_V1_CalendarShare: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".CalendarShare"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}calendar_id\0\u{3}notify_changes\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.calendarID) }()
+      case 2: try { try decoder.decodeSingularBoolField(value: &self._notifyChanges) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.calendarID.isEmpty {
+      try visitor.visitSingularStringField(value: self.calendarID, fieldNumber: 1)
+    }
+    try { if let v = self._notifyChanges {
+      try visitor.visitSingularBoolField(value: v, fieldNumber: 2)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Pochical_V1_CalendarShare, rhs: Pochical_V1_CalendarShare) -> Bool {
+    if lhs.calendarID != rhs.calendarID {return false}
+    if lhs._notifyChanges != rhs._notifyChanges {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

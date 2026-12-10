@@ -23,47 +23,6 @@ public interface CalendarSharesOrBuilder extends
       getGroupIdBytes();
 
   /**
-   * <pre>
-   * Each once; may be none.
-   * </pre>
-   *
-   * <code>repeated string calendar_ids = 2 [json_name = "calendarIds"];</code>
-   * @return A list containing the calendarIds.
-   */
-  java.util.List<java.lang.String>
-      getCalendarIdsList();
-  /**
-   * <pre>
-   * Each once; may be none.
-   * </pre>
-   *
-   * <code>repeated string calendar_ids = 2 [json_name = "calendarIds"];</code>
-   * @return The count of calendarIds.
-   */
-  int getCalendarIdsCount();
-  /**
-   * <pre>
-   * Each once; may be none.
-   * </pre>
-   *
-   * <code>repeated string calendar_ids = 2 [json_name = "calendarIds"];</code>
-   * @param index The index of the element to return.
-   * @return The calendarIds at the given index.
-   */
-  java.lang.String getCalendarIds(int index);
-  /**
-   * <pre>
-   * Each once; may be none.
-   * </pre>
-   *
-   * <code>repeated string calendar_ids = 2 [json_name = "calendarIds"];</code>
-   * @param index The index of the element to return.
-   * @return The calendarIds at the given index.
-   */
-  com.google.protobuf.ByteString
-      getCalendarIdsBytes(int index);
-
-  /**
    * <code>.pochical.v1.Hlc hlc = 3 [json_name = "hlc"];</code>
    * @return Whether the hlc field is set.
    */
@@ -73,4 +32,33 @@ public interface CalendarSharesOrBuilder extends
    * @return The hlc.
    */
   app.pochical.v1.Hlc getHlc();
+
+  /**
+   * <pre>
+   * Each calendar once; may be none. One no longer kept is read as not
+   * there.
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];</code>
+   */
+  java.util.List<app.pochical.v1.CalendarShare> 
+      getCalendarsList();
+  /**
+   * <pre>
+   * Each calendar once; may be none. One no longer kept is read as not
+   * there.
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];</code>
+   */
+  app.pochical.v1.CalendarShare getCalendars(int index);
+  /**
+   * <pre>
+   * Each calendar once; may be none. One no longer kept is read as not
+   * there.
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];</code>
+   */
+  int getCalendarsCount();
 }

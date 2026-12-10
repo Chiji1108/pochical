@@ -83,6 +83,11 @@ describe("deleting an account", () => {
     const support = await supportChat(guest);
     await support.say("消してください");
     await env.PHOTOS.put(`groups/${supportPlace(guestId)}/photos/p1`, "jpeg");
+    // Which calendars they show, as their DO would have pushed it.
+    await inGroup(
+      groupId,
+      `update members set shown_calendars = '[{"id":"oshi","notify":true}]', shown_cursor = 9 where user_id = '${guestId}'`
+    );
     await expect(deleteAccount(guest)).resolves.toBe(200);
 
     // The app's notices of their joining and leaving stay, as the group's.
@@ -96,7 +101,7 @@ describe("deleting an account", () => {
     );
     const theirs = await inGroup(
       groupId,
-      `select display_name, deleted, left_at is not null as gone from members where user_id = '${guestId}'`
+      `select display_name, deleted, left_at is not null as gone, shown_calendars, shown_cursor from members where user_id = '${guestId}'`
     );
     const supportLines = await runInDurableObject(
       env.GROUPS.getByName(supportPlace(guestId)),
@@ -139,7 +144,15 @@ describe("deleting an account", () => {
       photos: 0,
       signedIn: 401,
       support: [0, 0],
-      theirs: [{ deleted: 1, display_name: "", gone: 1 }],
+      theirs: [
+        {
+          deleted: 1,
+          display_name: "",
+          gone: 1,
+          shown_calendars: null,
+          shown_cursor: 0,
+        },
+      ],
     });
   });
 

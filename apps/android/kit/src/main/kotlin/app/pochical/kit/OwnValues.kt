@@ -165,7 +165,7 @@ private suspend fun SyncDao.show(change: Change, floors: Floors) {
     }
     KindCase.CALENDAR_SHARES -> {
       val shares = change.calendarShares
-      upsert(CalendarSharesRow(shares.groupId, calendarIdsJson(shares.calendarIdsList)))
+      upsert(CalendarSharesRow(shares.groupId, shares.toByteArray()))
     }
     KindCase.COWORKER -> {
       val value = change.coworker

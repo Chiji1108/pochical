@@ -2,9 +2,13 @@ package app.pochical.kit
 
 import android.database.sqlite.SQLiteDatabase
 import app.pochical.v1.Calendar
+import app.pochical.v1.CalendarShare
+import app.pochical.v1.CalendarShares
 import app.pochical.v1.Change
 import app.pochical.v1.ClientFrame
 import app.pochical.v1.DayField
+import app.pochical.v1.calendarShare
+import app.pochical.v1.calendarShares
 import app.pochical.v1.calendarValue
 import app.pochical.v1.change
 import app.pochical.v1.dayValue
@@ -114,6 +118,17 @@ class CalendarsTest {
     assertEquals(setOf(LocalDate.parse("2026-10-06")), other.shown(october, LocalDate.parse("2026-10-31")).keys)
     // What signing in with an account in use weighs is every calendar's, as the server counts an account's.
     assertEquals(Holdings(shiftDays = 2, repeating = true), database.write { holdings() })
+  }
+
+  @Test
+  fun theCalendarsAGroupIsShownAreKeptAsTheyCame() = runTest {
+    val shares = calendarShares {
+      groupId = "g"
+      calendars += calendarShare {}
+      calendars += calendarShare { calendarId = OTHER; notifyChanges = false }
+    }
+    database.write { takeOwn(change { calendarShares = shares }) }
+    assertEquals(listOf(shares), database.read { calendarShares() }.map { CalendarShares.parseFrom(it.shares) })
   }
 
   @Test
@@ -489,6 +504,25 @@ class CalendarsMigrationTest {
       assertEquals(setOf(LocalDate.parse("2026-10-02")), member.calendar.own.keys)
       assertEquals(1, member.calendar.orders.size)
       assertEquals(null, values().members("g").first().single().shownCalendars)
+      close()
+    }
+  }
+
+  @Test
+  fun theCalendarsShownKeptAsIdsAreThoseShownAfterWithNothingSet() = runTest {
+    val context = RuntimeEnvironment.getApplication()
+    val file = context.getDatabasePath("pochical.db").apply { parentFile?.mkdirs() }
+    SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
+      schema(13).forEach(old::execSQL)
+      old.execSQL("""INSERT INTO calendarShares (groupId, calendarIds) VALUES ('a', '["","plans"]'), ('b', '[]')""")
+      old.version = 13
+    }
+    AppDatabase.open(context).run {
+      val shares = read { calendarShares() }.map { CalendarShares.parseFrom(it.shares) }.associateBy { it.groupId }
+      assertEquals(setOf("a", "b"), shares.keys)
+      assertEquals(listOf(ORIGINAL_CALENDAR, OTHER), shares["a"]?.calendarsList?.map { it.calendarId })
+      assertEquals(false, shares["a"]?.calendarsList?.any { it.hasNotifyChanges() })
+      assertEquals(emptyList<CalendarShare>(), shares["b"]?.calendarsList)
       close()
     }
   }

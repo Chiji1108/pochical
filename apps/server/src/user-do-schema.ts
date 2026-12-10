@@ -105,19 +105,19 @@ export const calendarOrder = sqliteTable(
   ]
 );
 
-// Which of the user's calendars each group is shown, one last-writer-wins
-// value a group; a group with no row is shown the own calendar alone.
+// Which of the user's calendars each group is shown, and how, one
+// last-writer-wins value a group: pochical.v1.CalendarShares' JSON without
+// its group and clock. A group with no row is shown the "" calendar alone.
 // Cursors are shared with day_fields.
 export const calendarShares = sqliteTable(
   "calendar_shares",
   {
     cursor: integer().notNull(),
+    data: text().notNull(),
     groupId: text("group_id").primaryKey(),
     hlcCounter: integer("hlc_counter").notNull(),
     hlcDevice: text("hlc_device").notNull(),
     hlcMs: integer("hlc_ms").notNull(),
-    // The calendar ids shown, as JSON; may be none.
-    ids: text().notNull(),
   },
   (table) => [uniqueIndex("calendar_shares_cursor").on(table.cursor)]
 );

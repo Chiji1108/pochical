@@ -45,27 +45,6 @@ public interface CalendarOrBuilder extends
 
   /**
    * <pre>
-   * Its changes tell the groups it is shown (spec/chat.md, Shifts
-   * changed). Unset: on, but for a calendar of blanks NONE, off.
-   * </pre>
-   *
-   * <code>optional bool notify_changes = 3 [json_name = "notifyChanges"];</code>
-   * @return Whether the notifyChanges field is set.
-   */
-  boolean hasNotifyChanges();
-  /**
-   * <pre>
-   * Its changes tell the groups it is shown (spec/chat.md, Shifts
-   * changed). Unset: on, but for a calendar of blanks NONE, off.
-   * </pre>
-   *
-   * <code>optional bool notify_changes = 3 [json_name = "notifyChanges"];</code>
-   * @return The notifyChanges.
-   */
-  boolean getNotifyChanges();
-
-  /**
-   * <pre>
    * The set of plans it was made with (推し活, 趣味, ...), by the apps'
    * own key, an id (syncLimits.idLength); empty for none.
    * </pre>

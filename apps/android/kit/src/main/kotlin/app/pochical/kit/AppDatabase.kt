@@ -5,10 +5,14 @@ import androidx.room3.AutoMigration
 import androidx.room3.Database
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
+import androidx.room3.migration.Migration
 import androidx.room3.withReadTransaction
 import androidx.room3.withWriteTransaction
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
+import app.pochical.v1.calendarShare
+import app.pochical.v1.calendarShares
+import kotlinx.serialization.json.Json
 
 /**
  * The device's database: what it holds of the user's own values and of their groups, and its outbox
@@ -88,14 +92,43 @@ abstract class AppDatabase : RoomDatabase() {
   suspend fun owner(): String? = read { state().owner }.ifEmpty { null }
 
   companion object {
-    const val VERSION = 13
+    const val VERSION = 14
 
     /** The app's database in [context]'s files, or one in memory alone for tests. */
     fun open(context: Context, inMemory: Boolean = false): AppDatabase =
       (if (inMemory) Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
         else Room.databaseBuilder(context, AppDatabase::class.java, "pochical.db"))
+        .addMigrations(CalendarSharesWhole)
         .addCallback(TakeAllAgainIfOlder)
         .build()
+  }
+}
+
+/**
+ * A group's calendars shown as their message, so each keeps whether its changes are told
+ * (`CalendarShare.notify_changes`), in place of their ids, which go into it with that unset.
+ */
+private object CalendarSharesWhole : Migration(13, 14) {
+  override suspend fun migrate(connection: SQLiteConnection) {
+    val kept =
+      connection.prepare("SELECT groupId, calendarIds FROM calendarShares").use { row ->
+        buildList { while (row.step()) add(row.getText(0) to Json.decodeFromString<List<String>>(row.getText(1))) }
+      }
+    connection.execSQL("DROP TABLE calendarShares")
+    connection.execSQL(
+      "CREATE TABLE IF NOT EXISTS `calendarShares` (`groupId` TEXT NOT NULL, `shares` BLOB NOT NULL, PRIMARY KEY(`groupId`))"
+    )
+    for ((group, ids) in kept) {
+      val shares = calendarShares {
+        groupId = group
+        calendars += ids.map { calendarShare { calendarId = it } }
+      }
+      connection.prepare("INSERT INTO calendarShares (groupId, shares) VALUES (?, ?)").use {
+        it.bindText(1, group)
+        it.bindBlob(2, shares.toByteArray())
+        it.step()
+      }
+    }
   }
 }
 
