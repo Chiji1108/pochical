@@ -32,6 +32,8 @@ import m0029 from './0029_calendars.sql';
 import m0030 from './0030_calendar_keys.sql';
 import m0031 from './0031_calendar-shares-data.sql';
 import m0032 from './0032_memos_of_the_date.sql';
+import m0033 from './0033_editors.sql';
+import m0034 from './0034_editors_need.sql';
 
   export default {
     journal,
@@ -68,7 +70,9 @@ m0028,
 m0029,
 m0030,
 m0031,
-m0032
+m0032,
+m0033,
+m0034
     }
   }
   

@@ -36,6 +36,7 @@ export const userBeforeCalendars = (sql: SqlStorage): void => {
     "calendar_shares",
     "calendar_pushes",
     "calendar_moves",
+    "hidden_calendars",
   ]) {
     sql.exec(`DROP TABLE ${table}`);
   }
@@ -89,6 +90,7 @@ export const userBeforeCalendars = (sql: SqlStorage): void => {
  */
 export const groupBeforeCalendars = (sql: SqlStorage): void => {
   sql.exec("DROP TABLE member_calendars");
+  sql.exec("DROP TABLE member_pattern_orders");
   sql.exec("ALTER TABLE members DROP COLUMN shown_calendars");
   sql.exec("ALTER TABLE members DROP COLUMN shown_cursor");
   const hlc = "hlc_counter, hlc_device, hlc_ms";

@@ -276,5 +276,28 @@ public interface ClientFrameOrBuilder extends
    */
   app.pochical.v1.CalendarEdits getCalendarEdits();
 
+  /**
+   * <pre>
+   * Edits of a member's calendar by someone who may edit it in the
+   * group, its owner's own frames with whose it is; Group DO socket only
+   * (spec/sync-protocol.md, Editors).
+   * </pre>
+   *
+   * <code>.pochical.v1.EditorEdits editor_edits = 15 [json_name = "editorEdits"];</code>
+   * @return Whether the editorEdits field is set.
+   */
+  boolean hasEditorEdits();
+  /**
+   * <pre>
+   * Edits of a member's calendar by someone who may edit it in the
+   * group, its owner's own frames with whose it is; Group DO socket only
+   * (spec/sync-protocol.md, Editors).
+   * </pre>
+   *
+   * <code>.pochical.v1.EditorEdits editor_edits = 15 [json_name = "editorEdits"];</code>
+   * @return The editorEdits.
+   */
+  app.pochical.v1.EditorEdits getEditorEdits();
+
   public app.pochical.v1.ClientFrame.KindCase getKindCase();
 }

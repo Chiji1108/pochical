@@ -23,6 +23,7 @@ public  final class Member extends
     displayName_ = "";
     photoId_ = "";
     removedBy_ = "";
+    editedCalendars_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int USER_ID_FIELD_NUMBER = 1;
@@ -632,6 +633,155 @@ public  final class Member extends
   private void clearShownCalendars() {
     shownCalendars_ = null;
     bitField0_ = (bitField0_ & ~0x00000002);
+  }
+
+  public static final int EDITED_CALENDARS_FIELD_NUMBER = 12;
+  private com.google.protobuf.Internal.ProtobufList<app.pochical.v1.CalendarShare> editedCalendars_;
+  /**
+   * <pre>
+   * Of those, each one others may edit, with its editors alone
+   * (CalendarShare.editors).
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<app.pochical.v1.CalendarShare> getEditedCalendarsList() {
+    return editedCalendars_;
+  }
+  /**
+   * <pre>
+   * Of those, each one others may edit, with its editors alone
+   * (CalendarShare.editors).
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];</code>
+   */
+  public java.util.List<? extends app.pochical.v1.CalendarShareOrBuilder> 
+      getEditedCalendarsOrBuilderList() {
+    return editedCalendars_;
+  }
+  /**
+   * <pre>
+   * Of those, each one others may edit, with its editors alone
+   * (CalendarShare.editors).
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];</code>
+   */
+  @java.lang.Override
+  public int getEditedCalendarsCount() {
+    return editedCalendars_.size();
+  }
+  /**
+   * <pre>
+   * Of those, each one others may edit, with its editors alone
+   * (CalendarShare.editors).
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];</code>
+   */
+  @java.lang.Override
+  public app.pochical.v1.CalendarShare getEditedCalendars(int index) {
+    return editedCalendars_.get(index);
+  }
+  /**
+   * <pre>
+   * Of those, each one others may edit, with its editors alone
+   * (CalendarShare.editors).
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];</code>
+   */
+  public app.pochical.v1.CalendarShareOrBuilder getEditedCalendarsOrBuilder(
+      int index) {
+    return editedCalendars_.get(index);
+  }
+  private void ensureEditedCalendarsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<app.pochical.v1.CalendarShare> tmp = editedCalendars_;
+    if (!tmp.isModifiable()) {
+      editedCalendars_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * Of those, each one others may edit, with its editors alone
+   * (CalendarShare.editors).
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];</code>
+   */
+  private void setEditedCalendars(
+      int index, app.pochical.v1.CalendarShare value) {
+    java.util.Objects.requireNonNull(value);
+    ensureEditedCalendarsIsMutable();
+    editedCalendars_.set(index, value);
+  }
+  /**
+   * <pre>
+   * Of those, each one others may edit, with its editors alone
+   * (CalendarShare.editors).
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];</code>
+   */
+  private void addEditedCalendars(app.pochical.v1.CalendarShare value) {
+    java.util.Objects.requireNonNull(value);
+    ensureEditedCalendarsIsMutable();
+    editedCalendars_.add(value);
+  }
+  /**
+   * <pre>
+   * Of those, each one others may edit, with its editors alone
+   * (CalendarShare.editors).
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];</code>
+   */
+  private void addEditedCalendars(
+      int index, app.pochical.v1.CalendarShare value) {
+    java.util.Objects.requireNonNull(value);
+    ensureEditedCalendarsIsMutable();
+    editedCalendars_.add(index, value);
+  }
+  /**
+   * <pre>
+   * Of those, each one others may edit, with its editors alone
+   * (CalendarShare.editors).
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];</code>
+   */
+  private void addAllEditedCalendars(
+      java.lang.Iterable<? extends app.pochical.v1.CalendarShare> values) {
+    ensureEditedCalendarsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, editedCalendars_);
+  }
+  /**
+   * <pre>
+   * Of those, each one others may edit, with its editors alone
+   * (CalendarShare.editors).
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];</code>
+   */
+  private void clearEditedCalendars() {
+    editedCalendars_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * Of those, each one others may edit, with its editors alone
+   * (CalendarShare.editors).
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];</code>
+   */
+  private void removeEditedCalendars(int index) {
+    ensureEditedCalendarsIsMutable();
+    editedCalendars_.remove(index);
   }
 
   public static app.pochical.v1.Member parseFrom(
@@ -1373,6 +1523,168 @@ public  final class Member extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Of those, each one others may edit, with its editors alone
+     * (CalendarShare.editors).
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<app.pochical.v1.CalendarShare> getEditedCalendarsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getEditedCalendarsList());
+    }
+    /**
+     * <pre>
+     * Of those, each one others may edit, with its editors alone
+     * (CalendarShare.editors).
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];</code>
+     */
+    @java.lang.Override
+    public int getEditedCalendarsCount() {
+      return instance.getEditedCalendarsCount();
+    }/**
+     * <pre>
+     * Of those, each one others may edit, with its editors alone
+     * (CalendarShare.editors).
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];</code>
+     */
+    @java.lang.Override
+    public app.pochical.v1.CalendarShare getEditedCalendars(int index) {
+      return instance.getEditedCalendars(index);
+    }
+    /**
+     * <pre>
+     * Of those, each one others may edit, with its editors alone
+     * (CalendarShare.editors).
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];</code>
+     */
+    public Builder setEditedCalendars(
+        int index, app.pochical.v1.CalendarShare value) {
+      copyOnWrite();
+      instance.setEditedCalendars(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Of those, each one others may edit, with its editors alone
+     * (CalendarShare.editors).
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];</code>
+     */
+    public Builder setEditedCalendars(
+        int index, app.pochical.v1.CalendarShare.Builder builderForValue) {
+      copyOnWrite();
+      instance.setEditedCalendars(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Of those, each one others may edit, with its editors alone
+     * (CalendarShare.editors).
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];</code>
+     */
+    public Builder addEditedCalendars(app.pochical.v1.CalendarShare value) {
+      copyOnWrite();
+      instance.addEditedCalendars(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Of those, each one others may edit, with its editors alone
+     * (CalendarShare.editors).
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];</code>
+     */
+    public Builder addEditedCalendars(
+        int index, app.pochical.v1.CalendarShare value) {
+      copyOnWrite();
+      instance.addEditedCalendars(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Of those, each one others may edit, with its editors alone
+     * (CalendarShare.editors).
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];</code>
+     */
+    public Builder addEditedCalendars(
+        app.pochical.v1.CalendarShare.Builder builderForValue) {
+      copyOnWrite();
+      instance.addEditedCalendars(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Of those, each one others may edit, with its editors alone
+     * (CalendarShare.editors).
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];</code>
+     */
+    public Builder addEditedCalendars(
+        int index, app.pochical.v1.CalendarShare.Builder builderForValue) {
+      copyOnWrite();
+      instance.addEditedCalendars(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Of those, each one others may edit, with its editors alone
+     * (CalendarShare.editors).
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];</code>
+     */
+    public Builder addAllEditedCalendars(
+        java.lang.Iterable<? extends app.pochical.v1.CalendarShare> values) {
+      copyOnWrite();
+      instance.addAllEditedCalendars(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * Of those, each one others may edit, with its editors alone
+     * (CalendarShare.editors).
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];</code>
+     */
+    public Builder clearEditedCalendars() {
+      copyOnWrite();
+      instance.clearEditedCalendars();
+      return this;
+    }
+    /**
+     * <pre>
+     * Of those, each one others may edit, with its editors alone
+     * (CalendarShare.editors).
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarShare edited_calendars = 12 [json_name = "editedCalendars"];</code>
+     */
+    public Builder removeEditedCalendars(int index) {
+      copyOnWrite();
+      instance.removeEditedCalendars(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:pochical.v1.Member)
   }
   @java.lang.Override
@@ -1401,11 +1713,13 @@ public  final class Member extends
             "markLook_",
             "removedBy_",
             "shownCalendars_",
+            "editedCalendars_",
+            app.pochical.v1.CalendarShare.class,
           };
           java.lang.String info =
-              "\u0000\u000b\u0000\u0001\u0001\u000b\u000b\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u0002\u0004\u0007\u0005\u0007\u0006\u0007\u0007\u0208\b\u0007\t\u1009\u0000" +
-              "\n\u0208\u000b\u1009\u0001";
+              "\u0000\f\u0000\u0001\u0001\f\f\u0000\u0001\u0000\u0001\u0208\u0002\u0208\u0003\u0002" +
+              "\u0004\u0007\u0005\u0007\u0006\u0007\u0007\u0208\b\u0007\t\u1009\u0000\n\u0208\u000b" +
+              "\u1009\u0001\f\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

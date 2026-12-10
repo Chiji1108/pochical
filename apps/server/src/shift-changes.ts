@@ -3,7 +3,7 @@ import { japanDay } from "@pochical/design/japan";
 import { SHIFT_CHANGE_SETTLE_MINUTES } from "@pochical/design/limits";
 import { shownShiftOn } from "@pochical/design/orders";
 import type { DayOrder } from "@pochical/design/orders";
-import { and, eq, gte, max, notInArray } from "drizzle-orm";
+import { and, eq, gte, isNull, max, notInArray } from "drizzle-orm";
 import type { DrizzleSqliteDODatabase } from "drizzle-orm/durable-sqlite";
 
 import { calendarName, memberRows } from "./calendars";
@@ -21,11 +21,12 @@ import {
   memberDays,
   memberPatterns,
   memberRepeatOrders,
+  members,
   shiftChangeBefore,
   shiftChangeBeforeOrders,
   shiftChangeBeforePatterns,
 } from "./group-do-schema";
-import { shownBy } from "./group-shifts";
+import { isNewMemberDay, shownBy } from "./group-shifts";
 
 // A member's shifts changed, said as their lines in 全体チャット
 // (spec/chat.md, Shifts changed; spec/sync-protocol.md, Group
@@ -207,19 +208,27 @@ export const keepBefore = (
   now: Date
 ): void => {
   if (kind.case === "day" && kind.value.field === DayField.PATTERN) {
+    // One the group already has, or has a newer one of (an editor's passed
+    // on before the push it was in, or an older push after it), changes
+    // nothing, nor whose the day is.
+    if (!isNewMemberDay(db, userId, kind.value)) {
+      return;
+    }
     const { calendarId, date } = kind.value;
+    const editedBy = kind.value.editedBy === "" ? null : kind.value.editedBy;
     const owned = { calendarId, userId };
     const pattern = shownPattern(db, owned, shapesBefore(db, owned), date);
     db.insert(shiftChangeBefore)
       .values({
         ...owned,
         date,
+        editedBy,
         pattern: pattern?.id ?? null,
         patternData: pattern?.data ?? null,
         pushedAt: now,
       })
       .onConflictDoUpdate({
-        set: { pushedAt: now },
+        set: { editedBy, pushedAt: now },
         target: [
           shiftChangeBefore.userId,
           shiftChangeBefore.calendarId,
@@ -290,15 +299,26 @@ const shownNamed = (
 
 /**
  * The days kept of a member's calendar that differ now, from their `today`
- * on, as a line keeps them, in date order.
+ * on, as a line keeps them, in date order, by whose line says them: the
+ * member's own first, then each editor's who set them last. One who has
+ * left, or is not in this group, has none here: those are the member's.
  */
 const daysChanged = (
   db: DrizzleSqliteDODatabase,
   owned: Owned,
   today: string
-): KeptShiftDay[] => {
+): { authorId: string; days: KeptShiftDay[] }[] => {
   const now = shapesNow(db, owned);
-  return db
+  const here = new Set(
+    db
+      .select({ userId: members.userId })
+      .from(members)
+      .where(isNull(members.leftAt))
+      .all()
+      .map(({ userId }) => userId)
+  );
+  const by = new Map<string, KeptShiftDay[]>([[owned.userId, []]]);
+  const rows = db
     .select()
     .from(shiftChangeBefore)
     .where(
@@ -308,19 +328,26 @@ const daysChanged = (
       )
     )
     .orderBy(shiftChangeBefore.date)
-    .all()
-    .flatMap(({ date, pattern, patternData }) => {
-      const after = shownPattern(db, owned, now, date);
-      return pattern === (after?.id ?? null)
-        ? []
-        : [{ after: after?.data ?? null, before: patternData, date }];
-    });
+    .all();
+  for (const { date, editedBy, pattern, patternData } of rows) {
+    const after = shownPattern(db, owned, now, date);
+    if (pattern !== (after?.id ?? null)) {
+      const authorId =
+        editedBy !== null && here.has(editedBy) ? editedBy : owned.userId;
+      const days = by.get(authorId) ?? [];
+      days.push({ after: after?.data ?? null, before: patternData, date });
+      by.set(authorId, days);
+    }
+  }
+  return [...by]
+    .filter(([, days]) => days.length > 0)
+    .map(([authorId, days]) => ({ authorId, days }));
 };
 
 /**
  * The member's kept days compared with the days now, from their `today`
- * on, written as their lines of shifts changed, one for each calendar with
- * any that differ, in their order, each at the next cursor; what is kept
+ * on, written as lines of shifts changed, one for each calendar with any
+ * that differ and each who changed them, in their order, each at the next cursor; what is kept
  * let go either way. The lines' changes.
  */
 export const writeShiftsLines = (
@@ -329,17 +356,23 @@ export const writeShiftsLines = (
   today: string,
   nextCursor: () => number
 ): Change[] => {
-  const rows = shownNamed(db, userId).flatMap((calendar) => {
-    const days = daysChanged(db, { calendarId: calendar.id, userId }, today);
-    if (days.length === 0) {
-      return [];
-    }
+  const said = shownNamed(db, userId).flatMap((calendar) =>
+    daysChanged(db, { calendarId: calendar.id, userId }, today).map(
+      (changed) => ({ ...changed, calendar })
+    )
+  );
+  const rows = said.flatMap(({ authorId, calendar, days }) => {
     const cursor = nextCursor();
     return db
       .insert(chatLines)
       .values({
-        authorId: userId,
-        content: { calendar, days, kind: "shifts" },
+        authorId,
+        content: {
+          calendar,
+          days,
+          kind: "shifts",
+          ...(authorId !== userId && { ownerId: userId }),
+        },
         createdCursor: cursor,
         cursor,
         opId: `shifts-${cursor}`,

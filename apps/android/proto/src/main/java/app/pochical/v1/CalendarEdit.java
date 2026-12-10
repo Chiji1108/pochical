@@ -24,6 +24,7 @@ public  final class CalendarEdit extends
     CALENDAR(2),
     ORDER(3),
     SHARES(4),
+    HIDDEN(5),
     KIND_NOT_SET(0);
     private final int value;
     private KindCase(int value) {
@@ -42,6 +43,7 @@ public  final class CalendarEdit extends
         case 2: return CALENDAR;
         case 3: return ORDER;
         case 4: return SHARES;
+        case 5: return HIDDEN;
         case 0: return KIND_NOT_SET;
         default: return null;
       }
@@ -275,6 +277,56 @@ public  final class CalendarEdit extends
    */
   private void clearShares() {
     if (kindCase_ == 4) {
+      kindCase_ = 0;
+      kind_ = null;
+    }
+  }
+
+  public static final int HIDDEN_FIELD_NUMBER = 5;
+  /**
+   * <code>.pochical.v1.HiddenCalendars hidden = 5 [json_name = "hidden"];</code>
+   */
+  @java.lang.Override
+  public boolean hasHidden() {
+    return kindCase_ == 5;
+  }
+  /**
+   * <code>.pochical.v1.HiddenCalendars hidden = 5 [json_name = "hidden"];</code>
+   */
+  @java.lang.Override
+  public app.pochical.v1.HiddenCalendars getHidden() {
+    if (kindCase_ == 5) {
+       return (app.pochical.v1.HiddenCalendars) kind_;
+    }
+    return app.pochical.v1.HiddenCalendars.getDefaultInstance();
+  }
+  /**
+   * <code>.pochical.v1.HiddenCalendars hidden = 5 [json_name = "hidden"];</code>
+   */
+  private void setHidden(app.pochical.v1.HiddenCalendars value) {
+    java.util.Objects.requireNonNull(value);
+    kind_ = value;
+    kindCase_ = 5;
+  }
+  /**
+   * <code>.pochical.v1.HiddenCalendars hidden = 5 [json_name = "hidden"];</code>
+   */
+  private void mergeHidden(app.pochical.v1.HiddenCalendars value) {
+    java.util.Objects.requireNonNull(value);
+    if (kindCase_ == 5 &&
+        kind_ != app.pochical.v1.HiddenCalendars.getDefaultInstance()) {
+      kind_ = app.pochical.v1.HiddenCalendars.newBuilder((app.pochical.v1.HiddenCalendars) kind_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      kind_ = value;
+    }
+    kindCase_ = 5;
+  }
+  /**
+   * <code>.pochical.v1.HiddenCalendars hidden = 5 [json_name = "hidden"];</code>
+   */
+  private void clearHidden() {
+    if (kindCase_ == 5) {
       kindCase_ = 0;
       kind_ = null;
     }
@@ -602,6 +654,54 @@ public  final class CalendarEdit extends
       return this;
     }
 
+    /**
+     * <code>.pochical.v1.HiddenCalendars hidden = 5 [json_name = "hidden"];</code>
+     */
+    @java.lang.Override
+    public boolean hasHidden() {
+      return instance.hasHidden();
+    }
+    /**
+     * <code>.pochical.v1.HiddenCalendars hidden = 5 [json_name = "hidden"];</code>
+     */
+    @java.lang.Override
+    public app.pochical.v1.HiddenCalendars getHidden() {
+      return instance.getHidden();
+    }
+    /**
+     * <code>.pochical.v1.HiddenCalendars hidden = 5 [json_name = "hidden"];</code>
+     */
+    public Builder setHidden(app.pochical.v1.HiddenCalendars value) {
+      copyOnWrite();
+      instance.setHidden(value);
+      return this;
+    }
+    /**
+     * <code>.pochical.v1.HiddenCalendars hidden = 5 [json_name = "hidden"];</code>
+     */
+    public Builder setHidden(
+        app.pochical.v1.HiddenCalendars.Builder builderForValue) {
+      copyOnWrite();
+      instance.setHidden(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.pochical.v1.HiddenCalendars hidden = 5 [json_name = "hidden"];</code>
+     */
+    public Builder mergeHidden(app.pochical.v1.HiddenCalendars value) {
+      copyOnWrite();
+      instance.mergeHidden(value);
+      return this;
+    }
+    /**
+     * <code>.pochical.v1.HiddenCalendars hidden = 5 [json_name = "hidden"];</code>
+     */
+    public Builder clearHidden() {
+      copyOnWrite();
+      instance.clearHidden();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:pochical.v1.CalendarEdit)
   }
   @java.lang.Override
@@ -624,10 +724,11 @@ public  final class CalendarEdit extends
             app.pochical.v1.CalendarValue.class,
             app.pochical.v1.CalendarOrder.class,
             app.pochical.v1.CalendarShares.class,
+            app.pochical.v1.HiddenCalendars.class,
           };
           java.lang.String info =
-              "\u0000\u0004\u0001\u0000\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u0208\u0002<\u0000" +
-              "\u0003<\u0000\u0004<\u0000";
+              "\u0000\u0005\u0001\u0000\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u0208\u0002<\u0000" +
+              "\u0003<\u0000\u0004<\u0000\u0005<\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

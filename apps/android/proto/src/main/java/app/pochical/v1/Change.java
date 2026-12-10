@@ -50,6 +50,8 @@ public  final class Change extends
     CALENDAR_ORDER(24),
     CALENDAR_SHARES(25),
     MEMBER_CALENDAR(26),
+    MEMBER_PATTERN_ORDER(27),
+    HIDDEN_CALENDARS(28),
     KIND_NOT_SET(0);
     private final int value;
     private KindCase(int value) {
@@ -90,6 +92,8 @@ public  final class Change extends
         case 24: return CALENDAR_ORDER;
         case 25: return CALENDAR_SHARES;
         case 26: return MEMBER_CALENDAR;
+        case 27: return MEMBER_PATTERN_ORDER;
+        case 28: return HIDDEN_CALENDARS;
         case 0: return KIND_NOT_SET;
         default: return null;
       }
@@ -1722,6 +1726,151 @@ public  final class Change extends
    */
   private void clearMemberCalendar() {
     if (kindCase_ == 26) {
+      kindCase_ = 0;
+      kind_ = null;
+    }
+  }
+
+  public static final int MEMBER_PATTERN_ORDER_FIELD_NUMBER = 27;
+  /**
+   * <pre>
+   * On a Group DO socket: the order of the patterns of a member's
+   * calendar, for those who may edit it.
+   * </pre>
+   *
+   * <code>.pochical.v1.MemberPatternOrder member_pattern_order = 27 [json_name = "memberPatternOrder"];</code>
+   */
+  @java.lang.Override
+  public boolean hasMemberPatternOrder() {
+    return kindCase_ == 27;
+  }
+  /**
+   * <pre>
+   * On a Group DO socket: the order of the patterns of a member's
+   * calendar, for those who may edit it.
+   * </pre>
+   *
+   * <code>.pochical.v1.MemberPatternOrder member_pattern_order = 27 [json_name = "memberPatternOrder"];</code>
+   */
+  @java.lang.Override
+  public app.pochical.v1.MemberPatternOrder getMemberPatternOrder() {
+    if (kindCase_ == 27) {
+       return (app.pochical.v1.MemberPatternOrder) kind_;
+    }
+    return app.pochical.v1.MemberPatternOrder.getDefaultInstance();
+  }
+  /**
+   * <pre>
+   * On a Group DO socket: the order of the patterns of a member's
+   * calendar, for those who may edit it.
+   * </pre>
+   *
+   * <code>.pochical.v1.MemberPatternOrder member_pattern_order = 27 [json_name = "memberPatternOrder"];</code>
+   */
+  private void setMemberPatternOrder(app.pochical.v1.MemberPatternOrder value) {
+    java.util.Objects.requireNonNull(value);
+    kind_ = value;
+    kindCase_ = 27;
+  }
+  /**
+   * <pre>
+   * On a Group DO socket: the order of the patterns of a member's
+   * calendar, for those who may edit it.
+   * </pre>
+   *
+   * <code>.pochical.v1.MemberPatternOrder member_pattern_order = 27 [json_name = "memberPatternOrder"];</code>
+   */
+  private void mergeMemberPatternOrder(app.pochical.v1.MemberPatternOrder value) {
+    java.util.Objects.requireNonNull(value);
+    if (kindCase_ == 27 &&
+        kind_ != app.pochical.v1.MemberPatternOrder.getDefaultInstance()) {
+      kind_ = app.pochical.v1.MemberPatternOrder.newBuilder((app.pochical.v1.MemberPatternOrder) kind_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      kind_ = value;
+    }
+    kindCase_ = 27;
+  }
+  /**
+   * <pre>
+   * On a Group DO socket: the order of the patterns of a member's
+   * calendar, for those who may edit it.
+   * </pre>
+   *
+   * <code>.pochical.v1.MemberPatternOrder member_pattern_order = 27 [json_name = "memberPatternOrder"];</code>
+   */
+  private void clearMemberPatternOrder() {
+    if (kindCase_ == 27) {
+      kindCase_ = 0;
+      kind_ = null;
+    }
+  }
+
+  public static final int HIDDEN_CALENDARS_FIELD_NUMBER = 28;
+  /**
+   * <pre>
+   * On the User DO socket: the calendars the user keeps off their home.
+   * </pre>
+   *
+   * <code>.pochical.v1.HiddenCalendars hidden_calendars = 28 [json_name = "hiddenCalendars"];</code>
+   */
+  @java.lang.Override
+  public boolean hasHiddenCalendars() {
+    return kindCase_ == 28;
+  }
+  /**
+   * <pre>
+   * On the User DO socket: the calendars the user keeps off their home.
+   * </pre>
+   *
+   * <code>.pochical.v1.HiddenCalendars hidden_calendars = 28 [json_name = "hiddenCalendars"];</code>
+   */
+  @java.lang.Override
+  public app.pochical.v1.HiddenCalendars getHiddenCalendars() {
+    if (kindCase_ == 28) {
+       return (app.pochical.v1.HiddenCalendars) kind_;
+    }
+    return app.pochical.v1.HiddenCalendars.getDefaultInstance();
+  }
+  /**
+   * <pre>
+   * On the User DO socket: the calendars the user keeps off their home.
+   * </pre>
+   *
+   * <code>.pochical.v1.HiddenCalendars hidden_calendars = 28 [json_name = "hiddenCalendars"];</code>
+   */
+  private void setHiddenCalendars(app.pochical.v1.HiddenCalendars value) {
+    java.util.Objects.requireNonNull(value);
+    kind_ = value;
+    kindCase_ = 28;
+  }
+  /**
+   * <pre>
+   * On the User DO socket: the calendars the user keeps off their home.
+   * </pre>
+   *
+   * <code>.pochical.v1.HiddenCalendars hidden_calendars = 28 [json_name = "hiddenCalendars"];</code>
+   */
+  private void mergeHiddenCalendars(app.pochical.v1.HiddenCalendars value) {
+    java.util.Objects.requireNonNull(value);
+    if (kindCase_ == 28 &&
+        kind_ != app.pochical.v1.HiddenCalendars.getDefaultInstance()) {
+      kind_ = app.pochical.v1.HiddenCalendars.newBuilder((app.pochical.v1.HiddenCalendars) kind_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      kind_ = value;
+    }
+    kindCase_ = 28;
+  }
+  /**
+   * <pre>
+   * On the User DO socket: the calendars the user keeps off their home.
+   * </pre>
+   *
+   * <code>.pochical.v1.HiddenCalendars hidden_calendars = 28 [json_name = "hiddenCalendars"];</code>
+   */
+  private void clearHiddenCalendars() {
+    if (kindCase_ == 28) {
       kindCase_ = 0;
       kind_ = null;
     }
@@ -3477,6 +3626,156 @@ public  final class Change extends
       return this;
     }
 
+    /**
+     * <pre>
+     * On a Group DO socket: the order of the patterns of a member's
+     * calendar, for those who may edit it.
+     * </pre>
+     *
+     * <code>.pochical.v1.MemberPatternOrder member_pattern_order = 27 [json_name = "memberPatternOrder"];</code>
+     */
+    @java.lang.Override
+    public boolean hasMemberPatternOrder() {
+      return instance.hasMemberPatternOrder();
+    }
+    /**
+     * <pre>
+     * On a Group DO socket: the order of the patterns of a member's
+     * calendar, for those who may edit it.
+     * </pre>
+     *
+     * <code>.pochical.v1.MemberPatternOrder member_pattern_order = 27 [json_name = "memberPatternOrder"];</code>
+     */
+    @java.lang.Override
+    public app.pochical.v1.MemberPatternOrder getMemberPatternOrder() {
+      return instance.getMemberPatternOrder();
+    }
+    /**
+     * <pre>
+     * On a Group DO socket: the order of the patterns of a member's
+     * calendar, for those who may edit it.
+     * </pre>
+     *
+     * <code>.pochical.v1.MemberPatternOrder member_pattern_order = 27 [json_name = "memberPatternOrder"];</code>
+     */
+    public Builder setMemberPatternOrder(app.pochical.v1.MemberPatternOrder value) {
+      copyOnWrite();
+      instance.setMemberPatternOrder(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * On a Group DO socket: the order of the patterns of a member's
+     * calendar, for those who may edit it.
+     * </pre>
+     *
+     * <code>.pochical.v1.MemberPatternOrder member_pattern_order = 27 [json_name = "memberPatternOrder"];</code>
+     */
+    public Builder setMemberPatternOrder(
+        app.pochical.v1.MemberPatternOrder.Builder builderForValue) {
+      copyOnWrite();
+      instance.setMemberPatternOrder(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * On a Group DO socket: the order of the patterns of a member's
+     * calendar, for those who may edit it.
+     * </pre>
+     *
+     * <code>.pochical.v1.MemberPatternOrder member_pattern_order = 27 [json_name = "memberPatternOrder"];</code>
+     */
+    public Builder mergeMemberPatternOrder(app.pochical.v1.MemberPatternOrder value) {
+      copyOnWrite();
+      instance.mergeMemberPatternOrder(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * On a Group DO socket: the order of the patterns of a member's
+     * calendar, for those who may edit it.
+     * </pre>
+     *
+     * <code>.pochical.v1.MemberPatternOrder member_pattern_order = 27 [json_name = "memberPatternOrder"];</code>
+     */
+    public Builder clearMemberPatternOrder() {
+      copyOnWrite();
+      instance.clearMemberPatternOrder();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * On the User DO socket: the calendars the user keeps off their home.
+     * </pre>
+     *
+     * <code>.pochical.v1.HiddenCalendars hidden_calendars = 28 [json_name = "hiddenCalendars"];</code>
+     */
+    @java.lang.Override
+    public boolean hasHiddenCalendars() {
+      return instance.hasHiddenCalendars();
+    }
+    /**
+     * <pre>
+     * On the User DO socket: the calendars the user keeps off their home.
+     * </pre>
+     *
+     * <code>.pochical.v1.HiddenCalendars hidden_calendars = 28 [json_name = "hiddenCalendars"];</code>
+     */
+    @java.lang.Override
+    public app.pochical.v1.HiddenCalendars getHiddenCalendars() {
+      return instance.getHiddenCalendars();
+    }
+    /**
+     * <pre>
+     * On the User DO socket: the calendars the user keeps off their home.
+     * </pre>
+     *
+     * <code>.pochical.v1.HiddenCalendars hidden_calendars = 28 [json_name = "hiddenCalendars"];</code>
+     */
+    public Builder setHiddenCalendars(app.pochical.v1.HiddenCalendars value) {
+      copyOnWrite();
+      instance.setHiddenCalendars(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * On the User DO socket: the calendars the user keeps off their home.
+     * </pre>
+     *
+     * <code>.pochical.v1.HiddenCalendars hidden_calendars = 28 [json_name = "hiddenCalendars"];</code>
+     */
+    public Builder setHiddenCalendars(
+        app.pochical.v1.HiddenCalendars.Builder builderForValue) {
+      copyOnWrite();
+      instance.setHiddenCalendars(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * On the User DO socket: the calendars the user keeps off their home.
+     * </pre>
+     *
+     * <code>.pochical.v1.HiddenCalendars hidden_calendars = 28 [json_name = "hiddenCalendars"];</code>
+     */
+    public Builder mergeHiddenCalendars(app.pochical.v1.HiddenCalendars value) {
+      copyOnWrite();
+      instance.mergeHiddenCalendars(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * On the User DO socket: the calendars the user keeps off their home.
+     * </pre>
+     *
+     * <code>.pochical.v1.HiddenCalendars hidden_calendars = 28 [json_name = "hiddenCalendars"];</code>
+     */
+    public Builder clearHiddenCalendars() {
+      copyOnWrite();
+      instance.clearHiddenCalendars();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:pochical.v1.Change)
   }
   @java.lang.Override
@@ -3521,13 +3820,15 @@ public  final class Change extends
             app.pochical.v1.CalendarOrder.class,
             app.pochical.v1.CalendarShares.class,
             app.pochical.v1.MemberCalendar.class,
+            app.pochical.v1.MemberPatternOrder.class,
+            app.pochical.v1.HiddenCalendars.class,
           };
           java.lang.String info =
-              "\u0000\u001a\u0001\u0000\u0001\u001a\u001a\u0000\u0000\u0000\u0001\u0003\u0002<\u0000" +
+              "\u0000\u001c\u0001\u0000\u0001\u001c\u001c\u0000\u0000\u0000\u0001\u0003\u0002<\u0000" +
               "\u0003<\u0000\u0004<\u0000\u0005<\u0000\u0006<\u0000\u0007<\u0000\b<\u0000\t<\u0000" +
               "\n<\u0000\u000b<\u0000\f<\u0000\r<\u0000\u000e<\u0000\u000f<\u0000\u0010<\u0000\u0011" +
               "<\u0000\u0012<\u0000\u0013<\u0000\u0014<\u0000\u0015<\u0000\u0016<\u0000\u0017<\u0000" +
-              "\u0018<\u0000\u0019<\u0000\u001a<\u0000";
+              "\u0018<\u0000\u0019<\u0000\u001a<\u0000\u001b<\u0000\u001c<\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

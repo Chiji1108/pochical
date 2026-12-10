@@ -3200,6 +3200,7 @@
       "changesPerFrame": 500,
       "clockAheadMs": 300000,
       "editsPerFrame": 500,
+      "hiddenCalendars": 100,
       "idLength": 64,
       "orders": 200,
       "patterns": 200,

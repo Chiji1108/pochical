@@ -44,4 +44,25 @@ public interface CalendarShareOrBuilder extends
    * @return The notifyChanges.
    */
   boolean getNotifyChanges();
+
+  /**
+   * <pre>
+   * Who of the group edits it besides its owner (spec/sync-protocol.md,
+   * Editors). Unset: no one.
+   * </pre>
+   *
+   * <code>.pochical.v1.CalendarEditors editors = 3 [json_name = "editors"];</code>
+   * @return Whether the editors field is set.
+   */
+  boolean hasEditors();
+  /**
+   * <pre>
+   * Who of the group edits it besides its owner (spec/sync-protocol.md,
+   * Editors). Unset: no one.
+   * </pre>
+   *
+   * <code>.pochical.v1.CalendarEditors editors = 3 [json_name = "editors"];</code>
+   * @return The editors.
+   */
+  app.pochical.v1.CalendarEditors getEditors();
 }

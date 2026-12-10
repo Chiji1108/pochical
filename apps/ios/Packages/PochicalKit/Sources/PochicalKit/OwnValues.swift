@@ -235,7 +235,7 @@ public enum OwnValues {
     case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
-      .chatLine, .readMark, .entryFinished, .memberCalendar, nil:
+      .chatLine, .readMark, .entryFinished, .memberCalendar, .memberPatternOrder, .hiddenCalendars, nil:
       return
     }
   }
@@ -266,7 +266,7 @@ extension Pochical_V1_Change {
     case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
-      .chatLine, .readMark, .entryFinished, .memberCalendar, nil:
+      .chatLine, .readMark, .entryFinished, .memberCalendar, .memberPatternOrder, .hiddenCalendars, nil:
       nil
     }
   }
@@ -322,7 +322,7 @@ extension Pochical_V1_Change {
     case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
-      .chatLine, .readMark, .entryFinished, .memberCalendar, nil:
+      .chatLine, .readMark, .entryFinished, .memberCalendar, .memberPatternOrder, .hiddenCalendars, nil:
       break
     }
     return change

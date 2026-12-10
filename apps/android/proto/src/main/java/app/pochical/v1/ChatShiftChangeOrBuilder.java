@@ -67,4 +67,26 @@ public interface ChatShiftChangeOrBuilder extends
    */
   com.google.protobuf.ByteString
       getCalendarNameBytes();
+
+  /**
+   * <pre>
+   * Whose days they are, when the line's writer is an editor of the
+   * calendar and not its owner; empty for the writer's own.
+   * </pre>
+   *
+   * <code>string owner_id = 4 [json_name = "ownerId"];</code>
+   * @return The ownerId.
+   */
+  java.lang.String getOwnerId();
+  /**
+   * <pre>
+   * Whose days they are, when the line's writer is an editor of the
+   * calendar and not its owner; empty for the writer's own.
+   * </pre>
+   *
+   * <code>string owner_id = 4 [json_name = "ownerId"];</code>
+   * @return The bytes for ownerId.
+   */
+  com.google.protobuf.ByteString
+      getOwnerIdBytes();
 }

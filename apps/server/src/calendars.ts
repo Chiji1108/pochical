@@ -2,7 +2,11 @@ import { dayRules } from "@pochical/design/days";
 import { fitsCalendarName, isId } from "@pochical/design/values";
 
 import { Calendar_Blanks } from "./gen/pochical/v1/sync_pb";
-import type { Calendar, Change } from "./gen/pochical/v1/sync_pb";
+import type {
+  Calendar,
+  CalendarEditors,
+  Change,
+} from "./gen/pochical/v1/sync_pb";
 
 // A person's calendars (#1314, spec/sync-protocol.md, Calendars). "" is
 // the id of the calendar there was before calendars, which every day,
@@ -115,8 +119,27 @@ export const calendarOf = (kind: Change["kind"]): string | undefined => {
   if (kind.case === "memberPattern") {
     return kind.value.pattern?.calendarId;
   }
+  if (kind.case === "memberPatternOrder") {
+    return kind.value.order?.calendarId;
+  }
   if (kind.case === "memberRepeatOrders") {
     return kind.value.orders?.calendarId;
   }
   return undefined;
 };
+
+/**
+ * Whether someone of a group may edit a calendar of another's there
+ * (spec/vectors/calendars.json, mayEdit): everyone in it, or the people
+ * picked, each as of the joining they were picked in.
+ */
+export const mayEdit = (
+  editors: CalendarEditors | undefined,
+  member: { joinedAtMs: number; userId: string }
+): boolean =>
+  editors !== undefined &&
+  (editors.everyone ||
+    editors.people.some(
+      ({ joinedAtMs, userId }) =>
+        userId === member.userId && Number(joinedAtMs) === member.joinedAtMs
+    ));

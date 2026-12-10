@@ -22,7 +22,9 @@ const CALENDAR_KINDS: ReadonlySet<Change["kind"]["case"]> = new Set([
   "calendar",
   "calendarOrder",
   "calendarShares",
+  "hiddenCalendars",
   "memberCalendar",
+  "memberPatternOrder",
 ]);
 
 /**

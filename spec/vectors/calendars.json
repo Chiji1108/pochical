@@ -1,5 +1,5 @@
 {
-  "about": "The person's own calendars as the apps list and read them (spec/sync-protocol.md, Calendars). `kept` are the calendars the device keeps, by id, \"\" the calendar there was before calendars, which is kept until deleted even with no value of it; `order` is the CalendarOrder as last set, which may name a calendar no longer kept or leave out one kept since. shown: the calendars in the order the apps list them (the calendar menu, the widgets' カレンダー), `expected`: those `order` names that are kept, each once, in its order, then the kept ones it does not name by id, \"\" first. together: the calendars the calendar's page shows, `picked` those checked in the calendar menu as the device keeps them, or null for none yet: those of them still kept, in the order of `shown`, else the first of `shown` alone; one shows its month, more are laid out side by side, and the first of them is the calendar shown wherever one is read. checked: what a tap on `tapped` in the menu makes of `picked` (what the page shows): taken out while another stays, put in when it is not there, the last one left staying. widget: the calendar a widget reads, `picked` its own pick or null for none yet: the pick while it is kept, else the first of `shown`. fixed: the calendar what answers without a calendar picked reads (Siri's and the launcher's 今日のシフト and 次の休み, the controls; spec/shortcuts.md), `kept` the calendars kept with what their blank days mean (unentered, off or none, as blanks.json): the first of `shown` that is a calendar of shifts (not none), else the first of `shown`. switches: whether リマインド and 端末カレンダーに追加 are on for a calendar of `blanks` (unentered, off or none, as blanks.json) when `remind` and `deviceCalendar` are as kept (null unset): as set, else on, but for a calendar of plans (none) off. notify: whether a calendar's changes are said in a group shown it (spec/chat.md, Shifts changed) when the two's CalendarShare.notify_changes is as kept, `set` (null unset), for a calendar of `blanks`: as set, else on, but for a calendar of plans (none) off; the server works it out for the groups. memberRows: the rows a member has in a group's tables (spec/shift-patterns.md, Calendars in a group), `shown` the calendars they show it in their order, each with what its blank days mean: their shifts first, the first of `shown` that is a calendar of shifts (not none), said as the member alone (`named` false), then the others in their order, each said by its own name beside its owner (`named` true); a member who shows none has no row. period: the シフトの期間 a calendar of `blanks` pages by, as the day its pages start on (1 for the month itself, as periods.json), when its own `periodStartDay` is as kept (null unset) and the account's period.v2 is `account` (null for nothing chosen): its own while it is 1 to 28, else the account's, else the month; a calendar of plans (none) pages by the month whatever is kept.",
+  "about": "The person's own calendars as the apps list and read them (spec/sync-protocol.md, Calendars). `kept` are the calendars the device keeps, by id, \"\" the calendar there was before calendars, which is kept until deleted even with no value of it; `order` is the CalendarOrder as last set, which may name a calendar no longer kept or leave out one kept since. shown: the calendars in the order the apps list them (the calendar menu, the widgets' カレンダー), `expected`: those `order` names that are kept, each once, in its order, then the kept ones it does not name by id, \"\" first. together: the calendars the calendar's page shows, `picked` those checked in the calendar menu as the device keeps them, or null for none yet: those of them still kept, in the order of `shown`, else the first of `shown` alone; one shows its month, more are laid out side by side, and the first of them is the calendar shown wherever one is read. checked: what a tap on `tapped` in the menu makes of `picked` (what the page shows): taken out while another stays, put in when it is not there, the last one left staying. widget: the calendar a widget reads, `picked` its own pick or null for none yet: the pick while it is kept, else the first of `shown`. fixed: the calendar what answers without a calendar picked reads (Siri's and the launcher's 今日のシフト and 次の休み, the controls; spec/shortcuts.md), `kept` the calendars kept with what their blank days mean (unentered, off or none, as blanks.json): the first of `shown` that is a calendar of shifts (not none), else the first of `shown`. switches: whether リマインド and 端末カレンダーに追加 are on for a calendar of `blanks` (unentered, off or none, as blanks.json) when `remind` and `deviceCalendar` are as kept (null unset): as set, else on, but for a calendar of plans (none) off. notify: whether a calendar's changes are said in a group shown it (spec/chat.md, Shifts changed) when the two's CalendarShare.notify_changes is as kept, `set` (null unset), for a calendar of `blanks`: as set, else on, but for a calendar of plans (none) off; the server works it out for the groups. memberRows: the rows a member has in a group's tables (spec/shift-patterns.md, Calendars in a group), `shown` the calendars they show it in their order, each with what its blank days mean: their shifts first, the first of `shown` that is a calendar of shifts (not none), said as the member alone (`named` false), then the others in their order, each said by its own name beside its owner (`named` true); a member who shows none has no row. period: the シフトの期間 a calendar of `blanks` pages by, as the day its pages start on (1 for the month itself, as periods.json), when its own `periodStartDay` is as kept (null unset) and the account's period.v2 is `account` (null for nothing chosen): its own while it is 1 to 28, else the account's, else the month; a calendar of plans (none) pages by the month whatever is kept. mayEdit: whether a member of the group edits a calendar someone else shows it there (spec/sync-protocol.md, Editors), `editors` as the calendar's share has them (null for none): `everyone` in the group, or the `people` picked, each with the joining they were picked in, so one who left and came back (another `joinedAtMs`) is not one until picked again. home: the calendars on the person's home and in its calendar menu (spec/calendar.md, Calendars): their `own` in their order, then those they may edit, `groups` in the order the app lists them, each member's of `editable` in the order they show them, one of two groups only once, as of the first; without those of `hidden` (`owner` null for their own), unless that leaves none, when their first own one stays. `owner` null in `expected` is their own.",
   "shown": [
     {
       "name": "the one there was before calendars alone",
@@ -121,19 +121,28 @@
   "fixed": [
     {
       "name": "the one there was before calendars alone",
-      "kept": { "": "unentered" },
+      "kept": {
+        "": "unentered"
+      },
       "order": [],
       "expected": ""
     },
     {
       "name": "the first calendar of shifts in the order",
-      "kept": { "": "unentered", "oshi": "none", "kenta": "off" },
+      "kept": {
+        "": "unentered",
+        "oshi": "none",
+        "kenta": "off"
+      },
       "order": ["oshi", "kenta", ""],
       "expected": "kenta"
     },
     {
       "name": "only calendars of plans read the first",
-      "kept": { "oshi": "none", "b": "none" },
+      "kept": {
+        "oshi": "none",
+        "b": "none"
+      },
       "order": ["oshi", "b"],
       "expected": "oshi"
     }
@@ -144,35 +153,50 @@
       "blanks": "unentered",
       "remind": null,
       "deviceCalendar": null,
-      "expected": { "remind": true, "deviceCalendar": true }
+      "expected": {
+        "remind": true,
+        "deviceCalendar": true
+      }
     },
     {
       "name": "a part-timer's shifts, nothing set",
       "blanks": "off",
       "remind": null,
       "deviceCalendar": null,
-      "expected": { "remind": true, "deviceCalendar": true }
+      "expected": {
+        "remind": true,
+        "deviceCalendar": true
+      }
     },
     {
       "name": "a calendar of plans, nothing set",
       "blanks": "none",
       "remind": null,
       "deviceCalendar": null,
-      "expected": { "remind": false, "deviceCalendar": false }
+      "expected": {
+        "remind": false,
+        "deviceCalendar": false
+      }
     },
     {
       "name": "as set",
       "blanks": "none",
       "remind": true,
       "deviceCalendar": false,
-      "expected": { "remind": true, "deviceCalendar": false }
+      "expected": {
+        "remind": true,
+        "deviceCalendar": false
+      }
     },
     {
       "name": "shifts turned off",
       "blanks": "unentered",
       "remind": false,
       "deviceCalendar": false,
-      "expected": { "remind": false, "deviceCalendar": false }
+      "expected": {
+        "remind": false,
+        "deviceCalendar": false
+      }
     }
   ],
   "notify": [
@@ -210,46 +234,102 @@
   "memberRows": [
     {
       "name": "their shifts alone, as before calendars",
-      "shown": [{ "id": "", "blanks": "unentered" }],
-      "expected": [{ "id": "", "named": false }]
+      "shown": [
+        {
+          "id": "",
+          "blanks": "unentered"
+        }
+      ],
+      "expected": [
+        {
+          "id": "",
+          "named": false
+        }
+      ]
     },
     {
       "name": "plans beside their shifts",
       "shown": [
-        { "id": "", "blanks": "unentered" },
-        { "id": "oshi", "blanks": "none" }
+        {
+          "id": "",
+          "blanks": "unentered"
+        },
+        {
+          "id": "oshi",
+          "blanks": "none"
+        }
       ],
       "expected": [
-        { "id": "", "named": false },
-        { "id": "oshi", "named": true }
+        {
+          "id": "",
+          "named": false
+        },
+        {
+          "id": "oshi",
+          "named": true
+        }
       ]
     },
     {
       "name": "their shifts come first, wherever they are in the order",
       "shown": [
-        { "id": "oshi", "blanks": "none" },
-        { "id": "work", "blanks": "off" }
+        {
+          "id": "oshi",
+          "blanks": "none"
+        },
+        {
+          "id": "work",
+          "blanks": "off"
+        }
       ],
       "expected": [
-        { "id": "work", "named": false },
-        { "id": "oshi", "named": true }
+        {
+          "id": "work",
+          "named": false
+        },
+        {
+          "id": "oshi",
+          "named": true
+        }
       ]
     },
     {
       "name": "a second job is said by its name",
       "shown": [
-        { "id": "work", "blanks": "unentered" },
-        { "id": "baito", "blanks": "off" }
+        {
+          "id": "work",
+          "blanks": "unentered"
+        },
+        {
+          "id": "baito",
+          "blanks": "off"
+        }
       ],
       "expected": [
-        { "id": "work", "named": false },
-        { "id": "baito", "named": true }
+        {
+          "id": "work",
+          "named": false
+        },
+        {
+          "id": "baito",
+          "named": true
+        }
       ]
     },
     {
       "name": "plans alone are said by their name",
-      "shown": [{ "id": "oshi", "blanks": "none" }],
-      "expected": [{ "id": "oshi", "named": true }]
+      "shown": [
+        {
+          "id": "oshi",
+          "blanks": "none"
+        }
+      ],
+      "expected": [
+        {
+          "id": "oshi",
+          "named": true
+        }
+      ]
     },
     {
       "name": "someone who only looks has no row",
@@ -313,6 +393,301 @@
       "periodStartDay": 20,
       "account": null,
       "expected": 1
+    }
+  ],
+  "mayEdit": [
+    {
+      "name": "no editors",
+      "editors": null,
+      "member": {
+        "userId": "a",
+        "joinedAtMs": 10
+      },
+      "expected": false
+    },
+    {
+      "name": "everyone in the group, whenever they joined",
+      "editors": {
+        "everyone": true,
+        "people": []
+      },
+      "member": {
+        "userId": "a",
+        "joinedAtMs": 10
+      },
+      "expected": true
+    },
+    {
+      "name": "one picked",
+      "editors": {
+        "everyone": false,
+        "people": [
+          {
+            "userId": "b",
+            "joinedAtMs": 5
+          },
+          {
+            "userId": "a",
+            "joinedAtMs": 10
+          }
+        ]
+      },
+      "member": {
+        "userId": "a",
+        "joinedAtMs": 10
+      },
+      "expected": true
+    },
+    {
+      "name": "one not picked",
+      "editors": {
+        "everyone": false,
+        "people": [
+          {
+            "userId": "b",
+            "joinedAtMs": 5
+          }
+        ]
+      },
+      "member": {
+        "userId": "a",
+        "joinedAtMs": 10
+      },
+      "expected": false
+    },
+    {
+      "name": "one picked before they left and came back",
+      "editors": {
+        "everyone": false,
+        "people": [
+          {
+            "userId": "a",
+            "joinedAtMs": 10
+          }
+        ]
+      },
+      "member": {
+        "userId": "a",
+        "joinedAtMs": 20
+      },
+      "expected": false
+    }
+  ],
+  "home": [
+    {
+      "name": "their own alone",
+      "own": ["", "oshi"],
+      "groups": [],
+      "hidden": [],
+      "expected": [
+        {
+          "owner": null,
+          "calendar": "",
+          "group": null
+        },
+        {
+          "owner": null,
+          "calendar": "oshi",
+          "group": null
+        }
+      ]
+    },
+    {
+      "name": "those they may edit after their own",
+      "own": [""],
+      "groups": [
+        {
+          "id": "shop",
+          "editable": [
+            {
+              "owner": "a",
+              "calendar": ""
+            },
+            {
+              "owner": "b",
+              "calendar": ""
+            }
+          ]
+        },
+        {
+          "id": "couple",
+          "editable": [
+            {
+              "owner": "p",
+              "calendar": "plans"
+            }
+          ]
+        }
+      ],
+      "hidden": [],
+      "expected": [
+        {
+          "owner": null,
+          "calendar": "",
+          "group": null
+        },
+        {
+          "owner": "a",
+          "calendar": "",
+          "group": "shop"
+        },
+        {
+          "owner": "b",
+          "calendar": "",
+          "group": "shop"
+        },
+        {
+          "owner": "p",
+          "calendar": "plans",
+          "group": "couple"
+        }
+      ]
+    },
+    {
+      "name": "one of two groups once, as of the first",
+      "own": [""],
+      "groups": [
+        {
+          "id": "shop",
+          "editable": [
+            {
+              "owner": "a",
+              "calendar": ""
+            }
+          ]
+        },
+        {
+          "id": "friends",
+          "editable": [
+            {
+              "owner": "a",
+              "calendar": ""
+            }
+          ]
+        }
+      ],
+      "hidden": [],
+      "expected": [
+        {
+          "owner": null,
+          "calendar": "",
+          "group": null
+        },
+        {
+          "owner": "a",
+          "calendar": "",
+          "group": "shop"
+        }
+      ]
+    },
+    {
+      "name": "those hidden left out, another's \"\" told from their own",
+      "own": ["", "oshi"],
+      "groups": [
+        {
+          "id": "shop",
+          "editable": [
+            {
+              "owner": "a",
+              "calendar": ""
+            },
+            {
+              "owner": "b",
+              "calendar": ""
+            }
+          ]
+        }
+      ],
+      "hidden": [
+        {
+          "owner": "a",
+          "calendar": ""
+        },
+        {
+          "owner": null,
+          "calendar": "oshi"
+        }
+      ],
+      "expected": [
+        {
+          "owner": null,
+          "calendar": "",
+          "group": null
+        },
+        {
+          "owner": "b",
+          "calendar": "",
+          "group": "shop"
+        }
+      ]
+    },
+    {
+      "name": "their own may be hidden while another shows",
+      "own": [""],
+      "groups": [
+        {
+          "id": "shop",
+          "editable": [
+            {
+              "owner": "a",
+              "calendar": ""
+            }
+          ]
+        }
+      ],
+      "hidden": [
+        {
+          "owner": null,
+          "calendar": ""
+        }
+      ],
+      "expected": [
+        {
+          "owner": "a",
+          "calendar": "",
+          "group": "shop"
+        }
+      ]
+    },
+    {
+      "name": "with every one hidden, as one they edited is no more, the first of their own stays",
+      "own": ["", "oshi"],
+      "groups": [],
+      "hidden": [
+        {
+          "owner": null,
+          "calendar": ""
+        },
+        {
+          "owner": null,
+          "calendar": "oshi"
+        }
+      ],
+      "expected": [
+        {
+          "owner": null,
+          "calendar": "",
+          "group": null
+        }
+      ]
+    },
+    {
+      "name": "one hidden that is no one's hides nothing",
+      "own": [""],
+      "groups": [],
+      "hidden": [
+        {
+          "owner": "x",
+          "calendar": "gone"
+        }
+      ],
+      "expected": [
+        {
+          "owner": null,
+          "calendar": "",
+          "group": null
+        }
+      ]
     }
   ]
 }

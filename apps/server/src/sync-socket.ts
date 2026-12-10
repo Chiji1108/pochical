@@ -19,15 +19,19 @@ import type {
   ClientFrame,
   CoworkerEdits,
   DayEdits,
+  EditorEdits,
   EntryFinishedEdit,
   Hello,
+  Hlc,
   PatternEdits,
   PreferenceEdits,
   RepeatOrdersEdits,
   Typing,
 } from "./gen/pochical/v1/sync_pb";
+import { isAhead } from "./hlc";
 import { MIN_PROTOCOL_VERSION, readsChange } from "./protocol";
 import { maybe } from "./schema";
+import { clockOfHlc } from "./user-do-values";
 
 // The sync sockets User DOs and Group DOs share (spec/sync-protocol.md):
 // accepting one for a signed-in user, the handshake and keepalive, and
@@ -77,6 +81,7 @@ type ChatFrames = {
   chatPageRequest: ChatPageRequest;
   chatPhotosRequest: ChatPhotosRequest;
   chatShiftsRequest: ChatShiftsRequest;
+  editorEdits: EditorEdits;
   typing: Typing;
 };
 
@@ -100,7 +105,7 @@ type SyncHandlers = EditHandlers &
     welcome: (ws: WebSocket, hello: Hello, userId: string) => void;
   };
 
-const GROUP_SOCKET_ONLY = "Chats go to a group's socket";
+const GROUP_SOCKET_ONLY = "Chats and others' calendars go to a group's socket";
 
 const OWN_SOCKET_ONLY = "Edits go to the user's own socket";
 
@@ -152,6 +157,47 @@ export const rejectAndClose = (
 ): void => {
   send(ws, { case: "error", value: { code, message } });
   ws.close(POLICY_VIOLATION, message);
+};
+
+/**
+ * Whether a frame of edits is refused whole, the socket closed: one of
+ * more than a frame may hold, or with a clock too far past the server's
+ * time, so the device corrects its clock and sends them again.
+ */
+export const refusesEdits = (
+  ws: WebSocket,
+  count: number,
+  clocks: (Hlc | undefined)[]
+): boolean => {
+  if (count > syncLimits.editsPerFrame) {
+    rejectAndClose(
+      ws,
+      ServerError_Code.BAD_FRAME,
+      `At most ${syncLimits.editsPerFrame} edits a frame`
+    );
+    return true;
+  }
+  const now = Date.now();
+  if (clocks.some((clock) => isAhead(clockOfHlc(clock), now))) {
+    rejectAndClose(
+      ws,
+      ServerError_Code.CLOCK_AHEAD,
+      `A clock runs more than ${syncLimits.clockAheadMs} ms past the server's`
+    );
+    return true;
+  }
+  return false;
+};
+
+/** WebSocket close code for a server that could not go on (RFC 6455). */
+const INTERNAL_ERROR = 1011;
+
+/**
+ * Closes a socket whose frame could not be taken now, unanswered: the
+ * device connects again and sends what its outbox still holds.
+ */
+export const closeToRetry = (ws: WebSocket): void => {
+  ws.close(INTERNAL_ERROR, "Try again");
 };
 
 const handleHello = (
@@ -464,6 +510,7 @@ export const handleSyncMessage = (
     case "chatPageRequest":
     case "chatPhotosRequest":
     case "chatShiftsRequest":
+    case "editorEdits":
     case "typing": {
       handleChat(ws, attachment.userId, kind, handlers);
       return;

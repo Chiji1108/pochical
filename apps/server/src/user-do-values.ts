@@ -9,6 +9,7 @@ import {
   CoworkerOrderSchema,
   CoworkerValueSchema,
   DayValueSchema,
+  HiddenCalendarsSchema,
   PatternOrderSchema,
   PatternSchema,
   PatternValueSchema,
@@ -19,6 +20,7 @@ import type {
   Calendar,
   CalendarShare,
   Change,
+  HiddenCalendar,
   Hlc,
   Pattern,
   RepeatOrder,
@@ -38,6 +40,7 @@ import type {
   coworkers,
   dayFields,
   entryFinished,
+  hiddenCalendars,
   memberships,
   patternOrder,
   patterns,
@@ -54,6 +57,7 @@ export type CalendarRow = typeof calendars.$inferSelect;
 export type CalendarOrderRow = typeof calendarOrder.$inferSelect;
 export type CalendarSharesRow = typeof calendarShares.$inferSelect;
 export type DayRow = typeof dayFields.$inferSelect;
+export type HiddenCalendarsRow = typeof hiddenCalendars.$inferSelect;
 export type PatternRow = typeof patterns.$inferSelect;
 export type OrderRow = typeof patternOrder.$inferSelect;
 export type RepeatOrdersRow = typeof repeatOrders.$inferSelect;
@@ -126,6 +130,18 @@ export const dayChange = (row: DayRow): Change =>
       }),
     },
   });
+
+/**
+ * A day as the owner's groups are pushed it: with the editor who set it,
+ * if one did (DayValue.edited_by).
+ */
+export const sharedDayChange = (row: DayRow): Change => {
+  const change = dayChange(row);
+  if (change.kind.case === "day") {
+    change.kind.value.editedBy = row.editedBy ?? "";
+  }
+  return change;
+};
 
 export const patternChange = (row: PatternRow): Change =>
   create(ChangeSchema, {
@@ -235,15 +251,37 @@ export const calendarSharesChange = (row: CalendarSharesRow): Change =>
     },
   });
 
+/** The calendars kept off home as their row keeps them. */
+export const encodeHidden = (hidden: readonly HiddenCalendar[]): string =>
+  toJsonString(
+    HiddenCalendarsSchema,
+    create(HiddenCalendarsSchema, { calendars: [...hidden] })
+  );
+
+export const hiddenOfRow = (row: HiddenCalendarsRow): HiddenCalendar[] =>
+  fromJsonString(HiddenCalendarsSchema, row.data).calendars;
+
+export const hiddenCalendarsChange = (row: HiddenCalendarsRow): Change =>
+  create(ChangeSchema, {
+    cursor: BigInt(row.cursor),
+    kind: {
+      case: "hiddenCalendars",
+      value: create(HiddenCalendarsSchema, {
+        calendars: hiddenOfRow(row),
+        hlc: hlcOf(row),
+      }),
+    },
+  });
+
 /** A calendar kept, as JSON, as groups are shown it. */
 const sharedCalendar = (data: string): Calendar => {
-  const { blanks, name } = fromJsonString(CalendarSchema, data);
-  return create(CalendarSchema, { blanks, name });
+  const { blanks, name, periodStartDay } = fromJsonString(CalendarSchema, data);
+  return create(CalendarSchema, { blanks, name, periodStartDay });
 };
 
 /**
- * A calendar as its owner's groups are shown it: its name and what its
- * blank days mean, named here as a day's shared fields are, so anything
+ * A calendar as its owner's groups are shown it: its name, what its
+ * blank days mean and its シフトの期間, named here as a day's shared fields are, so anything
  * added to a calendar stays its owner's until it is named too.
  */
 export const sharedCalendarChange = (row: CalendarRow): Change =>

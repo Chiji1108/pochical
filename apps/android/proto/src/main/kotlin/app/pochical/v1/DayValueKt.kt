@@ -182,6 +182,35 @@ public object DayValueKt {
     public fun clearCalendarId() {
       _builder.clearCalendarId()
     }
+
+    /**
+     * ```
+     * Set by the User DO alone, as it pushes the day to a group: who set it,
+     * when that was an editor and not the calendar's owner, for the line of
+     * shifts changed to be theirs (spec/chat.md, Shifts changed).
+     * ```
+     *
+     * `string edited_by = 6 [json_name = "editedBy"];`
+     */
+    public var editedBy: kotlin.String
+      @kotlin.jvm.JvmName("getEditedBy")
+        get() = _builder.editedBy
+      @kotlin.jvm.JvmName("setEditedBy")
+        set(value) {
+        _builder.editedBy = value
+      }
+    /**
+     * ```
+     * Set by the User DO alone, as it pushes the day to a group: who set it,
+     * when that was an editor and not the calendar's owner, for the line of
+     * shifts changed to be theirs (spec/chat.md, Shifts changed).
+     * ```
+     *
+     * `string edited_by = 6 [json_name = "editedBy"];`
+     */
+    public fun clearEditedBy() {
+      _builder.clearEditedBy()
+    }
   }
 }
 public inline fun app.pochical.v1.DayValue.copy(block: `app.pochical.v1`.DayValueKt.Dsl.() -> kotlin.Unit): app.pochical.v1.DayValue =

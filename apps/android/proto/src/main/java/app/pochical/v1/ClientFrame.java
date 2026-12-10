@@ -38,6 +38,7 @@ public  final class ClientFrame extends
     ENTRY_FINISHED(12),
     CHAT_SHIFTS_REQUEST(13),
     CALENDAR_EDITS(14),
+    EDITOR_EDITS(15),
     KIND_NOT_SET(0);
     private final int value;
     private KindCase(int value) {
@@ -67,6 +68,7 @@ public  final class ClientFrame extends
         case 12: return ENTRY_FINISHED;
         case 13: return CHAT_SHIFTS_REQUEST;
         case 14: return CALENDAR_EDITS;
+        case 15: return EDITOR_EDITS;
         case 0: return KIND_NOT_SET;
         default: return null;
       }
@@ -1063,6 +1065,86 @@ public  final class ClientFrame extends
    */
   private void clearCalendarEdits() {
     if (kindCase_ == 14) {
+      kindCase_ = 0;
+      kind_ = null;
+    }
+  }
+
+  public static final int EDITOR_EDITS_FIELD_NUMBER = 15;
+  /**
+   * <pre>
+   * Edits of a member's calendar by someone who may edit it in the
+   * group, its owner's own frames with whose it is; Group DO socket only
+   * (spec/sync-protocol.md, Editors).
+   * </pre>
+   *
+   * <code>.pochical.v1.EditorEdits editor_edits = 15 [json_name = "editorEdits"];</code>
+   */
+  @java.lang.Override
+  public boolean hasEditorEdits() {
+    return kindCase_ == 15;
+  }
+  /**
+   * <pre>
+   * Edits of a member's calendar by someone who may edit it in the
+   * group, its owner's own frames with whose it is; Group DO socket only
+   * (spec/sync-protocol.md, Editors).
+   * </pre>
+   *
+   * <code>.pochical.v1.EditorEdits editor_edits = 15 [json_name = "editorEdits"];</code>
+   */
+  @java.lang.Override
+  public app.pochical.v1.EditorEdits getEditorEdits() {
+    if (kindCase_ == 15) {
+       return (app.pochical.v1.EditorEdits) kind_;
+    }
+    return app.pochical.v1.EditorEdits.getDefaultInstance();
+  }
+  /**
+   * <pre>
+   * Edits of a member's calendar by someone who may edit it in the
+   * group, its owner's own frames with whose it is; Group DO socket only
+   * (spec/sync-protocol.md, Editors).
+   * </pre>
+   *
+   * <code>.pochical.v1.EditorEdits editor_edits = 15 [json_name = "editorEdits"];</code>
+   */
+  private void setEditorEdits(app.pochical.v1.EditorEdits value) {
+    java.util.Objects.requireNonNull(value);
+    kind_ = value;
+    kindCase_ = 15;
+  }
+  /**
+   * <pre>
+   * Edits of a member's calendar by someone who may edit it in the
+   * group, its owner's own frames with whose it is; Group DO socket only
+   * (spec/sync-protocol.md, Editors).
+   * </pre>
+   *
+   * <code>.pochical.v1.EditorEdits editor_edits = 15 [json_name = "editorEdits"];</code>
+   */
+  private void mergeEditorEdits(app.pochical.v1.EditorEdits value) {
+    java.util.Objects.requireNonNull(value);
+    if (kindCase_ == 15 &&
+        kind_ != app.pochical.v1.EditorEdits.getDefaultInstance()) {
+      kind_ = app.pochical.v1.EditorEdits.newBuilder((app.pochical.v1.EditorEdits) kind_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      kind_ = value;
+    }
+    kindCase_ = 15;
+  }
+  /**
+   * <pre>
+   * Edits of a member's calendar by someone who may edit it in the
+   * group, its owner's own frames with whose it is; Group DO socket only
+   * (spec/sync-protocol.md, Editors).
+   * </pre>
+   *
+   * <code>.pochical.v1.EditorEdits editor_edits = 15 [json_name = "editorEdits"];</code>
+   */
+  private void clearEditorEdits() {
+    if (kindCase_ == 15) {
       kindCase_ = 0;
       kind_ = null;
     }
@@ -2189,6 +2271,90 @@ public  final class ClientFrame extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Edits of a member's calendar by someone who may edit it in the
+     * group, its owner's own frames with whose it is; Group DO socket only
+     * (spec/sync-protocol.md, Editors).
+     * </pre>
+     *
+     * <code>.pochical.v1.EditorEdits editor_edits = 15 [json_name = "editorEdits"];</code>
+     */
+    @java.lang.Override
+    public boolean hasEditorEdits() {
+      return instance.hasEditorEdits();
+    }
+    /**
+     * <pre>
+     * Edits of a member's calendar by someone who may edit it in the
+     * group, its owner's own frames with whose it is; Group DO socket only
+     * (spec/sync-protocol.md, Editors).
+     * </pre>
+     *
+     * <code>.pochical.v1.EditorEdits editor_edits = 15 [json_name = "editorEdits"];</code>
+     */
+    @java.lang.Override
+    public app.pochical.v1.EditorEdits getEditorEdits() {
+      return instance.getEditorEdits();
+    }
+    /**
+     * <pre>
+     * Edits of a member's calendar by someone who may edit it in the
+     * group, its owner's own frames with whose it is; Group DO socket only
+     * (spec/sync-protocol.md, Editors).
+     * </pre>
+     *
+     * <code>.pochical.v1.EditorEdits editor_edits = 15 [json_name = "editorEdits"];</code>
+     */
+    public Builder setEditorEdits(app.pochical.v1.EditorEdits value) {
+      copyOnWrite();
+      instance.setEditorEdits(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Edits of a member's calendar by someone who may edit it in the
+     * group, its owner's own frames with whose it is; Group DO socket only
+     * (spec/sync-protocol.md, Editors).
+     * </pre>
+     *
+     * <code>.pochical.v1.EditorEdits editor_edits = 15 [json_name = "editorEdits"];</code>
+     */
+    public Builder setEditorEdits(
+        app.pochical.v1.EditorEdits.Builder builderForValue) {
+      copyOnWrite();
+      instance.setEditorEdits(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Edits of a member's calendar by someone who may edit it in the
+     * group, its owner's own frames with whose it is; Group DO socket only
+     * (spec/sync-protocol.md, Editors).
+     * </pre>
+     *
+     * <code>.pochical.v1.EditorEdits editor_edits = 15 [json_name = "editorEdits"];</code>
+     */
+    public Builder mergeEditorEdits(app.pochical.v1.EditorEdits value) {
+      copyOnWrite();
+      instance.mergeEditorEdits(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Edits of a member's calendar by someone who may edit it in the
+     * group, its owner's own frames with whose it is; Group DO socket only
+     * (spec/sync-protocol.md, Editors).
+     * </pre>
+     *
+     * <code>.pochical.v1.EditorEdits editor_edits = 15 [json_name = "editorEdits"];</code>
+     */
+    public Builder clearEditorEdits() {
+      copyOnWrite();
+      instance.clearEditorEdits();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:pochical.v1.ClientFrame)
   }
   @java.lang.Override
@@ -2221,11 +2387,12 @@ public  final class ClientFrame extends
             app.pochical.v1.EntryFinishedEdit.class,
             app.pochical.v1.ChatShiftsRequest.class,
             app.pochical.v1.CalendarEdits.class,
+            app.pochical.v1.EditorEdits.class,
           };
           java.lang.String info =
-              "\u0000\u000e\u0001\u0000\u0001\u000e\u000e\u0000\u0000\u0000\u0001<\u0000\u0002<" +
+              "\u0000\u000f\u0001\u0000\u0001\u000f\u000f\u0000\u0000\u0000\u0001<\u0000\u0002<" +
               "\u0000\u0003<\u0000\u0004<\u0000\u0005<\u0000\u0006<\u0000\u0007<\u0000\b<\u0000" +
-              "\t<\u0000\n<\u0000\u000b<\u0000\f<\u0000\r<\u0000\u000e<\u0000";
+              "\t<\u0000\n<\u0000\u000b<\u0000\f<\u0000\r<\u0000\u000e<\u0000\u000f<\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

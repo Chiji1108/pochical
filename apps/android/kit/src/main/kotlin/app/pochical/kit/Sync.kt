@@ -40,9 +40,12 @@ import app.pochical.v1.RepeatOrdersEdits
  * calendar's `period_start_day`, its own シフトの期間. 14: which calendars a group is shown, each with
  * whether its changes are told there (`CalendarShares.calendars`). 15: the calendar a line of shifts
  * changed is of (`ChatShiftChange.calendar_id`, `calendar_name`).
+ * 16: a calendar's editors in a group (`CalendarShare.editors`, `Member.edited_calendars`,
+ * `MemberPatternOrder`) and the calendars kept off home (`HiddenCalendars`), sent and not read yet
+ * (#1314), so the app that reads them raises it again.
  * `mise run sync:check` fails when `Change`'s messages in proto/ change while this stays.
  */
-const val SYNC_SCHEMA = 15
+const val SYNC_SCHEMA = 16
 
 // What the user's socket brings into the device's database (spec/sync-protocol.md, Sockets; Change
 // log and cursor), each in one transaction with the cursor it moves.

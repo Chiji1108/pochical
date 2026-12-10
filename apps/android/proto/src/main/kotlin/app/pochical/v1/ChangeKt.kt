@@ -854,6 +854,81 @@ public object ChangeKt {
     public fun hasMemberCalendar(): kotlin.Boolean {
       return _builder.hasMemberCalendar()
     }
+
+    /**
+     * ```
+     * On a Group DO socket: the order of the patterns of a member's
+     * calendar, for those who may edit it.
+     * ```
+     *
+     * `.pochical.v1.MemberPatternOrder member_pattern_order = 27 [json_name = "memberPatternOrder"];`
+     */
+    public var memberPatternOrder: app.pochical.v1.MemberPatternOrder
+      @kotlin.jvm.JvmName("getMemberPatternOrder")
+        get() = _builder.memberPatternOrder
+      @kotlin.jvm.JvmName("setMemberPatternOrder")
+        set(value) {
+        _builder.memberPatternOrder = value
+      }
+    /**
+     * ```
+     * On a Group DO socket: the order of the patterns of a member's
+     * calendar, for those who may edit it.
+     * ```
+     *
+     * `.pochical.v1.MemberPatternOrder member_pattern_order = 27 [json_name = "memberPatternOrder"];`
+     */
+    public fun clearMemberPatternOrder() {
+      _builder.clearMemberPatternOrder()
+    }
+    /**
+     * ```
+     * On a Group DO socket: the order of the patterns of a member's
+     * calendar, for those who may edit it.
+     * ```
+     *
+     * `.pochical.v1.MemberPatternOrder member_pattern_order = 27 [json_name = "memberPatternOrder"];`
+     * @return Whether the memberPatternOrder field is set.
+     */
+    public fun hasMemberPatternOrder(): kotlin.Boolean {
+      return _builder.hasMemberPatternOrder()
+    }
+
+    /**
+     * ```
+     * On the User DO socket: the calendars the user keeps off their home.
+     * ```
+     *
+     * `.pochical.v1.HiddenCalendars hidden_calendars = 28 [json_name = "hiddenCalendars"];`
+     */
+    public var hiddenCalendars: app.pochical.v1.HiddenCalendars
+      @kotlin.jvm.JvmName("getHiddenCalendars")
+        get() = _builder.hiddenCalendars
+      @kotlin.jvm.JvmName("setHiddenCalendars")
+        set(value) {
+        _builder.hiddenCalendars = value
+      }
+    /**
+     * ```
+     * On the User DO socket: the calendars the user keeps off their home.
+     * ```
+     *
+     * `.pochical.v1.HiddenCalendars hidden_calendars = 28 [json_name = "hiddenCalendars"];`
+     */
+    public fun clearHiddenCalendars() {
+      _builder.clearHiddenCalendars()
+    }
+    /**
+     * ```
+     * On the User DO socket: the calendars the user keeps off their home.
+     * ```
+     *
+     * `.pochical.v1.HiddenCalendars hidden_calendars = 28 [json_name = "hiddenCalendars"];`
+     * @return Whether the hiddenCalendars field is set.
+     */
+    public fun hasHiddenCalendars(): kotlin.Boolean {
+      return _builder.hasHiddenCalendars()
+    }
     public val kindCase: app.pochical.v1.Change.KindCase
     @kotlin.jvm.JvmName("getKindCase")
       get() = _builder.kindCase
@@ -940,4 +1015,10 @@ public val app.pochical.v1.ChangeOrBuilder.calendarSharesOrNull: app.pochical.v1
 
 public val app.pochical.v1.ChangeOrBuilder.memberCalendarOrNull: app.pochical.v1.MemberCalendar?
   get() = if (hasMemberCalendar()) getMemberCalendar() else null
+
+public val app.pochical.v1.ChangeOrBuilder.memberPatternOrderOrNull: app.pochical.v1.MemberPatternOrder?
+  get() = if (hasMemberPatternOrder()) getMemberPatternOrder() else null
+
+public val app.pochical.v1.ChangeOrBuilder.hiddenCalendarsOrNull: app.pochical.v1.HiddenCalendars?
+  get() = if (hasHiddenCalendars()) getHiddenCalendars() else null
 

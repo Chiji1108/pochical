@@ -189,6 +189,7 @@ const shiftKinds = new Set([
   "memberCalendar",
   "memberDay",
   "memberPattern",
+  "memberPatternOrder",
   "memberRepeatOrders",
 ]);
 export const shiftsIn = (frame: ServerFrame) =>

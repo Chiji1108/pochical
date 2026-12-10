@@ -20,6 +20,7 @@ import type {
   CoworkerOrder,
   CoworkerValue,
   DayValue,
+  HiddenCalendars,
   PatternOrder,
   PatternValue,
   PreferenceValue,
@@ -39,6 +40,7 @@ import {
   coworkerOrder,
   coworkers,
   dayFields,
+  hiddenCalendars,
   orderClears,
   patternOrder,
   patterns,
@@ -55,8 +57,10 @@ import {
   coworkerOrderChange,
   dayChange,
   encodeCalendar,
+  encodeHidden,
   encodeOrders,
   encodePattern,
+  hiddenCalendarsChange,
   isNewer,
   orderChange,
   ordersOfRow,
@@ -72,6 +76,7 @@ import type {
   CoworkerOrderRow,
   CoworkerRow,
   DayRow,
+  HiddenCalendarsRow,
   OrderRow,
   PatternRow,
   PreferenceRow,
@@ -131,7 +136,8 @@ export const applyDay = (
   db: DrizzleSqliteDODatabase,
   edit: DayValue,
   nextCursor: () => number,
-  floorsOf: FloorsOf
+  floorsOf: FloorsOf,
+  editedBy: string | null
 ): Change | undefined => {
   const calendarId = dayCalendarOf(edit);
   const key = and(
@@ -154,6 +160,7 @@ export const applyDay = (
       calendarId,
       cursor: nextCursor(),
       date: edit.date,
+      editedBy: stored?.editedBy ?? null,
       field: edit.field,
       value: null,
     });
@@ -164,8 +171,10 @@ export const applyDay = (
     calendarId,
     cursor: nextCursor(),
     date: edit.date,
+    // A value that does not fit leaves what was stored (or nothing), as
+    // set by whoever set it.
+    editedBy: fits ? editedBy : (stored?.editedBy ?? null),
     field: edit.field,
-    // A value that does not fit leaves what was stored (or nothing).
     value: fits ? (edit.value ?? null) : (stored?.value ?? null),
   };
   return writeDay(db, row);
@@ -278,7 +287,8 @@ const giveDaysToOrders = (
   db: DrizzleSqliteDODatabase,
   from: string,
   orders: RepeatOrdersRow,
-  nextCursor: () => number
+  nextCursor: () => number,
+  editedBy: string | null
 ): Change[] => {
   const { calendarId } = orders;
   const floor: Floor = { clock: clockOfRow(orders), from };
@@ -322,6 +332,7 @@ const giveDaysToOrders = (
       calendarId,
       cursor: nextCursor(),
       date: kept.date,
+      editedBy,
       field: kept.field,
       value: null,
     };
@@ -348,7 +359,8 @@ const giveDaysToOrders = (
 export const applyRepeatOrders = (
   db: DrizzleSqliteDODatabase,
   { clearFrom, orders: edit }: RepeatOrdersEdit,
-  nextCursor: () => number
+  nextCursor: () => number,
+  editedBy: string | null
 ): Change[] => {
   if (!hasDeviceClock(edit)) {
     return [];
@@ -381,7 +393,7 @@ export const applyRepeatOrders = (
     .run();
   const changes = [repeatOrdersChange(row)];
   if (fits && clearFrom !== undefined) {
-    changes.push(...giveDaysToOrders(db, clearFrom, row, nextCursor));
+    changes.push(...giveDaysToOrders(db, clearFrom, row, nextCursor, editedBy));
   }
   return changes;
 };
@@ -665,6 +677,49 @@ export const applyCalendarOrder = (
     .onConflictDoUpdate({ set: row, target: calendarOrder.id })
     .run();
   return calendarOrderChange(row);
+};
+
+/** Whether what a hidden calendar is named by could be one's. */
+const fitsHidden = ({ calendars: hidden }: HiddenCalendars): boolean =>
+  hidden.length <= syncLimits.hiddenCalendars &&
+  hidden.every(
+    ({ calendarId, ownerId }) =>
+      isCalendarId(calendarId) && (ownerId === "" || isId(ownerId))
+  ) &&
+  new Set(hidden.map(({ calendarId, ownerId }) => `${ownerId} ${calendarId}`))
+    .size === hidden.length;
+
+/**
+ * The calendars the user keeps off their home, taken as their order is.
+ * Whose they are is not asked: one that is no one's hides nothing.
+ */
+export const applyHiddenCalendars = (
+  db: DrizzleSqliteDODatabase,
+  edit: HiddenCalendars,
+  nextCursor: () => number
+): Change | undefined => {
+  if (!hasDeviceClock(edit)) {
+    return undefined;
+  }
+  const stored = db.select().from(hiddenCalendars).get();
+  const clock = clockOfHlc(edit.hlc);
+  if (!isNewer(clock, stored)) {
+    return undefined;
+  }
+  const fits = fitsHidden(edit);
+  const row: HiddenCalendarsRow = {
+    ...clockColumns(writtenClock(clock, fits)),
+    cursor: nextCursor(),
+    data: fits
+      ? encodeHidden(edit.calendars)
+      : (stored?.data ?? encodeHidden([])),
+    id: 1,
+  };
+  db.insert(hiddenCalendars)
+    .values(row)
+    .onConflictDoUpdate({ set: row, target: hiddenCalendars.id })
+    .run();
+  return hiddenCalendarsChange(row);
 };
 
 /** Whether the user keeps COWORKERS_MAX coworkers already. */

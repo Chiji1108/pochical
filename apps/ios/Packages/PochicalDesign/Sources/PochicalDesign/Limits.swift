@@ -25,6 +25,7 @@ public enum SyncLimits {
   public static let changesPerFrame = 500
   public static let clockAheadMs = 300000
   public static let editsPerFrame = 500
+  public static let hiddenCalendars = 100
   public static let idLength = 64
   public static let orders = 200
   public static let patterns = 200

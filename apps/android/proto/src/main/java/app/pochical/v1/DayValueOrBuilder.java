@@ -113,4 +113,28 @@ public interface DayValueOrBuilder extends
    */
   com.google.protobuf.ByteString
       getCalendarIdBytes();
+
+  /**
+   * <pre>
+   * Set by the User DO alone, as it pushes the day to a group: who set it,
+   * when that was an editor and not the calendar's owner, for the line of
+   * shifts changed to be theirs (spec/chat.md, Shifts changed).
+   * </pre>
+   *
+   * <code>string edited_by = 6 [json_name = "editedBy"];</code>
+   * @return The editedBy.
+   */
+  java.lang.String getEditedBy();
+  /**
+   * <pre>
+   * Set by the User DO alone, as it pushes the day to a group: who set it,
+   * when that was an editor and not the calendar's owner, for the line of
+   * shifts changed to be theirs (spec/chat.md, Shifts changed).
+   * </pre>
+   *
+   * <code>string edited_by = 6 [json_name = "editedBy"];</code>
+   * @return The bytes for editedBy.
+   */
+  com.google.protobuf.ByteString
+      getEditedByBytes();
 }

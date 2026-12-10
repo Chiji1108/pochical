@@ -22,6 +22,7 @@ public  final class DayValue extends
     date_ = "";
     value_ = "";
     calendarId_ = "";
+    editedBy_ = "";
   }
   private int bitField0_;
   public static final int DATE_FIELD_NUMBER = 1;
@@ -352,6 +353,83 @@ public  final class DayValue extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     calendarId_ = value.toStringUtf8();
+
+  }
+
+  public static final int EDITED_BY_FIELD_NUMBER = 6;
+  private java.lang.String editedBy_;
+  /**
+   * <pre>
+   * Set by the User DO alone, as it pushes the day to a group: who set it,
+   * when that was an editor and not the calendar's owner, for the line of
+   * shifts changed to be theirs (spec/chat.md, Shifts changed).
+   * </pre>
+   *
+   * <code>string edited_by = 6 [json_name = "editedBy"];</code>
+   * @return The editedBy.
+   */
+  @java.lang.Override
+  public java.lang.String getEditedBy() {
+    return editedBy_;
+  }
+  /**
+   * <pre>
+   * Set by the User DO alone, as it pushes the day to a group: who set it,
+   * when that was an editor and not the calendar's owner, for the line of
+   * shifts changed to be theirs (spec/chat.md, Shifts changed).
+   * </pre>
+   *
+   * <code>string edited_by = 6 [json_name = "editedBy"];</code>
+   * @return The bytes for editedBy.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getEditedByBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(editedBy_);
+  }
+  /**
+   * <pre>
+   * Set by the User DO alone, as it pushes the day to a group: who set it,
+   * when that was an editor and not the calendar's owner, for the line of
+   * shifts changed to be theirs (spec/chat.md, Shifts changed).
+   * </pre>
+   *
+   * <code>string edited_by = 6 [json_name = "editedBy"];</code>
+   * @param value The editedBy to set.
+   */
+  private void setEditedBy(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    editedBy_ = value;
+  }
+  /**
+   * <pre>
+   * Set by the User DO alone, as it pushes the day to a group: who set it,
+   * when that was an editor and not the calendar's owner, for the line of
+   * shifts changed to be theirs (spec/chat.md, Shifts changed).
+   * </pre>
+   *
+   * <code>string edited_by = 6 [json_name = "editedBy"];</code>
+   */
+  private void clearEditedBy() {
+
+    editedBy_ = getDefaultInstance().getEditedBy();
+  }
+  /**
+   * <pre>
+   * Set by the User DO alone, as it pushes the day to a group: who set it,
+   * when that was an editor and not the calendar's owner, for the line of
+   * shifts changed to be theirs (spec/chat.md, Shifts changed).
+   * </pre>
+   *
+   * <code>string edited_by = 6 [json_name = "editedBy"];</code>
+   * @param value The bytes for editedBy to set.
+   */
+  private void setEditedByBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    editedBy_ = value.toStringUtf8();
 
   }
 
@@ -797,6 +875,85 @@ public  final class DayValue extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Set by the User DO alone, as it pushes the day to a group: who set it,
+     * when that was an editor and not the calendar's owner, for the line of
+     * shifts changed to be theirs (spec/chat.md, Shifts changed).
+     * </pre>
+     *
+     * <code>string edited_by = 6 [json_name = "editedBy"];</code>
+     * @return The editedBy.
+     */
+    @java.lang.Override
+    public java.lang.String getEditedBy() {
+      return instance.getEditedBy();
+    }
+    /**
+     * <pre>
+     * Set by the User DO alone, as it pushes the day to a group: who set it,
+     * when that was an editor and not the calendar's owner, for the line of
+     * shifts changed to be theirs (spec/chat.md, Shifts changed).
+     * </pre>
+     *
+     * <code>string edited_by = 6 [json_name = "editedBy"];</code>
+     * @return The bytes for editedBy.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getEditedByBytes() {
+      return instance.getEditedByBytes();
+    }
+    /**
+     * <pre>
+     * Set by the User DO alone, as it pushes the day to a group: who set it,
+     * when that was an editor and not the calendar's owner, for the line of
+     * shifts changed to be theirs (spec/chat.md, Shifts changed).
+     * </pre>
+     *
+     * <code>string edited_by = 6 [json_name = "editedBy"];</code>
+     * @param value The editedBy to set.
+     * @return This builder for chaining.
+     */
+    public Builder setEditedBy(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setEditedBy(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Set by the User DO alone, as it pushes the day to a group: who set it,
+     * when that was an editor and not the calendar's owner, for the line of
+     * shifts changed to be theirs (spec/chat.md, Shifts changed).
+     * </pre>
+     *
+     * <code>string edited_by = 6 [json_name = "editedBy"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearEditedBy() {
+      copyOnWrite();
+      instance.clearEditedBy();
+      return this;
+    }
+    /**
+     * <pre>
+     * Set by the User DO alone, as it pushes the day to a group: who set it,
+     * when that was an editor and not the calendar's owner, for the line of
+     * shifts changed to be theirs (spec/chat.md, Shifts changed).
+     * </pre>
+     *
+     * <code>string edited_by = 6 [json_name = "editedBy"];</code>
+     * @param value The bytes for editedBy to set.
+     * @return This builder for chaining.
+     */
+    public Builder setEditedByBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setEditedByBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:pochical.v1.DayValue)
   }
   @java.lang.Override
@@ -819,10 +976,11 @@ public  final class DayValue extends
             "value_",
             "hlc_",
             "calendarId_",
+            "editedBy_",
           };
           java.lang.String info =
-              "\u0000\u0005\u0000\u0001\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u0208\u0002\f" +
-              "\u0003\u1208\u0000\u0004\u1009\u0001\u0005\u0208";
+              "\u0000\u0006\u0000\u0001\u0001\u0006\u0006\u0000\u0000\u0000\u0001\u0208\u0002\f" +
+              "\u0003\u1208\u0000\u0004\u1009\u0001\u0005\u0208\u0006\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
