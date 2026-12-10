@@ -26,6 +26,8 @@ struct MonthTable: View {
   /// whether they are, for the edge beside the pinned columns.
   @State private var sidewaysOffset = SidewaysOffset()
   @State private var scrolledSideways = false
+  /// The page's width, laid out anew as the screen turns.
+  @State private var viewWidth: CGFloat = 0
 
   init(
     month: Day, calendars: [GroupMember], today: Day, onName: ((CalendarID) -> Void)?
@@ -69,12 +71,13 @@ struct MonthTable: View {
         }
         .scrollTargetLayout()
         // As wide as its columns, and at least the page, its rows from the
-        // leading edge under their names.
-        .containerRelativeFrame(.horizontal, alignment: .leading) { width, _ in
-          sideways
-            ? max(dayRowsWidth(members: calendars.count, english: english) + 2 * pinnedMargin, width)
-            : width
-        }
+        // leading edge under their names, as 一覧's are.
+        .frame(
+          width: sideways
+            ? max(
+              dayRowsWidth(members: calendars.count, english: english) + 2 * pinnedMargin, viewWidth)
+            : nil,
+          alignment: .leading)
         .padding(.bottom, 24)
       }
       // Made anew as it starts or stops scrolling sideways, as 一覧 is.
@@ -82,6 +85,9 @@ struct MonthTable: View {
       .scrollPosition($position, anchor: .topLeading)
       .scrollIndicators(.hidden, axes: .horizontal)
       .tellsSideways(sidewaysOffset, scrolled: $scrolledSideways)
+      .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.width } action: {
+        viewWidth = $1
+      }
     }
     // Out of sight once turned away from, it goes back to where it opens,
     // so 今月 and a swipe back find today again.

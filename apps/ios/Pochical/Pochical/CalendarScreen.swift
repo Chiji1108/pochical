@@ -436,9 +436,12 @@ struct CalendarScreen: View {
     }
     // The rows run under the tab bar, as a list's do, the last scrolling
     // clear of it: the pages, in a scroll view of their own, are given the
-    // safe area it keeps from them.
+    // safe area it keeps from them. They are read out here: in the reader
+    // they would follow the calendar shown alone next, its シフトの期間
+    // another, as the table goes, and tell the heading where they went.
+    let pages = pages
     GeometryReader { proxy in
-      pager { page in
+      pager(pages) { page in
         if case .month(let month) = page {
           MonthTable(
             month: month, calendars: columns, today: today, onName: scrolls ? showAlone : nil
@@ -453,7 +456,7 @@ struct CalendarScreen: View {
   /// The calendar's pages: the months, or with a day opened on a phone its
   /// month folded into the week between the weeks around it.
   private func monthPager(_ calendar: OwnCalendar) -> some View {
-    pager { page in
+    pager(pages) { page in
       Group {
         switch page {
         case .month(let month):
@@ -485,9 +488,11 @@ struct CalendarScreen: View {
         onEnd: pullEnded))
   }
 
-  /// The pages, each drawn by `content`, turned by swiping; the heading
+  /// The `pages`, each drawn by `content`, turned by swiping; the heading
   /// follows them.
-  private func pager(@ViewBuilder _ content: @escaping (CalendarPage) -> some View) -> some View {
+  private func pager(
+    _ pages: [CalendarPage], @ViewBuilder _ content: @escaping (CalendarPage) -> some View
+  ) -> some View {
     // The pages run to the screen's edges, so a month slides out of
     // sight rather than being cut off inside them.
     ScrollView(.horizontal) {

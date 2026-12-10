@@ -103,6 +103,15 @@ final class CalendarsPageTests: XCTestCase {
     let today = day(holding: "今日、")
     XCTAssertTrue(settled { today.isHittable }, "this month's opens with today in sight")
     snap("table-today", of: XCUIScreen.main)
+    let name = app.buttons["推し活"]
+    for side in [UIDeviceOrientation.landscapeLeft, .portrait] {
+      XCUIDevice.shared.orientation = side
+      XCTAssertTrue(
+        settled {
+          (self.app.frame.width > self.app.frame.height) == side.isLandscape
+            && abs(today.frame.maxX - name.frame.maxX) < 1
+        }, "turned, the rows are under their names: \(today.frame), \(name.frame)")
+    }
     app.swipeUp(velocity: .fast)
     app.swipeLeft()
     XCTAssertTrue(settled { self.app.monthTitle.label == month }, "the next month again")
@@ -132,6 +141,60 @@ final class CalendarsPageTests: XCTestCase {
     page.buttons["閉じる"].tap()
     XCTAssertTrue(app.buttons["ポチポチ入力"].waitForExistence(timeout: 5), "one left is its month")
     XCTAssertEqual(app.monthTitle.label, thisMonth, "the same one still")
+  }
+
+  /// シフト by a シフトの期間 that began last month beside one by the month:
+  /// from the page holding today, it shows its own holding it, named over
+  /// it.
+  func testTodaysPageIsNamedAcrossPeriods() throws {
+    openMenu()
+    app.buttons["カレンダーを追加"].tap()
+    makePlans(named: "推し活")
+    openMenu()
+    app.buttons["カレンダーを編集…"].tap()
+    pick("28日〜翌月27日")
+    page.buttons["閉じる"].tap()
+    openMenu()
+    app.buttons["シフト"].tap()
+    XCTAssertTrue(
+      app.buttons["カレンダー、2個のカレンダー"].waitForExistence(timeout: 5), "both are shown")
+    closeMenu()
+
+    app.buttons["シフト"].tap()
+    XCTAssertTrue(app.buttons["カレンダー、シフト"].waitForExistence(timeout: 5), "the one tapped is alone")
+    let calendar = Calendar.current
+    let began = calendar.dateComponents(
+      [.year, .month], from: calendar.date(byAdding: .day, value: -27, to: .now)!)
+    XCTAssertTrue(
+      settled {
+        self.app.monthTitle.label.hasPrefix("\(began.year!)年\(began.month!)月28日〜")
+      }, "the period holding today is named")
+    XCTAssertTrue(day(holding: "今日、").isHittable, "today is on it")
+    snap("period-today", of: XCUIScreen.main)
+
+    openMenu()
+    app.buttons["カレンダーを編集…"].tap()
+    pick("1日〜末日")
+    delete("推し活")
+  }
+
+  /// Gives シフト the シフトの期間 named `period`, the menu's first or last,
+  /// in its settings, from カレンダー and back to it.
+  private func pick(_ period: String) {
+    XCTAssertTrue(page.waitForExistence(timeout: 5), "カレンダー is open")
+    row("シフト").tap()
+    app.buttons.matching(NSPredicate(format: "label CONTAINS '1ページの期間'")).firstMatch.tap()
+    let choice = app.buttons[period]
+    let shown = app.buttons.matching(NSPredicate(format: "label MATCHES '[0-9]+日〜翌月[0-9]+日'"))
+    // Dragged and held still at the end: a swipe closes the menu.
+    for _ in 0..<6 where !(choice.exists && choice.isHittable) {
+      let rows = shown.allElementsBoundByIndex.filter(\.isHittable)
+      guard let first = rows.first, let last = rows.last else { break }
+      let (from, to) = period == "1日〜末日" ? (first, last) : (last, first)
+      from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
+    }
+    choice.tap()
+    back(from: "シフト")
   }
 
   /// The calendar menu's calendars to pick from, by their heading.
