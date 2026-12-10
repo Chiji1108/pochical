@@ -207,7 +207,7 @@ struct CalendarsPage: View {
 
 /// A link to a page over カレンダー, pushed as カレンダー itself is: by the
 /// navigator (`PageLink`), or on the stack of its own it is in.
-private struct CalendarsLink<Label: View, Destination: View>: View {
+struct CalendarsLink<Label: View, Destination: View>: View {
   let onNavigator: Bool
   @ViewBuilder let destination: () -> Destination
   @ViewBuilder let label: () -> Label
@@ -436,7 +436,9 @@ private struct CalendarSettings: View {
           Section("グループに見せる") {
             ForEach(groups) { group in
               CalendarsLink(onNavigator: onNavigator) {
-                CalendarSharePage(calendarID: calendar.id, groupID: group.id, title: group.name)
+                CalendarSharePage(
+                  calendarID: calendar.id, groupID: group.id, title: group.name,
+                  onNavigator: onNavigator)
               } label: {
                 Label {
                   CalendarShareName(
