@@ -999,6 +999,7 @@ const ReportRowSchema = z.object({
   calendar: maybeString,
   days: maybe(z.array(z.unknown())),
   name: maybeString,
+  owner: maybeString,
   photos: maybe(z.array(z.unknown())),
   reported: maybe(z.boolean()),
   shifts: maybe(listOf(ReportedDaySchema)),
@@ -1012,15 +1013,16 @@ const ReportContextSchema = jsonOf(listOf(ReportRowSchema)).catch([]);
 
 /**
  * A reported line of shifts changed, as its days: 🗓️, its calendar's name
- * where it says one (「推し活」), and each its date and shift before and
- * after (未入力 for none).
+ * where it says one (「推し活」), or whose they are where an editor wrote it
+ * (Aさんの), and each its date and shift before and after (未入力 for none).
  */
 const shiftWords = (
   days: z.infer<typeof ReportedDaySchema>[],
-  calendar = ""
+  calendar = "",
+  owner = ""
 ): string =>
   toSlackText(
-    `🗓️ ${calendar === "" ? "" : `「${calendar}」`}${days
+    `🗓️ ${owner === "" ? "" : `${owner}さんの`}${calendar === "" ? "" : `「${calendar}」`}${days
       .map(
         ({ date, before, after }) =>
           `${date ?? ""} ${before ?? "未入力"}→${after ?? "未入力"}`
@@ -1042,7 +1044,7 @@ const reportLineOf = (row: z.infer<typeof ReportRowSchema>): string => {
   } else if (row.days !== undefined && row.days.length > 0 && words === "") {
     words = "📅 日にち";
   } else if (row.shifts !== undefined) {
-    words = shiftWords(row.shifts, row.calendar);
+    words = shiftWords(row.shifts, row.calendar, row.owner);
   }
   const mark = row.reported === true ? "▶" : "・";
   return `${mark} ${toSlackText(row.name ?? "メンバー")}：${words}`;

@@ -1,11 +1,17 @@
+import { create, toBinary } from "@bufbuild/protobuf";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { EditorEditsSchema } from "../src/gen/pochical/v1/sync_pb";
-import { DayField, RefusedSend_Reason } from "../src/gen/pochical/v1/sync_pb";
+import {
+  ChangesSchema,
+  DayField,
+  RefusedSend_Reason,
+} from "../src/gen/pochical/v1/sync_pb";
 import { UserDO } from "../src/user-do";
+import editorsNeed from "../src/user-do-migrations/0034_editors_need.sql";
 import { call, signInAnonymously, userIdOf } from "./helpers";
 import {
   changesIn,
@@ -395,6 +401,31 @@ const linesOf = async (groupId: string, token: string) => {
   );
 };
 
+describe("what an editor needs of a calendar from before editors", () => {
+  it("goes to its groups with the next push, with nothing else of it", async () => {
+    const { groupId, makerId, show } = await workplace();
+    const user = env.USERS.getByName(makerId);
+    const group = env.GROUPS.getByName(groupId);
+    const orders = async () =>
+      await runInDurableObject(
+        group,
+        (_, { storage }) =>
+          storage.sql.exec("select * from member_pattern_orders").toArray()
+            .length
+      );
+    await runInDurableObject(group, (_, { storage }) => {
+      storage.sql.exec("delete from member_pattern_orders");
+    });
+    await show([{ calendarId: "", notifyChanges: true }]);
+    await expect(orders()).resolves.toBe(0);
+    await runInDurableObject(user, (_, { storage }) => {
+      storage.sql.exec(editorsNeed);
+    });
+    await show([{ calendarId: "", editors: { everyone: true } }]);
+    await expect(orders()).resolves.toBe(1);
+  });
+});
+
 describe("an editor's changes in the chat", () => {
   it("are the editor's line, naming whose days, and the owner's own the owner's", async () => {
     const { groupId, guest, guestId, makerId, phone, show } = await workplace();
@@ -419,6 +450,84 @@ describe("an editor's changes in the chat", () => {
     await expect(linesOf(groupId, guest)).resolves.toStrictEqual([
       { by: makerId, dates: ["2030-04-02"], of: "" },
       { by: guestId, dates: [DAY], of: makerId },
+    ]);
+  });
+
+  it("wait their turn: a finish sent right after the days says them", async () => {
+    const { groupId, guest, guestId, makerId, show } = await workplace();
+    await show([{ calendarId: "", editors: { everyone: true } }]);
+    const at = await heldBy(groupId, guest);
+    sendFrame(at.socket, {
+      case: "editorEdits",
+      value: {
+        calendarId: "",
+        kind: days(dayEdit("day", 1000)),
+        ownerId: makerId,
+      },
+    });
+    await pass(
+      at,
+      makerId,
+      {
+        case: "entryFinished",
+        value: { finished: { today: TODAY }, opId: "f" },
+      },
+      "f"
+    );
+    await push(makerId);
+    await expect(linesOf(groupId, guest)).resolves.toStrictEqual([
+      { by: guestId, dates: [DAY], of: makerId },
+    ]);
+  });
+
+  it("stay the editor's when an older push of the owner's comes after", async () => {
+    const { groupId, guest, guestId, makerId, show } = await workplace();
+    await show([{ calendarId: "", editors: { everyone: true } }]);
+    const at = await heldBy(groupId, guest);
+    await pass(at, makerId, days(dayEdit("day", 1000)), "d-1000");
+    const late = create(ChangesSchema, {
+      changes: [
+        {
+          cursor: 1n,
+          kind: { case: "day", value: dayEdit("off", 900).value },
+        },
+        {
+          cursor: 2n,
+          kind: { case: "entryFinished", value: { today: TODAY } },
+        },
+      ],
+    });
+    await env.GROUPS.getByName(groupId).takeMemberShifts(
+      makerId,
+      toBinary(ChangesSchema, late)
+    );
+    await expect(linesOf(groupId, guest)).resolves.toStrictEqual([
+      { by: guestId, dates: [DAY], of: makerId },
+    ]);
+  });
+
+  it("are not the editor's where the value did not fit", async () => {
+    const { groupId, guest, makerId, phone, show } = await workplace();
+    await show([{ calendarId: "", editors: { everyone: true } }]);
+    const at = await heldBy(groupId, guest);
+    sendFrame(phone.socket, {
+      case: "dayEdits",
+      value: { edits: [dayEdit("day", 900)] },
+    });
+    await untilAcked(phone.frames, "d-900");
+    await pass(at, makerId, days(dayEdit("no id", 1000)), "d-1000");
+    await pass(
+      at,
+      makerId,
+      {
+        case: "entryFinished",
+        value: { finished: { today: TODAY }, opId: "f" },
+      },
+      "f"
+    );
+    await push(makerId);
+    await expect(linesOf(groupId, guest)).resolves.toStrictEqual([
+      { by: makerId, dates: [DAY], of: "" },
     ]);
   });
 

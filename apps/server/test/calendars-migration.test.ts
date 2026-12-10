@@ -159,9 +159,15 @@ describe("a User DO from before calendars", () => {
     );
     expect(calendars).toStrictEqual(["", "", "", "", "", ""]);
 
-    // A new device catches up on all of it, as before.
+    // A new device catches up on all of it, as before, the patterns' order
+    // last, as it was given a new cursor for the groups to hear of it.
     const tablet = await device(token);
-    expect(changesIn(await tablet.frames.next())).toStrictEqual(caughtUp);
+    const [pattern, order, ...rest] = caughtUp;
+    expect(changesIn(await tablet.frames.next())).toStrictEqual([
+      pattern,
+      ...rest,
+      { ...order, cursor: (rest.at(-1)?.cursor ?? 0n) + 1n },
+    ]);
 
     // The orders' clear still holds back an edit made before it.
     sendFrame(phone.socket, {

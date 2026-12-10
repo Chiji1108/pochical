@@ -13,7 +13,7 @@ import { migrate } from "drizzle-orm/durable-sqlite/migrator";
 import { Alarm } from "./alarm";
 import { deleteGroupOrphans, groupReferences } from "./bucket-audit";
 import type { GroupReferences, Orphan, OwnerCleanup } from "./bucket-audit";
-import { calendarOf } from "./calendars";
+import { calendarOf, mayEdit } from "./calendars";
 import type { Notice } from "./chat-content";
 import { mentions } from "./chat-links";
 import { clocksOf, opIdsOf } from "./editor-edits";
@@ -332,6 +332,8 @@ export class GroupDO extends DurableObject<Env> {
   // none lands after the delete. Each is added in the turn its note is
   // written.
   private readonly storing = new Set<Promise<unknown>>();
+  /** Each socket's editor's edits being passed on, the last of them. */
+  private readonly passing = new WeakMap<WebSocket, Promise<void>>();
   // Set while the group is erased: no photo is noted meanwhile, so none is
   // stored after its photos are deleted.
   private erasing = false;
@@ -1648,7 +1650,14 @@ export class GroupDO extends DurableObject<Env> {
         });
       },
       editorEdits: (socket, userId, edits) => {
-        this.ctx.waitUntil(this.passEditorEdits(socket, userId, edits));
+        // One after another, so a finish never passes the days before it.
+        const passed = this.passing.get(socket);
+        const passing = (async () => {
+          await passed;
+          await this.passEditorEdits(socket, userId, edits);
+        })();
+        this.passing.set(socket, passing);
+        this.ctx.waitUntil(passing);
       },
       typing: (_socket, userId, { threadId, on }) => {
         // Only writing in a chat they may write in is relayed.
@@ -1836,6 +1845,10 @@ export class GroupDO extends DurableObject<Env> {
     userId: string,
     edits: EditorEdits
   ): Promise<void> {
+    // Closed for the device to send again all it has had no answer to.
+    if (ws.readyState !== WebSocket.OPEN) {
+      return;
+    }
     const opIds = opIdsOf(edits);
     if (refusesEdits(ws, opIds.length, clocksOf(edits))) {
       return;
@@ -1900,19 +1913,38 @@ export class GroupDO extends DurableObject<Env> {
     }
     const alertOfLine = this.alerts();
     const readers = this.memberList().map((member) => member.userId);
+    const joined = new Map(
+      this.db
+        .select({ joinedAt: members.joinedAt, userId: members.userId })
+        .from(members)
+        .where(inGroup())
+        .all()
+        .map(({ joinedAt, userId }) => [userId, joinedAt.getTime()])
+    );
     for (const line of lines) {
       const blockers = blockersOf(this.db, line.authorId);
       const { kind } = line.content ?? {};
       const of = kind?.case === "shifts" ? kind.value : undefined;
       const ownerId =
         of === undefined || of.ownerId === "" ? line.authorId : of.ownerId;
+      const calendarId = of?.calendarId ?? "";
+      const shown = shownBy(this.db, ownerId).find(
+        ({ id }) => id === calendarId
+      );
+      const editors = shown?.editors && editorsOf(shown.editors);
       const alert = alertOfLine(line);
       const toldTo = (reader: string): LineAlert => ({
         alert,
-        calendar: {
-          calendarId: of?.calendarId ?? "",
-          ownerId: ownerId === reader ? "" : ownerId,
-        },
+        // Only of a calendar they can have on their home, their own or one
+        // they may edit, can they have kept it off it.
+        calendar:
+          ownerId === reader ||
+          mayEdit(editors, {
+            joinedAtMs: joined.get(reader) ?? 0,
+            userId: reader,
+          })
+            ? { calendarId, ownerId: ownerId === reader ? "" : ownerId }
+            : undefined,
         mentioned: false,
         shifts: true,
       });

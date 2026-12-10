@@ -1882,6 +1882,10 @@ export const reportContext = (
             ? content.days
             : null,
         name: nameOf(authorId),
+        owner:
+          content.kind === "shifts" && content.ownerId !== undefined
+            ? nameOf(content.ownerId)
+            : undefined,
         photos: photos.length === 0 ? undefined : photos.map(({ id }) => id),
         reported: seq === target.seq,
         seq,

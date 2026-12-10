@@ -23,7 +23,8 @@ import { entryFinishedChange } from "./user-do-values";
 // How the User DO takes each kind of edit of a calendar's days, patterns
 // and orders, from its owner's devices and its editors alike
 // (editor-edits.ts): read once for a frame, then asked for each edit, whose
-// changes it gives.
+// changes it gives. A day keeps who set it (`editedBy`): an editor, null
+// for the owner.
 
 export type NextCursor = () => number;
 
@@ -41,12 +42,15 @@ const changesOf = (change: Change | undefined): Change[] =>
  * calendar. A memo is of no calendar, so whichever it names, it is taken
  * (dayCalendarOf).
  */
-export const takeDay = (db: DrizzleSqliteDODatabase): Take<DayEdit> => {
+export const takeDay = (
+  db: DrizzleSqliteDODatabase,
+  editedBy: string | null = null
+): Take<DayEdit> => {
   const floorsOf = orderFloorsOf(db);
   const holds = heldCalendarsOf(db);
   return ({ value }, nextCursor) =>
     hasKey(value) && (value.field === DayField.NOTE || holds(value.calendarId))
-      ? changesOf(applyDay(db, value, nextCursor, floorsOf))
+      ? changesOf(applyDay(db, value, nextCursor, floorsOf, editedBy))
       : [];
 };
 
@@ -67,12 +71,13 @@ export const takePattern = (db: DrizzleSqliteDODatabase): Take<PatternEdit> => {
 
 /** Repeating orders, each edit one whole timeline. */
 export const takeOrders = (
-  db: DrizzleSqliteDODatabase
+  db: DrizzleSqliteDODatabase,
+  editedBy: string | null = null
 ): Take<RepeatOrdersEdit> => {
   const holds = heldCalendarsOf(db);
   return (edit, nextCursor) =>
     edit.orders !== undefined && holds(edit.orders.calendarId)
-      ? applyRepeatOrders(db, edit, nextCursor)
+      ? applyRepeatOrders(db, edit, nextCursor, editedBy)
       : [];
 };
 

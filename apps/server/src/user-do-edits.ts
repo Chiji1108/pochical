@@ -136,7 +136,8 @@ export const applyDay = (
   db: DrizzleSqliteDODatabase,
   edit: DayValue,
   nextCursor: () => number,
-  floorsOf: FloorsOf
+  floorsOf: FloorsOf,
+  editedBy: string | null
 ): Change | undefined => {
   const calendarId = dayCalendarOf(edit);
   const key = and(
@@ -159,7 +160,7 @@ export const applyDay = (
       calendarId,
       cursor: nextCursor(),
       date: edit.date,
-      editedBy: null,
+      editedBy: stored?.editedBy ?? null,
       field: edit.field,
       value: null,
     });
@@ -170,10 +171,10 @@ export const applyDay = (
     calendarId,
     cursor: nextCursor(),
     date: edit.date,
-    // Set after by an editor's edit (editor-edits.ts).
-    editedBy: null,
+    // A value that does not fit leaves what was stored (or nothing), as
+    // set by whoever set it.
+    editedBy: fits ? editedBy : (stored?.editedBy ?? null),
     field: edit.field,
-    // A value that does not fit leaves what was stored (or nothing).
     value: fits ? (edit.value ?? null) : (stored?.value ?? null),
   };
   return writeDay(db, row);
@@ -286,7 +287,8 @@ const giveDaysToOrders = (
   db: DrizzleSqliteDODatabase,
   from: string,
   orders: RepeatOrdersRow,
-  nextCursor: () => number
+  nextCursor: () => number,
+  editedBy: string | null
 ): Change[] => {
   const { calendarId } = orders;
   const floor: Floor = { clock: clockOfRow(orders), from };
@@ -330,7 +332,7 @@ const giveDaysToOrders = (
       calendarId,
       cursor: nextCursor(),
       date: kept.date,
-      editedBy: null,
+      editedBy,
       field: kept.field,
       value: null,
     };
@@ -357,7 +359,8 @@ const giveDaysToOrders = (
 export const applyRepeatOrders = (
   db: DrizzleSqliteDODatabase,
   { clearFrom, orders: edit }: RepeatOrdersEdit,
-  nextCursor: () => number
+  nextCursor: () => number,
+  editedBy: string | null
 ): Change[] => {
   if (!hasDeviceClock(edit)) {
     return [];
@@ -390,7 +393,7 @@ export const applyRepeatOrders = (
     .run();
   const changes = [repeatOrdersChange(row)];
   if (fits && clearFrom !== undefined) {
-    changes.push(...giveDaysToOrders(db, clearFrom, row, nextCursor));
+    changes.push(...giveDaysToOrders(db, clearFrom, row, nextCursor, editedBy));
   }
   return changes;
 };

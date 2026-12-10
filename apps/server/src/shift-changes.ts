@@ -26,7 +26,7 @@ import {
   shiftChangeBeforeOrders,
   shiftChangeBeforePatterns,
 } from "./group-do-schema";
-import { shownBy } from "./group-shifts";
+import { isNewMemberDay, shownBy } from "./group-shifts";
 
 // A member's shifts changed, said as their lines in 全体チャット
 // (spec/chat.md, Shifts changed; spec/sync-protocol.md, Group
@@ -208,8 +208,14 @@ export const keepBefore = (
   now: Date
 ): void => {
   if (kind.case === "day" && kind.value.field === DayField.PATTERN) {
+    // One the group already has, or has a newer one of (an editor's passed
+    // on before the push it was in, or an older push after it), changes
+    // nothing, nor whose the day is.
+    if (!isNewMemberDay(db, userId, kind.value)) {
+      return;
+    }
     const { calendarId, date } = kind.value;
-    const editedBy = kind.value.editedBy || null;
+    const editedBy = kind.value.editedBy === "" ? null : kind.value.editedBy;
     const owned = { calendarId, userId };
     const pattern = shownPattern(db, owned, shapesBefore(db, owned), date);
     db.insert(shiftChangeBefore)

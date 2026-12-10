@@ -107,6 +107,28 @@ const writeDay = (db: DrizzleSqliteDODatabase, row: DayRow): Change => {
   return memberDayChange(row);
 };
 
+/** Whether a pushed day's field is newer than what the group has of it. */
+export const isNewMemberDay = (
+  db: DrizzleSqliteDODatabase,
+  userId: string,
+  { calendarId, date, field, hlc }: DayValue
+): boolean =>
+  isNewer(
+    clockOfHlc(hlc),
+    db
+      .select()
+      .from(memberDays)
+      .where(
+        and(
+          eq(memberDays.userId, userId),
+          eq(memberDays.calendarId, calendarId),
+          eq(memberDays.date, date),
+          eq(memberDays.field, field)
+        )
+      )
+      .get()
+  );
+
 /**
  * A member's day value, written at the next cursor when it is newer. A field
  * groups do not see is dropped, whatever pushed it.
@@ -117,29 +139,14 @@ export const takeMemberDay = (
   day: DayValue,
   nextCursor: () => number
 ): Change | undefined => {
-  const { calendarId } = day;
-  if (!SHARED_DAY_FIELDS.includes(day.field)) {
-    return undefined;
-  }
-  const stored = db
-    .select()
-    .from(memberDays)
-    .where(
-      and(
-        eq(memberDays.userId, userId),
-        eq(memberDays.calendarId, calendarId),
-        eq(memberDays.date, day.date),
-        eq(memberDays.field, day.field)
-      )
-    )
-    .get();
-  const clock = clockOfHlc(day.hlc);
-  if (!isNewer(clock, stored)) {
+  if (!(
+    SHARED_DAY_FIELDS.includes(day.field) && isNewMemberDay(db, userId, day)
+  )) {
     return undefined;
   }
   const row: DayRow = {
-    ...clockColumns(clock),
-    calendarId,
+    ...clockColumns(clockOfHlc(day.hlc)),
+    calendarId: day.calendarId,
     cursor: nextCursor(),
     date: day.date,
     field: day.field,

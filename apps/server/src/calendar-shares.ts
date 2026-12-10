@@ -131,17 +131,11 @@ export const applyCalendarShares = (
         notifyChanges,
       })
     );
-  const before = new Map(
-    sharesKept(stored).map((share) => [share.calendarId, share])
+  const before = new Set(
+    sharesKept(stored).map(({ calendarId }) => calendarId)
   );
-  for (const { calendarId, editors } of shares) {
-    const shown = before.get(calendarId);
-    // With its first editor there it goes whole too, as what an editor
-    // needs of it (MemberPatternOrder) the group may not have been sent.
-    if (
-      shown === undefined ||
-      (editors !== undefined && shown.editors === undefined)
-    ) {
+  for (const { calendarId } of shares) {
+    if (!before.has(calendarId)) {
       db.insert(calendarPushes)
         .values({ calendarId, groupId })
         .onConflictDoNothing()
