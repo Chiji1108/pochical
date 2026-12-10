@@ -2,7 +2,6 @@ import PochicalDesign
 import PochicalKit
 import SQLiteData
 import SwiftUI
-import SwiftUINavigation
 
 /// グループの設定 (/design's GroupSettingsPage): the group's name and mark,
 /// its end date, how the person appears in it, which of their calendars it
@@ -27,7 +26,10 @@ struct GroupSettingsPage: View {
   @Environment(\.meID) private var meID
   @State private var confirmingLeave = false
   @State private var leaving = false
-  @State private var failed: String?
+  @State private var failure: CallFailure?
+  /// The calendars others edit here, which leaving asks new owners for.
+  @Fetch private var leavingCalendars = LeavingCalendarsRequest.Value.unread
+  @State private var pickingOwners = false
   /// A member's profile, opened from their row (/design's member sheet).
   @State private var profileOf: ProfileOf?
   @State private var reporting: ReportTarget?
@@ -148,7 +150,11 @@ struct GroupSettingsPage: View {
 
       Section {
         Button(role: .destructive) {
-          confirmingLeave = true
+          if leavingCalendars.calendars.isEmpty {
+            confirmingLeave = true
+          } else {
+            pickingOwners = true
+          }
         } label: {
           HStack {
             Spacer()
@@ -171,6 +177,7 @@ struct GroupSettingsPage: View {
       let today = Day.today
       _ = try? await $members.load(GroupMembersRequest(groupID: group.id, from: today, through: today))
       _ = try? await $endsAtMs.load(GroupEndRequest(groupID: group.id))
+      _ = try? await $leavingCalendars.load(LeavingCalendarsRequest(groupID: group.id))
     }
     .environment(\.photoShelf, .group(group.id))
     .modifier(
@@ -199,11 +206,16 @@ struct GroupSettingsPage: View {
     } message: {
       Text("「\(group.name)」のシフトとチャットが見られなくなります。もう一度入るには、招待してもらう必要があります。")
     }
-    .alert(failed ?? "", isPresented: Binding($failed), presenting: failed) { _ in
-      Button("OK", role: .cancel) {}
-    } message: { _ in
-      Text("通信できる場所で、もう一度お試しください。")
+    // In place of asking whether to leave, which it says itself.
+    .sheet(isPresented: $pickingOwners) {
+      LeavingCalendarsSheet(
+        leaving: leavingCalendars,
+        note:
+          "変えると、すぐに相手が持ち主になります。変えないカレンダーの持ち主はあなたのままで、このグループには見えなくなります。",
+        action: "グループから抜ける"
+      ) { leave(passing: $0) }
     }
+    .callFailureAlert($failure)
   }
 
   /// Takes someone out of the group, and says so.
@@ -213,20 +225,24 @@ struct GroupSettingsPage: View {
         try await groupCalls.remove(person.id, from: group.id)
         say("\(person.name)を外しました")
       } catch {
-        failed = "\(person.name)を外せませんでした"
+        failure = CallFailure(title: "\(person.name)を外せませんでした")
       }
     }
   }
 
-  private func leave() {
+  private func leave(passing passes: [CalendarPass] = []) {
     leaving = true
     Task {
       defer { leaving = false }
       do {
-        try await groupCalls.leave(group.id)
+        try await groupCalls.leave(group.id, passing: passes)
         onLeft()
       } catch {
-        failed = "グループから抜けられませんでした"
+        failure =
+          newOwnerIsFull(error)
+          ? CallFailure(
+            title: "新しい持ち主のカレンダーがいっぱいで、グループから抜けられませんでした", triesAgain: false)
+          : CallFailure(title: "グループから抜けられませんでした")
       }
     }
   }

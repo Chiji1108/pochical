@@ -120,6 +120,7 @@ var migrator: DatabaseMigrator {
   migrator.registerShiftChangeCalendars()
   migrator.registerEditors()
   migrator.registerEditorOutbox()
+  migrator.registerCalendarMoves()
   // A new step goes here.
   return migrator
 }

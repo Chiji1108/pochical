@@ -373,10 +373,11 @@ public struct GroupCalls: Sendable {
       .get()
   }
 
-  /// Takes the user out of the group.
-  public func leave(_ groupID: String) async throws {
-    var request = Pochical_V1_LeaveGroupRequest()
-    request.groupID = groupID
+  /// Takes the user out of the group, those of their calendars `passes`
+  /// names passed on there first (spec/sync-protocol.md, Passing a calendar
+  /// on); one that cannot be leaves them in it.
+  public func leave(_ groupID: String, passing passes: [CalendarPass] = []) async throws {
+    let request = Pochical_V1_LeaveGroupRequest(groupID, passing: passes)
     _ = try await client.leaveGroup(request: request, headers: headers()).result.get()
   }
 

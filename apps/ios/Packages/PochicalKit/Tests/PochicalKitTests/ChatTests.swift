@@ -1265,7 +1265,7 @@ func pinsAfterAStep(_ vector: PinVectors.Case) {
     #expect(state.lines.map(\.content) == [.notice(LineNotice(kind: .removedByPochical))])
   }
   #expect(
-    LineNotice(kind: .removedByPochical).words(by: "ゆうき", subject: "")
+    LineNotice(kind: .removedByPochical).words(by: "u2") { _ in "ゆうき" }
       == "ゆうきがグループから外されました")
 }
 

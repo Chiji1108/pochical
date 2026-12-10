@@ -51,14 +51,25 @@ public struct ListedCalendars: Hashable, Sendable {
   public let all: [KeptCalendar]
   /// The menu's and the page's.
   public let home: [KeptCalendar]
+  /// Those whose owner changed.
+  let moves: CalendarMoves
 
   /// Before any is read.
-  public static let unread = ListedCalendars(all: [], home: [])
+  public static let unread = ListedCalendars(
+    all: [], home: [], moves: CalendarMoves([], me: ""))
 
   /// The person's own, in their order.
   public var own: [KeptCalendar] { all.filter { $0.owner == nil } }
 
   public func isHidden(_ id: CalendarID) -> Bool { !home.contains { $0.id == id } }
+
+  /// A calendar picked on the device as it is listed now, whoever its owner
+  /// has become since (spec/calendar.md, Changing its owner); as picked
+  /// when it is listed no more.
+  public func followed(_ picked: CalendarID) -> CalendarID {
+    let key = moves.followed(picked.key)
+    return key == picked.key ? picked : all.first { $0.id.key == key }?.id ?? picked
+  }
 }
 
 extension OwnValues {
@@ -70,10 +81,19 @@ extension OwnValues {
     }
     let byID = Dictionary((own + editable).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     let listed = PochicalKit.listedCalendars(own: own.map(\.id), editable: editable.map(\.id))
-    let hidden = Set(try HiddenCalendarRow.fetchAll(db).map(\.key))
+    let moves = try CalendarMoves(in: db)
+    let hidden = try hiddenCalendars(following: moves, in: db)
     return ListedCalendars(
       all: listed.compactMap { byID[$0] },
-      home: homeCalendars(listed, hidden: hidden).compactMap { byID[$0] })
+      home: homeCalendars(listed, hidden: hidden).compactMap { byID[$0] }, moves: moves)
+  }
+
+  /// The calendars the person keeps off their home, one whose owner
+  /// changed since as it is now.
+  private static func hiddenCalendars(following moves: CalendarMoves, in db: Database) throws
+    -> Set<CalendarKey>
+  {
+    Set(try HiddenCalendarRow.fetchAll(db).map { moves.followed($0.key) })
   }
 
   /// The calendar as listed: nil for one of the person's deleted, or of
@@ -86,8 +106,7 @@ extension OwnValues {
   /// The calendars of the group's members the person may edit, by member
   /// and the member's order.
   static func editableCalendars(of groupID: String, in db: Database) throws -> [KeptCalendar] {
-    let members = try GroupMemberRow.where { $0.groupID.eq(groupID) && !$0.left }
-      .order(by: \.joinedAtMs).fetchAll(db)
+    let members = try GroupMemberRow.inGroup(groupID).fetchAll(db)
     let meID = try SyncState.current(in: db).owner
     guard let me = members.first(where: { $0.userID == meID }) else { return [] }
     var editable: [KeptCalendar] = []
@@ -117,20 +136,19 @@ extension OwnValues {
     _ hidden: Bool, _ calendar: CalendarID, now: Int64, in db: Database
   ) throws {
     if hidden, try listedCalendars(in: db).home.map(\.id) == [calendar] { return }
-    var rows = try HiddenCalendarRow.fetchAll(db)
-    let key = calendar.key
-    guard rows.contains(where: { $0.key == key }) != hidden else { return }
+    var keys = try hiddenCalendars(following: CalendarMoves(in: db), in: db)
+    guard keys.contains(calendar.key) != hidden else { return }
     if hidden {
-      rows.append(HiddenCalendarRow(ownerID: key.ownerID ?? "", calendarID: key.id))
+      keys.insert(calendar.key)
     } else {
-      rows.removeAll { $0.key == key }
+      keys.remove(calendar.key)
     }
-    guard rows.count <= SyncLimits.hiddenCalendars else { throw Unfit() }
+    guard keys.count <= SyncLimits.hiddenCalendars else { throw Unfit() }
     var value = Pochical_V1_HiddenCalendars()
-    value.calendars = rows.map { row in
+    value.calendars = keys.map { key in
       .with {
-        $0.ownerID = row.ownerID
-        $0.calendarID = row.calendarID
+        $0.ownerID = key.ownerID ?? ""
+        $0.calendarID = key.id
       }
     }
     value.hlc = try nextClock(now: now, in: db)

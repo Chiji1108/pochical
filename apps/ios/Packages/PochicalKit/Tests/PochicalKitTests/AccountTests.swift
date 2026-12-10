@@ -203,7 +203,7 @@ func linksTheProviderOnTheSessionAndSaysWhenTheAccountIsInUse(
 /// in one list or the other (`LocalData.deviceTables`).
 @Test func erasingTakesEveryTableButTheDevicesOwn() throws {
   let usersTables: Set = [
-    "blocks", "calendarOrder", "calendarShares", "calendars", "chatDrafts", "chatLines",
+    "blocks", "calendarMoves", "calendarOrder", "calendarShares", "calendars", "chatDrafts", "chatLines",
     "chatMutes", "chatNotificationSettings", "chatOutbox", "coworkerOrder", "coworkers", "days", "editorOutbox",
     "groupCursors", "groupEnds", "groupMembers", "groups", "hiddenCalendars", "memberCalendars",
     "memberDays", "memberOrders", "memberPatternOrder", "memberPatterns", "outbox", "patternOrder", "patterns",
@@ -250,5 +250,18 @@ func linksTheProviderOnTheSessionAndSaysWhenTheAccountIsInUse(
   ]
   for (error, failure) in cases {
     #expect(DeletionFailure(error) == failure, "\(error.code)")
+  }
+}
+
+/// Leaving a group before it answers FAILED_PRECONDITION of a calendar, not
+/// of Apple's code.
+@Test func whatLeavingAGroupIsAnsweredWithIsNotApples() {
+  let cases: [(Code, DeletionFailure)] = [
+    (.resourceExhausted, .newOwnerFull), (.failedPrecondition, .serverFailed),
+    (.notFound, .serverFailed), (.unauthenticated, .sessionEnded),
+    (.deadlineExceeded, .offline),
+  ]
+  for (code, failure) in cases {
+    #expect(DeletionFailure(leaving: ConnectError(code: code, message: nil)) == failure)
   }
 }

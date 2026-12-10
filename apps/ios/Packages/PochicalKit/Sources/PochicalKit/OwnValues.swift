@@ -211,6 +211,7 @@ public enum OwnValues {
         try RepeatOrderRow.insert { row }.execute(db)
       }
     case .calendar(let value):
+      try CalendarMoves.keep(value, of: "", in: db)
       try CalendarRow.find(value.id).delete().execute(db)
       if value.hasCalendar {
         let row = CalendarRow(id: value.id, calendar: try value.calendar.serializedData())

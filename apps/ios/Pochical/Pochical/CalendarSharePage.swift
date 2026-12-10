@@ -120,7 +120,7 @@ private struct CalendarShareSwitches: View {
       }
     }
     .settingsList()
-    .holdsSocket(of: groupID)
+    .holdsSockets(of: [groupID])
     .bound(to: bound)
   }
 }
@@ -171,13 +171,7 @@ private struct CalendarEditorsPage: View {
               set(.people(others.filter { editors.contains($0) != ($0.userID == member.userID) }))
             } label: {
               HStack {
-                Label {
-                  Text(member.shownName).lineLimit(1).foregroundStyle(colors.textPrimary)
-                } icon: {
-                  MemberAvatar(
-                    name: member.shownName, photoID: member.photoID, shelf: .group(groupID),
-                    size: 28, userID: member.userID)
-                }
+                MemberLabel(member: member).foregroundStyle(colors.textPrimary)
                 Spacer()
                 Image(systemName: "checkmark")
                   .fontWeight(.semibold)
@@ -196,19 +190,12 @@ private struct CalendarEditorsPage: View {
     .settingsList()
     .navigationTitle("編集できる人")
     .navigationBarTitleDisplayMode(.inline)
-    .holdsSocket(of: groupID)
+    .holdsSockets(of: [groupID])
     .bound(to: bound)
   }
 
   private func set(_ editors: CalendarEditors) {
     write { try OwnValues.setEditors(editors, of: bound.id, in: groupID, now: nowMs(), in: $0) }
-  }
-}
-
-extension GroupMemberRow {
-  /// Those in the group now, in the order they joined.
-  fileprivate static func inGroup(_ groupID: String) -> some SelectStatementOf<GroupMemberRow> & Sendable {
-    GroupMemberRow.where { $0.groupID.eq(groupID) && !$0.left }.order(by: \.joinedAtMs)
   }
 }
 
