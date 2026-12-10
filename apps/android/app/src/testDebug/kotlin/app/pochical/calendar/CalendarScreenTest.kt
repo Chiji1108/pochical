@@ -457,7 +457,7 @@ class CalendarScreenTest {
     }
     compose.onNodeWithText("完了").performClick()
     compose.waitForIdle()
-    compose.onNodeWithText("入れていない日はいつも休み（次から聞かない）").performClick()
+    compose.onNodeWithText("休みの日は入れない（次から聞かない）").performClick()
     compose.waitForIdle()
     val calendar = test.awaitCalendar(compose) { it.blanks == Blanks.Off }
     // Nothing filled: the days are blank, and off as they lie before the last day entered.

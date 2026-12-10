@@ -297,7 +297,7 @@ extension OwnValues {
   }
 
   /// Sets what the calendar's blank days mean (カレンダーの設定's
-  /// 入れていない日, 完了's 入れていない日はいつも休み). Nothing written on the
+  /// 休みの日は入れない, as 完了's question offers it too). Nothing written on the
   /// days changes.
   public static func setBlanks(
     _ blank: Blank, of id: CalendarID, now: Int64, in db: Database

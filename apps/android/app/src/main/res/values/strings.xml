@@ -70,10 +70,8 @@
   <string name="period_question_day_title">何日から始まりますか？</string>
   <string name="period_question_day_note">シフト表の最初の日を選んでください。</string>
   <string name="calendar_names">月と曜日</string>
-  <string name="calendar_blanks">入れていない日</string>
-  <string name="calendar_blanks_unentered">未入力として扱う</string>
-  <string name="calendar_blanks_off">休みとして扱う</string>
-  <string name="calendar_blanks_note">休みとして扱うと、最初に入れた日から最後に入れた日までの空いた日を休みとして数え、入力を終えたときに「お休みですか？」と聞きません。</string>
+  <string name="calendar_blanks_off">休みの日は入れない</string>
+  <string name="calendar_blanks_note">オンにすると、入れていない日を休みとして数えます。</string>
   <string name="calendar_names_japanese">日本語</string>
   <string name="calendar_names_english">英語</string>
   <string name="calendar_name_tap">月名をタップしたとき</string>
@@ -369,7 +367,7 @@
   <string name="gaps_fill">%1$sにする</string>
   <string name="gaps_blank">カレンダーでは空白で見せる</string>
   <string name="gaps_blank_note">お休みとして入れて、印は出しません\nあとから設定の「スタイル」にある「休みの見せ方」で変えられます</string>
-  <string name="gaps_always_off">入れていない日はいつも休み（次から聞かない）</string>
+  <string name="gaps_always_off">休みの日は入れない（次から聞かない）</string>
   <string name="settings_shifts">シフト</string>
   <string name="patterns">シフトパターン</string>
   <string name="patterns_count">%1$dつ</string>

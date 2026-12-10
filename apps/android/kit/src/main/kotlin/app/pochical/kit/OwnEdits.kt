@@ -405,7 +405,7 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
 
   /**
    * Sets what the calendar's blank days mean (spec/calendar.md, Days left blank: カレンダーの設定's
-   * 入れていない日, and 完了's 入れていない日はいつも休み). Nothing is written to the days.
+   * 休みの日は入れない, as 完了's question offers it too). Nothing is written to the days.
    */
   suspend fun setBlanks(calendar: String, blanks: Blanks) = editCalendar(calendar) { it.setBlanks(blanks.wire) }
 

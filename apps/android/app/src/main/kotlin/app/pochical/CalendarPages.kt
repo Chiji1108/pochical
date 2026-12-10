@@ -177,7 +177,7 @@ fun CalendarsPage(navigation: PageNavigation) {
 /**
  * カレンダーの設定, the calendar [id]'s own page over カレンダー, titled with its name (spec/calendar.md,
  * Calendars): its 名前, kept as the field is left; シフトの期間, showing the account's of before while it
- * has none of its own, and 入れていない日 for a calendar of shifts (The shift period, Days left blank);
+ * has none of its own, and 休みの日は入れない for a calendar of shifts (The shift period, Days left blank);
  * its リマインド and 端末カレンダーに追加; and カレンダーを消す, asked once first, never for the last
  * calendar. Each is the calendar's value, sent whole. Once this calendar is gone the page goes with
  * it, back to カレンダー (RootNavigator.calendarsKept).
@@ -212,13 +212,16 @@ fun CalendarOptionsPage(id: String, navigation: PageNavigation) {
       if (!calendar.plans) {
         item { PeriodSection(calendar.period(accountPeriod).start) { days.setPeriod(id, ShiftPeriod(it)) } }
         item {
-          SectionHeader(stringResource(R.string.calendar_blanks))
-          ChoiceButtons(
-            listOf(Blanks.Unentered, Blanks.Off),
-            calendar.blanks,
-            { stringResource(if (it == Blanks.Off) R.string.calendar_blanks_off else R.string.calendar_blanks_unentered) },
-            onPick = { days.setBlanks(id, it) },
-          )
+          SettingsSection {
+            row {
+              SettingsSwitchRow(
+                stringResource(R.string.calendar_blanks_off),
+                R.drawable.ic_event_available,
+                calendar.blanks == Blanks.Off,
+                { days.setBlanks(id, if (it) Blanks.Off else Blanks.Unentered) },
+              )
+            }
+          }
           Footnote(stringResource(R.string.calendar_blanks_note))
         }
       }

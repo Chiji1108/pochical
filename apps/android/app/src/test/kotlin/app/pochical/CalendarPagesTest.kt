@@ -18,6 +18,7 @@ import app.pochical.calendar.LocalOwnDays
 import app.pochical.calendar.TestDays
 import app.pochical.design.ReadyPatterns
 import app.pochical.design.SyncLimits
+import app.pochical.kit.Blanks
 import app.pochical.kit.DeviceSettings
 import app.pochical.kit.ORIGINAL_CALENDAR
 import kotlinx.coroutines.runBlocking
@@ -90,6 +91,18 @@ class CalendarPagesTest {
     show { CalendarsPage(navigation) }
     compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("いちばん上のシフトのカレンダーを、ショートカットが使います"))
     compose.onNodeWithText("カレンダーを追加").assertDoesNotExist()
+  }
+
+  @Test
+  fun theSwitchMakesBlankDaysOffAndBack() {
+    calendars()
+    fun blanks() = test.days.calendars.value.single().blanks
+    show { CalendarOptionsPage(ORIGINAL_CALENDAR, navigation) }
+    compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("休みの日は入れない"))
+    compose.onNodeWithText("休みの日は入れない").performClick()
+    compose.waitUntil(5_000) { blanks() == Blanks.Off }
+    compose.onNodeWithText("休みの日は入れない").performClick()
+    compose.waitUntil(5_000) { blanks() == Blanks.Unentered }
   }
 
   @Test

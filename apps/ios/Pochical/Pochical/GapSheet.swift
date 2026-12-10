@@ -6,7 +6,7 @@ import SwiftUI
 /// one: whether they are days off, made so all at once with the button
 /// (spec/shift-patterns.md, Blanks when entering ends). Asked, not
 /// explained: a blank day is most often a day off not entered. Under the
-/// button, 入れていない日はいつも休み（次から聞かない） makes the calendar's
+/// button, 休みの日は入れない（次から聞かない） makes the calendar's
 /// blank days off instead, filling nothing (spec/calendar.md, Days left
 /// blank).
 struct GapSheet: View {
@@ -119,7 +119,7 @@ struct GapSheet: View {
           .foregroundStyle(colors.accentOnFill)
           // Fills nothing and leaves every look as it was: the days are
           // off as they are.
-          Button("入れていない日はいつも休み（次から聞かない）") {
+          Button("休みの日は入れない（次から聞かない）") {
             guard onAlwaysOff() else { return }
             dismiss()
           }
