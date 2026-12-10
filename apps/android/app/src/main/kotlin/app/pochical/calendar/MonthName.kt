@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pochical.LocalDeviceSettings
@@ -43,10 +44,18 @@ import kotlin.math.sign
  * month it starts in. With a シフトの期間, the calendar's [period], a page is
  * named by its days rather than its month (spec/calendar.md, The shift period): its first large,
  * 10/15, its last after it as small as 月, 〜11/14, under the year of its
- * first day and of its last when that is another.
+ * first day and of its last when that is another. Which [calendar] it is
+ * stands after the year, cut short past the room, when one is given.
  */
 @Composable
-fun MonthName(pages: Float, monthAt: (Int) -> YearMonth, period: ShiftPeriod, reduceMotion: Boolean, modifier: Modifier = Modifier) {
+fun MonthName(
+  pages: Float,
+  monthAt: (Int) -> YearMonth,
+  period: ShiftPeriod,
+  reduceMotion: Boolean,
+  modifier: Modifier = Modifier,
+  calendar: String? = null,
+) {
   val colors = LocalThemeColors.current
   val english = LocalDeviceSettings.current.device.heading.english
   val page = pages.roundToInt()
@@ -65,7 +74,13 @@ fun MonthName(pages: Float, monthAt: (Int) -> YearMonth, period: ShiftPeriod, re
     },
     verticalArrangement = Arrangement.spacedBy(4.dp),
   ) {
-    RollingText(year(month), year(coming), share, PochicalTextStyles.caption2.copy(color = colors.textTertiary))
+    val yearStyle = PochicalTextStyles.caption2.copy(color = colors.textTertiary)
+    Row {
+      RollingText(year(month), year(coming), share, yearStyle, Modifier.alignByBaseline())
+      if (calendar != null) {
+        Text(" · $calendar", Modifier.weight(1f, fill = false).alignByBaseline(), style = yearStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      }
+    }
     val large = TextStyle(fontSize = 36.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
     if (period.byPeriod) {
       val small = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = colors.textPrimary)

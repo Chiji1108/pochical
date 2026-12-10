@@ -24,6 +24,7 @@ import androidx.compose.material3.adaptive.layout.SupportingPaneScaffold
 import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
 import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.SeekableTransitionState
@@ -173,7 +174,7 @@ private val UNFOLD_FLICK = 400.dp
 
 /** The shortest a day gets on a short screen, keeping its date and mark clear. */
 
-private val SCREEN_EDGE = 16.dp
+internal val SCREEN_EDGE = 16.dp
 
 /** Material's fade through, in milliseconds: what goes is gone before what comes starts to show. */
 private const val FADE_THROUGH_OUT = 90
@@ -185,9 +186,10 @@ private const val FADE_THROUGH_IN = 210
  * (spec/calendar.md, The month, A day's detail and ポチポチ入力). On a wide window the month never
  * folds: the day stands in a pane beside it, today's while none is open, and ポチポチ入力 stays under
  * the month (On a wide screen); the state is one, so the window widened or narrowed keeps where it was.
+ * Several calendars shown are a month's table in the month's place, to look over (SideBySide).
  * `hidesTabBar` says when a day or the tray takes the tab bar's place.
  * `closePane` takes away シフト's list standing in the pane's place, as a day tapped does.
- * `opening` is a day a link asks to open, as a tap on it does, once its calendar is the one shown
+ * `opening` is a day a link asks to open, as a tap on it does, once its calendar is shown alone
  * (spec/widgets.md, Opening the app), taken with `onOpening`.
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
@@ -200,10 +202,15 @@ fun CalendarScreen(
   onOpening: () -> Unit = {},
 ) {
   val days = LocalOwnDays.current
-  val calendar by days.calendar.collectAsStateWithLifecycle()
+  val shown by days.shown.collectAsStateWithLifecycle()
+  val shownIds = shown.map { it.id }
+  // The calendar shown, and whether it is the first of several side by side.
+  val calendar = shown.first()
+  val sideBySide = shown.size > 1
   val week = LocalDeviceSettings.current.device.week
-  // シフトの期間: each page the period starting in its month, named by that month (spec/calendar.md, The shift period).
-  val period = calendar.period(LocalDeviceSettings.current.device.accountPeriod)
+  // シフトの期間: each page the period starting in its month, named by that month (spec/calendar.md, The shift period);
+  // side by side, the month whatever each calendar's, as those of different periods have no page in common.
+  val period = if (sideBySide) ShiftPeriod() else calendar.period(LocalDeviceSettings.current.device.accountPeriod)
   val today = rememberToday()
   val country = remember { holidayCountry() }
   val reduceMotion = rememberReducedMotion()
@@ -223,6 +230,9 @@ fun CalendarScreen(
   val range = remember(openedMonth, period) { CalendarRange(YearMonth.parse(openedMonth), MONTHS_AROUND, period) }
   // The calendar opens on the page holding today.
   val pager = rememberPagerState(initialPage = range.pageOf(period.monthHolding(today))) { range.monthPages }
+  // This month's table of several calendars, from today's row each time it opens, as a group's 一覧.
+  val todayRow = today.dayOfMonth - 1
+  val thisMonthRows = rememberSaveable(sideBySide, YearMonth.from(today), saver = LazyListState.Saver) { LazyListState(todayRow) }
   val scope = rememberCoroutineScope()
   val turnTo = { month: YearMonth ->
     scope.launch {
@@ -294,13 +304,14 @@ fun CalendarScreen(
   }
 
   // The day open, ポチポチ入力 and 完了's question are of the calendar shown as they started: another
-  // shown, picked or that one deleted here or on another device, closes and ends them, so nothing in
-  // them, a dialog of the day's among them, writes in a calendar they did not start on; a memo being
-  // written is kept in its own as its field goes (spec/calendar.md, Calendars).
-  var enteringOn by rememberSaveable { mutableStateOf(calendar.id) }
-  fun follow(shown: String) {
-    if (shown == enteringOn) return
-    enteringOn = shown
+  // shown, picked or that one deleted here or on another device, or one more beside it, closes and ends
+  // them, so nothing in them, a dialog of the day's among them, writes in a calendar they did not start
+  // on; a memo being written is kept in its own as its field goes (spec/calendar.md, Calendars).
+  var startedOn by rememberSaveable { mutableStateOf(shownIds) }
+  val enteringOn = startedOn.first()
+  fun follow(shown: List<String>) {
+    if (shown == startedOn) return
+    startedOn = shown
     enteringKey = null
     said = null
     gapKeys = ""
@@ -312,7 +323,7 @@ fun CalendarScreen(
     peopleOpen = false
     closeDay()
   }
-  LaunchedEffect(calendar.id) { follow(calendar.id) }
+  LaunchedEffect(shownIds) { follow(shownIds) }
   // The day the pane shows on a wide window: the day being entered while entering, else the day open,
   // the last day entered while 完了 asks about the blank days, and today's while none is; and what is
   // under its bar on the way to another.
@@ -400,8 +411,7 @@ fun CalendarScreen(
   /** Entering starts on the page's first blank day, its first when none is blank. */
   fun firstBlank(month: YearMonth): LocalDate {
     val page = period.page(month)
-    val shown = calendar.shown(page.first, page.last)
-    return firstBlankDay(page.first, page.last, shown::containsKey)
+    return firstBlankDay(page.first, page.last, calendar.shown(page.first, page.last)::containsKey)
   }
 
   // A day tapped while entering is entered next, turning to its page when it is one around.
@@ -449,24 +459,24 @@ fun CalendarScreen(
     if (calendar.patterns.daysOff().isEmpty()) return closedEntering()
     val page = period.pageHolding(day)
     val blanks = calendar.blanks
-    val on = enteringOn
+    val on = startedOn
     scope.launch {
-      val shown = days.shownOnceWritten(on, page.first, page.last)
+      val filled = days.shownOnceWritten(on.first(), page.first, page.last)
       // Ended meanwhile by another calendar shown.
-      if (on != enteringOn) return@launch
+      if (on != startedOn) return@launch
       gapsPageFirst = page.first.toString()
-      gapKeys = gapDays(blanks, page.first, page.last, shown::contains).joinToString(",")
+      gapKeys = gapDays(blanks, page.first, page.last, filled::contains).joinToString(",")
       if (gapKeys.isEmpty()) closedEntering()
     }
   }
   BackHandler(enabled = entering != null, onBack = ::finish)
 
   // A day a link opens: on its page, opened as a tap opens it, or entered next while entering; once
-  // its calendar is shown, entering on another ended first.
-  LaunchedEffect(opening, calendar.id) {
+  // its calendar is shown alone, entering on another ended first.
+  LaunchedEffect(opening, shownIds) {
     val (day, linked) = opening ?: return@LaunchedEffect
-    if (linked != calendar.id) return@LaunchedEffect
-    follow(linked)
+    if (listOf(linked) != shownIds) return@LaunchedEffect
+    follow(shownIds)
     if (enteringKey != null) {
       selectDay(day)
     } else if (day in reachable) {
@@ -490,14 +500,14 @@ fun CalendarScreen(
 
   // A シフトの期間 changed, here or on another device, turns to the page holding today, or with a day
   // open to the page holding it, which its week folds back into; entering goes on from that page's
-  // first blank day. Another calendar shown keeps the month shown, as iOS's does: a switch is no
-  // change of a period.
+  // first blank day. Other calendars shown, one or several, keep the month shown, as iOS's do: a
+  // switch is no change of a period.
   var pagedBy by rememberSaveable { mutableIntStateOf(period.start) }
-  var pagedOn by rememberSaveable { mutableStateOf(calendar.id) }
-  LaunchedEffect(calendar.id, period) {
-    if (pagedOn == calendar.id && pagedBy == period.start) return@LaunchedEffect
-    val switched = pagedOn != calendar.id
-    pagedOn = calendar.id
+  var pagedOn by rememberSaveable { mutableStateOf(shownIds) }
+  LaunchedEffect(shownIds, period) {
+    if (pagedOn == shownIds && pagedBy == period.start) return@LaunchedEffect
+    val switched = pagedOn != shownIds
+    pagedOn = shownIds
     pagedBy = period.start
     if (switched) return@LaunchedEffect
     val month = period.monthHolding(opened ?: today)
@@ -563,10 +573,12 @@ fun CalendarScreen(
       // On a wide window the month never folds, so its heading stays the month's.
       dayOpen = opened != null && !wide,
       entering = entering != null,
+      sideBySide = sideBySide,
       thisWeekAway = opened != null && opened.weekStartingOn(week.start) != today.weekStartingOn(week.start),
       onPick = { turnTo(it) },
       onThisMonth = {
         val month = period.monthHolding(today)
+        if (sideBySide) thisMonthRows.requestScrollToItem(todayRow)
         turnTo(month)
         // The pane would otherwise show a day off the page.
         if (wide && opened != null) openDay(today, from = month)
@@ -724,11 +736,20 @@ fun CalendarScreen(
       }
     }
 
+  // Several calendars' month in the month's place, under the same heading, so the calendar menu that
+  // turned the one into the other stays open over it.
+  @Composable
+  fun table(modifier: Modifier) = SideBySide(shown, pager, range, today, country, thisMonthRows, modifier)
+
   // The month unfolded, as a wide window and a table have it: its heading, weekdays and days.
   @Composable
   fun unfoldedMonth(modifier: Modifier) =
     Column(modifier) {
       heading()
+      if (sideBySide) {
+        table(Modifier.weight(1f))
+        return@Column
+      }
       WeekdayRow(week, Modifier.padding(horizontal = SCREEN_EDGE).padding(bottom = 12.dp))
       BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
         // The days take their size from the room the foot leaves them once it is still, the tray's
@@ -737,7 +758,7 @@ fun CalendarScreen(
         val weekWidth = maxWidth - SCREEN_EDGE * 2
         val cell by animateDpAsState(monthCellHeight(room - DAY_GAP, tallestDay(weekWidth)), Springs.standard(), label = "cell")
         // A window too short for six weeks at their shortest, a phone on its side, scrolls them.
-        Box(Modifier.verticalScroll(rememberScrollState())) { MonthPager(pager, range, pageDays(cell, weekWidth)) }
+        Box(Modifier.verticalScroll(rememberScrollState())) { MonthPages(pager, range, pageDays(cell, weekWidth)) }
       }
     }
 
@@ -775,7 +796,8 @@ fun CalendarScreen(
       TabletopSplit(
         hinge,
         top = { unfoldedMonth(Modifier.fillMaxSize()) },
-        bottom = {
+        // Several calendars' table takes the whole page, nothing under it to touch.
+        bottom = if (sideBySide) null else ({
           if (twoPanes) {
             // Entering, the keys alone, as the days entered show above; else the day beside 今月のお休み and
             // ポチポチ入力, at the foot as on a phone, nearest the hand.
@@ -790,18 +812,18 @@ fun CalendarScreen(
           } else {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { monthFoot() }
           }
-        },
+        }),
       )
     } else if (wide) {
       // Material's supporting pane: the month in the main pane, the day in a pane of Material's
       // fixed width at the trailing side, or at a separating hinge one each side of it; the pane's
-      // place goes to the month while シフト's list stands in it.
+      // place goes to the month while シフト's list stands in it, and to several calendars' table.
       SupportingPaneScaffold(
         directive = directive,
         value =
           ThreePaneScaffoldValue(
             primary = PaneAdaptedValue.Expanded,
-            secondary = if (listBeside) PaneAdaptedValue.Hidden else PaneAdaptedValue.Expanded,
+            secondary = if (listBeside || sideBySide) PaneAdaptedValue.Hidden else PaneAdaptedValue.Expanded,
             tertiary = PaneAdaptedValue.Hidden,
           ),
         mainPane = {
@@ -810,7 +832,7 @@ fun CalendarScreen(
             // ポチポチ入力, or its tray while entering.
             Column {
               unfoldedMonth(Modifier.weight(1f))
-              monthFoot()
+              if (!sideBySide) monthFoot()
             }
           }
         },
@@ -820,6 +842,10 @@ fun CalendarScreen(
       )
     } else {
       heading()
+      if (sideBySide) {
+        table(Modifier.weight(1f))
+        return@Column
+      }
       WeekdayRow(week, Modifier.padding(horizontal = SCREEN_EDGE).padding(bottom = 12.dp))
       BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
         // The days take their size from the room left at rest, so neither the foot nor the tab bar moves
@@ -864,7 +890,7 @@ fun CalendarScreen(
             when {
               // A window too short for six weeks at their shortest, a phone on its side, scrolls them while
               // the month is unfolded.
-              opened == null && folding == 0f -> Box(Modifier.verticalScroll(monthScroll)) { MonthPager(pager, range, pageDays) }
+              opened == null && folding == 0f -> Box(Modifier.verticalScroll(monthScroll)) { MonthPages(pager, range, pageDays) }
               opened != null && folding == 1f && !closing ->
                 // Its pages counted anew from the range's first week when the range changes.
                 key(range) {
@@ -924,18 +950,26 @@ fun CalendarScreen(
   offeringReminders?.let { time -> ReminderOfferDialog(time, onAccept = asking::ask, onDismiss = { offeringReminders = null }) }
 }
 
-/** The months, a page each, running to the screen's or the pane's edges, so a month slides out of sight rather than being cut off inside them. */
+/** The months of one calendar, a page each. */
 @Composable
-private fun MonthPager(pager: PagerState, range: CalendarRange, days: PageDays) {
+private fun MonthPages(pager: PagerState, range: CalendarRange, days: PageDays) =
+  MonthPager(pager, range, Modifier.fillMaxWidth()) { month, modifier -> MonthPage(month, days, modifier.padding(horizontal = SCREEN_EDGE)) }
+
+/**
+ * The months, a [page] each, running to the screen's or the pane's edges, so a month slides out of
+ * sight rather than being cut off inside them.
+ */
+@Composable
+internal fun MonthPager(pager: PagerState, range: CalendarRange, modifier: Modifier, page: @Composable (YearMonth, Modifier) -> Unit) {
   val turnedAway = remember { mutableStateOf(false) }
   HorizontalPager(
     pager,
-    Modifier.fillMaxWidth(),
+    modifier,
     beyondViewportPageCount = 1,
     verticalAlignment = Alignment.Top,
     flingBehavior = PagerDefaults.flingBehavior(pager, snapAnimationSpec = Springs.standard()),
-  ) { page ->
-    KeysOnPageShown(pager, page, turnedAway) { keys -> MonthPage(range.monthAt(page), days, keys.padding(horizontal = SCREEN_EDGE)) }
+  ) { at ->
+    KeysOnPageShown(pager, at, turnedAway) { keys -> page(range.monthAt(at), keys) }
   }
 }
 
@@ -943,7 +977,8 @@ private fun MonthPager(pager: PagerState, range: CalendarRange, days: PageDays) 
  * The month's name, which opens 月を選ぶ, and 今月, which fades in as the
  * pages leave this month and out as they come back. With a day open, the
  * name stays put and 今週 shows while another week is open; while entering,
- * 完了 alone, filled with the accent, ends it.
+ * 完了 alone, filled with the accent, ends it. Over several calendars
+ * [sideBySide] there is no save menu, as one saves one calendar's month.
  */
 @Composable
 private fun Heading(
@@ -955,6 +990,7 @@ private fun Heading(
   reduceMotion: Boolean,
   dayOpen: Boolean,
   entering: Boolean,
+  sideBySide: Boolean,
   thisWeekAway: Boolean,
   onPick: (YearMonth) -> Unit,
   onThisMonth: () -> Unit,
@@ -974,23 +1010,26 @@ private fun Heading(
   ) {
     val pickLabel = stringResource(R.string.calendar_pick_month)
     val skyLabel = stringResource(R.string.calendar_change_sky)
-    MonthName(
-      pages,
-      range::monthAt,
-      period,
-      reduceMotion,
-      // Only the month on its own opens 月を選ぶ, or with おたのしみ drifts the sky to another;
-      // entering and a day's week keep to the days around.
-      when {
-        dayOpen || entering -> Modifier
-        settings.device.heading.surprise ->
-          Modifier.clickable(onClickLabel = skyLabel, role = Role.Button) {
-            settings.change { it.copy(chosenHeading = it.chosenHeading.copy(sky = nextSky(it.heading.sky, it.theme))) }
-          }
-        else -> Modifier.clickable(onClickLabel = pickLabel, role = Role.Button) { picking = true }
-      },
-    )
-    Spacer(Modifier.weight(1f))
+    // In the room what is at the trailing side leaves, past which the calendar's name is cut short.
+    Box(Modifier.weight(1f)) {
+      MonthName(
+        pages,
+        range::monthAt,
+        period,
+        reduceMotion,
+        // Only the month on its own opens 月を選ぶ, or with おたのしみ drifts the sky to another;
+        // entering and a day's week keep to the days around.
+        when {
+          dayOpen || entering -> Modifier
+          settings.device.heading.surprise ->
+            Modifier.clickable(onClickLabel = skyLabel, role = Role.Button) {
+              settings.change { it.copy(chosenHeading = it.chosenHeading.copy(sky = nextSky(it.heading.sky, it.theme))) }
+            }
+          else -> Modifier.clickable(onClickLabel = pickLabel, role = Role.Button) { picking = true }
+        },
+        calendar = calendarLabel(),
+      )
+    }
     val away = if (dayOpen) (if (thisWeekAway) 1f else 0f) else abs(pages - todayPage).coerceAtMost(1f)
     if (entering) {
       ConfirmAction(stringResource(R.string.entering_done), onClick = onDone, endInset = 0.dp)
@@ -1014,7 +1053,7 @@ private fun Heading(
     }
     // The heading's corner holds saving whenever it is wanted, as a picture or in the device's
     // calendar (/design's save menu); it is never offered by itself.
-    if (!entering && !dayOpen) {
+    if (!entering && !dayOpen && !sideBySide) {
       Box {
         var saving by remember { mutableStateOf(false) }
         val save = stringResource(if (period.byPeriod) R.string.calendar_save_period else R.string.calendar_save_month)
@@ -1029,9 +1068,9 @@ private fun Heading(
             ),
         )
       }
-      // Beside saving, one group at the trailing side: the calendar shown, and its menu.
-      CalendarButton(onOpen)
     }
+    // Beside saving, one group at the trailing side: the calendars shown, and their menu.
+    if (!entering && !dayOpen) CalendarButton(onOpen)
   }
   if (picking) {
     MonthPicker(range.monthAt(pages.roundToInt()), range.months, onPick = onPick, onDismiss = { picking = false })

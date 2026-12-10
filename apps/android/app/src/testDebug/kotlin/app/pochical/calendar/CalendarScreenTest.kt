@@ -11,7 +11,13 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertContentDescriptionContains
+import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.hasAnyChild
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -273,6 +279,125 @@ class CalendarScreenTest {
     compose.onNodeWithText("OK").assertDoesNotExist()
     compose.onNodeWithText(day.fullText).assertDoesNotExist()
     assertTrue(days.calendar.value.shown(day, day).isEmpty())
+  }
+
+  /** Turns [names] on or off in the calendar menu, which stays open. */
+  private fun check(vararg names: String) {
+    compose.onNode(hasContentDescription("カレンダー:", substring = true)).performClick()
+    for (name in names) {
+      val on = compose.onNode(hasText(name) and isToggleable()).fetchSemanticsNode().config[SemanticsProperties.ToggleableState]
+      compose.onNode(hasText(name) and isToggleable()).performClick()
+      compose.waitUntil(5_000) {
+        compose.onNode(hasText(name) and isToggleable()).fetchSemanticsNode().config[SemanticsProperties.ToggleableState] != on
+      }
+    }
+    compose.onNodeWithText("カレンダーを編集…").assertIsDisplayed()
+  }
+
+  /**
+   * spec/calendar.md, Calendars: Side by side: two checked in the menu are a month's table to look
+   * over, by the month whatever their シフトの期間, and a tap on a name shows that calendar alone, the
+   * month shown kept there and back.
+   */
+  @Test
+  fun twoCalendarsCheckedAreAMonthsTableAndATapOnANameShowsItAlone() {
+    runBlocking { test.edits.setPeriod(ORIGINAL_CALENDAR, ShiftPeriod(20)) }
+    val other = checkNotNull(runBlocking { test.edits.makeCalendar("推し活", ReadyPatterns.planSets.first()) })
+    test.awaitCalendar(compose) { it.period(ShiftPeriod()) == ShiftPeriod(20) }
+    show()
+    compose.onNode(hasScrollToIndexAction()).performScrollToIndex(122)
+    compose.waitForIdle()
+    val month = YearMonth.from(today).plusMonths(2)
+    days.enter(ORIGINAL_CALENDAR, month.atDay(2), "day")
+    days.enter(ORIGINAL_CALENDAR, month.atDay(3), null)
+
+    check("推し活")
+    compose.onNodeWithContentDescription("カレンダー: シフト、推し活").assertIsDisplayed()
+    compose.onNodeWithContentDescription(heading(month)).assertIsDisplayed()
+    // A day's row as a group's is read: each calendar's shift, a blank day as it means there.
+    fun row(day: Int) = compose.onNodeWithContentDescription("${month.atDay(day).spokenText(null, month.atDay(day).holidayName(holidayCountry()))}、", substring = true)
+    compose.waitUntil(5_000) { runCatching { row(2).assertContentDescriptionContains("、シフト：日勤、推し活", substring = true) }.isSuccess }
+    row(3).assertContentDescriptionContains("、シフト：未入力、推し活", substring = true).assertHasNoClickAction()
+    // To look over: nothing entered, counted or saved from it.
+    for (gone in listOf("ポチポチ入力", "お休み")) compose.onNode(hasText(gone, substring = true)).assertDoesNotExist()
+    compose.onNodeWithContentDescription("この月のシフトを保存").assertDoesNotExist()
+    assertEquals(false, tabBarHidden)
+
+    // Months turn by swiping under the same heading.
+    row(3).performTouchInput { swipeLeft() }
+    compose.waitForIdle()
+    compose.onNodeWithContentDescription(heading(month.plusMonths(1))).assertIsDisplayed()
+
+    // The name over its column, not the menu's.
+    compose.onNode(hasText("推し活") and isToggleable().not()).performClick()
+    test.awaitCalendar(compose) { it.id == other }
+    compose.onNodeWithText("ポチポチ入力").assertIsDisplayed()
+    compose.onNodeWithContentDescription(heading(month.plusMonths(1))).assertIsDisplayed()
+    compose.onNodeWithContentDescription("カレンダー: 推し活").assertIsDisplayed()
+  }
+
+  /**
+   * spec/calendar.md, Calendars: Side by side: this month's table opens with today in sight, 今月
+   * brings it back so however it was scrolled, and another month's opens from its 1st. On a screen
+   * too short for a month's rows.
+   */
+  @Test
+  @Config(qualifiers = "w411dp-h560dp")
+  fun thisMonthsTableOpensWithTodayInSight() {
+    runBlocking { test.edits.makeCalendar("推し活", ReadyPatterns.planSets.first()) }
+    show()
+    compose.waitUntil(5_000) { days.calendars.value.size == 2 }
+    fun row(day: LocalDate) = hasContentDescription("${day.spokenText("今日".takeIf { day == today }, day.holidayName(holidayCountry()))}、シフト：", substring = true)
+    check("推し活")
+    compose.onNode(row(today)).assertIsDisplayed()
+
+    // The end of the month today is further from.
+    val away = if (today.dayOfMonth > 15) 0 else today.lengthOfMonth() - 1
+    compose.onNode(hasScrollToIndexAction() and hasAnyChild(row(today))).performScrollToIndex(away)
+    compose.waitForIdle()
+    compose.onNode(row(today)).assertIsNotDisplayed()
+    compose.onNode(row(today.withDayOfMonth(away + 1))).performTouchInput { swipeLeft() }
+    compose.waitForIdle()
+    compose.onNode(row(today.plusMonths(1).withDayOfMonth(1))).assertIsDisplayed()
+
+    compose.onNodeWithText("今月").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithContentDescription(heading(YearMonth.from(today))).assertIsDisplayed()
+    compose.onNode(row(today)).assertIsDisplayed()
+  }
+
+  /** spec/calendar.md, Calendars: the last calendar on stays on, and one deleted leaves the table, the month again once one is left. */
+  @Test
+  fun theLastCalendarStaysOnAndADeletedOneLeavesTheTable() {
+    val other = checkNotNull(runBlocking { test.edits.makeCalendar("推し活", ReadyPatterns.planSets.first()) })
+    show()
+    compose.waitUntil(5_000) { days.calendars.value.size == 2 }
+    compose.onNodeWithContentDescription("カレンダー: シフト").performClick()
+    compose.onNode(hasText("シフト") and isToggleable()).performClick().assertIsOn()
+    check("推し活")
+    compose.onNodeWithText("ポチポチ入力").assertDoesNotExist()
+
+    days.deleteCalendar(other)
+    compose.waitUntil(5_000) { days.shown.value.size == 1 }
+    compose.onNodeWithText("ポチポチ入力").assertIsDisplayed()
+  }
+
+  /** spec/calendar.md, Calendars: a link's calendar is shown alone, its day opened once it is. */
+  @Test
+  fun aLinkedDayWaitsForItsCalendarToBeShownAlone() {
+    val other = checkNotNull(runBlocking { test.edits.makeCalendar("推し活", ReadyPatterns.planSets.first()) })
+    compose.waitUntil(5_000) { days.calendars.value.size == 2 }
+    days.check(other)
+    compose.waitUntil(5_000) { days.shown.value.size == 2 }
+    show()
+    val linked = today.withDayOfMonth(12)
+    opening = DayOpening(linked, ORIGINAL_CALENDAR)
+    compose.waitForIdle()
+    assertEquals(DayOpening(linked, ORIGINAL_CALENDAR), opening)
+
+    days.show(ORIGINAL_CALENDAR)
+    compose.waitUntil(5_000) { opening == null }
+    compose.onNodeWithText(linked.fullText).assertIsDisplayed()
   }
 
   @Test

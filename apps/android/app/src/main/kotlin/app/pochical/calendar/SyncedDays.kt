@@ -9,7 +9,8 @@ import app.pochical.kit.ORIGINAL_CALENDAR
 import app.pochical.design.PlanSet
 import app.pochical.design.ReadyPatterns
 import app.pochical.kit.FirstJob
-import app.pochical.kit.calendarPicked
+import app.pochical.kit.calendarsChecked
+import app.pochical.kit.calendarsTogether
 import app.pochical.kit.fixedCalendar
 import app.pochical.kit.ownedCalendars
 import app.pochical.kit.OwnCalendar as KitCalendar
@@ -47,35 +48,38 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * The person's days as the device keeps them (:kit): the calendar [picked] of their [kept]
- * calendars, the first of their order while none is picked or the one picked is gone
- * (spec/vectors/calendars.json, widget), read from its database whenever sync or an edit changes
- * it, and edited through its outbox, which sends them to the server and the person's other devices.
- * [pick] keeps the calendar picked on the device.
+ * The person's days as the device keeps them (:kit): the calendars [picked] of their [kept] ones,
+ * the first of their order while none is picked or all those picked are gone
+ * (spec/vectors/calendars.json, together), read from its database whenever sync or an edit changes
+ * them, and edited through its outbox, which sends them to the server and the person's other devices.
+ * [pick] changes the calendars picked, kept on the device.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SyncedDays(
   private val database: AppDatabase,
   private val edits: OwnEdits,
   kept: Flow<List<KeptCalendar>>,
-  picked: Flow<String?>,
-  private val pick: (String) -> Unit,
+  picked: Flow<List<String>?>,
+  private val pick: ((List<String>?) -> List<String>) -> Unit,
   scope: CoroutineScope,
 ) : OwnDays {
   private val unread = Synced(ORIGINAL_CALENDAR, KitCalendar.empty)
 
   override val calendars: StateFlow<List<KeptCalendar>> = kept.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
-  override val calendar: StateFlow<OwnCalendar> =
-    combine(kept, picked) { calendars, id -> calendarPicked(id, calendars.map { it.id }) }
+  override val shown: StateFlow<List<OwnCalendar>> =
+    combine(kept, picked) { calendars, ids -> calendarsTogether(ids, calendars.map { it.id }) }
       .distinctUntilChanged()
-      .flatMapLatest { id -> database.ownCalendar(id).map { Synced(id, it) } }
-      .stateIn(scope, SharingStarted.Lazily, unread)
+      .flatMapLatest { ids -> combine(ids.map(::calendar)) { it.asList() } }
+      .stateIn(scope, SharingStarted.Lazily, listOf(unread))
+
+  override val calendar: StateFlow<OwnCalendar> = shown.map { it.first() }.stateIn(scope, SharingStarted.Lazily, unread)
 
   override val holdsPatterns: StateFlow<Boolean?> = database.values().hasPatterns().stateIn(scope, SharingStarted.Eagerly, null)
 
@@ -149,21 +153,27 @@ class SyncedDays(
     writes.trySend { edits.setBlanks(id, blanks) }
   }
 
-  override fun show(id: String) = pick(id)
+  override fun show(id: String) = pick { listOf(id) }
+
+  override fun check(id: String) {
+    val all = calendars.value.map { it.id }
+    pick { picked -> calendarsChecked(id, calendarsTogether(picked, all), all) }
+  }
 
   override fun calendar(id: String): Flow<OwnCalendar> = database.ownCalendar(id).map { Synced(id, it) }
 
   /** The calendars once read, never none: the last of them is never deleted. */
   private suspend fun keptCalendars(): List<KeptCalendar> = calendars.first { it.isNotEmpty() }
 
-  override suspend fun showKept(id: String?): OwnCalendar = showing(id?.takeIf { id -> keptCalendars().any { it.id == id } })
+  override suspend fun showKept(id: String?): OwnCalendar =
+    showing(id?.takeIf { id -> keptCalendars().any { it.id == id } } ?: calendar.first { it !== unread }.id)
 
   override suspend fun showFixed(): OwnCalendar = showing(fixedCalendar(keptCalendars()))
 
-  /** Shows the calendar [id], or the one shown for none, and gives it once it is the one shown and read. */
-  private suspend fun showing(id: String?): OwnCalendar {
-    id?.let(pick)
-    return calendar.first { it !== unread && (id == null || it.id == id) }
+  /** Shows the calendar [id] alone, and gives it once it is the one shown and read. */
+  private suspend fun showing(id: String): OwnCalendar {
+    show(id)
+    return shown.mapNotNull { it.singleOrNull() }.first { it !== unread && it.id == id }
   }
 
   override suspend fun addCalendar(name: String, planSet: PlanSet): Boolean = made(inTurn { edits.makeCalendar(name, planSet) })
@@ -171,9 +181,9 @@ class SyncedDays(
   override suspend fun addCalendar(name: String, ids: List<String>, sequence: List<String>, anchor: LocalDate, period: ShiftPeriod?): Boolean =
     made(inTurn { edits.makeCalendar(name, job = FirstJob(readyCopies(ids), sequence, anchor, LocalDate.now(), holidayCountry(), period)) })
 
-  /** Shows the calendar just made, if one was. */
+  /** Shows the calendar just made alone, if one was. */
   private fun made(id: String?): Boolean {
-    id?.let(pick)
+    id?.let(::show)
     return id != null
   }
 

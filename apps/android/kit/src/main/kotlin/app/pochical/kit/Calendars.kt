@@ -91,8 +91,24 @@ fun shownCalendars(kept: Collection<String>, order: List<String>): List<String> 
 }
 
 /**
- * The calendar a widget, or the calendar shown, reads (spec/vectors/calendars.json, widget): its
- * [picked] one while it is among [shown], else the first of them.
+ * The calendars カレンダー shows (spec/vectors/calendars.json, together), one its month and more side by
+ * side: those [picked] among [shown], the calendars in the order the apps list them, in that order,
+ * else the first of them alone.
+ */
+fun calendarsTogether(picked: List<String>?, shown: List<String>): List<String> =
+  shown.filter { it in picked.orEmpty() }.ifEmpty { listOf(shown.firstOrNull() ?: ORIGINAL_CALENDAR) }
+
+/**
+ * What a tap on [tapped] in the calendar menu makes of [picked], what カレンダー shows
+ * (spec/vectors/calendars.json, checked), in the order of [shown]: taken out while another stays, put
+ * in when it is not there, the last one left staying.
+ */
+fun calendarsChecked(tapped: String, picked: List<String>, shown: List<String>): List<String> =
+  shown.filter { (it in picked) != (it == tapped) }.ifEmpty { picked }
+
+/**
+ * The calendar a widget reads (spec/vectors/calendars.json, widget): its [picked] one while it is
+ * among [shown], else the first of them.
  */
 fun calendarPicked(picked: String?, shown: List<String>): String = picked?.takeIf { it in shown } ?: shown.firstOrNull() ?: ORIGINAL_CALENDAR
 

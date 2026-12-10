@@ -16,8 +16,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import app.pochical.LocalThemeColors
 import app.pochical.R
 
@@ -29,13 +33,14 @@ import app.pochical.R
 
 /**
  * A menu from where it was opened: [items] in their groups (MenuGroups), [title] heading the first.
- * A pick closes it as it acts, as the system's menus do.
+ * A pick closes it as it acts, as the system's menus do, but for an item turned on and off
+ * ([LineMenuItem.checked]), which leaves it open for the next.
  */
 @Composable
 fun GroupedMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<LineMenuItem>, title: String? = null) {
   DropdownMenuPopup(expanded, onDismissRequest = onDismiss) {
     MenuGroups(items, title, onPick = { item ->
-      onDismiss()
+      if (item.checked == null) onDismiss()
       item.run()
     })
   }
@@ -45,8 +50,8 @@ fun GroupedMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<LineMenuIt
  * [items] as Material 3 Expressive groups them, a group starting at each item that [LineMenuItem.startsGroup]:
  * each group a rounded card a small gap from the next, its first and last item rounder, each item's
  * symbol before its words, a destructive one in the danger color, and of a choice the one in use
- * checked. [item] adds to each item's
- * modifier, by its place in [items] and its shape.
+ * checked, as each item turned on is. [item] adds to each item's modifier, by its place in [items] and
+ * its shape.
  */
 @Composable
 fun ColumnScope.MenuGroups(
@@ -64,9 +69,10 @@ fun ColumnScope.MenuGroups(
       group.forEachIndexed { place, (index, entry) ->
         val tint = if (entry.destructive) colors.dangerDefault else MaterialTheme.colorScheme.onSurface
         val shapes = MenuDefaults.itemShape(place, group.size)
-        // Of a choice, the one in use checked where an item's symbol goes, the others' words in line with it.
-        val choice = entry.selected
-        val icon = if (choice == true) R.drawable.ic_check else entry.icon
+        // The one of a choice in use, and each item turned on, checked where an item's symbol goes, the
+        // others' words in line with it.
+        val on = entry.selected ?: entry.checked
+        val icon = if (on == true) R.drawable.ic_check else entry.icon
         DropdownMenuItem(
           onClick = { onPick(entry) },
           text = { Text(entry.label, color = tint) },
@@ -75,10 +81,16 @@ fun ColumnScope.MenuGroups(
             when {
               icon != null -> ({ Icon(painterResource(icon), contentDescription = null, tint = tint) })
               // The check unseen, so the words stay where the checked one's are.
-              choice != null -> ({ Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = Color.Transparent) })
+              on != null -> ({ Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = Color.Transparent) })
               else -> null
             },
-          modifier = item(index, shapes.shape).then(if (choice != null) Modifier.semantics { selected = choice } else Modifier),
+          modifier = item(index, shapes.shape).semantics {
+            entry.selected?.let { selected = it }
+            entry.checked?.let {
+              role = Role.Checkbox
+              toggleableState = ToggleableState(it)
+            }
+          },
         )
       }
     }

@@ -215,12 +215,13 @@ private fun SampleDays(modifier: Modifier) {
       }
       .clearAndSetSemantics {}
   ) {
+    val columns = rememberMemberColumns(members)
     GroupDayHeader(members, SAMPLE_GROUP, meId = null, sideways = null, onFace = null)
     LazyColumn(userScrollEnabled = false) {
       items(days) { day ->
-        GroupDayRow(
+        DayRow(
           day,
-          members,
+          columns,
           group.shifts.map { it[day] },
           members.indices.map { group.blank(it, day) },
           together = day in group.together.days,

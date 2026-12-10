@@ -67,8 +67,8 @@ interface AppGraph : MetroAppComponentProviders {
       kit.database,
       kit.edits,
       kit.calendars,
-      settings.settings.map { it.shownCalendar }.distinctUntilChanged(),
-      { id -> settings.change { it.copy(shownCalendar = id) } },
+      settings.settings.map { it.shownCalendars }.distinctUntilChanged(),
+      { change -> settings.change { it.copy(shownCalendars = change(it.shownCalendars)) } },
       CoroutineScope(SupervisorJob() + Dispatchers.Default),
     )
 
