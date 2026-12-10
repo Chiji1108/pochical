@@ -25,7 +25,6 @@ import app.pochical.kit.GroupMember
 import app.pochical.kit.PochicalKit
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -45,8 +44,6 @@ class GroupTablesTest {
 
   private val kit = PochicalKit(RuntimeEnvironment.getApplication())
   private val saturday = LocalDate.parse("2026-10-24")
-
-  @After fun close() = kit.database.close()
 
   private fun show(page: @Composable () -> Unit) {
     val settings = DeviceSettings()

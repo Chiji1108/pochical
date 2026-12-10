@@ -35,7 +35,6 @@ import app.pochical.kit.calendarShares
 import app.pochical.kit.share
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -46,9 +45,10 @@ import org.robolectric.RuntimeEnvironment
 /** カレンダー, the calendars' page, and カレンダーの設定 over it (spec/calendar.md, Calendars). */
 @RunWith(RobolectricTestRunner::class)
 class CalendarPagesTest {
-  @get:Rule val compose = createComposeRule()
+  // Outside the page, so its reads are over before the database closes.
+  @get:Rule(order = 0) val test = TestDays()
+  @get:Rule(order = 1) val compose = createComposeRule()
 
-  private val test = TestDays()
   private val kit = PochicalKit(RuntimeEnvironment.getApplication())
   private val navigator = RootNavigator(NavBackStack(), mutableStateOf(RootTab.Settings))
   private val owner =
@@ -56,8 +56,6 @@ class CalendarPagesTest {
       override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
     }
   private val navigation = PageNavigation(navigator, owner.lifecycle)
-
-  @After fun close() = test.close()
 
   /** The person's first calendar, then calendars of plans named [names]. */
   private fun calendars(vararg names: String) {
