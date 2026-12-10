@@ -192,9 +192,8 @@ private fun DayHolds(
       if (people) row { PeopleRow(entry.people, calendar.coworkers, peopleOpen, onPeopleOpenChange) }
     }
     if (people) PeopleChips(entry, calendar.coworkers, peopleOpen, days) { days.set(calendar.id, day, it) }
-    // A field of its own for each day of each calendar, so the one left keeps its own memo in its
-    // own calendar as it goes.
-    key(calendar.id, day) { MemoField(calendar.id, day, calendar.note(day), days, writing, Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp)) }
+    // A field of its own for each day, so the one left keeps its own memo as it goes.
+    key(day) { MemoField(day, calendar.note(day), days, writing, Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp)) }
     if (entry != null && onPickShift != null) {
       ClearButton(entry, calendar.coworkers) { days.set(calendar.id, day, null) }
     }
@@ -401,7 +400,7 @@ private fun NameDialog(onAdd: (String) -> Unit, onDismiss: () -> Unit) {
  * each letter (spec/calendar.md, Text fields).
  */
 @Composable
-private fun MemoField(calendar: String, day: LocalDate, note: String?, days: OwnDays, writing: MemoWriting, modifier: Modifier = Modifier) {
+private fun MemoField(day: LocalDate, note: String?, days: OwnDays, writing: MemoWriting, modifier: Modifier = Modifier) {
   // The memo being written comes from the calendar, which keeps it above its layouts, so it moves
   // with its words, caret and focus as the window is widened or narrowed and the day moves between
   // the pane and the screen, whether the activity is made again or not (spec/calendar.md, On a wide
@@ -410,13 +409,16 @@ private fun MemoField(calendar: String, day: LocalDate, note: String?, days: Own
   var draft by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(carried?.value ?: TextFieldValue(note.orEmpty())) }
   val focus = remember { FocusRequester() }
   LaunchedEffect(Unit) { if (carried != null) focus.requestFocus() }
+  // One that comes by sync shows, unless the field is being written, as keeping the words of before
+  // would take it back.
+  LaunchedEffect(note) { if (writing.draft?.day != day && draft.text != note.orEmpty()) draft = TextFieldValue(note.orEmpty()) }
   fun write(value: TextFieldValue) {
     draft = value
     if (writing.draft?.day == day) writing.draft = MemoDraft(day, value)
   }
   val keep by rememberUpdatedState {
     val memo = limitText(draft.text, TextLimits.dayNote)
-    if (memo != note.orEmpty()) days.setNote(calendar, day, memo)
+    if (memo != note.orEmpty()) days.setNote(day, memo)
   }
   DisposableEffect(Unit) { onDispose { keep() } }
   LifecycleEventEffect(Lifecycle.Event.ON_STOP) { keep() }
@@ -440,7 +442,7 @@ private fun MemoField(calendar: String, day: LocalDate, note: String?, days: Own
             IconButton(
               onClick = {
                 write(TextFieldValue())
-                days.setNote(calendar, day, "")
+                days.setNote(day, "")
               }
             ) {
               Icon(painterResource(R.drawable.ic_close), clear)

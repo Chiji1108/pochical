@@ -17,9 +17,9 @@ private data class EnteringVectors(val enter: List<Enter>, val gaps: List<Gaps>)
   @Serializable data class VectorPattern(val id: String, val nextDay: String? = null)
 
   @Serializable
-  data class Entry(val shift: String, val note: String? = null, val people: List<String>? = null) {
+  data class Entry(val shift: String, val people: List<String>? = null) {
     val shown
-      get() = ShownDay(shift, note = note, people = people)
+      get() = ShownDay(shift, people = people)
   }
 
   @Serializable
@@ -79,19 +79,18 @@ class EnteringTest {
   @Test
   fun aKeyFillsTheNextDayAndKeepsBothMemos() = runTest {
     nightAndAfter()
-    edits.setDay(ORIGINAL_CALENDAR, night.toString(), DayField.DAY_FIELD_NOTE, "歯医者")
-    edits.setDay(ORIGINAL_CALENDAR, after.toString(), DayField.DAY_FIELD_NOTE, "美容院")
+    edits.setNote(night.toString(), "歯医者")
+    edits.setNote(after.toString(), "美容院")
     edits.enter(ORIGINAL_CALENDAR, "night", night)
-    assertEquals(
-      mapOf(night to ShownDay("night", note = "歯医者"), after to ShownDay("after", note = "美容院")),
-      calendar().shown(night, after),
-    )
+    val calendar = calendar()
+    assertEquals(mapOf(night to ShownDay("night"), after to ShownDay("after")), calendar.shown(night, after))
+    assertEquals(listOf("歯医者", "美容院"), listOf(night, after).map(calendar::note))
   }
 
   @Test
   fun clearingADayKeepsItsMemoAndLeavesTheNextDay() = runTest {
     nightAndAfter()
-    edits.setDay(ORIGINAL_CALENDAR, night.toString(), DayField.DAY_FIELD_NOTE, "棚卸し")
+    edits.setNote(night.toString(), "棚卸し")
     edits.enter(ORIGINAL_CALENDAR, "night", night)
     edits.enter(ORIGINAL_CALENDAR, null, night)
     val calendar = calendar()

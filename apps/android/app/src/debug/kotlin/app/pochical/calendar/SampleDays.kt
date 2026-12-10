@@ -61,6 +61,6 @@ suspend fun putSampleDays(database: AppDatabase, edits: OwnEdits, today: LocalDa
       first.plusDays(12) to ShownDay("day", start = "08:00"),
     )
   )
-  edits.setDay(calendar, first.plusDays(7).toString(), DayField.DAY_FIELD_NOTE, "棚卸し")
-  edits.setDay(calendar, first.plusDays(15).toString(), DayField.DAY_FIELD_NOTE, "歯医者")
+  edits.setNote(first.plusDays(7).toString(), "棚卸し")
+  edits.setNote(first.plusDays(15).toString(), "歯医者")
 }

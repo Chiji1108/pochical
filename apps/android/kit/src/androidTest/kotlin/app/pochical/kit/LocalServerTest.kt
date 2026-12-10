@@ -72,7 +72,7 @@ class LocalServerTest {
     val session = phone.sessions.read()!!
     Log.i(TAG, "Phone signed in as ${session.userId}, socket current")
 
-    phone.edits.setDay(ORIGINAL_CALENDAR, date, DayField.DAY_FIELD_NOTE, "電話から")
+    phone.edits.setNote(date, "電話から")
     withTimeout(20_000) { phone.database.sync().lastWaiting().first { it == null } }
     val cursor = phone.database.write { state().cursor }
     Log.i(TAG, "Phone's edit acknowledged; shown as the server's at cursor $cursor")
@@ -84,7 +84,7 @@ class LocalServerTest {
     withTimeout(20_000) { while (tablet.note(date) != "電話から") delay(50) }
     Log.i(TAG, "Tablet caught up with the phone's edit")
 
-    tablet.edits.setDay(ORIGINAL_CALENDAR, date, DayField.DAY_FIELD_NOTE, "タブレットから")
+    tablet.edits.setNote(date, "タブレットから")
     withTimeout(20_000) { while (phone.note(date) != "タブレットから") delay(50) }
     Log.i(TAG, "Phone took the tablet's edit while open")
   }

@@ -795,9 +795,6 @@ func aCalendarsPeriod(_ vector: CalendarsVectors.PeriodCase) {
         try OwnValues.set(day, to: DayEntry(shift: "day"), of: gone, now: 3_000, in: db)
       }
       #expect(throws: CalendarGone.self) {
-        try OwnValues.setNote(day, to: "メモ", of: gone, now: 3_000, in: db)
-      }
-      #expect(throws: CalendarGone.self) {
         try OwnValues.save(pattern, of: gone, now: 3_000, in: db)
       }
       #expect(throws: CalendarGone.self) {

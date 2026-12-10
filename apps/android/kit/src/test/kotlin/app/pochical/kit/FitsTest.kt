@@ -124,7 +124,7 @@ class FitsTest {
   @Test
   fun aValueTheServerWouldRefuseIsNotWritten() = runTest {
     val day = LocalDate.of(2026, 11, 2)
-    edits.setDay(ORIGINAL_CALENDAR, day.toString(), DayField.DAY_FIELD_NOTE, "あ".repeat(101))
+    edits.setNote(day.toString(), "あ".repeat(101))
     assertNull(edits.addCoworker("  "))
     edits.setDays(ORIGINAL_CALENDAR, mapOf(day to ShownDay("day", people = (1..51).map { "p$it" })))
 

@@ -14,14 +14,13 @@ internal data class VectorDay(
   val shift: String? = null,
   val start: String? = null,
   val end: String? = null,
-  val note: String? = null,
   val people: List<String>? = null,
 ) {
   val own
-    get() = OwnDay(shift, start, end, note, people)
+    get() = OwnDay(shift, start, end, people)
 
   val entry
-    get() = ShownDay(shift ?: "", start, end, note, people)
+    get() = ShownDay(shift ?: "", start, end, people)
 }
 
 @Serializable

@@ -57,7 +57,7 @@ class SampleDaysTest {
           test.edits.savePattern(ORIGINAL_CALENDAR, "mine", markedPattern("出勤"))
           putSampleDays(test.database, test.edits, today)
           // Written last, so the calendar showing it shows whatever the sample put in.
-          test.edits.setDay(ORIGINAL_CALENDAR, marker.toString(), DayField.DAY_FIELD_NOTE, "end")
+          test.edits.setNote(marker.toString(), "end")
         }
         test.awaitCalendar { it.note(marker) != null }
       }

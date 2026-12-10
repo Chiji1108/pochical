@@ -39,7 +39,7 @@ class SessionEndedTest {
     val phone = Device(server).also { devices += it }
     phone.account.foreground()
     withTimeout(10_000) { phone.current() }
-    phone.edits.setDay(ORIGINAL_CALENDAR, "2026-10-04", DayField.DAY_FIELD_NOTE, "残す")
+    phone.edits.setNote("2026-10-04", "残す")
     withTimeout(10_000) { phone.outboxEmptied() }
     server.token = "another"
     phone.account.background()
@@ -146,7 +146,7 @@ class SessionEndedTest {
     val phone = Device(server).also { devices += it }
     phone.account.foreground()
     withTimeout(10_000) { phone.current() }
-    phone.edits.setDay(ORIGINAL_CALENDAR, "2026-10-04", DayField.DAY_FIELD_NOTE, "残す")
+    phone.edits.setNote("2026-10-04", "残す")
     withTimeout(10_000) { phone.outboxEmptied() }
     phone.scope.coroutineContext[Job]!!.cancelChildren()
     keeping(phone)
@@ -206,7 +206,7 @@ class SessionEndedTest {
     val phone = Device(server).also { devices += it }
     phone.account.foreground()
     withTimeout(10_000) { phone.current() }
-    phone.edits.setDay(ORIGINAL_CALENDAR, "2026-10-04", DayField.DAY_FIELD_NOTE, "残す")
+    phone.edits.setNote("2026-10-04", "残す")
     withTimeout(10_000) { phone.outboxEmptied() }
 
     phone.account.startAfresh()

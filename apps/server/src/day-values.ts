@@ -1,6 +1,7 @@
 import { dayRules } from "@pochical/design/days";
 import { fitsDayNote, fitsDayPeople, isId } from "@pochical/design/values";
 
+import { OWN_CALENDAR } from "./calendars";
 import { DayField } from "./gen/pochical/v1/sync_pb";
 import type { DayValue } from "./gen/pochical/v1/sync_pb";
 import { hasDeviceClock } from "./ids";
@@ -63,6 +64,14 @@ const fits: Record<DayField, (value: string) => boolean> = {
   // Coworker ids separated by single spaces.
   [DayField.PEOPLE]: (value) => fitsDayPeople(value.split(" ")),
 };
+
+/**
+ * The calendar a day's field is kept in: the one it names, but for a memo,
+ * which is the date's and of no calendar, kept in "" whatever it names
+ * (spec/shift-patterns.md, A day's memo).
+ */
+export const dayCalendarOf = ({ calendarId, field }: DayValue): string =>
+  field === DayField.NOTE ? OWN_CALENDAR : calendarId;
 
 /** Whether a set value fits its field; clearing always does. */
 export const fitsField = (

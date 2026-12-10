@@ -19,7 +19,7 @@ private func keepingDetails(of entry: DayEntry?, shift: PatternID) -> DayEntry {
   if let entry, entry.shift == shift {
     return entry
   }
-  return DayEntry(shift: shift, note: entry?.note, people: entry?.people)
+  return DayEntry(shift: shift, people: entry?.people)
 }
 
 /// The day selected next after entering `shift` on `day`: one day on, or

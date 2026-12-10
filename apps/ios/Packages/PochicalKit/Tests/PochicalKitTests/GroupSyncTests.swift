@@ -64,7 +64,6 @@ private func change(_ cursor: UInt64, _ fill: (inout Pochical_V1_Change) -> Void
       from: Day(year: 2026, month: 10, day: 1), through: Day(year: 2026, month: 10, day: 3))
     // The order fills the days; the day cleared on purpose stays empty.
     #expect(shown[Day(year: 2026, month: 10, day: 1)]?.shift == "night")
-    #expect(shown[Day(year: 2026, month: 10, day: 2)]?.note == nil)
     #expect(shown[Day(year: 2026, month: 10, day: 3)] == nil)
 
     try GroupSync.reset("g1", in: db)

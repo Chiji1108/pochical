@@ -131,7 +131,7 @@ class AccountChangeTest {
   fun bothSidesHoldingSomethingAskWhichToKeepChangingNothingMeanwhile() = runBlocking<Unit> {
     val phone = signedInDevice()
     phone.edits.setDay(ORIGINAL_CALENDAR, "2026-11-02", DayField.DAY_FIELD_PATTERN, "night")
-    phone.edits.setDay(ORIGINAL_CALENDAR, "2026-11-03", DayField.DAY_FIELD_NOTE, "メモだけ")
+    phone.edits.setNote("2026-11-03", "メモだけ")
     accountInUse(held = Holdings(shiftDays = 40, repeating = true, coworkers = 2, groups = 1))
 
     val choose = phone.account.signIn(google) as SignInResult.Choose

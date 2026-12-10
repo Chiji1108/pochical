@@ -105,11 +105,11 @@ private func outbox(_ db: Database) throws -> [Pochical_V1_DayValue] {
   let database = try calendarWithAnOrder()
   try database.write { db in
     let day = Day("2026-10-05")!
-    try OwnValues.set(day, to: DayEntry(shift: "day", end: "20:00", note: "棚卸し"), of: "", now: 1000, in: db)
+    try OwnValues.set(day, to: DayEntry(shift: "day", end: "20:00"), of: "", now: 1000, in: db)
     let edits = try outbox(db)
-    #expect(edits.map(\.field) == [.end, .note])
+    #expect(edits.map(\.field) == [.end])
     #expect(try OwnValues.ownDays(from: day, through: day, of: "", in: db)[day]
-      == OwnDay(end: "20:00", note: "棚卸し"))
+      == OwnDay(end: "20:00"))
   }
 }
 
@@ -145,12 +145,12 @@ private func outbox(_ db: Database) throws -> [Pochical_V1_DayValue] {
   let database = try appDatabase()
   try database.write { db in
     let day = Day("2026-10-05")!
-    try OwnValues.setNote(day, to: "歯医者", of: "", now: 1000, in: db)
-    try OwnValues.setNote(day, to: "歯医者", of: "", now: 1000, in: db)
+    try OwnValues.setNote(day, to: "歯医者", now: 1000, in: db)
+    try OwnValues.setNote(day, to: "歯医者", now: 1000, in: db)
     #expect(try outbox(db).map(\.field) == [.note])
-    #expect(try OwnValues.ownDays(from: day, through: day, of: "", in: db)[day] == OwnDay(note: "歯医者"))
-    try OwnValues.setNote(day, to: "", of: "", now: 1000, in: db)
-    #expect(try OwnValues.ownDays(from: day, through: day, of: "", in: db).isEmpty)
+    #expect(try OwnCalendar(db, of: "").note(on: day) == "歯医者")
+    try OwnValues.setNote(day, to: "", now: 1000, in: db)
+    #expect(try OwnCalendar(db, of: "").note(on: day) == nil)
   }
 }
 
@@ -158,10 +158,12 @@ private func outbox(_ db: Database) throws -> [Pochical_V1_DayValue] {
   let database = try calendarWithAnOrder()
   try database.write { db in
     let day = Day("2026-10-05")!
-    try OwnValues.set(day, to: DayEntry(shift: "night", note: "棚卸し"), of: "", now: 1000, in: db)
+    try OwnValues.set(day, to: DayEntry(shift: "night"), of: "", now: 1000, in: db)
+    try OwnValues.setNote(day, to: "棚卸し", now: 1000, in: db)
     try OwnValues.enter(nil, on: day, of: "", now: 1000, in: db)
     #expect(try OwnValues.ownDays(from: day, through: day, of: "", in: db)[day]
-      == OwnDay(shift: Days.noShift, note: "棚卸し"))
+      == OwnDay(shift: Days.noShift))
+    #expect(try OwnCalendar(db, of: "").note(on: day) == "棚卸し")
   }
 }
 
@@ -296,7 +298,7 @@ private func savingAPattern(_ vector: SavedVectors.Saved) throws {
     let after = Day("2026-11-03")!
     try OwnValues.enter("night", on: before, of: "", now: 1, in: db)
     try OwnValues.enter("night", on: after, of: "", now: 2, in: db)
-    try OwnValues.setNote(after, to: "歯医者", of: "", now: 3, in: db)
+    try OwnValues.setNote(after, to: "歯医者", now: 3, in: db)
 
     let switched = RepeatOrder(
       sequence: ["day", "off"], start: Day("2026-11-01")!, holidayCountry: "JP")

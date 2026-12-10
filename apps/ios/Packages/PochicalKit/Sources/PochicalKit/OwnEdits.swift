@@ -49,19 +49,19 @@ extension OwnValues {
     return try setShown([day: entry], calendar: calendar, of: id, now: now, in: db)
   }
 
-  /// Sets a day's memo, whether it has a shift or not; "" clears it
+  /// Sets a date's memo, whatever its calendars show; "" clears it
   /// (spec/shift-patterns.md, A day's memo). One the server would refuse
   /// is not kept (`Unfit`). True when it changed.
   @discardableResult
   public static func setNote(
-    _ day: Day, to note: String, of id: CalendarID, now: Int64, in db: Database
+    _ day: Day, to note: String, now: Int64, in db: Database
   ) throws -> Bool {
-    let stored = try DayRow.of(id).where { $0.date.eq(day.key) }.fetchOne(db)?.note
+    let stored = try notes(in: db, days: day...day)[day]
     let kept = note.isEmpty ? nil : note
     guard kept != stored else { return false }
     guard fitsDayField(.note, kept) else { throw Unfit() }
     var dayValue = Pochical_V1_DayValue()
-    dayValue.calendarID = id
+    // Kept as the "" calendar's, which a value names unset.
     dayValue.date = day.key
     dayValue.field = .note
     if let kept {
@@ -155,7 +155,6 @@ func changedFields(from old: OwnDay?, to new: OwnDay?) -> [(Pochical_V1_DayField
     (.pattern, { $0?.shift }),
     (.start, { $0?.start }),
     (.end, { $0?.end }),
-    (.note, { $0?.note }),
     (.people, { $0?.people?.joined(separator: " ") }),
   ]
   return fields.compactMap { field, value in

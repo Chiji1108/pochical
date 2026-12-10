@@ -27,6 +27,9 @@ internal interface SyncDao : ChatDao {
   @Query("SELECT * FROM days WHERE calendarId = :calendarId AND date >= :from AND date <= :through")
   suspend fun days(calendarId: String, from: String, through: String): List<DayRow>
 
+  /** The days with a memo, the date's and of no calendar, kept as the `""` calendar's (spec/shift-patterns.md, A day's memo). */
+  @Query("SELECT * FROM days WHERE calendarId = '' AND note IS NOT NULL") suspend fun notes(): List<DayRow>
+
   @Upsert suspend fun upsert(day: DayRow)
 
   @Query("DELETE FROM days WHERE calendarId = :calendarId AND date = :date") suspend fun deleteDay(calendarId: String, date: String)

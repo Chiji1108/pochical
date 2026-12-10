@@ -32,8 +32,8 @@ import java.util.UUID
  */
 class OwnEdits(private val database: AppDatabase, private val now: () -> Long = System::currentTimeMillis) {
   /**
-   * Sets one field of a day, or clears it with null; nothing when it already shows that, or when
-   * the server would refuse it (spec/vectors/fits.json, dayField).
+   * Sets one field of a day but its memo ([setNote]), or clears it with null; nothing when it
+   * already shows that, or when the server would refuse it (spec/vectors/fits.json, dayField).
    */
   suspend fun setDay(calendar: String, date: String, field: DayField, value: String?) = writeIn(calendar) {
     if (!fitsDayField(field, value)) return@writeIn
@@ -43,7 +43,6 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
         DayField.DAY_FIELD_PATTERN -> shown?.pattern
         DayField.DAY_FIELD_START -> shown?.start
         DayField.DAY_FIELD_END -> shown?.end
-        DayField.DAY_FIELD_NOTE -> shown?.note
         DayField.DAY_FIELD_PEOPLE -> shown?.people
         else -> throw IllegalArgumentException("No day field $field")
       }
@@ -55,6 +54,25 @@ class OwnEdits(private val database: AppDatabase, private val now: () -> Long = 
         this.date = date
         this.field = field
         if (value != null) this.value = value
+        hlc = clock
+      }
+    })
+  }
+
+  /**
+   * Sets a date's memo, or clears it with null, whichever calendars the person keeps
+   * (spec/shift-patterns.md, A day's memo); nothing when it already says that, or when the server
+   * would refuse it.
+   */
+  suspend fun setNote(date: String, note: String?) = database.write {
+    if (!fitsDayField(DayField.DAY_FIELD_NOTE, note) || day(ORIGINAL_CALENDAR, date)?.note == note) return@write
+    val clock = nextClock(now())
+    edit(change {
+      day = dayValue {
+        // Kept as the "" calendar's, which a value names unset.
+        this.date = date
+        field = DayField.DAY_FIELD_NOTE
+        if (note != null) value = note
         hlc = clock
       }
     })

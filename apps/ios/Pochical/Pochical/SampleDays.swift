@@ -83,13 +83,13 @@
         // becomes 日勤 rather than keeping that shift with the hours.
         let first = Day.today.firstOfMonth
         try OwnValues.set(
-          first.adding(days: 7), to: DayEntry(shift: "day", end: "20:00", note: "棚卸し"),
-          of: calendar, now: now, in: db)
+          first.adding(days: 7), to: DayEntry(shift: "day", end: "20:00"), of: calendar,
+          now: now, in: db)
+        try OwnValues.setNote(first.adding(days: 7), to: "棚卸し", now: now, in: db)
         try OwnValues.set(
           first.adding(days: 12), to: DayEntry(shift: "day", start: "08:00"), of: calendar,
           now: now, in: db)
-        try OwnValues.setNote(
-          first.adding(days: 15), to: "歯医者", of: calendar, now: now, in: db)
+        try OwnValues.setNote(first.adding(days: 15), to: "歯医者", now: now, in: db)
       }
     }
   }

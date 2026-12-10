@@ -274,8 +274,7 @@
       "patterns": ["day"],
       "own": {
         "2026-10-02": {
-          "shift": "gone",
-          "note": "棚卸し"
+          "shift": "gone"
         }
       },
       "from": "2026-10-01",

@@ -12,15 +12,14 @@ struct VectorDay: Decodable, Sendable {
   let shift: String?
   let start: String?
   let end: String?
-  let note: String?
   let people: [String]?
 
   var own: OwnDay {
-    OwnDay(shift: shift, start: start, end: end, note: note, people: people)
+    OwnDay(shift: shift, start: start, end: end, people: people)
   }
 
   var entry: DayEntry {
-    DayEntry(shift: shift ?? "", start: start, end: end, note: note, people: people)
+    DayEntry(shift: shift ?? "", start: start, end: end, people: people)
   }
 }
 

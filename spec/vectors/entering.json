@@ -1,8 +1,8 @@
 {
-  "about": "Entering shifts day by day (ポチポチ入力, spec/shift-patterns.md, The next day). enter: `days` are the days as they show, by date, each a `shift` (a pattern's id) with an optional `note` and `people`; entering `shift` on `date` (null clears it) gives `expected`. The day keeps its note and people; a pattern with a `nextDay` also enters that pattern on the following day (none when that pattern is gone), keeping that day's note and people, and only that day: the following day's own `nextDay` is never followed. Clearing a day clears only that day. `selects` is the day selected next: one day on, or two past a next day filled, but never past the last day of the page, `page` as `[first, last]` (`date`'s month unless given; a シフトの期間's period, spec/vectors/periods.json), where entering stays until 完了 even when a next day fills the first of the page after. gaps: the blank days 完了 asks about in `page`, `[first, last]` (a month, or a period): those before its last entered day; blanks after it are left alone.",
+  "about": "Entering shifts day by day (ポチポチ入力, spec/shift-patterns.md, The next day). enter: `days` are the days as they show, by date, each a `shift` (a pattern's id) with optional `people`; entering `shift` on `date` (null clears it) gives `expected`. The day keeps its people (a memo is the date's, no part of it: spec/shift-patterns.md, A day's memo); a pattern with a `nextDay` also enters that pattern on the following day (none when that pattern is gone), keeping that day's people, and only that day: the following day's own `nextDay` is never followed. Clearing a day clears only that day. `selects` is the day selected next: one day on, or two past a next day filled, but never past the last day of the page, `page` as `[first, last]` (`date`'s month unless given; a シフトの期間's period, spec/vectors/periods.json), where entering stays until 完了 even when a next day fills the first of the page after. gaps: the blank days 完了 asks about in `page`, `[first, last]` (a month, or a period): those before its last entered day; blanks after it are left alone.",
   "enter": [
     {
-      "name": "a shift takes the day, keeping its memo and people",
+      "name": "a shift takes the day, keeping its people",
       "patterns": [
         {
           "id": "day"
@@ -14,7 +14,6 @@
       "days": {
         "2026-10-01": {
           "shift": "off",
-          "note": "歯医者",
           "people": ["さとう"]
         }
       },
@@ -23,14 +22,13 @@
       "expected": {
         "2026-10-01": {
           "shift": "day",
-          "note": "歯医者",
           "people": ["さとう"]
         }
       },
       "selects": "2026-10-02"
     },
     {
-      "name": "a pattern with a next day fills the day after, keeping its memo",
+      "name": "a pattern with a next day fills the day after",
       "patterns": [
         {
           "id": "night",
@@ -45,8 +43,7 @@
       ],
       "days": {
         "2026-10-02": {
-          "shift": "day",
-          "note": "美容院"
+          "shift": "day"
         }
       },
       "date": "2026-10-01",
@@ -56,8 +53,7 @@
           "shift": "night"
         },
         "2026-10-02": {
-          "shift": "after",
-          "note": "美容院"
+          "shift": "after"
         }
       },
       "selects": "2026-10-03"
@@ -110,8 +106,7 @@
       ],
       "days": {
         "2026-10-01": {
-          "shift": "night",
-          "note": "棚卸し"
+          "shift": "night"
         },
         "2026-10-02": {
           "shift": "after"

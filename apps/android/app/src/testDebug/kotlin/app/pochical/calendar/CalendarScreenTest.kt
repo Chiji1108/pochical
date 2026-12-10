@@ -16,6 +16,7 @@ import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.hasAnyChild
 import androidx.compose.ui.test.hasContentDescription
@@ -217,11 +218,27 @@ class CalendarScreenTest {
     // Not on each letter: only as the day closes. Edits land in the order they are made, so a memo
     // shown on another day after it shows that nothing was written before.
     val other = today.withDayOfMonth(1).minusMonths(1)
-    days.setNote(ORIGINAL_CALENDAR, other, "先月")
+    days.setNote(other, "先月")
     assertNull(test.awaitCalendar(compose) { it.note(other) != null }.note(day))
     compose.onNodeWithContentDescription("閉じる").performClick()
     compose.waitForIdle()
     assertEquals("早めに出る", test.awaitCalendar(compose) { it.note(day) != null }.note(day))
+  }
+
+  @Test
+  fun aMemoArrivingWhileItsDayIsOpenShowsAndStays() {
+    show()
+    val day = today.withDayOfMonth(20)
+    tap(day)
+    days.setNote(day, "歯医者")
+    test.awaitCalendar(compose) { it.note(day) != null }
+    compose.waitForIdle()
+    compose.onNode(hasSetTextAction()).assertTextContains("歯医者")
+    compose.onNodeWithContentDescription("閉じる").performClick()
+    compose.waitForIdle()
+    val other = today.withDayOfMonth(1).minusMonths(1)
+    days.setNote(other, "先月")
+    assertEquals("歯医者", test.awaitCalendar(compose) { it.note(other) != null }.note(day))
   }
 
   /**

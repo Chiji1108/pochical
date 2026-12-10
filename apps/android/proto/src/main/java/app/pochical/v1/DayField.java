@@ -41,8 +41,9 @@ public enum DayField
   DAY_FIELD_END(3),
   /**
    * <pre>
-   * The day's memo, private to its owner; dayNote characters at most
-   * (design/src/limits.ts).
+   * The date's memo, private to its owner and of no calendar, so sent as
+   * the "" calendar's (spec/shift-patterns.md, A day's memo); dayNote
+   * characters at most (design/src/limits.ts).
    * </pre>
    *
    * <code>DAY_FIELD_NOTE = 4;</code>
@@ -86,8 +87,9 @@ public enum DayField
   public static final int DAY_FIELD_END_VALUE = 3;
   /**
    * <pre>
-   * The day's memo, private to its owner; dayNote characters at most
-   * (design/src/limits.ts).
+   * The date's memo, private to its owner and of no calendar, so sent as
+   * the "" calendar's (spec/shift-patterns.md, A day's memo); dayNote
+   * characters at most (design/src/limits.ts).
    * </pre>
    *
    * <code>DAY_FIELD_NOTE = 4;</code>

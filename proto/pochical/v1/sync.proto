@@ -168,8 +168,9 @@ enum DayField {
   // "HH:MM", set only when the day's time differs from its pattern's.
   DAY_FIELD_START = 2;
   DAY_FIELD_END = 3;
-  // The day's memo, private to its owner; dayNote characters at most
-  // (design/src/limits.ts).
+  // The date's memo, private to its owner and of no calendar, so sent as
+  // the "" calendar's (spec/shift-patterns.md, A day's memo); dayNote
+  // characters at most (design/src/limits.ts).
   DAY_FIELD_NOTE = 4;
   // The day's people: coworker ids separated by spaces, in the order they
   // were added. Private to their owner, like the memo.

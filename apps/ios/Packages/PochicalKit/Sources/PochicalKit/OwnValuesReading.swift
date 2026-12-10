@@ -17,6 +17,23 @@ extension OwnValues {
     return days
   }
 
+  /// The dates' memos, of `days` alone when it names some, whichever
+  /// calendars the person keeps: kept as the `""` calendar's
+  /// (spec/shift-patterns.md, A day's memo).
+  static func notes(in db: Database, days: ClosedRange<Day>? = nil) throws -> [Day: String] {
+    var rows = DayRow.of("").where { $0.note.isNot(nil) }
+    if let days {
+      rows = rows.where { $0.date >= days.lowerBound.key && $0.date <= days.upperBound.key }
+    }
+    var notes: [Day: String] = [:]
+    for row in try rows.fetchAll(db) {
+      if let day = Day(row.date) {
+        notes[day] = row.note
+      }
+    }
+    return notes
+  }
+
   /// The calendar's patterns in their order. One the order does not name
   /// yet comes after those it does.
   public static func patterns(of calendar: CalendarID, in db: Database) throws -> [Pattern] {
@@ -65,7 +82,7 @@ public func ordered(_ rows: [CoworkerRow], by order: [CoworkerOrderRow]) -> [Cow
 
 extension DayRow {
   var ownDay: OwnDay {
-    OwnDay(shift: pattern, start: start, end: end, note: note, people: people.map(ids))
+    OwnDay(shift: pattern, start: start, end: end, people: people.map(ids))
   }
 }
 

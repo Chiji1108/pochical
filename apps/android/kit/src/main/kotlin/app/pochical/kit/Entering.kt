@@ -28,7 +28,7 @@ fun enteringShift(
 }
 
 private fun keepingDetails(entry: ShownDay?, shift: String): ShownDay =
-  if (entry?.shift == shift) entry else ShownDay(shift, note = entry?.note, people = entry?.people)
+  if (entry?.shift == shift) entry else ShownDay(shift, people = entry?.people)
 
 /**
  * The day selected after entering [shift] on [day]: one day on, or two past a next day it filled,

@@ -185,7 +185,7 @@ class OrdersTest {
       icon = "briefcase"
     })
     edits.setDays(ORIGINAL_CALENDAR, mapOf(LocalDate.parse("2026-10-30") to ShownDay("office"), LocalDate.parse("2026-11-03") to ShownDay("office")))
-    edits.setDay(ORIGINAL_CALENDAR, "2026-11-03", DayField.DAY_FIELD_NOTE, "健診")
+    edits.setNote("2026-11-03", "健診")
     val start = LocalDate.parse("2026-11-01")
     edits.changeJob(ORIGINAL_CALENDAR, readyCopies(listOf("duty", "offDuty", "off")), listOf("duty", "offDuty", "off"), start, start, "JP")
     val calendar = database.ownCalendar().first()
@@ -194,7 +194,8 @@ class OrdersTest {
       calendar.patterns.map { it.id to it.archived },
     )
     val after = LocalDate.parse("2026-11-03")
-    assertEquals(ShownDay("off", note = "健診"), calendar.shown(after, after)[after])
+    assertEquals(ShownDay("off"), calendar.shown(after, after)[after])
+    assertEquals("健診", calendar.note(after))
     assertEquals("office", calendar.shown(LocalDate.parse("2026-10-30"), LocalDate.parse("2026-10-30")).values.single().shift)
     database.close()
   }

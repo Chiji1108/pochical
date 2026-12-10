@@ -36,7 +36,7 @@ Any pattern may name any other pattern except itself. Clearing a day does not cl
 
 ## A day's memo
 
-A memo is about the day, not its shift: 歯医者 or 旅行 still holds when the shift goes. Entering, picking or clearing a shift, deleting its pattern, and an order taking a day back all leave the day's memo as it is; only editing the memo changes it, and an empty memo clears it (`spec/vectors/own-days.json`, edited). The day's people and its own hours belong to the shift and go with it.
+A memo is about the date, not its shift nor any calendar: 歯医者 or 旅行 still holds when the shift goes, and whichever calendar is shown. A date has one, the person's own, shown and written alike from every calendar of theirs (#1314). Entering, picking or clearing a shift, deleting its pattern or its calendar, and an order taking a day back all leave it as it is; only editing the memo changes it, and an empty memo clears it. It is seen by no one else. The day's people and its own hours belong to the shift, so to its calendar, and go with it.
 
 So a day may hold a memo and no shift. It is blank wherever blanks count (What a blank day means), and its memo still shows on the calendar (spec/calendar.md).
 

@@ -7,7 +7,8 @@ public func monthWeeks(_ month: Day, weekStart: Int) -> [[Day]] {
 
 /// One of the person's calendars as the device holds it: its days,
 /// patterns, repeating orders and what its blank days mean, and the
-/// coworkers its days note, read from the tables that show them.
+/// coworkers its days note, with the memos of the dates, which are of no
+/// calendar, read from the tables that show them.
 public struct OwnCalendar: Hashable, Sendable {
   /// Nothing entered: no days, patterns, orders or coworkers.
   public static let empty = OwnCalendar(days: [], patterns: [], patternOrder: [], orders: [])
@@ -18,6 +19,9 @@ public struct OwnCalendar: Hashable, Sendable {
   /// The coworkers in their order, as `ordered(_:by:)` has it.
   public let coworkers: [Coworker]
   let own: [Day: OwnDay]
+  /// The dates' memos, the same in every calendar of the person's
+  /// (spec/shift-patterns.md, A day's memo).
+  let notes: [Day: String]
   /// Its repeating orders, in their timeline's order.
   public let orders: [RepeatOrder]
   /// What its blank days are, the stretch worked out from the days it
@@ -26,7 +30,8 @@ public struct OwnCalendar: Hashable, Sendable {
 
   public init(
     days: [DayRow], patterns: [PatternRow], patternOrder: [PatternOrderRow],
-    orders: [RepeatOrderRow], coworkers: [Coworker] = [], blanks: Blank = .unentered
+    orders: [RepeatOrderRow], coworkers: [Coworker] = [], notes: [Day: String] = [:],
+    blanks: Blank = .unentered
   ) {
     var own: [Day: OwnDay] = [:]
     for row in days {
@@ -35,6 +40,7 @@ public struct OwnCalendar: Hashable, Sendable {
       }
     }
     self.own = own
+    self.notes = notes
     self.patterns = ordered(patterns, by: patternOrder)
     self.patternsByID = Dictionary(
       self.patterns.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -52,6 +58,7 @@ public struct OwnCalendar: Hashable, Sendable {
 
   private init(patterns: [Pattern]) {
     own = [:]
+    notes = [:]
     self.patterns = patterns
     patternsByID = Dictionary(patterns.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     orders = []
@@ -67,9 +74,9 @@ public struct OwnCalendar: Hashable, Sendable {
       own: own, planned: planned(from: from, through: through), known: Set(patternsByID.keys))
   }
 
-  /// The day's memo, its own whether it has a shift or not.
+  /// The date's memo, whether the day has a shift or not.
   public func note(on day: Day) -> String? {
-    own[day]?.note
+    notes[day]
   }
 
   /// Each day's shift by the orders alone, from `from` through `through`.
