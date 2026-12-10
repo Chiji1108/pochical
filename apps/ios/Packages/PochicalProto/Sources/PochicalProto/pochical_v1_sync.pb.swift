@@ -1320,7 +1320,7 @@ public nonisolated struct Pochical_V1_CalendarShare: Sendable {
 
   /// Its changes tell the group (spec/chat.md, Shifts changed). Unset: on,
   /// but for a calendar of blanks NONE, off (spec/vectors/calendars.json,
-  /// switches).
+  /// notify).
   public var notifyChanges: Bool {
     get {_notifyChanges ?? false}
     set {_notifyChanges = newValue}

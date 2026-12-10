@@ -265,6 +265,33 @@ describe("a member's shifts in their groups", () => {
     });
   });
 
+  it("pushes to the other groups when the push to one cannot be made, and comes back for it", async () => {
+    const { groupId, maker, makerId } = await pair();
+    const user = env.USERS.getByName(makerId);
+    // Listed first, with what it is shown kept in a way that cannot be read.
+    await runInDurableObject(user, (_, state) => {
+      state.storage.sql.exec(
+        "INSERT INTO memberships (group_id, joined_at) VALUES ('!unmade', 0)"
+      );
+      state.storage.sql.exec(
+        "INSERT INTO calendar_shares (cursor, data, group_id, hlc_counter, hlc_device, hlc_ms) VALUES (0, '?', '!unmade', 0, 'phone', 0)"
+      );
+    });
+    await enterADay(maker);
+    const before = Date.now();
+    await runAlarm(user);
+    await expect(
+      runInDurableObject(env.GROUPS.getByName(groupId), (_, state) =>
+        state.storage.sql.exec("SELECT date FROM member_days").toArray()
+      )
+    ).resolves.toStrictEqual([{ date: "2026-10-20" }]);
+    await runInDurableObject(user, async (_, state) => {
+      await expect(state.storage.getAlarm()).resolves.toBeGreaterThan(before);
+      // No retry left to run after the test.
+      state.storage.sql.exec("DELETE FROM memberships");
+    });
+  });
+
   it("pushes to the other groups when one cannot be reached, and comes back for it", async () => {
     const { maker, makerId, user } = await someone();
     // Listed first, so the group after it shows it is not held back.

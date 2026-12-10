@@ -215,6 +215,14 @@ const profileChange = (row: ProfileRow): Change =>
     },
   });
 
+/** What a member out of the group leaves of what they showed it. */
+const NOTHING_SHOWN = {
+  ownPhoto: null,
+  shownCalendars: null,
+  shownCursor: 0,
+  usualPhoto: "",
+};
+
 const memberChange = ({
   cursor,
   deleted,
@@ -885,11 +893,8 @@ export class GroupDO extends DurableObject<Env> {
         .set({
           cursor: this.nextCursor(),
           leftAt: new Date(),
-          ownPhoto: null,
+          ...NOTHING_SHOWN,
           removedBy: "member" in by ? by.member : null,
-          shownCalendars: null,
-          shownCursor: 0,
-          usualPhoto: "",
         })
         .where(eq(members.userId, userId))
         .returning()
@@ -950,9 +955,8 @@ export class GroupDO extends DurableObject<Env> {
           displayName: "",
           leftAt: known.leftAt ?? new Date(),
           ownName: null,
-          ownPhoto: null,
           usualName: "",
-          usualPhoto: "",
+          ...NOTHING_SHOWN,
         })
         .where(eq(members.userId, userId))
         .returning()

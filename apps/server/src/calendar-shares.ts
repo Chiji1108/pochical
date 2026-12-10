@@ -13,7 +13,8 @@ import type {
   CalendarShares,
   Change,
 } from "./gen/pochical/v1/sync_pb";
-import { clockAfter } from "./hlc";
+import { clockAfter, SERVER_DEVICE } from "./hlc";
+import type { Clock } from "./hlc";
 import { hasDeviceClock } from "./ids";
 import { keptCalendars, writtenClock } from "./user-do-edits";
 import {
@@ -111,26 +112,29 @@ export const applyCalendarShares = (
 
 /**
  * What a group the user leaves was shown, set back to what one with
- * nothing kept is, at a clock just past its own, so every device of theirs
- * takes it, one that hears of the leaving only once they are back in too.
+ * nothing kept is, at a clock past its own and the time of leaving, kept
+ * or not: so every device of theirs takes it, one that hears of the
+ * leaving only once they are back in too, and a choice made before they
+ * left, reaching the server after, is older.
  */
 export const dropCalendarShares = (
   db: DrizzleSqliteDODatabase,
   groupId: string,
   nextCursor: () => number
-): Change[] => {
+): Change => {
   db.delete(calendarPushes).where(eq(calendarPushes.groupId, groupId)).run();
   const stored = storedFor(db, groupId);
-  return stored === undefined
-    ? []
-    : [
-        writeShares(db, {
-          ...clockColumns(clockAfter(clockOfRow(stored))),
-          cursor: nextCursor(),
-          data: encodeShares(unset()),
-          groupId,
-        }),
-      ];
+  const now: Clock = { counter: 0, device: SERVER_DEVICE, ms: Date.now() };
+  const clock =
+    stored === undefined || isNewer(now, stored)
+      ? now
+      : clockAfter(clockOfRow(stored));
+  return writeShares(db, {
+    ...clockColumns(clock),
+    cursor: nextCursor(),
+    data: encodeShares(unset()),
+    groupId,
+  });
 };
 
 /**

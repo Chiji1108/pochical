@@ -688,6 +688,42 @@ describe("a choice of calendars for a group", () => {
   });
 });
 
+describe("a choice of calendars made before the person left", () => {
+  it.each([
+    { chosen: false, name: "nothing was chosen for" },
+    { chosen: true, name: "another was chosen for" },
+  ])(
+    "loses to the leaving when sent once they are back in a group $name",
+    async ({ chosen }) => {
+      const { groupId, guest, inviteCode, maker, makerId, phone } =
+        await sharing();
+      if (chosen) {
+        await show(phone, groupId, 2000, []);
+        await push(makerId);
+      }
+      // Made offline, on a clock as a device has it.
+      const before = Date.now() - 1000;
+      await call("GroupService/LeaveGroup", { groupId }, maker);
+      await call(
+        "GroupService/JoinGroup",
+        { displayName: "さくら", inviteCode },
+        maker
+      );
+      await show(phone, groupId, before, ["", "oshi"]);
+      await push(makerId);
+      const { held } = await awayDevice(groupId, guest, makerId)();
+      expect(held.shown).toStrictEqual([""]);
+      expect(held.values).toStrictEqual(OWN);
+      // One made since they are back is taken.
+      await show(phone, groupId, Date.now() + 1000, ["oshi"]);
+      await push(makerId);
+      expect(
+        (await awayDevice(groupId, guest, makerId)()).held.values
+      ).toStrictEqual(LIVE);
+    }
+  );
+});
+
 describe("a push and a choice of calendars that cross", () => {
   it("leave the same, an edit and the choice in either order", async () => {
     const { groupId, guest, makerId, phone } = await sharing();

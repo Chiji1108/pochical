@@ -1160,7 +1160,7 @@ export type CalendarShare = Message<"pochical.v1.CalendarShare"> & {
   /**
    * Its changes tell the group (spec/chat.md, Shifts changed). Unset: on,
    * but for a calendar of blanks NONE, off (spec/vectors/calendars.json,
-   * switches).
+   * notify).
    *
    * @generated from field: optional bool notify_changes = 2;
    */

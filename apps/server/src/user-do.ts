@@ -580,7 +580,7 @@ export class UserDO extends DurableObject<Env> {
       : {
           changes: [
             membershipChange(row),
-            ...dropCalendarShares(this.db, groupId, () => this.nextCursor()),
+            dropCalendarShares(this.db, groupId, () => this.nextCursor()),
           ],
           joined: false,
         };
@@ -1347,8 +1347,10 @@ export class UserDO extends DurableObject<Env> {
       .where(isNull(memberships.leftAt))
       .all();
     for (const { groupId, joinedAt, pushedCursor } of groups) {
-      const push = this.pushAfter(groupId, pushedCursor);
+      let whole: string[] = [];
       try {
+        const push = this.pushAfter(groupId, pushedCursor);
+        ({ whole } = push);
         // oxlint-disable-next-line no-await-in-loop -- one group at a time
         await this.pushTo(groupId, userId, push);
       } catch (error) {
@@ -1384,7 +1386,7 @@ export class UserDO extends DurableObject<Env> {
           .where(
             and(
               eq(calendarPushes.groupId, groupId),
-              inArray(calendarPushes.calendarId, push.whole)
+              inArray(calendarPushes.calendarId, whole)
             )
           )
           .run();

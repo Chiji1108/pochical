@@ -479,6 +479,7 @@ describe("changing a group and leaving it", () => {
     await call("GroupService/LeaveGroup", { groupId }, guest);
     expect(changesIn(await tablet.frames.next())).toMatchObject([
       { kind: { case: "membership", value: { groupId, left: true } } },
+      { kind: { case: "calendarShares", value: { groupId } } },
     ]);
     expect(changesBesidesNotices(await late.frames.next())).toMatchObject([
       { kind: { case: "member", value: { left: true } } },
@@ -536,6 +537,7 @@ describe("taking a member out", () => {
     // Their devices let the group go, as on leaving…
     expect(changesIn(await theirs.frames.next())).toMatchObject([
       { kind: { case: "membership", value: { groupId, left: true } } },
+      { kind: { case: "calendarShares", value: { groupId } } },
     ]);
     // …and the group says who took them out.
     expect(changesBesidesNotices(await group.frames.next())).toMatchObject([

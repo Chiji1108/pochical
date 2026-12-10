@@ -54,7 +54,7 @@ public object CalendarShareKt {
      * ```
      * Its changes tell the group (spec/chat.md, Shifts changed). Unset: on,
      * but for a calendar of blanks NONE, off (spec/vectors/calendars.json,
-     * switches).
+     * notify).
      * ```
      *
      * `optional bool notify_changes = 2 [json_name = "notifyChanges"];`
@@ -70,7 +70,7 @@ public object CalendarShareKt {
      * ```
      * Its changes tell the group (spec/chat.md, Shifts changed). Unset: on,
      * but for a calendar of blanks NONE, off (spec/vectors/calendars.json,
-     * switches).
+     * notify).
      * ```
      *
      * `optional bool notify_changes = 2 [json_name = "notifyChanges"];`
@@ -82,7 +82,7 @@ public object CalendarShareKt {
      * ```
      * Its changes tell the group (spec/chat.md, Shifts changed). Unset: on,
      * but for a calendar of blanks NONE, off (spec/vectors/calendars.json,
-     * switches).
+     * notify).
      * ```
      *
      * `optional bool notify_changes = 2 [json_name = "notifyChanges"];`
