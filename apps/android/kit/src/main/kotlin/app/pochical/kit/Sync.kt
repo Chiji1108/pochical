@@ -185,7 +185,8 @@ private val Change.frameKind: ClientFrame.KindCase?
       KindCase.PREFERENCE -> ClientFrame.KindCase.PREFERENCE_EDITS
       KindCase.ENTRY_FINISHED -> ClientFrame.KindCase.ENTRY_FINISHED
       KindCase.CALENDAR,
-      KindCase.CALENDAR_ORDER -> ClientFrame.KindCase.CALENDAR_EDITS
+      KindCase.CALENDAR_ORDER,
+      KindCase.CALENDAR_SHARES -> ClientFrame.KindCase.CALENDAR_EDITS
       else -> null
     }
 
@@ -232,7 +233,11 @@ private fun frameOf(kind: ClientFrame.KindCase, changes: List<Pair<OutboxEdit, C
       frame.setCalendarEdits(
         CalendarEdits.newBuilder().addAllEdits(changes.map { (edit, change) ->
           CalendarEdit.newBuilder().setOpId(edit.opId).apply {
-            if (change.kindCase == KindCase.CALENDAR) setCalendar(change.calendar) else setOrder(change.calendarOrder)
+            when (change.kindCase) {
+              KindCase.CALENDAR -> setCalendar(change.calendar)
+              KindCase.CALENDAR_ORDER -> setOrder(change.calendarOrder)
+              else -> setShares(change.calendarShares)
+            }
           }.build()
         })
       )

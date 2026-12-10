@@ -109,7 +109,7 @@ class GroupMembersTest {
         val from = LocalDate.parse(case.from)
         val through = LocalDate.parse(case.to)
         val member = database.values().groupMembers(GROUP, from, through).first().single()
-        member.calendar.shown(from, through).mapValues { (_, day) -> day.shift }
+        member.calendars.single().days.shown(from, through).mapValues { (_, day) -> day.shift }
       }
     }
 
@@ -144,7 +144,7 @@ class GroupMembersTest {
     )
     // A day's window: the stretch still reads every day of theirs, since their blank days are 休み.
     val day = LocalDate.parse("2026-10-03")
-    val calendar = database.values().groupMembers(GROUP, day, day).first().single().calendar
+    val calendar = database.values().groupMembers(GROUP, day, day).first().single().calendars.single().days
 
     assertEquals(Blanks.Off, calendar.blanks)
     assertEquals(Blanks.Off, calendar.blank(LocalDate.parse("2026-10-03")))
@@ -156,6 +156,6 @@ class GroupMembersTest {
   fun aMemberWithoutTheirCalendarsValueHasBlankDaysNotEntered() = runTest {
     inGroup(joined("sakura", 1), patternOf("sakura", "day"), dayOf("sakura", "2026-10-01", DayField.DAY_FIELD_PATTERN, "day"), dayOf("sakura", "2026-10-04", DayField.DAY_FIELD_PATTERN, "day"))
 
-    assertEquals(Blanks.Unentered, database.values().groupMembers(GROUP, LocalDate.parse("2026-10-01"), LocalDate.parse("2026-10-31")).first().single().calendar.blank(LocalDate.parse("2026-10-02")))
+    assertEquals(Blanks.Unentered, database.values().groupMembers(GROUP, LocalDate.parse("2026-10-01"), LocalDate.parse("2026-10-31")).first().single().calendars.single().days.blank(LocalDate.parse("2026-10-02")))
   }
 }

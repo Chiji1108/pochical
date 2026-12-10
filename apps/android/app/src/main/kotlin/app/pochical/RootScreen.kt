@@ -39,6 +39,7 @@ import app.pochical.groups.GroupButtons
 import app.pochical.groups.GroupEditPage
 import app.pochical.groups.GroupEndPage
 import app.pochical.groups.GroupProfilePage
+import app.pochical.groups.GroupCalendarPage
 import app.pochical.groups.GroupSettingsPage
 import app.pochical.groups.GroupShiftsPage
 import app.pochical.groups.GroupsActions
@@ -178,6 +179,7 @@ private fun Page(route: RootRoute, navigator: RootNavigator) {
         onEdit = { navigation.open(RootPage.GroupEdit(route.groupId)) },
         onEnd = { navigation.open(RootPage.GroupEnd(route.groupId)) },
         onProfile = { navigation.open(RootPage.GroupProfile(route.groupId)) },
+        onCalendar = { navigation.open(RootPage.GroupCalendar(route.groupId, it, titledByGroup = false)) },
         onInvite = { navigation.open(RootPage.GroupInvite(route.groupId)) },
         onLeft = navigator::closePages,
         onMessage = { thread -> navigation.open(RootPage.Chat(route.groupId, thread)) },
@@ -209,6 +211,7 @@ private fun Page(route: RootRoute, navigator: RootNavigator) {
     }
     is RootPage.GroupEdit -> GroupEditPage(route.groupId, onBack = rememberPageNavigation(navigator)::back)
     is RootPage.GroupEnd -> GroupEndPage(route.groupId, onBack = rememberPageNavigation(navigator)::back)
+    is RootPage.GroupCalendar -> GroupCalendarPage(route.groupId, route.calendarId, route.titledByGroup, onBack = rememberPageNavigation(navigator)::back)
     is RootPage.GroupProfile -> GroupProfilePage(route.groupId, onBack = rememberPageNavigation(navigator)::back)
     is RootPage.ShiftChoice -> ShiftChoicePage(route.calendarId, LocalDate.parse(route.date), onBack = rememberPageNavigation(navigator)::back)
     is RootPage.Patterns -> PatternsPage(route.calendarId, rememberPageNavigation(navigator))
