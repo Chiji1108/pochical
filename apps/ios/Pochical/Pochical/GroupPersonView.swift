@@ -78,7 +78,10 @@ struct GroupPersonView: View {
       .frame(minHeight: Metrics.touch)
       .padding(.horizontal, 16)
       if let row {
-        let marks = RowMarks(row, changed: changed, me: members.first { $0.userID == meID })
+        let two = members.filter { $0.userID == row.member.userID || $0.userID == meID }
+        let marks = RowMarks(
+          dotted: changed?.row == row.id ? changed?.days ?? [] : [],
+          framed: row.calendar.ofShifts ? Together.counted(two) : [])
         VStack(spacing: 4) {
           WeekdayRow(week: settings.device.week)
           pager(row: row, marks: marks)
@@ -188,24 +191,15 @@ struct GroupPersonView: View {
   }
 }
 
-/// The marks a row's days have in 1人ずつ beside their shifts.
+/// The marks a row's days have in 1人ずつ beside their shifts: a dot on
+/// those a line of shifts changed of it names, and a frame on those the
+/// viewer and its member are both off, while `framed` has the two.
 private struct RowMarks {
-  /// The days a line of shifts changed of this row names.
-  var dotted: Set<Day> = []
-  /// Whose days off together are framed, on a row of another's shifts:
-  /// the viewer's and theirs.
-  var framed: [GroupMember] = []
+  let dotted: Set<Day>
+  let framed: [GroupMember]
 
-  init(_ row: MemberRow, changed: ChangedDays?, me: GroupMember?) {
-    if let changed, changed.row == row.id { dotted = changed.days }
-    if let me, me.id != row.member.id, me.countsDaysOff, row.calendar.ofShifts {
-      framed = [me, row.member]
-    }
-  }
-
-  /// What they mean, said under the month.
   var note: String {
     (dotted.isEmpty ? "" : "点のついた日は、変わった日です。")
-      + (framed.isEmpty ? "" : "薄い枠の日は、自分も休みの日です。")
+      + (framed.count > 1 ? "薄い枠の日は、自分も休みの日です。" : "")
   }
 }
