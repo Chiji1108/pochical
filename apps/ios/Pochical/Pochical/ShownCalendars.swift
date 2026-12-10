@@ -3,13 +3,14 @@ import SQLiteData
 import SwiftUI
 
 /// The person's calendars and those others let them edit, and those
-/// カレンダー shows (spec/calendar.md, Calendars): one its month, several side by side, the first of them the
-/// calendar shown for every screen that reads or enters one: the month, a
-/// day's detail, 設定's pages of its patterns and work, the save menu's
-/// picture and 端末カレンダーに追加. Held by the root, read again as the
-/// database or the device's pick changes, and given to the screens UIKit
-/// hosts too. Each shown is a `BoundCalendar`, so a screen that opens on
-/// one keeps that calendar (`CalendarBound`) as another is shown.
+/// カレンダー shows (spec/calendar.md, Calendars): one its month, several
+/// side by side, the first of them the calendar shown for every screen that
+/// reads or enters one: the month, a day's detail, 設定's pages of its
+/// patterns and work, the save menu's picture and 端末カレンダーに追加. Held by
+/// the root, read again as the database or the device's pick changes, and
+/// given to the screens UIKit hosts too. Each shown is a `BoundCalendar`, so
+/// a screen that opens on one keeps that calendar (`CalendarBound`) as
+/// another is shown.
 @MainActor @Observable final class ShownCalendars {
   @ObservationIgnored @Fetch(CalendarsRequest()) private var listed = ListedCalendars.unread
   /// The device's pick, nil for none.

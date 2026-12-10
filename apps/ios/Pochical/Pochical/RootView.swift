@@ -43,12 +43,10 @@ struct RootView: View {
   /// Said over the tabs for a moment, as a toast is.
   @State private var notice = Notice()
 
-  /// The place whose socket is held (spec/sync-protocol.md, Sockets): that
-  /// of the top page of a place over the tabs, else the open group's while
-  /// グループ shows and the chat with Pochical's people's while 設定 does;
-  /// none in the background.
+  /// The place on screen: that of the top page of a place over the tabs,
+  /// else the open group while グループ shows and the chat with Pochical's
+  /// people while 設定 does.
   private var openPlaceID: String? {
-    guard scenePhase == .active else { return nil }
     if let placeID = navigator.placeID { return placeID }
     switch navigator.tab {
     case .calendar: return nil
@@ -57,9 +55,10 @@ struct RootView: View {
     }
   }
 
-  /// Those whose sockets are held: that place's, and while in front each
-  /// group's that has someone else's calendar on the home, as that is
-  /// where its changes come (spec/sync-protocol.md, Editors).
+  /// The places whose sockets are held (spec/sync-protocol.md, Sockets):
+  /// the one on screen and each group that has someone else's calendar on
+  /// the home, as its socket is where that one's changes come (Editors);
+  /// none in the background.
   private var heldPlaceIDs: Set<String> {
     guard scenePhase == .active else { return [] }
     return Set([openPlaceID].compactMap(\.self) + calendars.home.compactMap(\.owner?.groupID))

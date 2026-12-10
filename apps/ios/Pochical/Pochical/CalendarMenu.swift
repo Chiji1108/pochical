@@ -385,10 +385,14 @@ private struct CalendarSettings: View {
           .settingsRows()
         }
         Section {
-          LabeledContent("名前") {
-            LimitedTextField(
-              placeholder: calendar.unnamed, text: $name,
-              limit: TextLimits.calendarName, onEndEditing: rename)
+          if calendar.owner == nil {
+            LabeledContent("名前") {
+              LimitedTextField(
+                placeholder: calendar.unnamed, text: $name,
+                limit: TextLimits.calendarName, onEndEditing: rename)
+            }
+          } else {
+            LabeledContent("名前", value: calendar.name)
           }
         }
         .settingsRows()
