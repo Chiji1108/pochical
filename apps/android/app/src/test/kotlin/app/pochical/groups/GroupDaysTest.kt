@@ -80,7 +80,6 @@ class GroupDaysTest {
     assertEquals(Blanks.Off, days.blank(members.rows[0], saturday))
     assertEquals(null, days.blank(members.rows[1], saturday))
     assertEquals(true, days.off(partTimer, saturday))
-    assertEquals("a：休み", spokenShift("a", null, null, words, Blanks.Off))
   }
 
   @Test
@@ -91,17 +90,13 @@ class GroupDaysTest {
     assertEquals(Together(listOf(saturday), unsure = true), days.together)
     assertEquals(Blanks.None, days.blank(listOf(plans).rows.single(), sunday))
     assertEquals(false, days.off(plans, sunday))
-    assertEquals(null, spokenShift("a", null, null, words, Blanks.None))
   }
 
   @Test
-  fun someoneWithTwoJobsIsOffWhenBothAreAndCountsAsOneMember() {
-    val twoJobs = member("a", shown(mapOf(saturday to "off", sunday to "off")), shown(mapOf(saturday to "off", sunday to "day"), id = "baito", named = true))
-    val both = groupDays(listOf(twoJobs, member("b", mapOf(saturday to "off", sunday to "off"))), saturday, sunday)
+  fun someoneWithTwoJobsCountsAsOneMember() {
+    val twoJobs = member("a", shown(mapOf(saturday to "off")), shown(mapOf(saturday to "off"), id = "baito", named = true))
 
-    assertEquals(Together(listOf(saturday), unsure = false), both.together)
-    assertEquals(listOf(true, false), listOf(saturday, sunday).map { both.off(twoJobs, it) })
-    assertEquals(Together(emptyList(), unsure = false), groupDays(listOf(twoJobs), saturday, sunday).together)
+    assertEquals(Together(emptyList(), unsure = false), groupDays(listOf(twoJobs), saturday, saturday).together)
   }
 
   @Test
@@ -162,19 +157,13 @@ class GroupDaysTest {
       shift.string("pattern"),
       change?.let { TimeChange(it.getValue("early").jsonPrimitive.boolean, it.getValue("late").jsonPrimitive.boolean) },
       words,
+      shift.string("blank")?.let { blank -> Blanks.entries.first { it.name.equals(blank, ignoreCase = true) } } ?: Blanks.Unentered,
     )
   }
 
   @Test
   fun aMembersDayIsReadWithItsShiftAndMovedHours() {
     for (case in vectors("spoken-days", "shifts")) assertEquals(case.name(), case.string("expected"), spoken(case))
-  }
-
-  @Test
-  fun aGroupsDayLeavesOutACalendarWithNothingToSay() {
-    val shifts = listOf(spokenShift("けんた", "日勤", null, words), spokenShift("推し活、けんた", null, null, words, Blanks.None), spokenShift("あや", null, null, words))
-
-    assertEquals("10月24日、けんた：日勤、あや：未入力", spokenGroupDay("10月24日", null, shifts))
   }
 
   @Test

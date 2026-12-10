@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -32,9 +33,12 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.pochical.LocalDeviceSettings
 import app.pochical.LocalThemeColors
@@ -92,9 +96,12 @@ private val DATE_WIDTH = 46.dp
 /** Today's bar at a row's start, where every row keeps the room for it. */
 private val TODAY_BAR = 3.dp
 
+/** A column's face, and the room between it and its name. */
+private val HEAD_FACE = 24.dp
+private val HEAD_GAP = 4.dp
+
 /** A calendar's name under its owner's face, where a column has no room beside it. */
 private val CAPTION_SIZE = 10.dp
-private val CAPTION_LINE = 14.dp
 
 /** A column, shared out across the row or as wide as [DayRowsDensity.columnWidth]. */
 private fun Modifier.column(row: RowScope, density: DayRowsDensity): Modifier =
@@ -102,50 +109,58 @@ private fun Modifier.column(row: RowScope, density: DayRowsDensity): Modifier =
 
 /**
  * 一覧's heading over a group (/design's DayRowsTable): each of its [rows] a column, its owner's face,
- * which shows what its marks mean ([onFace]), and its title while few; with more, only those a name of
- * their own tells from their owner's shifts are named, small under the face.
+ * which shows what its marks mean ([onFace]), and its title while few, one of its own name over its
+ * owner's; with more, only those of their own name are named, small under the face.
  */
 @Composable
 fun GroupDayHeader(rows: List<MemberRow>, groupId: String, meId: String?, sideways: ScrollState?, onFace: ((MemberRow) -> Unit)?, modifier: Modifier = Modifier) {
-  val anyNamed = rows.any { it.shown.named }
+  // Every column keeps the line under its head where one has it, so the heads stand level.
+  val captioned = rows.any { it.shown.named }
   DayRowsHeader(rows.size, sideways, modifier) { index, density, column ->
     val row = rows[index]
     val face = column.face(row, onFace)
     if (density == DayRowsDensity.Names) {
-      Row(face, horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-        HeadAvatar(row, groupId, meId)
-        Text(
-          row.title(),
-          style = PochicalTextStyles.footnote,
-          fontWeight = FontWeight.SemiBold,
-          color = LocalThemeColors.current.textPrimary,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
+      Box(face, contentAlignment = Alignment.Center) {
+        Column {
+          Row(horizontalArrangement = Arrangement.spacedBy(HEAD_GAP), verticalAlignment = Alignment.CenterVertically) {
+            HeadAvatar(row, groupId, meId)
+            Text(
+              row.title(),
+              style = PochicalTextStyles.footnote,
+              fontWeight = FontWeight.SemiBold,
+              color = LocalThemeColors.current.textPrimary,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
+          if (captioned) HeadCaption(if (row.shown.named) row.member.name else "", PochicalTextStyles.caption2.fontSize, Modifier.padding(start = HEAD_FACE + HEAD_GAP))
+        }
       }
     } else {
       Column(face, horizontalAlignment = Alignment.CenterHorizontally) {
         HeadAvatar(row, groupId, meId)
-        // Every column keeps the line where one has it, so the faces stand level. As large as the
-        // column takes at any text size, as the month's names are (DayCell).
-        if (anyNamed) {
-          Text(
-            if (row.shown.named) row.title() else "",
-            fontSize = with(LocalDensity.current) { CAPTION_SIZE.toSp() },
-            lineHeight = with(LocalDensity.current) { CAPTION_LINE.toSp() },
-            color = LocalThemeColors.current.textSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
-        }
+        // As large as the column takes at any text size, as the month's names are (DayCell).
+        if (captioned) HeadCaption(if (row.shown.named) row.title() else "", with(LocalDensity.current) { CAPTION_SIZE.toSp() })
       }
     }
   }
 }
 
+/** The small line under a column's head, none said by an empty one. A line of Japanese fits its height whole, so an empty one is as tall. */
+@Composable
+private fun HeadCaption(text: String, size: TextUnit, modifier: Modifier = Modifier) =
+  Text(
+    text,
+    modifier,
+    color = LocalThemeColors.current.textSecondary,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+    style = LocalTextStyle.current.copy(fontSize = size, lineHeight = 1.5.em, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)),
+  )
+
 @Composable
 private fun HeadAvatar(row: MemberRow, groupId: String, meId: String?) =
-  MemberAvatar(row.member.name, row.member.photoId, PhotoShelf.Group(groupId), 24.dp, me = row.member.userId == meId)
+  MemberAvatar(row.member.name, row.member.photoId, PhotoShelf.Group(groupId), HEAD_FACE, me = row.member.userId == meId)
 
 /** A column's head over a group: pressed, what the row's marks mean. */
 @Composable

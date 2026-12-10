@@ -91,12 +91,13 @@ fun GroupPersonView(
   val bothOffWord = stringResource(R.string.person_both_off_short)
   val thisMonth = YearMonth.from(today)
   // Which row it shows, until picked the first of someone not the viewer; kept as the activity is made
-  // anew. Opened from a line, on the calendar the line is of, else that member's first.
+  // anew. Opened from a line, on the calendar the line is of, else that member's first while they show one.
   val rows = remember(members) { members.rows }
   var pickedRow by rememberSaveable { mutableStateOf(opening?.let { MemberRow.key(it.person, ORIGINAL_CALENDAR) }) }
   val row =
     rows.firstOrNull { it.key == pickedRow }
-      ?: rows.firstOrNull { if (opening != null) it.member.userId == opening.person else it.member.userId != meId }
+      ?: rows.firstOrNull { it.member.userId == opening?.person }
+      ?: rows.firstOrNull { it.member.userId != meId }
       ?: rows.firstOrNull()
       ?: return
   val person = row.member
