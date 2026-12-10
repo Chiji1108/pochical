@@ -48,6 +48,9 @@ export type GapSheetProps = {
   // filled. The same setting as on the style page, said as what it does
   // here.
   onBlankOff: (key: Shift) => void;
+  // 空いた日はいつも休み: blank days are days off from now on, never
+  // asked about again (#1314), as a part-timer's are.
+  onAlwaysOff?: () => void;
 };
 
 // Asked, not explained: a blank day is most often a day off not entered,
@@ -95,6 +98,7 @@ function GapSheetBody({
   choices,
   onFill,
   onBlankOff,
+  onAlwaysOff,
   onPick,
   onClose: close,
 }: GapSheetProps & { onClose: () => void }) {
@@ -163,6 +167,17 @@ function GapSheetBody({
           >
             {current?.label ?? "休み"}にする
           </Button>
+          {onAlwaysOff && (
+            <Button
+              onClick={() => {
+                close();
+                onAlwaysOff();
+              }}
+              variant="text"
+            >
+              空いた日はいつも休み（次から聞かない）
+            </Button>
+          )}
         </div>
       </div>
     </>

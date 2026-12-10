@@ -55,10 +55,12 @@ export function SummaryRow({
   label,
   days,
   onOpen,
+  unit = "日",
 }: {
   label: ReactNode;
   days: ReactNode;
   onOpen: () => void;
+  unit?: string;
 }) {
   return (
     <button
@@ -70,7 +72,7 @@ export function SummaryRow({
       <span>{label}</span>
       <strong className={summaryRow.count}>
         {days}
-        <span className={summaryRow.unit}>日</span>
+        <span className={summaryRow.unit}>{unit}</span>
         <ChevronRight
           aria-hidden="true"
           className={summaryRow.chevron}

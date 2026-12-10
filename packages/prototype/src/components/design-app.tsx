@@ -1,5 +1,14 @@
 import { useRef, useState } from "react";
 
+import {
+  BlanksContext,
+  blanksOfKind,
+  newCalendar,
+  OWN_CALENDAR,
+  sampleCalendars,
+} from "../lib/design-calendars";
+import type { AddedCalendar, Blanks, Companion } from "../lib/design-calendars";
+import { dateKey } from "../lib/design-days";
 import { AppFeaturesContext, everyFeature } from "../lib/design-features";
 import type { AppFeatures } from "../lib/design-features";
 import {
@@ -10,11 +19,22 @@ import {
   presetPatterns,
 } from "../lib/design-patterns";
 import type { PatternBook } from "../lib/design-patterns";
-import { useShownDays, useUser } from "../lib/design-user-store";
+import {
+  UserStoreContext,
+  useShownDays,
+  useUser,
+} from "../lib/design-user-store";
 import type { DesignVariants } from "../lib/design-variants";
 import { useWorkChanges } from "../lib/design-work-changes";
 import { DesignCalendar } from "./design-calendar";
 import type { Entering } from "./design-calendar";
+import {
+  AddCalendarSheet,
+  CalendarMenu,
+  OWN_NAME,
+  SideBySide,
+  useFollow,
+} from "./design-calendars";
 import { DesignGroup } from "./design-group";
 import type { GroupStart } from "./design-group";
 import { JoinScreen } from "./design-group-join";
@@ -26,6 +46,22 @@ import type { Tab } from "./design-tab-bar";
 import { useThemeStyle } from "./design-theme";
 import { PhoneToasts, ToastContext, usePhoneToaster } from "./design-toast";
 import { SettingsLists } from "./design-ui";
+
+// An added calendar on the calendar tab: its own days and patterns, read
+// from the store around it, entered as the person's own are.
+function AddedCalendarScreen(
+  props: Omit<Parameters<typeof DesignCalendar>[0], "schedule">
+) {
+  const schedule = useShownDays(props.month);
+  const patterns = useUser((state) => state.patterns);
+  return (
+    <PatternsContext value={{ ...presetPatterns, ...bookOf(patterns) }}>
+      <OwnPatternsContext value={patternsInUse(patterns)}>
+        <DesignCalendar {...props} ownShifts={false} schedule={schedule} />
+      </OwnPatternsContext>
+    </PatternsContext>
+  );
+}
 
 // One person's phone. Their data comes from the nearest UserStoreContext,
 // so two phones under one store show the same person.
@@ -99,6 +135,94 @@ export function DesignApp({
   // The person's own patterns, over the ready-made ones that templates
   // and samples name.
   const book: PatternBook = { ...presetPatterns, ...bookOf(ownPatterns) };
+  // Trying several calendars (#1314), where the app offers more than the
+  // calendar: the one shown, the person's own unless they picked another.
+  const [calendars, setCalendars] = useState(() =>
+    sampleCalendars(new Date(2026, initialMonth, 1))
+  );
+  // The calendars picked among the chips: one shows its month, more lay
+  // them out side by side. Never none: the last one stays on.
+  const [picked, setPicked] = useState<string[]>([OWN_CALENDAR]);
+  const [adding, setAdding] = useState(false);
+  // The calendar set beside the one shown (添えて見る), if any.
+  const [companionId, setCompanionId] = useState<string>();
+  useFollow(calendars);
+  const sideBySide = picked.length > 1;
+  const added = calendars.find((calendar) => calendar.id === picked[0]);
+  // What each calendar's blank days mean, set apart from what its kind
+  // starts with by 空いた日はいつも休み.
+  const [blanksSet, setBlanksSet] = useState<Record<string, Blanks>>({});
+  const blanksOf = (id: string): Blanks => {
+    const kind = calendars.find((calendar) => calendar.id === id)?.kind;
+    return blanksSet[id] ?? (kind ? blanksOfKind(kind) : "unentered");
+  };
+  const blanksFor = (id: string) => ({
+    blanks: blanksOf(id),
+    onAlwaysOff: () => {
+      setBlanksSet((now) => ({ ...now, [id]: "off" }));
+      toast("空いた日を休みとして数えます");
+    },
+  });
+  const companionOf = (id: string | undefined): Companion | undefined => {
+    if (id === undefined || id === picked[0]) {
+      return;
+    }
+    if (id === OWN_CALENDAR) {
+      return {
+        name: OWN_NAME,
+        on: (date) => {
+          const shift = schedule[dateKey(date)]?.shift;
+          return shift === undefined ? undefined : book[shift];
+        },
+      };
+    }
+    const calendar = calendars.find((one) => one.id === id);
+    if (!calendar) {
+      return;
+    }
+    return {
+      name: calendar.name,
+      on: (date) => {
+        const { patterns, schedule: days } = calendar.store.getState();
+        const shift = days[dateKey(date)]?.shift;
+        return patterns.find((pattern) => pattern.id === shift);
+      },
+    };
+  };
+  const switcher = features.has("group") ? (
+    <CalendarMenu
+      calendars={calendars}
+      companion={companionId}
+      onAdd={() => {
+        setAdding(true);
+      }}
+      onCompanion={setCompanionId}
+      onToggle={(id) => {
+        setPicked((now) => {
+          if (!now.includes(id)) {
+            return [...now, id];
+          }
+          return now.length === 1 ? now : now.filter((one) => one !== id);
+        });
+        // A calendar shown is not set beside itself.
+        setCompanionId((now) => (now === id ? undefined : now));
+      }}
+      picked={picked}
+      profile={profile}
+    />
+  ) : undefined;
+  const calendarProps = {
+    calendarAccess: variants.calendarAccess,
+    covered: joining || sideBySide,
+    initialDay,
+    initialEditing,
+    month,
+    onMonth: setMonth,
+    onTab: setTab,
+    shown: tab === "calendar",
+    switcher,
+    companion: sideBySide ? undefined : companionOf(companionId),
+  };
   return (
     <AppFeaturesContext value={features}>
       <PatternsContext value={book}>
@@ -151,19 +275,51 @@ export function DesignApp({
                     />
                   </SettingsLists>
                 )}
-                <DesignCalendar
-                  calendarAccess={variants.calendarAccess}
-                  covered={joining}
-                  entering={entering}
-                  initialCalendarAdd={initialCalendarAdd}
-                  initialDay={initialDay}
-                  initialDetail={initialDetail}
-                  initialEditing={initialEditing}
-                  month={month}
-                  onMonth={setMonth}
-                  onTab={setTab}
-                  schedule={schedule}
-                  shown={tab === "calendar"}
+                <BlanksContext value={blanksFor(picked[0])}>
+                  {added ? (
+                    <UserStoreContext key={added.id} value={added.store}>
+                      <AddedCalendarScreen {...calendarProps} />
+                    </UserStoreContext>
+                  ) : (
+                    <DesignCalendar
+                      {...calendarProps}
+                      entering={entering}
+                      initialCalendarAdd={initialCalendarAdd}
+                      initialDetail={initialDetail}
+                      key={OWN_CALENDAR}
+                      schedule={schedule}
+                    />
+                  )}
+                </BlanksContext>
+                {sideBySide && tab === "calendar" && (
+                  <SideBySide
+                    blanksOf={blanksOf}
+                    calendars={calendars}
+                    onMonth={setMonth}
+                    switcher={switcher}
+                    month={month}
+                    patterns={ownPatterns}
+                    picked={picked}
+                    profile={profile}
+                    schedule={schedule}
+                  />
+                )}
+                <AddCalendarSheet
+                  onAdd={(name, kind, set) => {
+                    const calendar: AddedCalendar = newCalendar(
+                      `added-${calendars.length}`,
+                      name,
+                      kind,
+                      {},
+                      set
+                    );
+                    setCalendars([...calendars, calendar]);
+                    setPicked([calendar.id]);
+                    setAdding(false);
+                    toast(`「${name}」を追加しました`);
+                  }}
+                  onOpenChange={setAdding}
+                  open={adding}
                 />
                 <PhoneToasts toaster={toaster} />
               </Phone>

@@ -2,6 +2,7 @@ import { css, cva, cx } from "@pochical/styled-system/css";
 import { useRef } from "react";
 import type { ReactNode, Ref } from "react";
 
+import { blankWordOf } from "../lib/design-calendars";
 import { dateKey, formatDay, movesText } from "../lib/design-days";
 import { changeOn, everyoneOff, patternOn } from "../lib/design-group-data";
 import type { Group, Member } from "../lib/design-group-data";
@@ -420,7 +421,7 @@ export function DayRow({
             {/* The whole row picks the day, as the whole column does in
                 週ごと. */}
             <button
-              aria-label={`${formatDay(date)} ${member.name}：${item?.name ?? "未入力"}${changeOn(member, date) ? `、${movesText(changeOn(member, date))}` : ""}${member.changed?.includes(dateKey(date)) === true ? "、変わった日" : ""}。押すとその日のみんなの予定`}
+              aria-label={`${formatDay(date)} ${member.name}：${item?.name ?? (blankWordOf(member.blankOn?.(date) ?? "unentered") || "未入力")}${changeOn(member, date) ? `、${movesText(changeOn(member, date))}` : ""}${member.changed?.includes(dateKey(date)) === true ? "、変わった日" : ""}。押すとその日のみんなの予定`}
               aria-pressed={picked}
               className={cx(dayRows.cellButton, told.slide)}
               onClick={() => {
@@ -445,7 +446,8 @@ export function DayRow({
                 </span>
               ) : (
                 <span className={dayRows.empty}>
-                  {withNames ? "未入力" : "・"}
+                  {blankWordOf(member.blankOn?.(date) ?? "unentered") ??
+                    (withNames ? "未入力" : "・")}
                 </span>
               )}
             </button>

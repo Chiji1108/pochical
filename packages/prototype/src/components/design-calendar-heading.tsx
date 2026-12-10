@@ -100,7 +100,10 @@ export function MonthSummary({
   progress,
   swiped = false,
   beside,
+  plans = false,
 }: {
+  // A calendar of plans counts them rather than days off (#1314).
+  plans?: boolean;
   month: Date;
   byPeriod?: boolean;
   // The days off, or with `person` the days they are on.
@@ -113,7 +116,8 @@ export function MonthSummary({
   // dragged.
   beside?: { previous: number; next: number };
 }) {
-  const counted = person === undefined ? "のお休み" : `、${person}と一緒`;
+  const offWord = plans ? "の予定" : "のお休み";
+  const counted = person === undefined ? offWord : `、${person}と一緒`;
   const reduceMotion = useReducedMotion();
   const turn = useTurn(monthIndex(month), swiped);
   const monthOf = (by: number) =>
@@ -121,6 +125,7 @@ export function MonthSummary({
   const dragged = progress && beside;
   return (
     <SummaryRow
+      unit={plans ? "件" : "日"}
       days={
         <>
           <span className={srOnly}>{days}</span>
@@ -177,7 +182,10 @@ export function MonthHeading({
   progress,
   swiped,
   beside,
+  inline = false,
 }: {
+  // On one line, as a navigation bar's title (#1314).
+  inline?: boolean;
   month: Date;
   // A シフトの期間's page, named by its days rather than its month.
   period?: Period;
@@ -194,6 +202,7 @@ export function MonthHeading({
   const name = (
     <MonthName
       beside={beside}
+      inline={inline}
       month={month}
       period={period}
       progress={progress}

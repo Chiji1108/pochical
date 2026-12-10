@@ -2,7 +2,10 @@ import { css, cva } from "@pochical/styled-system/css";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { motion, useMotionValue } from "motion/react";
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 
+import { useBlanks } from "../lib/design-calendars";
+import type { Companion } from "../lib/design-calendars";
 import {
   addDays,
   dateKey,
@@ -84,7 +87,19 @@ export function DesignCalendar({
   covered,
   onTab,
   calendarAccess = "granted",
+  switcher,
+  companion,
+  ownShifts = true,
 }: {
+  // The person's own shifts, which the reminders are for; an added
+  // calendar is not (#1314).
+  ownShifts?: boolean;
+  // Which calendars are shown, the bar's leading item, where there are
+  // several (#1314).
+  switcher?: ReactNode;
+  // Another calendar set beside the month's days (添えて見る, #1314): what
+  // it holds on a day, drawn small in the day's corner.
+  companion?: Companion;
   // How 端末カレンダーに追加 goes, as the demo picks.
   calendarAccess?: CalendarAccess;
   // Entering told from outside; without it, the person's own.
@@ -114,7 +129,7 @@ export function DesignCalendar({
   const reminderOffer = useReminderOffer();
   const sheetChange = (name: typeof openSheet) => (open: boolean) => {
     setOpenSheet(open ? name : null);
-    if (!open && name === "gap") {
+    if (!open && name === "gap" && ownShifts) {
       reminderOffer.offer();
     }
   };
@@ -151,6 +166,7 @@ export function DesignCalendar({
   const pageDrag = useMotionValue(0);
   const [swipedTo, setSwipedTo] = useState<string>();
   const allPatterns = useUser((state) => state.patterns);
+  const { blanks, onAlwaysOff } = useBlanks();
   // The keys and the days off to fill with: patterns still in use.
   const ownPatterns = patternsInUse(allPatterns);
   const patternKeys = ownPatterns.map((pattern) => pattern.id);
@@ -175,8 +191,17 @@ export function DesignCalendar({
       }),
     [setMonth]
   );
-  const daysOffIn = (days: Date[]) =>
-    pageSummaryOf(days, schedule, allPatterns).daysOff;
+  // Days off, blank ones among them where blanks are days off; on a
+  // calendar of plans, the plans (#1314).
+  const blankIn = (days: Date[]) =>
+    days.filter((day) => schedule[dateKey(day)] === undefined).length;
+  const daysOffIn = (days: Date[]) => {
+    if (blanks === "none") {
+      return days.length - blankIn(days);
+    }
+    const off = pageSummaryOf(days, schedule, allPatterns).daysOff;
+    return blanks === "off" ? off + blankIn(days) : off;
+  };
   // Someone picked in 今月の内訳, whose days the calendar shows.
   const shown = useShownWith(coworkers, schedule);
   const summaryIn = (days: Date[]) =>
@@ -217,6 +242,7 @@ export function DesignCalendar({
     onChange,
     page,
     schedule,
+    stays: blanks === "none",
     turnTo,
   });
   // The day being entered, said over the keys; another is picked on the
@@ -295,7 +321,11 @@ export function DesignCalendar({
     stopEntering();
     // Someone with no pattern that counts as off leaves days off blank on
     // purpose, so nothing is asked (spec/shift-patterns.md).
-    const gaps = ownPatterns.some(isDayOff) ? gapDaysIn(schedule, page) : [];
+    // Nor where blanks mean something (#1314).
+    const gaps =
+      blanks === "unentered" && ownPatterns.some(isDayOff)
+        ? gapDaysIn(schedule, page)
+        : [];
     if (gaps.length > 0) {
       setGapDays(gaps);
       setGapFill(undefined);
@@ -305,7 +335,10 @@ export function DesignCalendar({
           .map(({ id }) => id)
       );
       setOpenSheet("gap");
-    } else if (Object.values(schedule).some((entry) => entry !== undefined)) {
+    } else if (
+      ownShifts &&
+      Object.values(schedule).some((entry) => entry !== undefined)
+    ) {
       reminderOffer.offer();
     }
   }
@@ -357,8 +390,10 @@ export function DesignCalendar({
       >
         {surprise.layer}
         <div className={heading.bar}>
+          {switcher && headingMode === "view" && switcher}
           <MonthHeading
             beside={besideMonths}
+            inline={switcher !== undefined}
             mode={headingMode}
             month={month}
             onPick={goToMonth}
@@ -432,6 +467,7 @@ export function DesignCalendar({
                           : openDate !== undefined &&
                             dateKey(date) === dateKey(openDate))
                       }
+                      companion={companion?.on(date)}
                       date={date}
                       editing={editing}
                       entry={schedule[dateKey(date)] ?? previewOf(date)}
@@ -544,6 +580,7 @@ export function DesignCalendar({
                 setOpenSheet("breakdown");
               }}
               person={shown.person?.name}
+              plans={blanks === "none"}
               progress={pageDrag}
               swiped={swipedTo === dateKey(month)}
             />
@@ -627,6 +664,7 @@ export function DesignCalendar({
             ownPatterns.filter(isDayOff).map(({ id }) => id)
           );
         }}
+        onAlwaysOff={onAlwaysOff}
         onOpenChange={sheetChange("gap")}
         open={openSheet === "gap"}
       />
@@ -650,7 +688,11 @@ function useShiftEntry({
   schedule,
   onChange,
   turnTo,
+  stays = false,
 }: {
+  // Stays on the day entered, as plans come a day here and there rather
+  // than one after another (#1314).
+  stays?: boolean;
   entering?: Entering;
   initialEditing: boolean;
   initialDay: number;
@@ -721,6 +763,12 @@ function useShiftEntry({
     onChange((previous) =>
       withShiftEntered(previous, selectedDate, shift, book)
     );
+    if (stays) {
+      setAnnouncement(
+        `${formatMonthDay(selectedDate)}、${shift ? `${book[shift]?.name}を入力しました` : "消しました"}`
+      );
+      return;
+    }
     if (!shift) {
       moveToNextDay("シフトを消しました");
       return;
