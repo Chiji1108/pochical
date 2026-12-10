@@ -62,9 +62,13 @@ private struct CalendarShareSwitches: View {
     _members = FetchAll(GroupMemberRow.inGroup(groupID))
   }
 
-  /// 自分だけ, みんな, or the names of those picked who are in the group.
+  /// 自分だけ, みんな, or the names of those picked who are in the group;
+  /// nothing while who is in the group has not come.
   private func words(_ editors: CalendarEditors) -> String {
     if editors.isEveryone { return "みんな" }
+    // The person is one of them, so none is a group whose socket has not
+    // brought them yet.
+    if members.isEmpty { return "" }
     let names = members.filter { $0.userID != meID && editors.contains($0) }.map(\.shownName)
     return names.isEmpty ? "自分だけ" : names.joined(separator: "、")
   }
