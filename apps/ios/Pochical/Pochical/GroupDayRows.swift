@@ -139,6 +139,8 @@ struct GroupDayHeader: View {
         // In the room left, so a long row of heads never widens the page.
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .clipped()
+        // What is cut off takes no taps.
+        .contentShape(.rect)
       } else {
         dateRoom
         ForEach(members) { head($0, density: density) }
@@ -282,8 +284,8 @@ struct GroupDayRow: View, @MainActor Equatable {
   /// each time. `onPick` is the page's own, the same throughout.
   static func == (a: GroupDayRow, b: GroupDayRow) -> Bool {
     a.day == b.day && a.members == b.members && a.picked == b.picked && a.onPick === b.onPick
-      && a.marksTogether == b.marksTogether && a.sideways == b.sideways && a.today == b.today && a.changed == b.changed
-      && a.drawing == b.drawing
+      && a.marksTogether == b.marksTogether && a.sideways == b.sideways && a.today == b.today
+      && a.changed == b.changed && a.drawing == b.drawing
   }
 
   private var colors: ThemeColors { drawing.colors }

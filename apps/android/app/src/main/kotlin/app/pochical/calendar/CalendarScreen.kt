@@ -307,6 +307,7 @@ fun CalendarScreen(
   // shown, picked or that one deleted here or on another device, or one more beside it, closes and ends
   // them, so nothing in them, a dialog of the day's among them, writes in a calendar they did not start
   // on; a memo being written is kept in its own as its field goes (spec/calendar.md, Calendars).
+  // シフト's list of the day goes with it.
   var startedOn by rememberSaveable { mutableStateOf(shownIds) }
   val enteringOn = startedOn.first()
   fun follow(shown: List<String>) {
@@ -321,6 +322,7 @@ fun CalendarScreen(
     entered = false
     memoWriting.draft = null
     peopleOpen = false
+    if (listBeside) closePane()
     closeDay()
   }
   LaunchedEffect(shownIds) { follow(shownIds) }
@@ -500,16 +502,17 @@ fun CalendarScreen(
 
   // A シフトの期間 changed, here or on another device, turns to the page holding today, or with a day
   // open to the page holding it, which its week folds back into; entering goes on from that page's
-  // first blank day. Other calendars shown, one or several, keep the month shown, as iOS's do: a
-  // switch is no change of a period.
+  // first blank day. Other calendars shown, one or several, keep the month shown, a switch being no
+  // change of a period, but the page holding today goes to theirs holding it.
   var pagedBy by rememberSaveable { mutableIntStateOf(period.start) }
   var pagedOn by rememberSaveable { mutableStateOf(shownIds) }
   LaunchedEffect(shownIds, period) {
     if (pagedOn == shownIds && pagedBy == period.start) return@LaunchedEffect
+    val elsewhere = range.monthAt(pager.currentPage) != ShiftPeriod(pagedBy).monthHolding(today)
     val switched = pagedOn != shownIds
     pagedOn = shownIds
     pagedBy = period.start
-    if (switched) return@LaunchedEffect
+    if (switched && elsewhere) return@LaunchedEffect
     val month = period.monthHolding(opened ?: today)
     if (opened != null) foldedKey = month.toString()
     pager.requestScrollToPage(range.pageOf(month))

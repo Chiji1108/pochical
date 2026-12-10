@@ -243,9 +243,16 @@ struct CalendarScreen: View {
     // The calendar's シフトの期間 changed, here or on another device, turns
     // to the page holding today, and entering goes on from that page's
     // first blank day. Another calendar shown, or several, keeps the month
-    // named.
+    // named, but the page holding today goes to theirs holding it, or the
+    // day's a link opened with them.
     .onChange(of: PagedBy(calendars: calendars.together.map(\.id), period: period)) { old, new in
-      guard old.calendars == new.calendars else { return }
+      guard old.calendars == new.calendars else {
+        let todays = old.period.month(holding: today)
+        if (shownMonth ?? todays) == todays {
+          shownMonth = opened.map { new.period.month(holding: $0) }
+        }
+        return
+      }
       shownMonth = nil
       if entering != nil {
         let page = period.page(thisMonth)

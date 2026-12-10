@@ -236,11 +236,15 @@ class CalendarScreenTest {
     show(DeviceSettings(chosenPeriod = ChosenPeriod(15)))
     compose.onNodeWithContentDescription(ShiftPeriod(20).pageHolding(today).title(english = false)).assertIsDisplayed()
 
-    // The month the page shown is named by, the switch keeping it.
+    // The page holding today goes to the other's holding it, and back.
     days.show(other)
     test.awaitCalendar(compose) { it.id == other }
     compose.waitForIdle()
-    compose.onNodeWithContentDescription(heading(ShiftPeriod(20).pageHolding(today).month)).assertIsDisplayed()
+    compose.onNodeWithContentDescription(heading(YearMonth.from(today))).assertIsDisplayed()
+    days.show(ORIGINAL_CALENDAR)
+    test.awaitCalendar(compose) { it.id == ORIGINAL_CALENDAR }
+    compose.waitForIdle()
+    compose.onNodeWithContentDescription(ShiftPeriod(20).pageHolding(today).title(english = false)).assertIsDisplayed()
   }
 
   /** spec/calendar.md, The shift period: another calendar shown, of another period, keeps the month shown. */

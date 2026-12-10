@@ -68,11 +68,17 @@ struct MonthTable: View {
           }
         }
         .scrollTargetLayout()
-        .frame(
-          width: sideways
-            ? dayRowsWidth(members: calendars.count, english: english) + 2 * pinnedMargin : nil)
+        // As wide as its columns, and at least the page, its rows from the
+        // leading edge under their names.
+        .containerRelativeFrame(.horizontal, alignment: .leading) { width, _ in
+          sideways
+            ? max(dayRowsWidth(members: calendars.count, english: english) + 2 * pinnedMargin, width)
+            : width
+        }
         .padding(.bottom, 24)
       }
+      // Made anew as it starts or stops scrolling sideways, as 一覧 is.
+      .id(sideways)
       .scrollPosition($position, anchor: .topLeading)
       .scrollIndicators(.hidden, axes: .horizontal)
       .tellsSideways(sidewaysOffset, scrolled: $scrolledSideways)
