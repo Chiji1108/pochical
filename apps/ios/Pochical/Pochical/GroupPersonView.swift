@@ -3,8 +3,8 @@ import PochicalKit
 import SwiftUI
 
 /// 1人ずつ (/design's PeoplePicker and PersonPager): one of the members'
-/// rows at a time, picked from chips of them, its month in the same kind of calendar
-/// as your own, swiped sideways a month at a time under the weekdays.
+/// rows at a time, picked from chips of them, its month in the same kind of
+/// calendar as your own, swiped sideways a month at a time under the weekdays.
 /// Shift names always show and days off are always lit, whatever the
 /// viewer's look, so no list of their patterns is needed; a day you are
 /// both off is framed. The month's みんな休み is under it.
@@ -17,8 +17,8 @@ struct GroupPersonView: View {
   let groupID: String
   /// The viewer among the members, once known.
   let meID: String?
-  /// The days a line of shifts changed names, dotted on its writer's
-  /// month, which it opens on.
+  /// The days a line of shifts changed names, dotted on the row it is of,
+  /// which it opens on.
   let changed: ChangedDays?
   @Binding var picked: Day?
   let onTogether: (TogetherList) -> Void
@@ -53,7 +53,6 @@ struct GroupPersonView: View {
     let row =
       rows.first { $0.id == rowID } ?? rows.first { $0.member.userID == rowID?.userID }
       ?? rows.first { $0.member.userID != meID } ?? rows.first
-    let me = members.first { $0.userID == meID }
     let shown = month ?? Day.today.firstOfMonth
     VStack(alignment: .leading, spacing: 12) {
       people(rows, picked: row)
@@ -78,26 +77,21 @@ struct GroupPersonView: View {
       }
       .frame(minHeight: Metrics.touch)
       .padding(.horizontal, 16)
-      VStack(spacing: 4) {
-        WeekdayRow(week: settings.device.week)
-        if let row {
-          pager(row: row, me: me)
-        }
-      }
-      .padding(.horizontal, 16)
       if let row {
-        let dotted = changed?.row == row.id
-        // Both off is read from shifts alone, so plans have no such frame.
-        let framed =
-          row.member.userID != meID && row.calendar.ofShifts && me?.countsDaysOff == true
-        if dotted || framed {
-          Text(
-            (dotted ? "点のついた日は、変わった日です。" : "")
-              + (framed ? "薄い枠の日は、自分も休みの日です。" : "")
-          )
-          .font(.footnote)
-          .foregroundStyle(colors.textTertiary)
-          .padding(.horizontal, 20)
+        let two = members.filter { $0.userID == row.member.userID || $0.userID == meID }
+        let marks = RowMarks(
+          dotted: changed?.row == row.id ? changed?.days ?? [] : [],
+          framed: row.calendar.ofShifts ? Together.counted(two) : [])
+        VStack(spacing: 4) {
+          WeekdayRow(week: settings.device.week)
+          pager(row: row, marks: marks)
+        }
+        .padding(.horizontal, 16)
+        if !marks.note.isEmpty {
+          Text(marks.note)
+            .font(.footnote)
+            .foregroundStyle(colors.textTertiary)
+            .padding(.horizontal, 20)
         }
       }
       together(in: shown)
@@ -123,13 +117,13 @@ struct GroupPersonView: View {
   }
 
   /// The row's months side by side, a swipe turning one.
-  private func pager(row: MemberRow, me: GroupMember?) -> some View {
+  private func pager(row: MemberRow, marks: RowMarks) -> some View {
     let thisMonth = Day.today.firstOfMonth
     let months = (-Self.span...Self.span).map { thisMonth.addingMonths($0) }
     return ScrollView(.horizontal) {
       LazyHStack(spacing: 0) {
         ForEach(months, id: \.self) { month in
-          grid(month, row: row, me: me)
+          grid(month, row: row, marks: marks)
             .containerRelativeFrame(.horizontal)
         }
       }
@@ -146,16 +140,11 @@ struct GroupPersonView: View {
     .frame(height: MonthPage.height(cell: cellHeight))
   }
 
-  private func grid(_ month: Day, row: MemberRow, me: GroupMember?) -> some View {
+  private func grid(_ month: Day, row: MemberRow, marks: RowMarks) -> some View {
     let weeks = monthWeeks(month, weekStart: settings.device.week.start)
-    let first = weeks[0][0]
-    let last = weeks[weeks.count - 1][6]
-    let shown = row.calendar.shown(from: first, through: last)
-    // Each off on a day, a blank day off among them: on a row of shifts of
-    // someone else's, as a day off is shown on no other.
-    let framed = row.calendar.ofShifts && row.member.userID != me?.userID
-    let theirs = framed ? row.member.offDays(from: first, through: last) : [:]
-    let mine = me.map { $0.offDays(from: first, through: last) } ?? [:]
+    let last = month.addingMonths(1).adding(days: -1)
+    let shown = row.calendar.shown(from: month, through: last)
+    let framed = Together.days(of: marks.framed, from: month, through: last).days
     // Their marks in their own shape, with names and days off shown.
     var theirLook = look.drawing(row.member.markLook)
     theirLook.options = MarkOptions(.init(names: true, off: .highlight))
@@ -164,16 +153,16 @@ struct GroupPersonView: View {
         HStack(spacing: 4) {
           ForEach(week, id: \.self) { day in
             let outside = day.month != month.month
-            let entry = outside ? nil : shown[day]
+            let entry = shown[day]
             let pattern = entry.flatMap { row.calendar.patternsByID[$0.shift] }
-            let bothOff = !outside && theirs[day] == true && mine[day] == true
+            let bothOff = framed.contains(day)
             DayCell(
               day: day, entry: entry, note: nil, pattern: pattern, outside: outside,
               isToday: day == Day.today,
               isHoliday: day.holidayName != nil,
               colorsHoliday: settings.device.week.holiday, isSelected: day == picked,
               blankMeaning: row.calendar.blanks.blank(on: day),
-              changed: !outside && changed?.dotted(day, of: row.id) == true,
+              changed: !outside && marks.dotted.contains(day),
               onSelect: outside ? nil : pickDay
             )
             .overlay {
@@ -200,5 +189,17 @@ struct GroupPersonView: View {
       onTogether(TogetherList(title: title, days: together.days))
     }
   }
+}
 
+/// The marks a row's days have in 1人ずつ beside their shifts: a dot on
+/// those a line of shifts changed of it names, and a frame on those the
+/// viewer and its member are both off, while `framed` has the two.
+private struct RowMarks {
+  let dotted: Set<Day>
+  let framed: [GroupMember]
+
+  var note: String {
+    (dotted.isEmpty ? "" : "点のついた日は、変わった日です。")
+      + (framed.count > 1 ? "薄い枠の日は、自分も休みの日です。" : "")
+  }
 }
