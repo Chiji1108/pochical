@@ -7,7 +7,8 @@ package app.pochical.v1;
 
 /**
  * <pre>
- * One of a member's calendars, as the group is shown it.
+ * One of a member's calendars, as the group is shown it: its name and what
+ * its blank days mean, the rest of it staying its owner's.
  * </pre>
  *
  * Protobuf type {@code pochical.v1.MemberCalendar}
@@ -201,7 +202,8 @@ public  final class MemberCalendar extends
 
   /**
    * <pre>
-   * One of a member's calendars, as the group is shown it.
+   * One of a member's calendars, as the group is shown it: its name and what
+   * its blank days mean, the rest of it staying its owner's.
    * </pre>
    *
    * Protobuf type {@code pochical.v1.MemberCalendar}

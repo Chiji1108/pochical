@@ -12,7 +12,8 @@ public inline fun memberCalendar(block: app.pochical.v1.MemberCalendarKt.Dsl.() 
   app.pochical.v1.MemberCalendarKt.Dsl._create(app.pochical.v1.MemberCalendar.newBuilder()).apply { block() }._build()
 /**
  * ```
- * One of a member's calendars, as the group is shown it.
+ * One of a member's calendars, as the group is shown it: its name and what
+ * its blank days mean, the rest of it staying its owner's.
  * ```
  *
  * Protobuf type `pochical.v1.MemberCalendar`

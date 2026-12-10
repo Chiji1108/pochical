@@ -88,45 +88,6 @@ public object CalendarKt {
 
     /**
      * ```
-     * Its changes tell the groups it is shown (spec/chat.md, Shifts
-     * changed). Unset: on, but for a calendar of blanks NONE, off.
-     * ```
-     *
-     * `optional bool notify_changes = 3 [json_name = "notifyChanges"];`
-     */
-    public var notifyChanges: kotlin.Boolean
-      @kotlin.jvm.JvmName("getNotifyChanges")
-        get() = _builder.notifyChanges
-      @kotlin.jvm.JvmName("setNotifyChanges")
-        set(value) {
-        _builder.notifyChanges = value
-      }
-    /**
-     * ```
-     * Its changes tell the groups it is shown (spec/chat.md, Shifts
-     * changed). Unset: on, but for a calendar of blanks NONE, off.
-     * ```
-     *
-     * `optional bool notify_changes = 3 [json_name = "notifyChanges"];`
-     */
-    public fun clearNotifyChanges() {
-      _builder.clearNotifyChanges()
-    }
-    /**
-     * ```
-     * Its changes tell the groups it is shown (spec/chat.md, Shifts
-     * changed). Unset: on, but for a calendar of blanks NONE, off.
-     * ```
-     *
-     * `optional bool notify_changes = 3 [json_name = "notifyChanges"];`
-     * @return Whether the notifyChanges field is set.
-     */
-    public fun hasNotifyChanges(): kotlin.Boolean {
-      return _builder.hasNotifyChanges()
-    }
-
-    /**
-     * ```
      * The set of plans it was made with (推し活, 趣味, ...), by the apps'
      * own key, an id (syncLimits.idLength); empty for none.
      * ```

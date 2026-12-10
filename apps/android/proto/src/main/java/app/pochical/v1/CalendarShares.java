@@ -7,8 +7,11 @@ package app.pochical.v1;
 
 /**
  * <pre>
- * Which of the user's calendars a group is shown: one last-writer-wins
- * value a group. A group with none is shown the "" calendar alone.
+ * Which of the user's calendars a group is shown, and how each is: one
+ * last-writer-wins value a group. A group with none is shown the ""
+ * calendar alone. A User DO begins each push to a group with one too: what
+ * the group is shown from then on, in the user's order, each with its
+ * notify_changes set (spec/sync-protocol.md, Group projection).
  * </pre>
  *
  * Protobuf type {@code pochical.v1.CalendarShares}
@@ -21,7 +24,7 @@ public  final class CalendarShares extends
     CalendarSharesOrBuilder {
   private CalendarShares() {
     groupId_ = "";
-    calendarIds_ = emptyProtobufList();
+    calendars_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int GROUP_ID_FIELD_NUMBER = 1;
@@ -71,135 +74,6 @@ public  final class CalendarShares extends
 
   }
 
-  public static final int CALENDAR_IDS_FIELD_NUMBER = 2;
-  private com.google.protobuf.Internal.ProtobufList<java.lang.String> calendarIds_;
-  /**
-   * <pre>
-   * Each once; may be none.
-   * </pre>
-   *
-   * <code>repeated string calendar_ids = 2 [json_name = "calendarIds"];</code>
-   * @return A list containing the calendarIds.
-   */
-  @java.lang.Override
-  public java.util.List<java.lang.String> getCalendarIdsList() {
-    return calendarIds_;
-  }
-  /**
-   * <pre>
-   * Each once; may be none.
-   * </pre>
-   *
-   * <code>repeated string calendar_ids = 2 [json_name = "calendarIds"];</code>
-   * @return The count of calendarIds.
-   */
-  @java.lang.Override
-  public int getCalendarIdsCount() {
-    return calendarIds_.size();
-  }
-  /**
-   * <pre>
-   * Each once; may be none.
-   * </pre>
-   *
-   * <code>repeated string calendar_ids = 2 [json_name = "calendarIds"];</code>
-   * @param index The index of the element to return.
-   * @return The calendarIds at the given index.
-   */
-  @java.lang.Override
-  public java.lang.String getCalendarIds(int index) {
-    return calendarIds_.get(index);
-  }
-  /**
-   * <pre>
-   * Each once; may be none.
-   * </pre>
-   *
-   * <code>repeated string calendar_ids = 2 [json_name = "calendarIds"];</code>
-   * @param index The index of the value to return.
-   * @return The bytes of the calendarIds at the given index.
-   */
-  @java.lang.Override
-  public com.google.protobuf.ByteString
-      getCalendarIdsBytes(int index) {
-    return com.google.protobuf.ByteString.copyFromUtf8(
-        calendarIds_.get(index));
-  }
-  private void ensureCalendarIdsIsMutable() {
-    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
-        calendarIds_;  if (!tmp.isModifiable()) {
-      calendarIds_ =
-          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
-     }
-  }
-  /**
-   * <pre>
-   * Each once; may be none.
-   * </pre>
-   *
-   * <code>repeated string calendar_ids = 2 [json_name = "calendarIds"];</code>
-   * @param index The index to set the value at.
-   * @param value The calendarIds to set.
-   */
-  private void setCalendarIds(
-      int index, java.lang.String value) {
-    java.util.Objects.requireNonNull(value);
-    ensureCalendarIdsIsMutable();
-    calendarIds_.set(index, value);
-  }
-  /**
-   * <pre>
-   * Each once; may be none.
-   * </pre>
-   *
-   * <code>repeated string calendar_ids = 2 [json_name = "calendarIds"];</code>
-   * @param value The calendarIds to add.
-   */
-  private void addCalendarIds(
-      java.lang.String value) {
-    java.util.Objects.requireNonNull(value);
-    ensureCalendarIdsIsMutable();
-    calendarIds_.add(value);
-  }
-  /**
-   * <pre>
-   * Each once; may be none.
-   * </pre>
-   *
-   * <code>repeated string calendar_ids = 2 [json_name = "calendarIds"];</code>
-   * @param values The calendarIds to add.
-   */
-  private void addAllCalendarIds(
-      java.lang.Iterable<java.lang.String> values) {
-    ensureCalendarIdsIsMutable();
-    com.google.protobuf.AbstractMessageLite.addAll(
-        values, calendarIds_);
-  }
-  /**
-   * <pre>
-   * Each once; may be none.
-   * </pre>
-   *
-   * <code>repeated string calendar_ids = 2 [json_name = "calendarIds"];</code>
-   */
-  private void clearCalendarIds() {
-    calendarIds_ = emptyProtobufList();
-  }
-  /**
-   * <pre>
-   * Each once; may be none.
-   * </pre>
-   *
-   * <code>repeated string calendar_ids = 2 [json_name = "calendarIds"];</code>
-   * @param value The bytes of the calendarIds to add.
-   */
-  private void addCalendarIdsBytes(
-      com.google.protobuf.ByteString value) {
-    checkByteStringIsUtf8(value);
-    ensureCalendarIdsIsMutable();
-    calendarIds_.add(value.toStringUtf8());
-  }
-
   public static final int HLC_FIELD_NUMBER = 3;
   private app.pochical.v1.Hlc hlc_;
   /**
@@ -245,6 +119,155 @@ public  final class CalendarShares extends
   private void clearHlc() {
     hlc_ = null;
     bitField0_ = (bitField0_ & ~0x00000001);
+  }
+
+  public static final int CALENDARS_FIELD_NUMBER = 4;
+  private com.google.protobuf.Internal.ProtobufList<app.pochical.v1.CalendarShare> calendars_;
+  /**
+   * <pre>
+   * Each calendar once; may be none. One no longer kept is read as not
+   * there.
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<app.pochical.v1.CalendarShare> getCalendarsList() {
+    return calendars_;
+  }
+  /**
+   * <pre>
+   * Each calendar once; may be none. One no longer kept is read as not
+   * there.
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];</code>
+   */
+  public java.util.List<? extends app.pochical.v1.CalendarShareOrBuilder> 
+      getCalendarsOrBuilderList() {
+    return calendars_;
+  }
+  /**
+   * <pre>
+   * Each calendar once; may be none. One no longer kept is read as not
+   * there.
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];</code>
+   */
+  @java.lang.Override
+  public int getCalendarsCount() {
+    return calendars_.size();
+  }
+  /**
+   * <pre>
+   * Each calendar once; may be none. One no longer kept is read as not
+   * there.
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];</code>
+   */
+  @java.lang.Override
+  public app.pochical.v1.CalendarShare getCalendars(int index) {
+    return calendars_.get(index);
+  }
+  /**
+   * <pre>
+   * Each calendar once; may be none. One no longer kept is read as not
+   * there.
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];</code>
+   */
+  public app.pochical.v1.CalendarShareOrBuilder getCalendarsOrBuilder(
+      int index) {
+    return calendars_.get(index);
+  }
+  private void ensureCalendarsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<app.pochical.v1.CalendarShare> tmp = calendars_;
+    if (!tmp.isModifiable()) {
+      calendars_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * Each calendar once; may be none. One no longer kept is read as not
+   * there.
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];</code>
+   */
+  private void setCalendars(
+      int index, app.pochical.v1.CalendarShare value) {
+    java.util.Objects.requireNonNull(value);
+    ensureCalendarsIsMutable();
+    calendars_.set(index, value);
+  }
+  /**
+   * <pre>
+   * Each calendar once; may be none. One no longer kept is read as not
+   * there.
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];</code>
+   */
+  private void addCalendars(app.pochical.v1.CalendarShare value) {
+    java.util.Objects.requireNonNull(value);
+    ensureCalendarsIsMutable();
+    calendars_.add(value);
+  }
+  /**
+   * <pre>
+   * Each calendar once; may be none. One no longer kept is read as not
+   * there.
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];</code>
+   */
+  private void addCalendars(
+      int index, app.pochical.v1.CalendarShare value) {
+    java.util.Objects.requireNonNull(value);
+    ensureCalendarsIsMutable();
+    calendars_.add(index, value);
+  }
+  /**
+   * <pre>
+   * Each calendar once; may be none. One no longer kept is read as not
+   * there.
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];</code>
+   */
+  private void addAllCalendars(
+      java.lang.Iterable<? extends app.pochical.v1.CalendarShare> values) {
+    ensureCalendarsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, calendars_);
+  }
+  /**
+   * <pre>
+   * Each calendar once; may be none. One no longer kept is read as not
+   * there.
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];</code>
+   */
+  private void clearCalendars() {
+    calendars_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * Each calendar once; may be none. One no longer kept is read as not
+   * there.
+   * </pre>
+   *
+   * <code>repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];</code>
+   */
+  private void removeCalendars(int index) {
+    ensureCalendarsIsMutable();
+    calendars_.remove(index);
   }
 
   public static app.pochical.v1.CalendarShares parseFrom(
@@ -332,8 +355,11 @@ public  final class CalendarShares extends
 
   /**
    * <pre>
-   * Which of the user's calendars a group is shown: one last-writer-wins
-   * value a group. A group with none is shown the "" calendar alone.
+   * Which of the user's calendars a group is shown, and how each is: one
+   * last-writer-wins value a group. A group with none is shown the ""
+   * calendar alone. A User DO begins each push to a group with one too: what
+   * the group is shown from then on, in the user's order, each with its
+   * notify_changes set (spec/sync-protocol.md, Group projection).
    * </pre>
    *
    * Protobuf type {@code pochical.v1.CalendarShares}
@@ -399,134 +425,6 @@ public  final class CalendarShares extends
     }
 
     /**
-     * <pre>
-     * Each once; may be none.
-     * </pre>
-     *
-     * <code>repeated string calendar_ids = 2 [json_name = "calendarIds"];</code>
-     * @return A list containing the calendarIds.
-     */
-    @java.lang.Override
-    public java.util.List<java.lang.String>
-        getCalendarIdsList() {
-      return java.util.Collections.unmodifiableList(
-          instance.getCalendarIdsList());
-    }
-    /**
-     * <pre>
-     * Each once; may be none.
-     * </pre>
-     *
-     * <code>repeated string calendar_ids = 2 [json_name = "calendarIds"];</code>
-     * @return The count of calendarIds.
-     */
-    @java.lang.Override
-    public int getCalendarIdsCount() {
-      return instance.getCalendarIdsCount();
-    }
-    /**
-     * <pre>
-     * Each once; may be none.
-     * </pre>
-     *
-     * <code>repeated string calendar_ids = 2 [json_name = "calendarIds"];</code>
-     * @param index The index of the element to return.
-     * @return The calendarIds at the given index.
-     */
-    @java.lang.Override
-    public java.lang.String getCalendarIds(int index) {
-      return instance.getCalendarIds(index);
-    }
-    /**
-     * <pre>
-     * Each once; may be none.
-     * </pre>
-     *
-     * <code>repeated string calendar_ids = 2 [json_name = "calendarIds"];</code>
-     * @param index The index of the value to return.
-     * @return The bytes of the calendarIds at the given index.
-     */
-    @java.lang.Override
-    public com.google.protobuf.ByteString
-        getCalendarIdsBytes(int index) {
-      return instance.getCalendarIdsBytes(index);
-    }
-    /**
-     * <pre>
-     * Each once; may be none.
-     * </pre>
-     *
-     * <code>repeated string calendar_ids = 2 [json_name = "calendarIds"];</code>
-     * @param index The index to set the value at.
-     * @param value The calendarIds to set.
-     * @return This builder for chaining.
-     */
-    public Builder setCalendarIds(
-        int index, java.lang.String value) {
-      copyOnWrite();
-      instance.setCalendarIds(index, value);
-      return this;
-    }
-    /**
-     * <pre>
-     * Each once; may be none.
-     * </pre>
-     *
-     * <code>repeated string calendar_ids = 2 [json_name = "calendarIds"];</code>
-     * @param value The calendarIds to add.
-     * @return This builder for chaining.
-     */
-    public Builder addCalendarIds(
-        java.lang.String value) {
-      copyOnWrite();
-      instance.addCalendarIds(value);
-      return this;
-    }
-    /**
-     * <pre>
-     * Each once; may be none.
-     * </pre>
-     *
-     * <code>repeated string calendar_ids = 2 [json_name = "calendarIds"];</code>
-     * @param values The calendarIds to add.
-     * @return This builder for chaining.
-     */
-    public Builder addAllCalendarIds(
-        java.lang.Iterable<java.lang.String> values) {
-      copyOnWrite();
-      instance.addAllCalendarIds(values);
-      return this;
-    }
-    /**
-     * <pre>
-     * Each once; may be none.
-     * </pre>
-     *
-     * <code>repeated string calendar_ids = 2 [json_name = "calendarIds"];</code>
-     * @return This builder for chaining.
-     */
-    public Builder clearCalendarIds() {
-      copyOnWrite();
-      instance.clearCalendarIds();
-      return this;
-    }
-    /**
-     * <pre>
-     * Each once; may be none.
-     * </pre>
-     *
-     * <code>repeated string calendar_ids = 2 [json_name = "calendarIds"];</code>
-     * @param value The bytes of the calendarIds to add.
-     * @return This builder for chaining.
-     */
-    public Builder addCalendarIdsBytes(
-        com.google.protobuf.ByteString value) {
-      copyOnWrite();
-      instance.addCalendarIdsBytes(value);
-      return this;
-    }
-
-    /**
      * <code>.pochical.v1.Hlc hlc = 3 [json_name = "hlc"];</code>
      */
     @java.lang.Override
@@ -573,6 +471,168 @@ public  final class CalendarShares extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Each calendar once; may be none. One no longer kept is read as not
+     * there.
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<app.pochical.v1.CalendarShare> getCalendarsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getCalendarsList());
+    }
+    /**
+     * <pre>
+     * Each calendar once; may be none. One no longer kept is read as not
+     * there.
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];</code>
+     */
+    @java.lang.Override
+    public int getCalendarsCount() {
+      return instance.getCalendarsCount();
+    }/**
+     * <pre>
+     * Each calendar once; may be none. One no longer kept is read as not
+     * there.
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];</code>
+     */
+    @java.lang.Override
+    public app.pochical.v1.CalendarShare getCalendars(int index) {
+      return instance.getCalendars(index);
+    }
+    /**
+     * <pre>
+     * Each calendar once; may be none. One no longer kept is read as not
+     * there.
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];</code>
+     */
+    public Builder setCalendars(
+        int index, app.pochical.v1.CalendarShare value) {
+      copyOnWrite();
+      instance.setCalendars(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Each calendar once; may be none. One no longer kept is read as not
+     * there.
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];</code>
+     */
+    public Builder setCalendars(
+        int index, app.pochical.v1.CalendarShare.Builder builderForValue) {
+      copyOnWrite();
+      instance.setCalendars(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Each calendar once; may be none. One no longer kept is read as not
+     * there.
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];</code>
+     */
+    public Builder addCalendars(app.pochical.v1.CalendarShare value) {
+      copyOnWrite();
+      instance.addCalendars(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Each calendar once; may be none. One no longer kept is read as not
+     * there.
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];</code>
+     */
+    public Builder addCalendars(
+        int index, app.pochical.v1.CalendarShare value) {
+      copyOnWrite();
+      instance.addCalendars(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Each calendar once; may be none. One no longer kept is read as not
+     * there.
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];</code>
+     */
+    public Builder addCalendars(
+        app.pochical.v1.CalendarShare.Builder builderForValue) {
+      copyOnWrite();
+      instance.addCalendars(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Each calendar once; may be none. One no longer kept is read as not
+     * there.
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];</code>
+     */
+    public Builder addCalendars(
+        int index, app.pochical.v1.CalendarShare.Builder builderForValue) {
+      copyOnWrite();
+      instance.addCalendars(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Each calendar once; may be none. One no longer kept is read as not
+     * there.
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];</code>
+     */
+    public Builder addAllCalendars(
+        java.lang.Iterable<? extends app.pochical.v1.CalendarShare> values) {
+      copyOnWrite();
+      instance.addAllCalendars(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * Each calendar once; may be none. One no longer kept is read as not
+     * there.
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];</code>
+     */
+    public Builder clearCalendars() {
+      copyOnWrite();
+      instance.clearCalendars();
+      return this;
+    }
+    /**
+     * <pre>
+     * Each calendar once; may be none. One no longer kept is read as not
+     * there.
+     * </pre>
+     *
+     * <code>repeated .pochical.v1.CalendarShare calendars = 4 [json_name = "calendars"];</code>
+     */
+    public Builder removeCalendars(int index) {
+      copyOnWrite();
+      instance.removeCalendars(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:pochical.v1.CalendarShares)
   }
   @java.lang.Override
@@ -591,12 +651,13 @@ public  final class CalendarShares extends
           java.lang.Object[] objects = new java.lang.Object[] {
             "bitField0_",
             "groupId_",
-            "calendarIds_",
             "hlc_",
+            "calendars_",
+            app.pochical.v1.CalendarShare.class,
           };
           java.lang.String info =
-              "\u0000\u0003\u0000\u0001\u0001\u0003\u0003\u0000\u0001\u0000\u0001\u0208\u0002\u021a" +
-              "\u0003\u1009\u0000";
+              "\u0000\u0003\u0000\u0001\u0001\u0004\u0003\u0000\u0001\u0000\u0001\u0208\u0003\u1009" +
+              "\u0000\u0004\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

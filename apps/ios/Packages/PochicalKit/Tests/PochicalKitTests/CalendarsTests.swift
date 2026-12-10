@@ -164,6 +164,26 @@ private func calendarChanges(_ calendarID: String, shift: String, cursor: UInt64
   }
 }
 
+/// The calendars a group is shown, kept by their ids alone before each had
+/// settings, are those shown after, with nothing set.
+@Test func theCalendarsShownKeptAsIDsAreMigrated() throws {
+  let database = try DatabaseQueue()
+  try migrator.migrate(database, upTo: "Keep calendars")
+  try database.write { db in
+    try db.execute(
+      sql: #"INSERT INTO "calendarShares" VALUES ('a', '["","plans"]'), ('b', '[]')"#)
+  }
+  try migrator.migrate(database)
+  try database.read { db in
+    let rows = try CalendarShareRow.order(by: \.groupID).fetchAll(db)
+    #expect(rows.map(\.groupID) == ["a", "b"])
+    let shares = try rows.map { try Pochical_V1_CalendarShares(serializedBytes: $0.shares) }
+    #expect(shares.map(\.groupID) == ["a", "b"])
+    #expect(shares.map { $0.calendars.map(\.calendarID) } == [["", "plans"], []])
+    #expect(shares[0].calendars.allSatisfy { !$0.hasNotifyChanges })
+  }
+}
+
 /// What the server sends of the user's calendars is kept as it came, and
 /// a calendar's blank days go back as its whole value, what this
 /// app does not set kept as it was.
@@ -172,7 +192,7 @@ private func calendarChanges(_ calendarID: String, shift: String, cursor: UInt64
   try database.write { db in
     var calendar = Pochical_V1_Calendar()
     calendar.name = "シフト"
-    calendar.notifyChanges = false
+    calendar.remind = false
     calendar.planSet = "p"
     var value = Pochical_V1_CalendarValue()
     value.calendar = calendar
@@ -181,7 +201,6 @@ private func calendarChanges(_ calendarID: String, shift: String, cursor: UInt64
     order.ids = ["", "plans"]
     var shares = Pochical_V1_CalendarShares()
     shares.groupID = "g"
-    shares.calendarIds = []
     var changes = [Pochical_V1_Change(), Pochical_V1_Change(), Pochical_V1_Change()]
     changes[0].calendar = value
     changes[1].calendarOrder = order
@@ -189,13 +208,18 @@ private func calendarChanges(_ calendarID: String, shift: String, cursor: UInt64
     try Sync.take(changes, in: db)
     #expect(try OwnValues.blanks(of: "", in: db) == .unentered)
     #expect(try CalendarOrderRow.order(by: \.position).fetchAll(db).map(\.calendarID) == ["", "plans"])
-    #expect(try CalendarShareRow.fetchAll(db) == [CalendarShareRow(groupID: "g", calendarIDs: "[]")])
-    // The "" calendar's id stays apart from none.
-    shares.calendarIds = [""]
+    #expect(try CalendarShareRow.fetchAll(db) == [CalendarShareRow(groupID: "g", shares: try shares.serializedData())])
+    // The "" calendar stays apart from none, and whether its changes are
+    // told as it is, unset or not.
+    shares.calendars = [.with { _ in }, .with { $0.calendarID = "plans"; $0.notifyChanges = false }]
     changes[2].calendarShares = shares
     changes[2].cursor = 9
     try Sync.take([changes[2]], in: db)
-    #expect(try CalendarShareRow.fetchAll(db) == [CalendarShareRow(groupID: "g", calendarIDs: #"[""]"#)])
+    let kept = try Pochical_V1_CalendarShares(
+      serializedBytes: #require(try CalendarShareRow.fetchAll(db).first).shares)
+    #expect(kept == shares)
+    #expect(kept.calendars.map(\.calendarID) == ["", "plans"])
+    #expect(kept.calendars.map(\.hasNotifyChanges) == [false, true])
 
     try OwnValues.setBlanks(.off, of: "", now: 6_000, in: db)
     #expect(try OwnValues.blanks(of: "", in: db) == .off)
@@ -205,7 +229,7 @@ private func calendarChanges(_ calendarID: String, shift: String, cursor: UInt64
     #expect(sent.id == "")
     #expect(sent.calendar.blanks == .off)
     #expect(sent.calendar.name == "シフト")
-    #expect(sent.calendar.notifyChanges == false)
+    #expect(sent.calendar.hasRemind && !sent.calendar.remind)
     #expect(sent.calendar.planSet == "p")
     // Choosing it again sends nothing.
     try OwnValues.setBlanks(.off, of: "", now: 7_000, in: db)

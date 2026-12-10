@@ -7,8 +7,8 @@ import type { Calendar, Change } from "./gen/pochical/v1/sync_pb";
 // A person's calendars (#1314, spec/sync-protocol.md, Calendars). "" is
 // the id of the calendar there was before calendars, which every day,
 // pattern and order from before then is of; an app of protocol 2 knows no
-// other, and groups are shown it alone so far. It is otherwise as any
-// other: renamed, its blanks set and deleted alike.
+// other, and a group is shown it alone until the person chooses for it. It
+// is otherwise as any other: renamed, its blanks set and deleted alike.
 export const OWN_CALENDAR = "";
 
 /** Whether an id can be a calendar's: "" or an id as the apps make them. */
@@ -41,8 +41,40 @@ export const fitsCalendar = ({
   (planSet === "" || isId(planSet)) &&
   fitsPeriod(periodStartDay);
 
-/** The calendar a change's value is of, for the kinds that are of one. */
+/**
+ * The calendars in the order the apps list them
+ * (spec/vectors/calendars.json, shown): those `order` names that are
+ * `kept`, in its order, then those it does not name by id, "" first.
+ */
+export const calendarsInOrder = (
+  kept: ReadonlySet<string>,
+  order: readonly string[]
+): string[] => {
+  const named = new Set(order.filter((id) => kept.has(id)));
+  return [...named, ...[...kept].filter((id) => !named.has(id)).toSorted()];
+};
+
+/**
+ * Whether a calendar's changes are said in a group shown it
+ * (spec/vectors/calendars.json, notify): as set for the two, else so but
+ * for a calendar of plans.
+ */
+export const tellsGroup = (
+  blanks: Calendar_Blanks,
+  set: boolean | undefined
+): boolean => set ?? blanks !== Calendar_Blanks.NONE;
+
+/**
+ * The calendar a change is of, for the kinds that are of one: a value
+ * within it, or the calendar itself.
+ */
 export const calendarOf = (kind: Change["kind"]): string | undefined => {
+  if (kind.case === "calendar") {
+    return kind.value.id;
+  }
+  if (kind.case === "memberCalendar") {
+    return kind.value.calendar?.id;
+  }
   if (
     kind.case === "day" ||
     kind.case === "pattern" ||

@@ -72,6 +72,8 @@ internal interface SyncDao : ChatDao {
 
   @Query("DELETE FROM calendarOrder") suspend fun deleteCalendarOrder()
 
+  @Query("SELECT * FROM calendarShares") suspend fun calendarShares(): List<CalendarSharesRow>
+
   @Upsert suspend fun upsert(shares: CalendarSharesRow)
 
   @Upsert suspend fun upsert(coworker: CoworkerRow)

@@ -87,11 +87,12 @@ class CalendarRow(@PrimaryKey val id: String, val calendar: ByteArray)
 data class CalendarOrderRow(@PrimaryKey val position: Int, val calendarId: String)
 
 /**
- * Which of the user's calendars a group is shown (`CalendarShares`): their ids as a JSON array,
- * which may be empty. A group with no row is shown the "" calendar alone.
+ * Which of the user's calendars a group is shown, and whether each one's changes are told there: its
+ * `pochical.v1.CalendarShares` encoded, as the server last sent it, as a calendar is kept. A group
+ * with no row is shown the "" calendar alone.
  */
 @Entity(tableName = "calendarShares")
-data class CalendarSharesRow(@PrimaryKey val groupId: String, val calendarIds: String)
+class CalendarSharesRow(@PrimaryKey val groupId: String, val shares: ByteArray)
 
 @Entity(tableName = "coworkers")
 data class CoworkerRow(@PrimaryKey val id: String, val name: String)

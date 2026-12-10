@@ -50,6 +50,7 @@ import m0047 from './0047_chat_lines_shifts.sql';
 import m0048 from './0048_shift-change-before-shapes.sql';
 import m0049 from './0049_calendars.sql';
 import m0050 from './0050_calendar_keys.sql';
+import m0051 from './0051_shown-cursor.sql';
 
   export default {
     journal,
@@ -104,7 +105,8 @@ m0046,
 m0047,
 m0048,
 m0049,
-m0050
+m0050,
+m0051
     }
   }
   

@@ -210,7 +210,7 @@ public enum OwnValues {
       }
     case .calendarShares(let shares):
       let row = CalendarShareRow(
-        groupID: shares.groupID, calendarIDs: try calendarIDsJSON(shares.calendarIds))
+        groupID: shares.groupID, shares: try shares.serializedData())
       try CalendarShareRow.upsert { row }.execute(db)
     case .coworker(let value):
       if value.hasName {

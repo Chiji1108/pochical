@@ -34,14 +34,15 @@ struct CalendarOrderRow: Hashable, Sendable {
   var calendarID: String
 }
 
-/// Which of the user's calendars a group is shown (`CalendarShares`): a
-/// group with no row is shown the `""` calendar alone.
+/// Which of the user's calendars a group is shown, and whether each one's
+/// changes are told there, as the server last sent it: a group with no row
+/// is shown the `""` calendar alone.
 @Table("calendarShares")
 struct CalendarShareRow: Hashable, Sendable {
   @Column(primaryKey: true)
   var groupID: String
-  /// Calendar ids as a JSON array (`calendarIDsJSON`), `[]` for none.
-  var calendarIDs: String
+  /// A `pochical.v1.CalendarShares`, whole, as a calendar is kept.
+  var shares: Data
 }
 
 /// Calendar ids as kept: a JSON array, so the `""` calendar's id stays
@@ -684,6 +685,42 @@ extension DatabaseMigrator {
         """
       )
       .execute(db)
+    }
+  }
+
+  /// A group's calendars shown as their message, so each keeps whether its
+  /// changes are told (`CalendarShare.notify_changes`), in place of their
+  /// ids, which go into it with that unset.
+  mutating func registerCalendarSharesWhole() {
+    registerMigration("Keep each calendar a group is shown with its settings") { db in
+      let kept = try #sql(
+        #"SELECT "groupID", "calendarIDs" FROM "calendarShares""#, as: (String, String).self
+      )
+      .fetchAll(db)
+      try #sql(#"DROP TABLE "calendarShares""#).execute(db)
+      try #sql(
+        """
+        CREATE TABLE "calendarShares" (
+          "groupID" TEXT PRIMARY KEY NOT NULL,
+          "shares" BLOB NOT NULL
+        ) STRICT
+        """
+      )
+      .execute(db)
+      for (groupID, calendarIDs) in kept {
+        let ids = try JSONDecoder().decode([String].self, from: Data(calendarIDs.utf8))
+        let shares = try Pochical_V1_CalendarShares.with {
+          $0.groupID = groupID
+          $0.calendars = ids.map { id in .with { $0.calendarID = id } }
+        }
+        .serializedData()
+        try #sql(
+          """
+          INSERT INTO "calendarShares" ("groupID", "shares") VALUES (\(bind: groupID), \(bind: shares))
+          """
+        )
+        .execute(db)
+      }
     }
   }
 }

@@ -37,10 +37,11 @@ import app.pochical.v1.RepeatOrdersEdits
  * again. 11: calendars kept (protocol 3): the user's `CalendarValue`, `CalendarOrder` and
  * `CalendarShares`, each value's `calendar_id`, a member's `MemberCalendar` and `shown_calendars`.
  * 12: a calendar's `remind` and `add_to_device_calendar`, kept in the calendar as it comes. 13: a
- * calendar's `period_start_day`, its own シフトの期間.
+ * calendar's `period_start_day`, its own シフトの期間. 14: which calendars a group is shown, each with
+ * whether its changes are told there (`CalendarShares.calendars`).
  * `mise run sync:check` fails when `Change`'s messages in proto/ change while this stays.
  */
-const val SYNC_SCHEMA = 13
+const val SYNC_SCHEMA = 14
 
 // What the user's socket brings into the device's database (spec/sync-protocol.md, Sockets; Change
 // log and cursor), each in one transaction with the cursor it moves.

@@ -86,6 +86,7 @@ export const userBeforeCalendars = (sql: SqlStorage): void => {
 export const groupBeforeCalendars = (sql: SqlStorage): void => {
   sql.exec("DROP TABLE member_calendars");
   sql.exec("ALTER TABLE members DROP COLUMN shown_calendars");
+  sql.exec("ALTER TABLE members DROP COLUMN shown_cursor");
   const hlc = "hlc_counter, hlc_device, hlc_ms";
   reshape(sql, [
     {

@@ -270,60 +270,6 @@ public  final class Calendar extends
     blanks_ = 0;
   }
 
-  public static final int NOTIFY_CHANGES_FIELD_NUMBER = 3;
-  private boolean notifyChanges_;
-  /**
-   * <pre>
-   * Its changes tell the groups it is shown (spec/chat.md, Shifts
-   * changed). Unset: on, but for a calendar of blanks NONE, off.
-   * </pre>
-   *
-   * <code>optional bool notify_changes = 3 [json_name = "notifyChanges"];</code>
-   * @return Whether the notifyChanges field is set.
-   */
-  @java.lang.Override
-  public boolean hasNotifyChanges() {
-    return ((bitField0_ & 0x00000001) != 0);
-  }
-  /**
-   * <pre>
-   * Its changes tell the groups it is shown (spec/chat.md, Shifts
-   * changed). Unset: on, but for a calendar of blanks NONE, off.
-   * </pre>
-   *
-   * <code>optional bool notify_changes = 3 [json_name = "notifyChanges"];</code>
-   * @return The notifyChanges.
-   */
-  @java.lang.Override
-  public boolean getNotifyChanges() {
-    return notifyChanges_;
-  }
-  /**
-   * <pre>
-   * Its changes tell the groups it is shown (spec/chat.md, Shifts
-   * changed). Unset: on, but for a calendar of blanks NONE, off.
-   * </pre>
-   *
-   * <code>optional bool notify_changes = 3 [json_name = "notifyChanges"];</code>
-   * @param value The notifyChanges to set.
-   */
-  private void setNotifyChanges(boolean value) {
-    bitField0_ |= 0x00000001;
-    notifyChanges_ = value;
-  }
-  /**
-   * <pre>
-   * Its changes tell the groups it is shown (spec/chat.md, Shifts
-   * changed). Unset: on, but for a calendar of blanks NONE, off.
-   * </pre>
-   *
-   * <code>optional bool notify_changes = 3 [json_name = "notifyChanges"];</code>
-   */
-  private void clearNotifyChanges() {
-    bitField0_ = (bitField0_ & ~0x00000001);
-    notifyChanges_ = false;
-  }
-
   public static final int PLAN_SET_FIELD_NUMBER = 4;
   private java.lang.String planSet_;
   /**
@@ -411,7 +357,7 @@ public  final class Calendar extends
    */
   @java.lang.Override
   public boolean hasRemind() {
-    return ((bitField0_ & 0x00000002) != 0);
+    return ((bitField0_ & 0x00000001) != 0);
   }
   /**
    * <pre>
@@ -440,7 +386,7 @@ public  final class Calendar extends
    * @param value The remind to set.
    */
   private void setRemind(boolean value) {
-    bitField0_ |= 0x00000002;
+    bitField0_ |= 0x00000001;
     remind_ = value;
   }
   /**
@@ -454,7 +400,7 @@ public  final class Calendar extends
    * <code>optional bool remind = 5 [json_name = "remind"];</code>
    */
   private void clearRemind() {
-    bitField0_ = (bitField0_ & ~0x00000002);
+    bitField0_ = (bitField0_ & ~0x00000001);
     remind_ = false;
   }
 
@@ -466,7 +412,7 @@ public  final class Calendar extends
    */
   @java.lang.Override
   public boolean hasAddToDeviceCalendar() {
-    return ((bitField0_ & 0x00000004) != 0);
+    return ((bitField0_ & 0x00000002) != 0);
   }
   /**
    * <code>optional bool add_to_device_calendar = 6 [json_name = "addToDeviceCalendar"];</code>
@@ -481,14 +427,14 @@ public  final class Calendar extends
    * @param value The addToDeviceCalendar to set.
    */
   private void setAddToDeviceCalendar(boolean value) {
-    bitField0_ |= 0x00000004;
+    bitField0_ |= 0x00000002;
     addToDeviceCalendar_ = value;
   }
   /**
    * <code>optional bool add_to_device_calendar = 6 [json_name = "addToDeviceCalendar"];</code>
    */
   private void clearAddToDeviceCalendar() {
-    bitField0_ = (bitField0_ & ~0x00000004);
+    bitField0_ = (bitField0_ & ~0x00000002);
     addToDeviceCalendar_ = false;
   }
 
@@ -508,7 +454,7 @@ public  final class Calendar extends
    */
   @java.lang.Override
   public boolean hasPeriodStartDay() {
-    return ((bitField0_ & 0x00000008) != 0);
+    return ((bitField0_ & 0x00000004) != 0);
   }
   /**
    * <pre>
@@ -539,7 +485,7 @@ public  final class Calendar extends
    * @param value The periodStartDay to set.
    */
   private void setPeriodStartDay(int value) {
-    bitField0_ |= 0x00000008;
+    bitField0_ |= 0x00000004;
     periodStartDay_ = value;
   }
   /**
@@ -554,7 +500,7 @@ public  final class Calendar extends
    * <code>optional int32 period_start_day = 7 [json_name = "periodStartDay"];</code>
    */
   private void clearPeriodStartDay() {
-    bitField0_ = (bitField0_ & ~0x00000008);
+    bitField0_ = (bitField0_ & ~0x00000004);
     periodStartDay_ = 0;
   }
 
@@ -779,62 +725,6 @@ public  final class Calendar extends
     public Builder clearBlanks() {
       copyOnWrite();
       instance.clearBlanks();
-      return this;
-    }
-
-    /**
-     * <pre>
-     * Its changes tell the groups it is shown (spec/chat.md, Shifts
-     * changed). Unset: on, but for a calendar of blanks NONE, off.
-     * </pre>
-     *
-     * <code>optional bool notify_changes = 3 [json_name = "notifyChanges"];</code>
-     * @return Whether the notifyChanges field is set.
-     */
-    @java.lang.Override
-    public boolean hasNotifyChanges() {
-      return instance.hasNotifyChanges();
-    }
-    /**
-     * <pre>
-     * Its changes tell the groups it is shown (spec/chat.md, Shifts
-     * changed). Unset: on, but for a calendar of blanks NONE, off.
-     * </pre>
-     *
-     * <code>optional bool notify_changes = 3 [json_name = "notifyChanges"];</code>
-     * @return The notifyChanges.
-     */
-    @java.lang.Override
-    public boolean getNotifyChanges() {
-      return instance.getNotifyChanges();
-    }
-    /**
-     * <pre>
-     * Its changes tell the groups it is shown (spec/chat.md, Shifts
-     * changed). Unset: on, but for a calendar of blanks NONE, off.
-     * </pre>
-     *
-     * <code>optional bool notify_changes = 3 [json_name = "notifyChanges"];</code>
-     * @param value The notifyChanges to set.
-     * @return This builder for chaining.
-     */
-    public Builder setNotifyChanges(boolean value) {
-      copyOnWrite();
-      instance.setNotifyChanges(value);
-      return this;
-    }
-    /**
-     * <pre>
-     * Its changes tell the groups it is shown (spec/chat.md, Shifts
-     * changed). Unset: on, but for a calendar of blanks NONE, off.
-     * </pre>
-     *
-     * <code>optional bool notify_changes = 3 [json_name = "notifyChanges"];</code>
-     * @return This builder for chaining.
-     */
-    public Builder clearNotifyChanges() {
-      copyOnWrite();
-      instance.clearNotifyChanges();
       return this;
     }
 
@@ -1099,16 +989,14 @@ public  final class Calendar extends
             "bitField0_",
             "name_",
             "blanks_",
-            "notifyChanges_",
             "planSet_",
             "remind_",
             "addToDeviceCalendar_",
             "periodStartDay_",
           };
           java.lang.String info =
-              "\u0000\u0007\u0000\u0001\u0001\u0007\u0007\u0000\u0000\u0000\u0001\u0208\u0002\f" +
-              "\u0003\u1007\u0000\u0004\u0208\u0005\u1007\u0001\u0006\u1007\u0002\u0007\u1004\u0003" +
-              "";
+              "\u0000\u0006\u0000\u0001\u0001\u0007\u0006\u0000\u0000\u0000\u0001\u0208\u0002\f" +
+              "\u0004\u0208\u0005\u1007\u0000\u0006\u1007\u0001\u0007\u1004\u0002";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
