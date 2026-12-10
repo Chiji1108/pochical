@@ -2,7 +2,8 @@
 /// then device, which only breaks exact ties (spec/vectors/hlc.json). A
 /// device shows what the server has decided (spec/vectors/local-edits.json)
 /// and compares clocks only for what a waiting order takes back
-/// (spec/vectors/order-clears.json).
+/// (spec/vectors/order-clears.json), and a group's values with its
+/// waiting edits of them (spec/sync-protocol.md, Editors).
 public struct Clock: Hashable, Sendable, Decodable, Comparable {
   public var ms: Int64
   public var counter: UInt32

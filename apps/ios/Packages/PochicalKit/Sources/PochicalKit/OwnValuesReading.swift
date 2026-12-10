@@ -6,10 +6,9 @@ extension OwnValues {
   public static func ownDays(
     from: Day, through: Day, of calendar: CalendarID, in db: Database
   ) throws -> [Day: OwnDay] {
-    let rows = try DayRow.of(calendar).where { $0.date >= from.key && $0.date <= through.key }
-      .fetchAll(db)
+    guard from <= through else { return [:] }
     var days: [Day: OwnDay] = [:]
-    for row in rows {
+    for row in try calendar.dayRows(in: from...through, db) {
       if let day = Day(row.date) {
         days[day] = row.ownDay
       }
@@ -21,7 +20,7 @@ extension OwnValues {
   /// calendars the person keeps: kept as the `""` calendar's
   /// (spec/shift-patterns.md, A day's memo).
   static func notes(in db: Database, days: ClosedRange<Day>? = nil) throws -> [Day: String] {
-    var rows = DayRow.of("").where { $0.note.isNot(nil) }
+    var rows = DayRow.where { $0.calendarID.eq("") && $0.note.isNot(nil) }
     if let days {
       rows = rows.where { $0.date >= days.lowerBound.key && $0.date <= days.upperBound.key }
     }
@@ -37,8 +36,7 @@ extension OwnValues {
   /// The calendar's patterns in their order. One the order does not name
   /// yet comes after those it does.
   public static func patterns(of calendar: CalendarID, in db: Database) throws -> [Pattern] {
-    try ordered(
-      PatternRow.of(calendar).fetchAll(db), by: PatternOrderRow.of(calendar).fetchAll(db))
+    try ordered(calendar.patternRows(db), by: calendar.patternOrderRows(db))
   }
 
   /// The person's coworkers in their order, as `ordered(_:by:)` has it.
@@ -50,7 +48,7 @@ extension OwnValues {
   public static func repeatOrders(of calendar: CalendarID, in db: Database) throws
     -> [RepeatOrder]
   {
-    try RepeatOrderRow.of(calendar).order(by: \.position).fetchAll(db).compactMap(\.order)
+    try calendar.orderRows(db).compactMap(\.order)
   }
 }
 

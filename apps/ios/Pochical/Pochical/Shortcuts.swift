@@ -47,7 +47,7 @@ struct TodayShiftIntent: AppIntent {
   @MainActor func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
     let settings = DeviceSettings.kept()
     let english = settings.heading.english
-    let entry = currentWidgetEntry(calendar: calendar?.id, settings)
+    let entry = currentWidgetEntry(calendar: calendar?.calendarID, settings)
     opener.open(OpenedPlace.today.link(in: entry))
     return .result(
       dialog: IntentDialog(stringLiteral: entry.spokenToday(english: english)),
@@ -83,7 +83,7 @@ struct NextOffShortcutIntent: AppIntent {
     let english = settings.heading.english
     let words = WidgetWords(english: english)
     let entry = currentWidgetEntry(
-      calendar: calendar?.id, choice: with.flatMap { WidgetChoice(id: $0.id) }, settings)
+      calendar: calendar?.calendarID, choice: with.flatMap { WidgetChoice(id: $0.id) }, settings)
     let soonest = entry.soonestOff
     let pickAgain = english ? "Pick who again" : "一緒に休む人を選び直してください"
     opener.open(OpenedPlace.nextOff.link(in: entry))

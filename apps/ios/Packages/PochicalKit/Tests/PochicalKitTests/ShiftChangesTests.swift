@@ -107,6 +107,9 @@ struct ShiftChangeVectors: Decodable, Sendable {
 
     let name: String
     let calendar: String?
+    /// The name of whose days an editor changed, and who reads of it.
+    let owner: String?
+    let reader: String?
     let days: [Day]
     let args: [String]
     let what: String
@@ -116,6 +119,7 @@ struct ShiftChangeVectors: Decodable, Sendable {
   struct Line: Decodable, Sendable {
     let seq: Int64
     let author: String
+    let owner: String?
     let calendar: String
     let sentAtMs: Int64
     let days: [Said.Day]
@@ -173,7 +177,9 @@ func aDaysSheetSaysWhenItLastChangedAsTheVectorsSay(_ vector: ShiftChangeVectors
     ChatLineRow(
       groupID: "g", threadID: groupThread, seq: $0.seq, authorID: $0.author,
       sentAtMs: $0.sentAtMs, opID: "op-\($0.seq)", content: .shifts(
-        ShiftChange(calendarID: $0.calendar, calendarName: "", days: changeDays($0.days))))
+        ShiftChange(
+          calendarID: $0.calendar, calendarName: "", days: changeDays($0.days),
+          ownerID: $0.owner)))
   }
   let row = MemberRow.ID(userID: vector.member, calendarID: vector.calendar)
   let latest = latestChange(of: row, on: day(vector.date), in: lines)
@@ -184,13 +190,19 @@ func aDaysSheetSaysWhenItLastChangedAsTheVectorsSay(_ vector: ShiftChangeVectors
 
 @Test(arguments: shiftChangeVectors.said)
 func aLineOfShiftsChangedSaysWhatTheVectorsSay(_ vector: ShiftChangeVectors.Said) throws {
+  let me = vector.reader == "owner" ? "owner" : "reader"
   let ofLine = ShiftChangeWords(
     ShiftChange(
-      calendarID: "", calendarName: vector.calendar ?? "", days: changeDays(vector.days)))
+      calendarID: "", calendarName: vector.calendar ?? "", days: changeDays(vector.days),
+      ownerID: vector.owner.map { _ in "owner" }),
+    me: me, nameOf: { _ in vector.owner ?? "" })
   #expect(ofLine.what == vector.what)
   #expect(ofLine.lines == vector.lines)
   // As its notification says it, from the server's arguments.
-  let pushed = try #require(ShiftChangeWords(pushed: vector.args, calendar: vector.calendar))
+  let pushed = try #require(
+    ShiftChangeWords(
+      pushed: vector.args, calendar: vector.calendar,
+      owner: vector.owner.map { shiftsOwner("owner", name: $0, me: me) }))
   #expect(pushed == ofLine)
 }
 
@@ -201,7 +213,7 @@ func aLineOfShiftsChangedSaysWhatTheVectorsSay(_ vector: ShiftChangeVectors.Said
       days: [
         ShiftChangeDay(
           day: day("2026-09-26"), before: LinePattern(name: "出勤"), after: LinePattern(name: "休み"))
-      ]))
+      ]), me: nil, nameOf: { $0 })
   #expect(changed.body(by: "ゆうき") == "ゆうきがシフトを変更しました\n9月26日(土) 出勤→休み")
   #expect(
     ShiftChangeParts(
@@ -292,7 +304,7 @@ func aLineOfShiftsChangedSaysWhatTheVectorsSay(_ vector: ShiftChangeVectors.Said
     #expect(try OwnValues.enter("night", on: day("2026-10-05"), of: "", now: 1_000, in: db))
     // The same again changes nothing.
     #expect(try !OwnValues.enter("night", on: day("2026-10-05"), of: "", now: 2_000, in: db))
-    try OwnValues.finishEntering(today: day("2026-10-04"), in: db)
+    try OwnValues.finishEntering(today: day("2026-10-04"), of: "", in: db)
     let (frames, last) = try Sync.frames(after: 0, in: db)
     #expect(frames.count == 2)
     #expect(frames[0].dayEdits.edits.count == 2)
@@ -341,4 +353,18 @@ func shiftChangesPageBackAsTheVectorsSay(_ vector: ShiftChangeVectors.Pages) {
     #expect(try ShiftChangeLinesRequest(groupID: "g").fetch(db).map(\.seq) == [90, 3])
     #expect(ShiftChangesPage(page) == ShiftChangesPage(before: 0, first: 3, atStart: true))
   }
+}
+
+/// An editor's line as its notification's body to the days' owner.
+@Test func aNotificationByAnEditorSaysWhoseShiftsTheyAre() {
+  #expect(
+    PushWords(
+      key: "CHAT_GROUP_SHIFTS", args: ["さくら", "2026-09-26", "出勤", "休み", "0"], owner: "あなた"
+    ).shifts == "さくらがあなたのシフトを変更しました\n9月26日(土) 出勤→休み")
+}
+
+/// A line kept before lines had an owner reads as its writer's own.
+@Test func aLineKeptBeforeEditorsIsItsWritersOwn() throws {
+  let kept = Data(#"{"calendarID":"","calendarName":"","days":[]}"#.utf8)
+  #expect(try JSONDecoder().decode(ShiftChange.self, from: kept).ownerID == nil)
 }

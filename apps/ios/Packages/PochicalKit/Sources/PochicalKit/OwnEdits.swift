@@ -117,7 +117,7 @@ extension OwnValues {
     guard changes.allSatisfy({ fitsDayField($0.1, $0.2) }) else { throw Unfit() }
     for (day, field, value) in changes {
       var dayValue = Pochical_V1_DayValue()
-      dayValue.calendarID = id
+      dayValue.calendarID = id.id
       dayValue.date = day.key
       dayValue.field = field
       if let value {
@@ -126,7 +126,7 @@ extension OwnValues {
       dayValue.hlc = try nextClock(now: now, in: db)
       var change = Pochical_V1_Change()
       change.day = dayValue
-      try edit(change, opID: UUID().uuidString.lowercased(), in: db)
+      try edit(change, of: id, in: db)
     }
     return !changes.isEmpty
   }

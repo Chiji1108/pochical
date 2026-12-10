@@ -21,8 +21,9 @@ struct GapSheet: View {
   /// which fills the days, the first to begin with.
   let offPatterns: [Pattern]
   let onFill: (Pattern) -> Bool
-  /// The calendar's blank days become days off from now on.
-  let onAlwaysOff: () -> Bool
+  /// The calendar's blank days become days off from now on; nil where
+  /// that is not the person's to set.
+  let onAlwaysOff: (() -> Bool)?
   /// The pattern picked to fill with, shared with the calendar behind,
   /// which shows it faint on the days; none for the first.
   @Binding var picked: PatternID?
@@ -38,7 +39,7 @@ struct GapSheet: View {
   init(
     days: [Day], pageFirst: Day, offPatterns: [Pattern], picked: Binding<PatternID?>,
     openedLook: MarkOptions, onFill: @escaping (Pattern) -> Bool,
-    onAlwaysOff: @escaping () -> Bool
+    onAlwaysOff: (() -> Bool)?
   ) {
     self.days = days
     self.pageFirst = pageFirst
@@ -119,13 +120,15 @@ struct GapSheet: View {
           .foregroundStyle(colors.accentOnFill)
           // Fills nothing and leaves every look as it was: the days are
           // off as they are.
-          Button("入れていない日はいつも休み（次から聞かない）") {
-            guard onAlwaysOff() else { return }
-            dismiss()
+          if let onAlwaysOff {
+            Button("入れていない日はいつも休み（次から聞かない）") {
+              guard onAlwaysOff() else { return }
+              dismiss()
+            }
+            .font(.subheadline)
+            .tint(colors.accentDefault)
+            .frame(minHeight: Metrics.control)
           }
-          .font(.subheadline)
-          .tint(colors.accentDefault)
-          .frame(minHeight: Metrics.control)
         }
         .padding(.horizontal, 24)
         .padding(.bottom, 8)

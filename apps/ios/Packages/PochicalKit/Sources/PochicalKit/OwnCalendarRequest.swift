@@ -1,28 +1,22 @@
 import SQLiteData
 
 extension OwnCalendar {
-  /// One of the person's calendars as the database holds it, with only its
-  /// own days and the memos in `days` when it names some. Its blank days
-  /// read as not entered then, as which are off is the whole calendar's to
-  /// say.
+  /// A calendar as the database holds it, the person's own or one they
+  /// may edit, with only its own days and the memos in `days` when it names
+  /// some. Its blank days read as not entered then, as which are off is the
+  /// whole calendar's to say. The memos are the person's own of the dates
+  /// whosever calendar it is, and only their own has their coworkers.
   public init(_ db: Database, of calendar: CalendarID, days: ClosedRange<Day>? = nil) throws {
-    let rows =
-      try days.map { days in
-        try DayRow.of(calendar)
-          .where { $0.date >= days.lowerBound.key && $0.date <= days.upperBound.key }
-          .fetchAll(db)
-      } ?? DayRow.of(calendar).fetchAll(db)
     self.init(
-      days: rows, patterns: try PatternRow.of(calendar).fetchAll(db),
-      patternOrder: try PatternOrderRow.of(calendar).fetchAll(db),
-      orders: try RepeatOrderRow.of(calendar).fetchAll(db),
-      coworkers: try OwnValues.coworkers(in: db),
+      days: try calendar.dayRows(in: days, db), patterns: try calendar.patternRows(db),
+      patternOrder: try calendar.patternOrderRows(db), orders: try calendar.orderRows(db),
+      coworkers: calendar.owner == nil ? try OwnValues.coworkers(in: db) : [],
       notes: try OwnValues.notes(in: db, days: days),
       blanks: days == nil ? try OwnValues.blanks(of: calendar, in: db) : .unentered)
   }
 }
 
-/// One of the person's calendars, read again as its days, patterns,
+/// A calendar, read again as its days, patterns,
 /// orders, blank days or coworkers change: each one read whole in one
 /// transaction, so it never shows new days beside the patterns or the
 /// coworkers before them.
@@ -96,8 +90,8 @@ public struct SwitchedCalendarsRequest: FetchKeyRequest, Hashable {
   }
 }
 
-/// One of the person's calendars as a screen reads it: as listed, nil
-/// once it is gone, with its days, read in one transaction. The one
+/// A calendar as a screen reads it: as listed, nil once it is gone or the
+/// person may no longer edit it, with its days, read in one transaction. The one
 /// カレンダー shows, and each screen bound to the one shown as it opened,
 /// which reads and writes that calendar alone whichever is shown
 /// meanwhile.
@@ -122,7 +116,7 @@ public struct BoundCalendarRequest: FetchKeyRequest, Hashable {
 
   public func fetch(_ db: Database) throws -> Value {
     Value(
-      kept: try OwnValues.calendars(in: db).first { $0.id == id },
+      kept: try OwnValues.kept(id, in: db),
       calendar: try OwnCalendar(db, of: id), read: true)
   }
 }

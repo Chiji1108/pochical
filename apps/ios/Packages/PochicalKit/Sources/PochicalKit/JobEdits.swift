@@ -69,22 +69,22 @@ extension OwnValues {
     let kept = Set(changed.patterns.map(\.id))
     for pattern in own where !kept.contains(pattern.id) {
       var value = Pochical_V1_PatternValue()
-      value.calendarID = calendar
+      value.calendarID = calendar.id
       value.id = pattern.id
       value.hlc = try nextClock(now: now, in: db)
       var change = Pochical_V1_Change()
       change.pattern = value
-      try edit(change, opID: UUID().uuidString.lowercased(), in: db)
+      try edit(change, of: calendar, in: db)
     }
     for pattern in changed.patterns where !own.contains(pattern) {
       var value = Pochical_V1_PatternValue()
-      value.calendarID = calendar
+      value.calendarID = calendar.id
       value.id = pattern.id
       value.pattern = pattern.wire
       value.hlc = try nextClock(now: now, in: db)
       var change = Pochical_V1_Change()
       change.pattern = value
-      try edit(change, opID: UUID().uuidString.lowercased(), in: db)
+      try edit(change, of: calendar, in: db)
     }
     try order(changed.patterns.map(\.id), of: calendar, now: now, in: db)
     return (changed.patterns, changed.sequence)

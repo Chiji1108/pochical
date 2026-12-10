@@ -287,7 +287,7 @@ struct ChatRow<Icon: View>: View {
     let summary = chat.summary
     let nameOf = { (id: String) in memberName(id, in: chat.names) }
     if let waiting = summary.waiting {
-      return "自分：\(Self.words(waiting.content, nameOf: nameOf))"
+      return "自分：\(Self.words(waiting.content, me: me, nameOf: nameOf))"
     }
     guard let last = summary.last else { return empty }
     switch last.content {
@@ -306,7 +306,7 @@ struct ChatRow<Icon: View>: View {
       if last.folds(blocked: blocked) {
         return "ブロック中のメンバーのメッセージ"
       }
-      let words = Self.words(last.content, nameOf: nameOf)
+      let words = Self.words(last.content, me: me, nameOf: nameOf)
       return last.authorID == me ? "自分：\(words)" : words
     }
   }
@@ -315,8 +315,10 @@ struct ChatRow<Icon: View>: View {
   /// スタンプを送りました; days shared,
   /// or a poll still open, as 〜を共有しました (/design's lastLine); a
   /// decided poll says its day.
-  private static func words(_ content: LineContent, nameOf: (String) -> String) -> String {
-    let words = lineWords(content, nameOf: nameOf)
+  private static func words(_ content: LineContent, me: String?, nameOf: (String) -> String)
+    -> String
+  {
+    let words = lineWords(content, me: me, nameOf: nameOf)
     return switch content {
     case .photos: "写真を送りました"
     case .sticker: "スタンプを送りました"
