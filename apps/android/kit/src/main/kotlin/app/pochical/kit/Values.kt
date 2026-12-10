@@ -54,30 +54,33 @@ interface Values {
   /** When the group ends for everyone, in ms since the epoch, as the wire says it: 0 for one with no end. */
   @Query("SELECT COALESCE((SELECT endsAtMs FROM groupEnds WHERE groupId = :groupId), 0)") fun groupEnd(groupId: String): Flow<Long>
 
+  /** Which of the person's calendars the group is shown as kept, none while nothing is ([calendarShares]). */
+  @Query("SELECT * FROM calendarShares WHERE groupId = :groupId") fun calendarSharesRow(groupId: String): Flow<CalendarSharesRow?>
+
   /** Everyone in the group in the order they joined, those who left too, for their lines' names. */
   @Query("SELECT * FROM groupMembers WHERE groupId = :groupId ORDER BY joinedAtMs")
   fun members(groupId: String): Flow<List<GroupMemberRow>>
 
-  // A group reads each member's "" calendar alone, as it is shown that alone so far
-  // (spec/sync-protocol.md, Calendars).
+  // What the group holds of its members is of every calendar of theirs; which they show it is the
+  // member's own (groupMembers).
 
   /**
    * The group's members' own days from [from] through [through], as the group sees them, and every day
    * of those [whole] names.
    */
   @Query(
-    "SELECT * FROM memberDays WHERE groupId = :groupId AND $SHOWN_TO_GROUPS AND (date >= :from AND date <= :through OR userId IN (:whole))"
+    "SELECT * FROM memberDays WHERE groupId = :groupId AND (date >= :from AND date <= :through OR userId IN (:whole))"
   )
   fun memberDays(groupId: String, from: String, through: String, whole: List<String> = emptyList()): Flow<List<MemberDayRow>>
 
-  @Query("SELECT * FROM memberPatterns WHERE groupId = :groupId AND $SHOWN_TO_GROUPS")
+  @Query("SELECT * FROM memberPatterns WHERE groupId = :groupId")
   fun memberPatterns(groupId: String): Flow<List<MemberPatternRow>>
 
-  @Query("SELECT * FROM memberOrders WHERE groupId = :groupId AND $SHOWN_TO_GROUPS ORDER BY userId, position")
+  @Query("SELECT * FROM memberOrders WHERE groupId = :groupId ORDER BY userId, calendarId, position")
   fun memberOrders(groupId: String): Flow<List<MemberOrderRow>>
 
-  /** The calendar each member shows the group, what its blank days mean among it. */
-  @Query("SELECT * FROM memberCalendars WHERE groupId = :groupId AND $SHOWN_TO_GROUPS")
+  /** What each of the members' calendars is: its name and what its blank days mean. */
+  @Query("SELECT * FROM memberCalendars WHERE groupId = :groupId")
   fun memberCalendars(groupId: String): Flow<List<MemberCalendarRow>>
 
   /** Whom the user has blocked (spec/chat.md, Reporting and blocking). */

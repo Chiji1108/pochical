@@ -1,5 +1,5 @@
 {
-  "about": "みんな休み: the days of `dates` (from `from` to `to`) on which every member is off. Each member's `days` give, by date, \"off\" (a pattern counting as off) or \"work\"; a date missing is blank. What a blank day is follows the member's calendar's `blanks` (spec/vectors/blanks.json; spec/shift-patterns.md, What a blank day means): under `unentered`, the default when absent, it is not entered yet and never counts as off; under `off` it is a day off when it lies within the member's stretch, from the first to the last date of their `days` (which list every day their calendar shows a shift), and not entered outside it; under `none`, a calendar of plans, the member is left out, their days neither making nor stopping a day everyone is off, and nothing waited on them. `unsure` says some day may yet be one: no one who has entered it, or whose blank day is off, works, but someone has not entered it, so a month without one says 未入力の日あり rather than none. A group's screens count none for fewer than two members left in; that is theirs, not these vectors'.",
+  "about": "みんな休み: the days of `dates` (from `from` to `to`) on which every member is off. Each member's `days` give, by date, \"off\" (a pattern counting as off) or \"work\"; a date missing is blank. What a blank day is follows the member's calendar's `blanks` (spec/vectors/blanks.json; spec/shift-patterns.md, What a blank day means): under `unentered`, the default when absent, it is not entered yet and never counts as off; under `off` it is a day off when it lies within the member's stretch, from the first to the last date of their `days` (which list every day their calendar shows a shift), and not entered outside it; under `none`, a calendar of plans, the member is left out, their days neither making nor stopping a day everyone is off, and nothing waited on them. `unsure` says some day may yet be one: no one who has entered it, or whose blank day is off, works, but someone has not entered it, so a month without one says 未入力の日あり rather than none. A group's screens count none for fewer than two members left in; that is theirs, not these vectors'. `offInAll`: one member who shows several calendars, each with its `blanks` and `days` as above, read from `from` to `to`: true on a day all their calendars of shifts are off, false on one any of them works whatever the others leave open, and no date where neither is known; one of `none` is not read (spec/shift-patterns.md, Calendars in a group).",
   "together": [
     {
       "name": "a day everyone is off",
@@ -247,6 +247,84 @@
       "expected": {
         "days": ["2026-10-01"],
         "unsure": false
+      }
+    }
+  ],
+  "offInAll": [
+    {
+      "name": "off when both jobs are, at work when one is, not entered while only one says off",
+      "calendars": [
+        {
+          "days": {
+            "2026-11-01": "off",
+            "2026-11-02": "off",
+            "2026-11-03": "work",
+            "2026-11-04": "off"
+          }
+        },
+        {
+          "days": {
+            "2026-11-01": "off",
+            "2026-11-02": "work"
+          }
+        }
+      ],
+      "from": "2026-11-01",
+      "to": "2026-11-04",
+      "expected": {
+        "2026-11-01": true,
+        "2026-11-02": false,
+        "2026-11-03": false
+      }
+    },
+    {
+      "name": "a second job's blank days off are off inside what is entered, and not entered outside it",
+      "calendars": [
+        {
+          "days": {
+            "2026-11-01": "off",
+            "2026-11-02": "off",
+            "2026-11-03": "off",
+            "2026-11-04": "off"
+          }
+        },
+        {
+          "blanks": "off",
+          "days": {
+            "2026-11-01": "work",
+            "2026-11-03": "work"
+          }
+        }
+      ],
+      "from": "2026-11-01",
+      "to": "2026-11-04",
+      "expected": {
+        "2026-11-01": false,
+        "2026-11-02": true,
+        "2026-11-03": false
+      }
+    },
+    {
+      "name": "a calendar of plans beside the shifts is not read",
+      "calendars": [
+        {
+          "days": {
+            "2026-11-01": "off",
+            "2026-11-02": "work"
+          }
+        },
+        {
+          "blanks": "none",
+          "days": {
+            "2026-11-01": "work"
+          }
+        }
+      ],
+      "from": "2026-11-01",
+      "to": "2026-11-02",
+      "expected": {
+        "2026-11-01": true,
+        "2026-11-02": false
       }
     }
   ]

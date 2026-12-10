@@ -371,7 +371,7 @@ public enum GroupSync {
   }
 }
 
-/// A member of a group with their calendar as the group sees it.
+/// A member of a group with their calendars as the group sees them.
 public struct GroupMember: Hashable, Sendable, Identifiable {
   public let userID: String
   public let name: String
@@ -383,60 +383,154 @@ public struct GroupMember: Hashable, Sendable, Identifiable {
   public var ownPhoto = false
   /// The shape they draw their marks in, nil before it is known.
   public var markLook: MarkLook?
-  public let calendar: MemberCalendar
+  /// The calendars they show the group, a row of its tables each, in the
+  /// rows' order (`memberRows`); none for someone who only looks.
+  public let calendars: [MemberCalendar]
   public var id: String { userID }
 }
 
 extension GroupMember {
   /// Someone made up, as a sample of a group shows them.
-  public init(userID: String, name: String, calendar: MemberCalendar) {
-    self.init(userID: userID, name: name, ownName: false, calendar: calendar)
+  public init(userID: String, name: String, calendars: [MemberCalendar]) {
+    self.init(userID: userID, name: name, ownName: false, calendars: calendars)
   }
 
-  /// One of the person's own calendars, `kept` with the days `calendar`
-  /// holds, as a table of several side by side shows it (spec/calendar.md,
-  /// Calendars): a column read as a member's is, its marks in the
-  /// person's own look.
-  public init(_ kept: KeptCalendar, calendar: OwnCalendar) {
-    self.init(userID: kept.id, name: kept.name, calendar: MemberCalendar(calendar))
+  /// The person with their own calendars, as a table of several side by
+  /// side shows them (spec/calendar.md, Calendars): in the order given,
+  /// each said by its name alone, its marks in the person's own look.
+  public init(own calendars: [IdentifiedCalendar]) {
+    self.init(
+      userID: "", name: "",
+      calendars: calendars.map {
+        MemberCalendar(
+          id: $0.id, name: $0.name, patternsByID: $0.calendar.patternsByID, days: $0.calendar.own,
+          orders: $0.calendar.orders, blanks: $0.calendar.blanks.blanks)
+      })
+  }
+
+  /// Their rows in the group's tables.
+  public var rows: [MemberRow] { calendars.map { MemberRow(member: self, calendar: $0) } }
+
+  /// Whether their days count toward days off together: someone who shows
+  /// no calendar of shifts is left out of みんな休み, and waited on for
+  /// nothing (spec/shift-patterns.md, Days everyone is off).
+  public var countsDaysOff: Bool { calendars.contains(where: \.ofShifts) }
+
+  /// Each day from `from` through `through` that they are off or at work,
+  /// one not entered yet left out: off when every calendar of shifts they
+  /// show is, at work when one is, whatever the others leave open. Someone
+  /// who shows none is off on no day, and leaves none open.
+  public func offDays(from: Day, through: Day) -> [Day: Bool] {
+    let shifts = calendars.filter(\.ofShifts).map { $0.offDays(from: from, through: through) }
+    var offs: [Day: Bool] = [:]
+    var day = from
+    while day <= through {
+      let each = shifts.map { $0[day] }
+      if each.isEmpty || each.contains(false) {
+        offs[day] = false
+      } else if !each.contains(nil) {
+        offs[day] = true
+      }
+      day = day.adding(days: 1)
+    }
+    return offs
   }
 }
 
-/// A member's shifts as the group sees them: their days over their
-/// repeating orders, as their own devices work them out, and what their
+/// A row or column of a group's tables: one of the calendars a member
+/// shows it (spec/shift-patterns.md, Calendars in a group).
+public struct MemberRow: Sendable, Identifiable {
+  public struct ID: Hashable, Sendable {
+    public let userID: String
+    public let calendarID: CalendarID
+
+    public init(userID: String, calendarID: CalendarID) {
+      self.userID = userID
+      self.calendarID = calendarID
+    }
+  }
+
+  /// Whose it is: their face is the row's.
+  public let member: GroupMember
+  public let calendar: MemberCalendar
+  public var id: ID { ID(userID: member.userID, calendarID: calendar.id) }
+
+  /// What it is said by: the member's name for their shifts, else the
+  /// calendar's.
+  public var name: String { calendar.name ?? member.name }
+
+  /// The member's name, for a row said by its calendar's, to say under it
+  /// where there is room.
+  public var ownerName: String? { calendar.name == nil ? nil : member.name }
+
+  /// Its name read aloud, whose calendar it is with it: 推し活、さくら.
+  public var spokenName: String {
+    [calendar.name, member.name].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: "、")
+  }
+}
+
+extension [GroupMember] {
+  /// Everyone's rows in the group's tables, a member's together.
+  public var rows: [MemberRow] { flatMap(\.rows) }
+
+  /// Their group is shown no calendar by anyone, so its tables have no
+  /// row; false until its members are read, the person always among them.
+  public var showNoCalendar: Bool { !isEmpty && allSatisfy(\.calendars.isEmpty) }
+}
+
+/// The rows a member has in a group's tables, `shown` the calendars they
+/// show it, in their order, with what each one's blank days mean: their
+/// shifts first, the first that is a calendar of shifts, said as the
+/// member alone, then the others in their order, each said by its own
+/// name, `named` (spec/vectors/calendars.json, memberRows).
+func memberRows(_ shown: [(id: CalendarID, blanks: Blank)]) -> [(id: CalendarID, named: Bool)] {
+  let shifts = shown.first { $0.blanks != .nothing }?.id
+  return (shifts.map { [($0, false)] } ?? [])
+    + shown.filter { $0.id != shifts }.map { ($0.id, true) }
+}
+
+/// One of a member's calendars as the group sees it: its days over its
+/// repeating orders, as their own devices work them out, and what its
 /// blank days mean.
 public struct MemberCalendar: Hashable, Sendable {
+  public let id: CalendarID
+  /// Its own name, which its row is said by; nil for the member's shifts,
+  /// said as the member alone.
+  public let name: String?
   public let patternsByID: [PatternID: Pattern]
   let days: [Day: OwnDay]
   let orders: [RepeatOrder]
-  /// What their blank days are, the stretch worked out from the days it
+  /// What its blank days are, the stretch worked out from the days it
   /// was made with, as the person's own calendar's is.
   public let blanks: BlankDays
 
   init(
-    patternsByID: [PatternID: Pattern], days: [Day: OwnDay], orders: [RepeatOrder],
-    blanks: Blank = .unentered
+    id: CalendarID, name: String?, patternsByID: [PatternID: Pattern], days: [Day: OwnDay],
+    orders: [RepeatOrder], blanks: Blank
   ) {
+    self.id = id
+    self.name = name
     self.patternsByID = patternsByID
     self.days = days
     self.orders = orders
     self.blanks = BlankDays(blanks, own: days, orders: orders, known: Set(patternsByID.keys))
   }
 
-  /// The person's own calendar, read as a member's is.
-  init(_ calendar: OwnCalendar) {
+  /// A calendar made up, as a sample has it: only these days, each a
+  /// pattern of `patterns`, its blank days meaning `blanks`.
+  public init(
+    id: CalendarID, name: String?, patterns: [Pattern], days: [Day: PatternID],
+    blanks: Blank = .unentered
+  ) {
     self.init(
-      patternsByID: calendar.patternsByID, days: calendar.own, orders: calendar.orders,
-      blanks: calendar.blanks.blanks)
-  }
-
-  /// Only these days, each a pattern of `patterns`, as a sample's are,
-  /// their blank days meaning `blanks`.
-  public init(patterns: [Pattern], days: [Day: PatternID], blanks: Blank = .unentered) {
-    self.init(
+      id: id, name: name,
       patternsByID: Dictionary(patterns.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }),
       days: days.mapValues { OwnDay(shift: $0) }, orders: [], blanks: blanks)
   }
+
+  /// A calendar of shifts, not of plans: one whose blank days are not
+  /// nothing.
+  public var ofShifts: Bool { blanks.blanks != .nothing }
 
   /// Each day from `from` through `through` that shows a shift.
   public func shown(from: Day, through: Day) -> [Day: DayEntry] {
@@ -472,50 +566,79 @@ extension GroupSync {
   }
 
   /// Everyone in the group in the order they joined, each with what the
-  /// group holds of their shifts, their `""` calendar's, and what its blank
-  /// days mean, their own days read from `from` through `through`; all of
-  /// them where the blank days are off, whose stretch they make.
+  /// group holds of the calendars they show it, in their rows' order: the
+  /// days from `from` through `through`, and all of them where the blank
+  /// days are off, whose stretch they make.
   public static func members(of groupID: String, from: Day, through: Day, in db: Database) throws
     -> [GroupMember]
   {
     let members = try GroupMemberRow.where { $0.groupID.eq(groupID) && !$0.left }
       .order(by: \.joinedAtMs).fetchAll(db)
-    var blanks: [String: Blank] = [:]
-    for row in try MemberCalendarRow.where({ $0.groupID.eq(groupID) && $0.calendarID.eq("") })
-      .fetchAll(db)
-    {
-      blanks[row.userID] = try Pochical_V1_Calendar(serializedBytes: row.calendar).blank
+    var kept: [MemberRow.ID: KeptCalendar] = [:]
+    for row in try MemberCalendarRow.where({ $0.groupID.eq(groupID) }).fetchAll(db) {
+      kept[MemberRow.ID(userID: row.userID, calendarID: row.calendarID)] = KeptCalendar(
+        id: row.calendarID, try Pochical_V1_Calendar(serializedBytes: row.calendar))
     }
-    let whole = blanks.filter { $0.value == .off }.map(\.key)
-    let days = try MemberDayRow.where {
-      $0.groupID.eq(groupID) && $0.calendarID.eq("")
-        && ($0.date >= from.key && $0.date <= through.key || $0.userID.in(whole))
-    }
-    .fetchAll(db)
-    let patterns = try MemberPatternRow.where { $0.groupID.eq(groupID) && $0.calendarID.eq("") }
-      .fetchAll(db)
-    let orders = try MemberOrderRow.where { $0.groupID.eq(groupID) && $0.calendarID.eq("") }
-      .order(by: \.position).fetchAll(db)
-    return members.map { member in
-      var own: [Day: OwnDay] = [:]
-      for row in days where row.userID == member.userID {
-        if let day = Day(row.date) {
-          own[day] = OwnDay(shift: row.pattern, start: row.start, end: row.end)
-        }
+    let whole = kept.filter { $0.value.blanks == .off }.keys
+    let days = Dictionary(
+      grouping: try MemberDayRow.where {
+        $0.groupID.eq(groupID)
+          && ($0.date >= from.key && $0.date <= through.key
+            || $0.userID.in(whole.map(\.userID)) && $0.calendarID.in(whole.map(\.calendarID)))
       }
-      let byID = Dictionary(
-        patterns.filter { $0.userID == member.userID }.map { ($0.id, $0.pattern) },
-        uniquingKeysWith: { first, _ in first })
-      let timeline = orders.filter { $0.userID == member.userID }.compactMap(\.order)
+      .fetchAll(db)
+    ) { MemberRow.ID(userID: $0.userID, calendarID: $0.calendarID) }
+    let patterns = Dictionary(
+      grouping: try MemberPatternRow.where { $0.groupID.eq(groupID) }.fetchAll(db)
+    ) { MemberRow.ID(userID: $0.userID, calendarID: $0.calendarID) }
+    let orders = Dictionary(
+      grouping: try MemberOrderRow.where { $0.groupID.eq(groupID) }.order(by: \.position)
+        .fetchAll(db)
+    ) { MemberRow.ID(userID: $0.userID, calendarID: $0.calendarID) }
+    return try members.map { member in
+      var shown: [CalendarID: KeptCalendar] = [:]
+      let ids = try member.calendarsShown
+      for id in ids {
+        // "" with no value is the calendar there was before calendars; any
+        // other comes with its value.
+        shown[id] =
+          kept[MemberRow.ID(userID: member.userID, calendarID: id)]
+          ?? (id.isEmpty ? KeptCalendar(id: id, Pochical_V1_Calendar()) : nil)
+      }
+      let rows = memberRows(ids.compactMap { id in shown[id].map { (id, $0.blanks) } })
       return GroupMember(
         userID: member.userID, name: member.displayName, ownName: member.ownName,
         photoID: member.photoID, ownPhoto: member.ownPhoto,
         // Before theirs is known, the app's own default, which is theirs
         // until they change it.
         markLook: MarkLook(style: member.markStyle, fill: member.markFill) ?? Look().markLook,
-        calendar: MemberCalendar(
-          patternsByID: byID, days: own, orders: timeline,
-          blanks: blanks[member.userID] ?? .unentered))
+        calendars: rows.compactMap { row in
+          guard let calendar = shown[row.id] else { return nil }
+          let id = MemberRow.ID(userID: member.userID, calendarID: row.id)
+          var own: [Day: OwnDay] = [:]
+          for row in days[id] ?? [] {
+            if let day = Day(row.date) {
+              own[day] = OwnDay(shift: row.pattern, start: row.start, end: row.end)
+            }
+          }
+          return MemberCalendar(
+            id: row.id, name: row.named ? calendar.name : nil,
+            patternsByID: Dictionary(
+              (patterns[id] ?? []).map { ($0.id, $0.pattern) },
+              uniquingKeysWith: { first, _ in first }),
+            days: own, orders: (orders[id] ?? []).compactMap(\.order), blanks: calendar.blanks)
+        })
+    }
+  }
+}
+
+extension GroupMemberRow {
+  /// The calendars they show the group, in their order: their `""`
+  /// calendar alone while unset.
+  fileprivate var calendarsShown: [CalendarID] {
+    get throws {
+      guard let shownCalendars else { return [""] }
+      return try JSONDecoder().decode([CalendarID].self, from: Data(shownCalendars.utf8))
     }
   }
 }

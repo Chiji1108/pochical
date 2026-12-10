@@ -4,13 +4,17 @@ import app.pochical.kit.Blanks
 import app.pochical.kit.Look
 import app.pochical.kit.MarkStyle
 import app.pochical.kit.GroupMember
+import app.pochical.kit.KeptCalendar
+import app.pochical.kit.ORIGINAL_CALENDAR
 import app.pochical.kit.OwnCalendar
 import app.pochical.kit.OwnDay
 import app.pochical.kit.PatternRow
+import app.pochical.kit.ShownCalendar
 import app.pochical.calendar.spokenText
 import app.pochical.kit.TimeChange
 import app.pochical.name
 import app.pochical.string
+import app.pochical.v1.Calendar
 import app.pochical.vectors
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -29,15 +33,19 @@ private val sunday = saturday.plusDays(1)
 private fun pattern(id: String, off: Boolean) =
   PatternRow(id, id, emoji = "", symbol = "", icon = "", color = 0, start = null, end = null, countsAsOff = off, nextDay = null, archived = false)
 
-private fun member(id: String, days: Map<LocalDate, String>, style: String = "", fill: Boolean = true, blanks: Blanks = Blanks.Unentered) =
-  GroupMember(
-    id,
-    id,
-    photoId = "",
-    markStyle = style,
-    markFill = fill,
-    calendar = OwnCalendar(listOf(pattern("off", off = true), pattern("day", off = false)), days.mapValues { OwnDay(it.value) }, emptyList(), blanks = blanks),
+/** A calendar called [id] of [days], each a pattern's id. */
+internal fun shown(days: Map<LocalDate, String>, blanks: Blanks = Blanks.Unentered, id: String = ORIGINAL_CALENDAR, named: Boolean = false) =
+  ShownCalendar(
+    KeptCalendar(id, Calendar.newBuilder().setName(id).build()),
+    named,
+    OwnCalendar(listOf(pattern("off", off = true), pattern("day", off = false)), days.mapValues { OwnDay(it.value) }, emptyList(), blanks = blanks),
   )
+
+internal fun member(id: String, vararg calendars: ShownCalendar, style: String = "", fill: Boolean = true) =
+  GroupMember(id, id, photoId = "", markStyle = style, markFill = fill, calendars = calendars.toList())
+
+internal fun member(id: String, days: Map<LocalDate, String>, style: String = "", fill: Boolean = true, blanks: Blanks = Blanks.Unentered) =
+  member(id, shown(days, blanks), style = style, fill = fill)
 
 class GroupDaysTest {
   @Test
@@ -65,13 +73,13 @@ class GroupDaysTest {
     val monday = sunday.plusDays(1)
     // Off on blank days, between Friday's and Monday's 日勤.
     val partTimer = member("a", mapOf(friday to "day", monday to "day"), blanks = Blanks.Off)
-    val days = groupDays(listOf(partTimer, member("b", mapOf(saturday to "off", sunday to "day"))), saturday, sunday)
+    val members = listOf(partTimer, member("b", mapOf(saturday to "off", sunday to "day")))
+    val days = groupDays(members, saturday, sunday)
 
     assertEquals(Together(listOf(saturday), unsure = false), days.together)
-    assertEquals(Blanks.Off, days.blank(0, saturday))
-    assertEquals(null, days.blank(1, saturday))
-    assertEquals(true, days.off(0, saturday))
-    assertEquals("a：休み", spokenShift("a", null, null, words, Blanks.Off))
+    assertEquals(Blanks.Off, days.blank(members.rows[0], saturday))
+    assertEquals(null, days.blank(members.rows[1], saturday))
+    assertEquals(true, days.off(partTimer, saturday))
   }
 
   @Test
@@ -80,9 +88,29 @@ class GroupDaysTest {
     val days = groupDays(listOf(plans, member("b", mapOf(saturday to "off")), member("c", mapOf(saturday to "off", sunday to "off"))), saturday, sunday)
 
     assertEquals(Together(listOf(saturday), unsure = true), days.together)
-    assertEquals(Blanks.None, days.blank(0, sunday))
-    assertEquals(false, days.off(0, sunday))
-    assertEquals("a", spokenShift("a", null, null, words, Blanks.None))
+    assertEquals(Blanks.None, days.blank(listOf(plans).rows.single(), sunday))
+    assertEquals(false, days.off(plans, sunday))
+  }
+
+  @Test
+  fun someoneWithTwoJobsCountsAsOneMember() {
+    val twoJobs = member("a", shown(mapOf(saturday to "off")), shown(mapOf(saturday to "off"), id = "baito", named = true))
+
+    assertEquals(Together(emptyList(), unsure = false), groupDays(listOf(twoJobs), saturday, saturday).together)
+  }
+
+  @Test
+  fun plansBesideShiftsAreARowThatHasNoSayInDaysOff() {
+    val a = member("a", shown(mapOf(saturday to "off")), shown(mapOf(saturday to "day"), Blanks.None, id = "推し活", named = true))
+    val members = listOf(a, member("looks"), member("b", mapOf(saturday to "off")))
+    val days = groupDays(members, saturday, saturday)
+
+    assertEquals(listOf("a/", "a/推し活", "b/"), members.rows.map { it.key })
+    assertEquals(Together(listOf(saturday), unsure = false), days.together)
+    assertEquals(listOf("off", "day", "off"), members.rows.map { days.shift(it, saturday)?.pattern?.id })
+    assertEquals(true, days.off(a, saturday))
+    // Someone who only looks is neither off nor waited on.
+    assertEquals(false, days.off(members[1], saturday))
   }
 
   @Test
@@ -96,9 +124,8 @@ class GroupDaysTest {
   fun aMembersLegendListsShiftsByStartThenThoseWithoutHoursThenDaysOff() {
     fun timed(id: String, start: String) = pattern(id, off = false).copy(start = start, end = "23:00")
     val patterns = listOf(pattern("休み", off = true), pattern("研修", off = false), timed("夜勤", "17:00"), timed("日勤", "09:00"))
-    val member = GroupMember("a", "a", "", "", true, OwnCalendar(patterns, emptyMap(), emptyList()))
 
-    assertEquals(listOf("日勤", "夜勤", "研修", "休み"), legendPatterns(member).map { it.name })
+    assertEquals(listOf("日勤", "夜勤", "研修", "休み"), legendPatterns(OwnCalendar(patterns, emptyMap(), emptyList())).map { it.name })
   }
 
   @Test
@@ -123,13 +150,14 @@ class GroupDaysTest {
 
   private val words = ShiftWords(unentered = "未入力", blankOff = "休み", early = "早出", late = "残業", moved = "時間変更")
 
-  private fun spoken(shift: JsonObject): String {
+  private fun spoken(shift: JsonObject): String? {
     val change = shift["change"]?.takeUnless { it is JsonNull }?.jsonObject
     return spokenShift(
       shift.string("member")!!,
       shift.string("pattern"),
       change?.let { TimeChange(it.getValue("early").jsonPrimitive.boolean, it.getValue("late").jsonPrimitive.boolean) },
       words,
+      shift.string("blank")?.let { blank -> Blanks.entries.first { it.name.equals(blank, ignoreCase = true) } } ?: Blanks.Unentered,
     )
   }
 

@@ -15,11 +15,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pochical.design.MarkColor
@@ -59,7 +62,6 @@ fun ShiftMark(
   val mark = LocalThemeColors.current.mark(if (look.colored) color else 0)
   // Emoji bring colors of their own, so their corners take secondary text's gray.
   val cornerColor = if (look.style == MarkStyle.Emoji) LocalThemeColors.current.textSecondary else mark.color
-  val fontSize = with(LocalDensity.current) { size.toSp() }
   val drawn = if (change == null) modifier else modifier.drawWithContent {
     drawContent()
     val side = size.toPx() * 0.32f
@@ -73,7 +75,7 @@ fun ShiftMark(
     }
   }
   when (look.style) {
-    MarkStyle.Emoji -> Text(emoji, drawn, fontSize = fontSize)
+    MarkStyle.Emoji -> MarkText(emoji, size, modifier = drawn)
     MarkStyle.Badge ->
       Box(
         drawn
@@ -81,7 +83,7 @@ fun ShiftMark(
           .background(mark.tint, markShape(size)),
         contentAlignment = Alignment.Center,
       ) {
-        Text(symbol, color = mark.color, fontSize = fontSize * 0.56f, fontWeight = FontWeight.Bold)
+        MarkText(symbol, size * 0.56f, mark.color, FontWeight.Bold)
       }
     MarkStyle.Icon -> {
       val layers = markLayers(icon, filled = look.fill)
@@ -125,11 +127,33 @@ internal fun IconLayers(layers: List<MarkIcons.Layer>, mark: MarkColor, size: Dp
 
 @Composable
 private fun LetterInRing(symbol: String, mark: MarkColor, size: Dp, modifier: Modifier) {
-  val fontSize = with(LocalDensity.current) { (size * 0.5f).toSp() }
   Box(
     modifier.size(size).border(1.7.dp, mark.color, CircleShape),
     contentAlignment = Alignment.Center,
   ) {
-    Text(symbol, color = mark.color, fontSize = fontSize, fontWeight = FontWeight.SemiBold)
+    MarkText(symbol, size * 0.5f, mark.color, FontWeight.SemiBold)
   }
+}
+
+/**
+ * The letters or the emoji of a mark or a face, [height] tall whatever the reader's text size. Their line
+ * is as tall as they are, centered on them, rather than the taller line of the text around, which would
+ * sit them low in a small ring and grow a small tile.
+ */
+@Composable
+internal fun MarkText(text: String, height: Dp, color: Color = Color.Unspecified, weight: FontWeight? = null, modifier: Modifier = Modifier) {
+  val size = with(LocalDensity.current) { height.toSp() }
+  Text(
+    text,
+    modifier,
+    color = color,
+    maxLines = 1,
+    style =
+      TextStyle(
+        fontSize = size,
+        fontWeight = weight,
+        lineHeight = size,
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+      ),
+  )
 }

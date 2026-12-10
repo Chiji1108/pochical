@@ -427,13 +427,14 @@ struct CalendarScreen: View {
   /// under the calendars' names, which stay as the months turn, but for
   /// more than the screen holds, which scroll sideways with their month.
   @ViewBuilder private var table: some View {
-    let columns = calendars.together.compactMap { bound in
-      bound.kept.map { GroupMember($0, calendar: bound.calendar) }
-    }
+    let columns = GroupMember(
+      own: calendars.together.compactMap { bound in
+        bound.kept.map { IdentifiedCalendar($0, calendar: bound.calendar) }
+      })
     let showAlone = { (id: CalendarID) in settings.device.shownCalendars = [id] }
-    let scrolls = DayRowsDensity(members: columns.count) == .scroll
+    let scrolls = DayRowsDensity(columns: columns.rows.count) == .scroll
     if !scrolls {
-      GroupDayHeader(members: columns, heads: .names(onTap: showAlone))
+      GroupDayHeader(members: [columns], heads: .names(onTap: showAlone))
         .padding(.horizontal, Self.screenEdge)
     }
     // The rows run under the tab bar, as a list's do, the last scrolling

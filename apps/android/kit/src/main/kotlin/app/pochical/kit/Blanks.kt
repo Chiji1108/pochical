@@ -8,8 +8,7 @@ import java.time.LocalDate
 
 /**
  * The id of the calendar there was before calendars (spec/sync-protocol.md, Calendars): every day,
- * pattern and order kept before them is of it. Otherwise one of the person's calendars as any other,
- * and groups are shown it alone so far.
+ * pattern and order kept before them is of it. Otherwise one of the person's calendars as any other.
  */
 const val ORIGINAL_CALENDAR = ""
 

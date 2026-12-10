@@ -241,7 +241,7 @@ extension Pochical_V1_ClientFrame {
       edit.opID = opID
       edit.finished = finished
       entryFinished = edit
-    case .calendar, .calendarOrder:
+    case .calendar, .calendarOrder, .calendarShares:
       switch kind {
       case nil, .calendarEdits: break
       default: return false
@@ -250,13 +250,12 @@ extension Pochical_V1_ClientFrame {
       edit.opID = opID
       if case .calendar(let value) = change.kind { edit.calendar = value }
       if case .calendarOrder(let order) = change.kind { edit.order = order }
+      if case .calendarShares(let shares) = change.kind { edit.shares = shares }
       calendarEdits.edits.append(edit)
-    // The device edits calendars and their order, not yet which a group
-    // is shown (spec/sync-protocol.md, Calendars).
     case .memberDay, .memberPattern, .memberRepeatOrders, .membership, .unreadCount, .block, .chatMute, .chatNotifications, .profile,
       .groupProfile,
       .member,
-      .chatLine, .readMark, .calendarShares, .memberCalendar, nil:
+      .chatLine, .readMark, .memberCalendar, nil:
       return false
     }
     return true

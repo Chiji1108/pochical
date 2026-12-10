@@ -2,8 +2,8 @@ import PochicalDesign
 import PochicalKit
 import SwiftUI
 
-/// 1人ずつ (/design's PeoplePicker and PersonPager): one member at a time,
-/// picked from a row of people, their month in the same kind of calendar
+/// 1人ずつ (/design's PeoplePicker and PersonPager): one of the members'
+/// rows at a time, picked from chips of them, its month in the same kind of calendar
 /// as your own, swiped sideways a month at a time under the weekdays.
 /// Shift names always show and days off are always lit, whatever the
 /// viewer's look, so no list of their patterns is needed; a day you are
@@ -22,8 +22,9 @@ struct GroupPersonView: View {
   let changed: ChangedDays?
   @Binding var picked: Day?
   let onTogether: (TogetherList) -> Void
-  /// Whom it shows, until picked the first who is not the viewer.
-  @State private var personID: String?
+  /// The row it shows, until picked the first that is not the viewer's;
+  /// one no longer there leaves its member's first.
+  @State private var rowID: MemberRow.ID?
   /// The month shown, from the swiped pages.
   @State private var month: Day?
   /// What a tap on a day does, for every day of the pages.
@@ -43,18 +44,19 @@ struct GroupPersonView: View {
     self.changed = changed
     _picked = picked
     self.onTogether = onTogether
-    _personID = State(initialValue: changed?.userID)
+    _rowID = State(initialValue: changed?.row)
     _month = State(initialValue: (changed?.first ?? Day.today).firstOfMonth)
   }
 
   var body: some View {
-    let person =
-      members.first { $0.userID == personID }
-      ?? members.first { $0.userID != meID } ?? members.first
+    let rows = members.rows
+    let row =
+      rows.first { $0.id == rowID } ?? rows.first { $0.member.userID == rowID?.userID }
+      ?? rows.first { $0.member.userID != meID } ?? rows.first
     let me = members.first { $0.userID == meID }
     let shown = month ?? Day.today.firstOfMonth
     VStack(alignment: .leading, spacing: 12) {
-      people(picked: person)
+      people(rows, picked: row)
       HStack {
         MonthTitleButton(
           month: shown, first: Day.today.firstOfMonth.addingMonths(-Self.span),
@@ -78,19 +80,25 @@ struct GroupPersonView: View {
       .padding(.horizontal, 16)
       VStack(spacing: 4) {
         WeekdayRow(week: settings.device.week)
-        if let person {
-          pager(person: person, me: me)
+        if let row {
+          pager(row: row, me: me)
         }
       }
       .padding(.horizontal, 16)
-      if let person, person.userID != meID, me != nil {
-        Text(
-          (changed?.userID == person.userID ? "点のついた日は、変わった日です。" : "")
-            + "薄い枠の日は、自分も休みの日です。"
-        )
-        .font(.footnote)
-        .foregroundStyle(colors.textTertiary)
-        .padding(.horizontal, 20)
+      if let row {
+        let dotted = changed?.row == row.id
+        // Both off is read from shifts alone, so plans have no such frame.
+        let framed =
+          row.member.userID != meID && row.calendar.ofShifts && me?.countsDaysOff == true
+        if dotted || framed {
+          Text(
+            (dotted ? "点のついた日は、変わった日です。" : "")
+              + (framed ? "薄い枠の日は、自分も休みの日です。" : "")
+          )
+          .font(.footnote)
+          .foregroundStyle(colors.textTertiary)
+          .padding(.horizontal, 20)
+        }
       }
       together(in: shown)
         .padding(.horizontal, 16)
@@ -99,17 +107,12 @@ struct GroupPersonView: View {
   }
 
   /// The row of people, scrolled sideways once they outgrow it.
-  private func people(picked person: GroupMember?) -> some View {
+  private func people(_ rows: [MemberRow], picked: MemberRow?) -> some View {
     ScrollView(.horizontal) {
       HStack(spacing: 8) {
-        ForEach(members) { member in
-          let isPicked = member.userID == person?.userID
-          ChoiceChip(name: member.name, picked: isPicked) {
-            personID = member.userID
-          } leading: {
-            MemberAvatar(
-              name: member.name, photoID: member.photoID, shelf: .group(groupID), size: 24,
-              userID: member.userID)
+        ForEach(rows) { row in
+          MemberRowChip(row: row, groupID: groupID, picked: row.id == picked?.id) {
+            rowID = row.id
           }
         }
       }
@@ -119,14 +122,14 @@ struct GroupPersonView: View {
     .accessibilityLabel("表示する人")
   }
 
-  /// The person's months side by side, a swipe turning one.
-  private func pager(person: GroupMember, me: GroupMember?) -> some View {
+  /// The row's months side by side, a swipe turning one.
+  private func pager(row: MemberRow, me: GroupMember?) -> some View {
     let thisMonth = Day.today.firstOfMonth
     let months = (-Self.span...Self.span).map { thisMonth.addingMonths($0) }
     return ScrollView(.horizontal) {
       LazyHStack(spacing: 0) {
         ForEach(months, id: \.self) { month in
-          grid(month, person: person, me: me)
+          grid(month, row: row, me: me)
             .containerRelativeFrame(.horizontal)
         }
       }
@@ -143,16 +146,18 @@ struct GroupPersonView: View {
     .frame(height: MonthPage.height(cell: cellHeight))
   }
 
-  private func grid(_ month: Day, person: GroupMember, me: GroupMember?) -> some View {
+  private func grid(_ month: Day, row: MemberRow, me: GroupMember?) -> some View {
     let weeks = monthWeeks(month, weekStart: settings.device.week.start)
     let first = weeks[0][0]
     let last = weeks[weeks.count - 1][6]
-    let shown = person.calendar.shown(from: first, through: last)
-    // Each off on a day, a blank day off among them.
-    let theirs = person.calendar.offDays(from: first, through: last)
-    let mine = me.map { $0.calendar.offDays(from: first, through: last) } ?? [:]
+    let shown = row.calendar.shown(from: first, through: last)
+    // Each off on a day, a blank day off among them: on a row of shifts of
+    // someone else's, as a day off is shown on no other.
+    let framed = row.calendar.ofShifts && row.member.userID != me?.userID
+    let theirs = framed ? row.member.offDays(from: first, through: last) : [:]
+    let mine = me.map { $0.offDays(from: first, through: last) } ?? [:]
     // Their marks in their own shape, with names and days off shown.
-    var theirLook = look.drawing(person.markLook)
+    var theirLook = look.drawing(row.member.markLook)
     theirLook.options = MarkOptions(.init(names: true, off: .highlight))
     return VStack(spacing: 4) {
       ForEach(weeks, id: \.self) { week in
@@ -160,16 +165,15 @@ struct GroupPersonView: View {
           ForEach(week, id: \.self) { day in
             let outside = day.month != month.month
             let entry = outside ? nil : shown[day]
-            let pattern = entry.flatMap { person.calendar.patternsByID[$0.shift] }
-            let bothOff =
-              !outside && person.userID != me?.userID && theirs[day] == true && mine[day] == true
+            let pattern = entry.flatMap { row.calendar.patternsByID[$0.shift] }
+            let bothOff = !outside && theirs[day] == true && mine[day] == true
             DayCell(
               day: day, entry: entry, note: nil, pattern: pattern, outside: outside,
               isToday: day == Day.today,
               isHoliday: day.holidayName != nil,
               colorsHoliday: settings.device.week.holiday, isSelected: day == picked,
-              blankMeaning: person.calendar.blanks.blank(on: day),
-              changed: !outside && changed?.dotted(day, of: person.userID) == true,
+              blankMeaning: row.calendar.blanks.blank(on: day),
+              changed: !outside && changed?.dotted(day, of: row.id) == true,
               onSelect: outside ? nil : pickDay
             )
             .overlay {

@@ -1,5 +1,6 @@
 import PochicalDesign
 import PochicalKit
+import SQLiteData
 import SwiftUI
 
 // The person's calendars on the calendar's page (spec/calendar.md,
@@ -130,10 +131,12 @@ struct CalendarsPage: View {
         ForEach(all) { calendar in
           if sorting {
             name(of: calendar)
-          } else if onNavigator {
-            PageLink { CalendarSettingsPage(id: calendar.id) } label: { name(of: calendar) }
           } else {
-            NavigationLink { CalendarSettingsPage(id: calendar.id) } label: { name(of: calendar) }
+            CalendarsLink(onNavigator: onNavigator) {
+              CalendarSettingsPage(id: calendar.id, onNavigator: onNavigator)
+            } label: {
+              name(of: calendar)
+            }
           }
         }
         .onMove { from, to in
@@ -181,6 +184,22 @@ struct CalendarsPage: View {
 
   private func name(of calendar: KeptCalendar) -> some View {
     Text(calendar.name).lineLimit(1)
+  }
+}
+
+/// A link to a page over カレンダー, pushed as カレンダー itself is: by the
+/// navigator (`PageLink`), or on the stack of its own it is in.
+private struct CalendarsLink<Label: View, Destination: View>: View {
+  let onNavigator: Bool
+  @ViewBuilder let destination: () -> Destination
+  @ViewBuilder let label: () -> Label
+
+  var body: some View {
+    if onNavigator {
+      PageLink(destination: destination, label: label)
+    } else {
+      NavigationLink(destination: destination, label: label)
+    }
   }
 }
 
@@ -300,15 +319,16 @@ struct CalendarAddSheet: View {
 /// nothing of a calendar is read for a row not opened.
 private struct CalendarSettingsPage: View {
   let id: CalendarID
+  let onNavigator: Bool
 
   var body: some View {
-    CalendarBound(BoundCalendar(id)) { CalendarSettings(bound: $0) }
+    CalendarBound(BoundCalendar(id)) { CalendarSettings(bound: $0, onNavigator: onNavigator) }
   }
 }
 
 /// A calendar's settings, titled with its name: the name, シフトの期間 and
-/// 休みの日は入れない for a calendar of shifts, its switches, and deleting it, not
-/// offered for the account's last.
+/// 休みの日は入れない for a calendar of shifts, what each group is shown of it,
+/// its switches, and deleting it, not offered for the account's last.
 private struct CalendarSettings: View {
   @Environment(\.write) private var write
   @Environment(Settings.self) private var settings
@@ -316,6 +336,9 @@ private struct CalendarSettings: View {
   /// The calendar the page opened on, which it goes with, back to カレンダー,
   /// once it is gone.
   let bound: BoundCalendar
+  let onNavigator: Bool
+  @FetchAll(GroupRow.order(by: \.joinedAtMs)) private var groups
+  @Fetch(CalendarSharingRequest()) private var sharing = CalendarSharing.unread
   @State private var name = ""
   @State private var deleting = false
 
@@ -367,6 +390,23 @@ private struct CalendarSettings: View {
                 set: { set($0 ? .off : .unentered, of: calendar.id) }))
           } footer: {
             Text("オンにすると、シフトの間の空いた日を休みとして数えます。")
+          }
+          .settingsRows()
+        }
+        if !groups.isEmpty {
+          Section("グループに見せる") {
+            ForEach(groups) { group in
+              CalendarsLink(onNavigator: onNavigator) {
+                CalendarSharePage(calendarID: calendar.id, groupID: group.id, title: group.name)
+              } label: {
+                Label {
+                  CalendarShareName(
+                    name: group.name, share: sharing.share(of: calendar, with: group.id))
+                } icon: {
+                  GroupMarkBadge(mark: group.mark, shelf: .group(group.id))
+                }
+              }
+            }
           }
           .settingsRows()
         }

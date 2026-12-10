@@ -2,20 +2,20 @@ import PochicalDesign
 import PochicalKit
 import SwiftUI
 
-/// How much of a member fits across 一覧 (/design's densityOf): names up
-/// to four people, marks alone up to seven; more scroll sideways.
+/// How much of a column fits across 一覧 (/design's densityOf): names up
+/// to four, marks alone up to seven; more scroll sideways.
 enum DayRowsDensity {
   case names, marks, scroll
 
-  init(members: Int) {
-    if members <= 4 {
+  init(columns: Int) {
+    if columns <= 4 {
       self = .names
     } else {
-      self = members <= 7 ? .marks : .scroll
+      self = columns <= 7 ? .marks : .scroll
     }
   }
 
-  /// A member's column: shared out across the screen, or as wide as a
+  /// A column: shared out across the screen, or as wide as a
   /// mark when they scroll.
   var columnWidth: CGFloat? { self == .scroll ? 40 : nil }
 }
@@ -23,9 +23,9 @@ enum DayRowsDensity {
 /// The page's margin left of a big group's pinned dates.
 let pinnedMargin: CGFloat = 16
 
-/// A row of 一覧 across a big group: the date and every member's column.
-func dayRowsWidth(members: Int, english: Bool) -> CGFloat {
-  (english ? englishDateWidth : dateWidth) + CGFloat(members) * (DayRowsDensity.scroll.columnWidth ?? 0)
+/// A row of 一覧 across a big group: the date and every column.
+func dayRowsWidth(columns: Int, english: Bool) -> CGFloat {
+  (english ? englishDateWidth : dateWidth) + CGFloat(columns) * (DayRowsDensity.scroll.columnWidth ?? 0)
 }
 
 /// The width of a day's date at the start of its row.
@@ -39,9 +39,9 @@ private let todayBar: CGFloat = 3
 /// the row's lines.
 private let rowInset = EdgeInsets(top: 3, leading: todayBar + 3, bottom: 3, trailing: 3)
 
-/// How a big group's 一覧 sits sideways: everyone fits, or its columns
-/// scroll, the date and the viewer's own column pinned at the left, an
-/// edge beside them while others pass under.
+/// How a big group's 一覧 sits sideways: every column fits, or they scroll,
+/// the date and the first, the viewer's own, pinned at the left, an edge
+/// beside them while others pass under.
 enum Sideways: Equatable {
   case fits
   case scrolls(edged: Bool)
@@ -93,18 +93,20 @@ extension View {
 
 /// What stands over each of 一覧's columns.
 enum DayRowHeads {
-  /// A member's face as the group `groupID` shows it, opening their
-  /// シフトパターン where the table offers it, and their name while few.
+  /// Whose the column is, their face as the group `groupID` shows it,
+  /// opening its シフトパターン where the table offers it, and its name while
+  /// few, over theirs where it is a calendar's; with no room for names, a
+  /// calendar's own small under the face.
   case faces(groupID: String)
   /// The person's own calendars side by side (spec/calendar.md,
   /// Calendars): a calendar's name alone, its tap given the calendar's id.
   case names(onTap: (CalendarID) -> Void)
 }
 
-/// 一覧's heading (/design's DayRowsTable): a column per member under their
-/// head. A big group's follows the rows under it as they scroll sideways:
-/// the viewer's head kept over their pinned column, the others moving
-/// with theirs, past either edge too.
+/// 一覧's heading (/design's DayRowsTable): a column for each of the
+/// members' rows under its head. A big group's follows the rows under it as
+/// they scroll sideways: the viewer's head kept over their pinned column,
+/// the others moving with theirs, past either edge too.
 struct GroupDayHeader: View {
   @Environment(\.themeColors) private var colors
   @Environment(\.english) private var english
@@ -117,12 +119,13 @@ struct GroupDayHeader: View {
   var edged = false
 
   var body: some View {
-    let density = DayRowsDensity(members: members.count)
+    let columns = members.rows
+    let density = DayRowsDensity(columns: columns.count)
     HStack(spacing: 0) {
       if let offset {
         HStack(spacing: 0) {
           dateRoom
-          if let first = members.first { head(first, density: density) }
+          if let first = columns.first { head(first, density: density) }
         }
         .overlay(alignment: .trailing) {
           if edged {
@@ -132,7 +135,7 @@ struct GroupDayHeader: View {
         .modifier(FollowsRows(offset: offset, pinned: true))
         .zIndex(1)
         HStack(spacing: 0) {
-          ForEach(members.dropFirst()) { head($0, density: density) }
+          ForEach(columns.dropFirst()) { head($0, density: density) }
         }
         .fixedSize()
         .modifier(FollowsRows(offset: offset, pinned: false))
@@ -143,7 +146,7 @@ struct GroupDayHeader: View {
         .contentShape(.rect)
       } else {
         dateRoom
-        ForEach(members) { head($0, density: density) }
+        ForEach(columns) { head($0, density: density) }
       }
     }
     .overlay(alignment: .bottom) {
@@ -156,30 +159,54 @@ struct GroupDayHeader: View {
     Color.clear.frame(width: english ? englishDateWidth : dateWidth, height: 1)
   }
 
-  @ViewBuilder private func head(_ member: GroupMember, density: DayRowsDensity) -> some View {
+  @ViewBuilder private func head(_ column: MemberRow, density: DayRowsDensity) -> some View {
     switch heads {
     case .faces(let groupID):
-      HStack(spacing: 4) {
-        MemberAvatar(
-          name: member.name, photoID: member.photoID, shelf: .group(groupID), size: 24,
-          userID: member.userID)
-        .opensLegend(of: member)
+      let face = MemberAvatar(
+        name: column.member.name, photoID: column.member.photoID, shelf: .group(groupID),
+        size: 24, userID: column.member.userID
+      )
+      .opensLegend(of: column)
+      Group {
         if density == .names {
-          Text(member.name)
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(colors.textPrimary)
-            .lineLimit(1)
+          HStack(spacing: 4) {
+            face
+            VStack(alignment: .leading, spacing: 0) {
+              Text(column.name)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(colors.textPrimary)
+              if let owner = column.ownerName {
+                Text(owner)
+                  .font(.caption2)
+                  .foregroundStyle(colors.textTertiary)
+              }
+            }
+          }
+        } else {
+          VStack(spacing: 2) {
+            face
+            // One person's columns are told apart by their calendars'
+            // names, in the size of the rows' words, as the columns do not
+            // widen with the text. Every head keeps the line once one has
+            // it, so the faces stay level.
+            if members.rows.contains(where: { $0.ownerName != nil }) {
+              Text(column.ownerName == nil ? " " : column.name)
+                .font(.system(size: 10))
+                .foregroundStyle(colors.textSecondary)
+            }
+          }
         }
       }
+      .lineLimit(1)
       .padding(.vertical, 8)
       .modifier(HeadColumn(density: density))
       .accessibilityElement(children: .ignore)
-      .accessibilityLabel(member.name)
+      .accessibilityLabel(column.spokenName)
     case .names(let onTap):
       Button {
-        onTap(member.userID)
+        onTap(column.calendar.id)
       } label: {
-        Text(member.name)
+        Text(column.name)
           .font((density == .names ? Font.footnote : .caption2).weight(.semibold))
           .foregroundStyle(colors.textPrimary)
           .multilineTextAlignment(.center)
@@ -255,8 +282,8 @@ struct DayDrawing: Equatable {
 }
 
 /// A day of 一覧, a row across everyone (/design's DayRow): its date and
-/// weekday, today barred in the accent, then each member's mark, named
-/// while few. A day off is on its tile; a day everyone is off one band
+/// weekday, today barred in the accent, then the mark of each of the
+/// members' rows, named while few. A day off is on its tile; a day everyone is off one band
 /// along the row, date and all, and the picked day framed the same way.
 /// The whole row picks the day, where the table has a day to pick.
 struct GroupDayRow: View, @MainActor Equatable {
@@ -265,18 +292,15 @@ struct GroupDayRow: View, @MainActor Equatable {
   var picked = false
   /// What a tap on the row does; none for a table to look over alone.
   var onPick: Handler<Day>?
-  /// A day off in every column is みんな休み, as the columns are people; not
-  /// for one person's own calendars.
-  var marksTogether = true
-  /// Scrolling sideways, the date and the first member's column (the
+  /// Scrolling sideways, the date and the first column (the
   /// viewer's own) stay at the left, over the others.
   var sideways = Sideways.fits
   /// Today as the row is made, so a row left as it was still moves today's
   /// mark once a new day has come and the list is made again.
   var today = Day.today
-  /// The member whose shift this day a line of shifts changed named, a
-  /// dot after it in the accent.
-  var changed: String?
+  /// The row whose shift this day a line of shifts changed named, a dot
+  /// after it in the accent; it may be one no longer shown.
+  var changed: MemberRow.ID?
   let drawing: DayDrawing
 
   /// What the row shows, and how: a day the same as before is not made
@@ -284,7 +308,7 @@ struct GroupDayRow: View, @MainActor Equatable {
   /// each time. `onPick` is the page's own, the same throughout.
   static func == (a: GroupDayRow, b: GroupDayRow) -> Bool {
     a.day == b.day && a.members == b.members && a.picked == b.picked && a.onPick === b.onPick
-      && a.marksTogether == b.marksTogether && a.sideways == b.sideways && a.today == b.today
+      && a.sideways == b.sideways && a.today == b.today
       && a.changed == b.changed && a.drawing == b.drawing
   }
 
@@ -306,13 +330,14 @@ struct GroupDayRow: View, @MainActor Equatable {
   }
 
   private var row: some View {
-    let density = DayRowsDensity(members: members.count)
-    let entries = members.map { $0.calendar.shown(from: day, through: day)[day] }
-    let patterns = zip(members, entries).map { member, entry in
-      entry.flatMap { member.calendar.patternsByID[$0.shift] }
+    let columns = members.rows
+    let density = DayRowsDensity(columns: columns.count)
+    let entries = columns.map { $0.calendar.shown(from: day, through: day)[day] }
+    let patterns = zip(columns, entries).map { column, entry in
+      entry.flatMap { column.calendar.patternsByID[$0.shift] }
     }
-    let blanks = members.map { $0.calendar.blanks.blank(on: day) }
-    let together = marksTogether && Together.allOff(members, on: day)
+    let blanks = columns.map { $0.calendar.blanks.blank(on: day) }
+    let together = Together.allOff(members, on: day)
     let isToday = day == today
     let column = { (index: Int) in
       cell(
@@ -322,9 +347,9 @@ struct GroupDayRow: View, @MainActor Equatable {
         },
         names: density == .names,
         tiled: patterns[index]?.countsAsOff == true && !together,
-        dotted: members[index].userID == changed
+        dotted: columns[index].id == changed
       )
-      .marks(drawnAs: members[index].markLook)
+      .marks(drawnAs: columns[index].member.markLook)
       .frame(maxWidth: density.columnWidth == nil ? .infinity : nil)
       .frame(width: density.columnWidth)
     }
@@ -335,7 +360,7 @@ struct GroupDayRow: View, @MainActor Equatable {
         // the day's band and frame and today's bar.
         HStack(spacing: 0) {
           date()
-          if !members.isEmpty { column(0) }
+          if !columns.isEmpty { column(0) }
         }
         .background {
           if together { band(.pinned) }
@@ -360,7 +385,7 @@ struct GroupDayRow: View, @MainActor Equatable {
         .pinnedSideways()
         .zIndex(1)
         HStack(spacing: 0) {
-          ForEach(1..<max(members.count, 1), id: \.self) { index in
+          ForEach(1..<max(columns.count, 1), id: \.self) { index in
             column(index)
           }
         }
@@ -372,7 +397,7 @@ struct GroupDayRow: View, @MainActor Equatable {
         }
       } else {
         date()
-        ForEach(members.indices, id: \.self) { index in
+        ForEach(columns.indices, id: \.self) { index in
           column(index)
         }
       }
@@ -401,12 +426,12 @@ struct GroupDayRow: View, @MainActor Equatable {
     // (spec/shift-patterns.md, Screen readers).
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(
-      (changed == nil ? "" : "変わった日、")
+      (columns.contains { $0.id == changed } ? "変わった日、" : "")
         + spokenGroupDay(
         day, isToday: isToday, holiday: day.holidayName, together: together,
-        shifts: members.indices.map { index in
+        shifts: columns.indices.map { index in
           SpokenShift(
-            member: members[index].name, pattern: patterns[index]?.name,
+            member: columns[index].spokenName, pattern: patterns[index]?.name,
             blank: blanks[index],
             change: entries[index].flatMap {
               timeChange(start: $0.start, end: $0.end, standard: patterns[index]?.time)

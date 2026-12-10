@@ -3,10 +3,12 @@ package app.pochical
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -15,27 +17,39 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.navigation3.runtime.NavBackStack
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
 import app.pochical.calendar.LocalOwnDays
 import app.pochical.calendar.TestDays
 import app.pochical.design.ReadyPatterns
 import app.pochical.design.SyncLimits
+import app.pochical.groups.GroupCalendarPage
+import app.pochical.groups.GroupCalendars
+import app.pochical.groups.LocalGroupCalls
+import app.pochical.groups.LocalValues
 import app.pochical.kit.Blanks
 import app.pochical.kit.DeviceSettings
 import app.pochical.kit.ORIGINAL_CALENDAR
+import app.pochical.kit.PochicalKit
+import app.pochical.kit.calendarShares
+import app.pochical.kit.share
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 
 /** カレンダー, the calendars' page, and カレンダーの設定 over it (spec/calendar.md, Calendars). */
 @RunWith(RobolectricTestRunner::class)
 class CalendarPagesTest {
-  @get:Rule val compose = createComposeRule()
+  // Outside the page, so its reads are over before the database closes.
+  @get:Rule(order = 0) val test = TestDays()
+  @get:Rule(order = 1) val compose = createComposeRule()
 
-  private val test = TestDays()
+  private val kit = PochicalKit(RuntimeEnvironment.getApplication())
   private val navigator = RootNavigator(NavBackStack(), mutableStateOf(RootTab.Settings))
   private val owner =
     object : LifecycleOwner {
@@ -43,18 +57,29 @@ class CalendarPagesTest {
     }
   private val navigation = PageNavigation(navigator, owner.lifecycle)
 
-  @After fun close() = test.close()
-
   /** The person's first calendar, then calendars of plans named [names]. */
   private fun calendars(vararg names: String) {
     runBlocking { for (name in names) test.days.addCalendar(name, ReadyPatterns.planSets.first()) }
     compose.waitUntil(5_000) { test.days.calendars.value.size == names.size + 1 }
   }
 
+  /** The person is in the group 家族. */
+  private fun inGroup() = runBlocking {
+    test.database.useWriterConnection { connection ->
+      connection.executeSQL("INSERT INTO groups (id, name, joinedAtMs, emoji, icon, letter, color, photoId) VALUES ('g', '家族', 1, '🏠', '', '', 0, '')")
+    }
+  }
+
   private fun show(page: @Composable () -> Unit) {
     val settings = DeviceSettings()
     compose.setContent {
-      CompositionLocalProvider(LocalDeviceSettings provides DeviceSettingsState(settings) {}, LocalOwnDays provides test.days) {
+      CompositionLocalProvider(
+        LocalDeviceSettings provides DeviceSettingsState(settings) {},
+        LocalOwnDays provides test.days,
+        LocalValues provides test.database.values(),
+        LocalGroupCalls provides kit.groups,
+        LocalAccount provides kit.account,
+      ) {
         PochicalTheme(settings) { page() }
       }
     }
@@ -105,6 +130,59 @@ class CalendarPagesTest {
     compose.onNodeWithText("休みの日は入れない").assertIsOn()
     compose.onNodeWithText("休みの日は入れない").performClick()
     compose.waitUntil(5_000) { blanks() == Blanks.Unentered }
+  }
+
+  @Test
+  fun inNoGroupACalendarHasNoneToBeShownTo() {
+    calendars()
+    show { CalendarOptionsPage(ORIGINAL_CALENDAR, navigation) }
+    compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("端末カレンダーに追加"))
+    compose.onNodeWithText("グループに見せる").assertDoesNotExist()
+  }
+
+  @Test
+  fun aCalendarSaysWhichGroupsItIsShownToAndOpensEach() {
+    inGroup()
+    calendars("推し活")
+    val added = test.days.calendars.value.last().id
+    show { CalendarOptionsPage(added, navigation) }
+    compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("家族"))
+    compose.waitUntil(5_000) { compose.onAllNodesWithText("見せない").fetchSemanticsNodes().isNotEmpty() }
+    compose.onNodeWithText("家族").performClick()
+    assertEquals(RootPage.GroupCalendar("g", added, titledByGroup = true), navigator.routes.last())
+  }
+
+  @Test
+  fun aGroupSaysWhichCalendarsItIsShown() {
+    inGroup()
+    calendars("推し活")
+    val opened = mutableListOf<String>()
+    show { GroupCalendars("g") { opened += it } }
+    compose.waitUntil(5_000) { compose.onAllNodesWithText("見せる・変更を知らせる").fetchSemanticsNodes().isNotEmpty() }
+    compose.onNodeWithText("見せない").assertExists()
+    compose.onNodeWithText("シフト").performClick()
+    assertEquals(listOf(ORIGINAL_CALENDAR), opened)
+  }
+
+  @Test
+  fun theChangesOfACalendarAreToldOnlyWhileItIsShown() {
+    inGroup()
+    calendars("推し活")
+    val added = test.days.calendars.value.last().id
+    show { GroupCalendarPage("g", added, titledByGroup = true, onBack = {}) }
+    compose.waitUntil(5_000) { compose.onAllNodesWithText("見せる").fetchSemanticsNodes().isNotEmpty() }
+    compose.onNodeWithText("見せる").assertIsOff()
+    compose.onNodeWithText("変更を知らせる").assertDoesNotExist()
+
+    compose.onNodeWithText("見せる").performClick()
+    compose.waitUntil(5_000) { compose.onAllNodesWithText("変更を知らせる").fetchSemanticsNodes().isNotEmpty() }
+    // Plans are not told of until turned on.
+    compose.onNodeWithText("変更を知らせる").assertIsOff()
+    compose.onNodeWithText("変更を知らせる").performClick()
+    compose.waitUntil(5_000) { runBlocking { test.database.values().calendarShares("g").first() }.share(added)?.notifyChanges == true }
+
+    compose.onNodeWithText("見せる").performClick()
+    compose.waitUntil(5_000) { compose.onAllNodesWithText("変更を知らせる").fetchSemanticsNodes().isEmpty() }
   }
 
   @Test

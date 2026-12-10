@@ -18,17 +18,17 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class SyncedDaysTest {
-  private val test = TestDays()
+  @get:Rule val test = TestDays()
   private val days = test.days
   private val day = LocalDate.parse("2026-10-20")
 
@@ -41,8 +41,6 @@ class SyncedDaysTest {
     test.awaitCalendar { it.patterns.size == 2 && it.shown(day, day).isNotEmpty() }
     Unit
   }
-
-  @After fun close() = test.close()
 
   @Test
   fun showsThePatternsInTheirOrderAndTheDaysTheOrderFills() {

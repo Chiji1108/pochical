@@ -50,6 +50,7 @@ struct DayCard: View {
   @Environment(\.themeColors) private var colors
   @Environment(Settings.self) private var settings
   let days: [Day]
+  /// Whose shifts it shows, and whose say みんな休み.
   let members: [GroupMember]
   /// How much its small type and its table grow with the reader's text
   /// size: as far as chatRules.cardsMostScale, so its columns still fit a
@@ -59,13 +60,14 @@ struct DayCard: View {
 
   var body: some View {
     let shifts = Shifts(days: days, members: members)
+    let people = shifts.people
     Group {
       if days.count == 1, let day = days.first {
-        oneDay(day, shifts: shifts)
-      } else if members.count > Chat.dayCardColumns {
-        byPerson(shifts)
+        oneDay(day, people: people, shifts: shifts)
+      } else if people.count > Chat.dayCardColumns {
+        byPerson(people, shifts: shifts)
       } else {
-        byDay(shifts)
+        byDay(people, shifts: shifts)
       }
     }
     .background(colors.backgroundCard, in: RoundedRectangle(cornerRadius: Radius.lg))
@@ -75,7 +77,7 @@ struct DayCard: View {
 
   // MARK: Layouts
 
-  private func oneDay(_ day: Day, shifts: Shifts) -> some View {
+  private func oneDay(_ day: Day, people: [MemberRow], shifts: Shifts) -> some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 8) {
         Text(day.fullText)
@@ -93,19 +95,20 @@ struct DayCard: View {
       // The people in even columns across the card, a few spread over it
       // and many wrapping onto more lines in the same columns rather than
       // widen the card (/design's minmax(36px, 1fr)).
-      let columns = max(min(members.count, Chat.dayCardColumns), 1)
+      let columns = max(min(people.count, Chat.dayCardColumns), 1)
       let column = max(Self.leastColumn * k, Self.oneDayInside * k / CGFloat(columns))
       VStack(alignment: .leading, spacing: 8) {
-        ForEach(Array(stride(from: 0, to: members.count, by: columns)), id: \.self) { start in
+        ForEach(Array(stride(from: 0, to: people.count, by: columns)), id: \.self) { start in
           HStack(spacing: 0) {
-            ForEach(members[start..<min(start + columns, members.count)]) { member in
-              let pattern = shifts.pattern(of: member, on: day)
-              let said = shifts.spoken(member, on: day)
+            ForEach(people[start..<min(start + columns, people.count)]) { person in
+              let pattern = shifts.pattern(of: person, on: day)
+              let said = shifts.spoken(person, on: day)
               VStack(spacing: 4) {
                 MemberAvatar(
-                  name: member.name, photoID: member.photoID, size: 24 * k, userID: member.userID)
+                  name: person.member.name, photoID: person.member.photoID, size: 24 * k,
+                  userID: person.member.userID)
                 mark(pattern, size: 16 * k)
-                  .marks(drawnAs: member.markLook)
+                  .marks(drawnAs: person.member.markLook)
                 // As tall with nothing to say, for a calendar of plans'.
                 Text(said.pattern ?? said.blank.words ?? " ")
                   .font(.system(size: 9 * k))
@@ -133,16 +136,17 @@ struct DayCard: View {
   private static var leastColumn: CGFloat { 36 }
 
   /// A row a day, a column a person.
-  private func byDay(_ shifts: Shifts) -> some View {
+  private func byDay(_ people: [MemberRow], shifts: Shifts) -> some View {
     let shown = Array(days.prefix(Chat.dayCardRows))
     return VStack(alignment: .trailing, spacing: 0) {
       HStack(spacing: 4) {
         Color.clear.frame(width: Self.dateWidth * k, height: 1)
-        ForEach(members) { member in
+        ForEach(people) { person in
           MemberAvatar(
-            name: member.name, photoID: member.photoID, size: 22 * k, userID: member.userID)
+            name: person.member.name, photoID: person.member.photoID, size: 22 * k,
+            userID: person.member.userID)
             .frame(width: 26 * k)
-            .accessibilityLabel(member.name)
+            .accessibilityLabel(person.spokenName)
         }
       }
       .frame(minHeight: 30 * k)
@@ -157,11 +161,11 @@ struct DayCard: View {
           .fixedSize()
           .padding(.leading, 4)
           .frame(width: Self.dateWidth * k, alignment: .leading)
-          ForEach(members) { member in
-            cell(shifts.pattern(of: member, on: day))
-              .marks(drawnAs: member.markLook)
+          ForEach(people) { person in
+            cell(shifts.pattern(of: person, on: day))
+              .marks(drawnAs: person.member.markLook)
               .frame(width: 26 * k)
-              .accessibilityLabel(shifts.spoken(member, on: day).text)
+              .accessibilityLabel(shifts.spoken(person, on: day).text)
           }
         }
         .frame(minHeight: 28 * k)
@@ -178,7 +182,7 @@ struct DayCard: View {
 
   /// A row a person, a column a day: the people cannot be fewer, but the
   /// days can.
-  private func byPerson(_ shifts: Shifts) -> some View {
+  private func byPerson(_ people: [MemberRow], shifts: Shifts) -> some View {
     let shown = Array(days.prefix(Chat.dayCardColumns))
     return VStack(alignment: .trailing, spacing: 0) {
       HStack(spacing: 4) {
@@ -204,17 +208,18 @@ struct DayCard: View {
         }
       }
       .frame(minHeight: 30 * k)
-      ForEach(members) { member in
+      ForEach(people) { person in
         HStack(spacing: 4) {
           MemberAvatar(
-            name: member.name, photoID: member.photoID, size: 22 * k, userID: member.userID)
+            name: person.member.name, photoID: person.member.photoID, size: 22 * k,
+            userID: person.member.userID)
             .frame(width: 26 * k)
-            .accessibilityLabel(member.name)
+            .accessibilityLabel(person.spokenName)
           ForEach(shown, id: \.self) { day in
-            cell(shifts.pattern(of: member, on: day))
-              .marks(drawnAs: member.markLook)
+            cell(shifts.pattern(of: person, on: day))
+              .marks(drawnAs: person.member.markLook)
               .frame(width: 28 * k)
-              .accessibilityLabel(shifts.spoken(member, on: day, as: day.fullText).text)
+              .accessibilityLabel(shifts.spoken(person, on: day, as: day.fullText).text)
           }
         }
         .frame(minHeight: 28 * k)
@@ -255,33 +260,37 @@ struct DayCard: View {
   }
 }
 
-/// Each person's shifts over the shared days, worked out once for a card.
+/// Each person's shifts over the shared days, worked out once for a card:
+/// each once, by the first calendar they show the group, those who show it
+/// none left out, while みんな休み is read from every one they show.
 private struct Shifts {
-  private let shown: [String: [Day: DayEntry]]
+  let people: [MemberRow]
+  private let shown: [MemberRow.ID: [Day: DayEntry]]
   private let members: [GroupMember]
 
   init(days: [Day], members: [GroupMember]) {
     self.members = members
+    people = members.compactMap(\.rows.first)
     guard let first = days.first, let last = days.last else {
       shown = [:]
       return
     }
     shown = Dictionary(
-      members.map { ($0.userID, $0.calendar.shown(from: first, through: last)) },
+      people.map { ($0.id, $0.calendar.shown(from: first, through: last)) },
       uniquingKeysWith: { first, _ in first })
   }
 
-  func pattern(of member: GroupMember, on day: Day) -> Pattern? {
-    shown[member.userID]?[day].flatMap { member.calendar.patternsByID[$0.shift] }
+  func pattern(of person: MemberRow, on day: Day) -> Pattern? {
+    shown[person.id]?[day].flatMap { person.calendar.patternsByID[$0.shift] }
   }
 
-  /// The member's day as it is read, `who` saying it, their name unless
+  /// The person's day as it is read, `who` saying it, their name unless
   /// given: a blank day as their calendar means it (spec/calendar.md, Days
   /// left blank).
-  func spoken(_ member: GroupMember, on day: Day, as who: String? = nil) -> SpokenShift {
+  func spoken(_ person: MemberRow, on day: Day, as who: String? = nil) -> SpokenShift {
     SpokenShift(
-      member: who ?? member.name, pattern: pattern(of: member, on: day)?.name,
-      blank: member.calendar.blanks.blank(on: day))
+      member: who ?? person.spokenName, pattern: pattern(of: person, on: day)?.name,
+      blank: person.calendar.blanks.blank(on: day))
   }
 
   /// Everyone is off (spec/shift-patterns.md, みんな休み).

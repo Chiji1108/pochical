@@ -6,9 +6,6 @@ import androidx.room3.Query
 import androidx.room3.Upsert
 import kotlinx.coroutines.flow.Flow
 
-/** Where a query of what a group holds of its members reads their "" calendar alone, the one groups are shown so far. */
-internal const val SHOWN_TO_GROUPS = "calendarId = ''"
-
 /** What sync reads and writes, each call inside the transaction `AppDatabase.write` opens. */
 @Dao
 internal interface SyncDao : ChatDao {
@@ -72,7 +69,7 @@ internal interface SyncDao : ChatDao {
 
   @Query("DELETE FROM calendarOrder") suspend fun deleteCalendarOrder()
 
-  @Query("SELECT * FROM calendarShares") suspend fun calendarShares(): List<CalendarSharesRow>
+  @Query("SELECT * FROM calendarShares WHERE groupId = :groupId") suspend fun calendarShares(groupId: String): CalendarSharesRow?
 
   @Upsert suspend fun upsert(shares: CalendarSharesRow)
 

@@ -57,6 +57,7 @@ import app.pochical.kit.PhotoShelf
 import app.pochical.kit.fitsGroupMark
 import app.pochical.kit.fitsGroupName
 import app.pochical.kit.fitsPersonName
+import app.pochical.kit.onlyLooks
 import app.pochical.kit.directThread
 import app.pochical.kit.nextGroupColor
 import app.pochical.notifications.GroupChatNotifications
@@ -67,7 +68,7 @@ import kotlinx.coroutines.launch
 
 /**
  * グループの設定 (/design's GroupSettingsPage): the group's name and mark, its end, how the person appears in
- * it, its chat's 通知, who is in it with a way to invite more, and leaving. Someone else's row opens their sheet,
+ * it, which of their calendars it is shown, its chat's 通知, who is in it with a way to invite more, and leaving. Someone else's row opens their sheet,
  * whose このグループから外す takes them out, asked first.
  */
 @Composable
@@ -77,6 +78,7 @@ fun GroupSettingsPage(
   onEdit: () -> Unit,
   onEnd: () -> Unit,
   onProfile: () -> Unit,
+  onCalendar: (calendarId: String) -> Unit,
   onInvite: () -> Unit,
   onLeft: () -> Unit,
   /** メッセージを送る on a member's profile: the one-to-one chat with them. */
@@ -133,6 +135,7 @@ fun GroupSettingsPage(
             }
           }
         }
+        item { GroupCalendars(groupId, onCalendar) }
         item { GroupChatNotifications(groupId, snackbar) }
         item { SectionHeader(stringResource(R.string.group_members)) }
         // A whole group's people, composed as they scroll into sight, then メンバーを招待.
@@ -143,6 +146,8 @@ fun GroupSettingsPage(
             icon = null,
             onClick = if (mine) null else ({ reportAndBlock.profileOf = ProfileOf.of(member) }),
             leading = { MemberAvatar(member.displayName, member.photoId, PhotoShelf.Group(groupId), 32.dp, me = mine) },
+            // Who sees the others' days while showing none, so the others know.
+            supporting = if (member.onlyLooks) stringResource(R.string.member_only_looks) else null,
             end = RowEnd.None,
             oneLine = true,
           )

@@ -252,6 +252,7 @@ internal fun Change.withHlc(hlc: Hlc): Change =
         KindCase.PREFERENCE -> setPreference(preference.toBuilder().setHlc(hlc))
         KindCase.CALENDAR -> setCalendar(calendar.toBuilder().setHlc(hlc))
         KindCase.CALENDAR_ORDER -> setCalendarOrder(calendarOrder.toBuilder().setHlc(hlc))
+        KindCase.CALENDAR_SHARES -> setCalendarShares(calendarShares.toBuilder().setHlc(hlc))
         else -> {}
       }
     }
@@ -269,6 +270,7 @@ private fun Change.cleared(): Change =
     KindCase.PREFERENCE -> change { preference = this@cleared.preference.toBuilder().clearMessage().build() }
     KindCase.CALENDAR -> change { calendar = this@cleared.calendar.toBuilder().clearCalendar().build() }
     KindCase.CALENDAR_ORDER -> change { calendarOrder = calendarOrder {} }
+    KindCase.CALENDAR_SHARES -> change { calendarShares = sharesUnset(this@cleared.calendarShares.groupId) }
     else -> this
   }
 

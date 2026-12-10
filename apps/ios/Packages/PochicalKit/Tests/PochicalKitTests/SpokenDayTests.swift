@@ -11,11 +11,12 @@ struct SpokenDayVectors: Decodable, Sendable {
   struct Shift: Decodable, Sendable {
     let member: String
     let pattern: String?
+    var blank: String?
     let change: Change?
 
     var spoken: SpokenShift {
       SpokenShift(
-        member: member, pattern: pattern,
+        member: member, pattern: pattern, blank: Blank(vector: blank),
         change: change.map { TimeChange(early: $0.early, late: $0.late) })
     }
   }

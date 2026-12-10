@@ -80,7 +80,6 @@ import java.time.YearMonth
 import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import app.pochical.kit.GroupMember
 import app.pochical.rememberRead
 import app.pochical.chat.LocalChats
 
@@ -150,8 +149,8 @@ private fun places(layout: ShiftsLayout, thisMonth: YearMonth, weekStart: Int): 
 /**
  * みんなのシフト (/design's ShiftsPage with its list of months): each month under its heading with its
  * みんな休み, then its days a row each (一覧) or its weeks a block each (週ごと), two years either side
- * of today. A group of up to seven opens on 一覧, which shows everyone across; a bigger one on 週ごと,
- * its 一覧 scrolling sideways. It opens on [opening], else today; from a member's shifts changed, on
+ * of today. A group of up to seven rows, one for each calendar its members show it, opens on 一覧, which
+ * shows them all across; a bigger one on 週ごと, its 一覧 scrolling sideways. It opens on [opening], else today; from a member's shifts changed, on
  * 1人ずつ for [person] at the month of the first of the days [changed], each dotted in 1人ずつ and
  * 一覧 until the page is left (spec/chat.md, Shifts changed). A day pressed shows everyone's that day
  * in a sheet along the bottom, the table left live above it, each saying when their shift that day
@@ -190,18 +189,17 @@ private fun ShiftsPage(group: GroupRow, opening: LocalDate?, person: String?, ch
   var placed by rememberSaveable { mutableStateOf<ShiftsLayout?>(null) }
   val picked = pickedDay?.let(LocalDate::parse)
   val shown = members ?: emptyList()
-  val wide = DayRowsDensity.of(shown.size) == DayRowsDensity.Scroll
+  val rows = remember(shown) { shown.rows }
+  val wide = DayRowsDensity.of(rows.size) == DayRowsDensity.Scroll
   val layout = pickedLayout ?: if (person != null) ShiftsLayout.Person else if (wide) ShiftsLayout.Weeks else ShiftsLayout.Days
   // The members' shifts changed in 全体チャット, which a day's sheet says the latest of for each.
   val chats = LocalChats.current
   val shiftChanges = rememberRead(chats, group.id) { chats.shiftChanges(group.id) }.orEmpty()
-  // The days a member's line names, dotted as the page shows them.
-  fun changedOf(member: GroupMember): Set<LocalDate> = if (member.userId == person) changed else emptySet()
+  // The days a member's line names, dotted as the page shows them: those of the calendar lines are of.
+  fun changedOf(row: MemberRow): Set<LocalDate> = if (row.member.userId == person && row.tellsChanges) changed else emptySet()
   // 一覧's columns: the viewer's own first in a big group, pinned beside the dates, as /design's.
-  val tableMembers = remember(shown, meId, wide) { if (wide) shown.sortedByDescending { it.userId == meId } else shown }
-  val columns = rememberMemberColumns(tableMembers)
-  // Where each of 一覧's columns is among the members.
-  val tableColumns = remember(tableMembers, shown) { tableMembers.map(shown::indexOf) }
+  val tableRows = remember(rows, meId, wide) { if (wide) rows.sortedByDescending { it.member.userId == meId } else rows }
+  val columns = rememberMemberColumns(tableRows)
   val places = remember(layout, thisMonth, weekStart) { places(layout, thisMonth, weekStart) }
   val list = rememberLazyListState()
   val scope = rememberCoroutineScope()
@@ -209,11 +207,11 @@ private fun ShiftsPage(group: GroupRow, opening: LocalDate?, person: String?, ch
   fun go(day: LocalDate) = scope.launch { list.scrollToItem(indexOf(day)) }
   fun goMonth(month: YearMonth) = scope.launch { list.scrollToItem(places.indexOfFirst { it is Place.Heading && it.month == month }.coerceAtLeast(0)) }
 
-  // Once the members are read, as they decide the layout, to the day it opens on with its sheet up;
+  // Once there are rows, as they decide the layout, to the day it opens on with its sheet up;
   // in a new layout, to the picked day or today. Here, once the new layout's list is laid out, as
   // the list keeps the item it had at its top by key across the change.
-  LaunchedEffect(layout, members != null) {
-    if (members == null || placed == layout) return@LaunchedEffect
+  LaunchedEffect(layout, rows.isNotEmpty()) {
+    if (rows.isEmpty() || placed == layout) return@LaunchedEffect
     val first = placed == null
     placed = layout
     list.scrollToItem(indexOf(if (first) opening ?: today else picked ?: today))
@@ -253,18 +251,22 @@ private fun ShiftsPage(group: GroupRow, opening: LocalDate?, person: String?, ch
     sheetPeekHeight = 0.dp,
     sheetContent = {
       Box(Modifier.onSizeChanged { sheetHeight = it.height }) {
-        sheetDay?.let { day -> DaySheetContent(day, shown, daysOf(YearMonth.from(day)), group.id, meId, shiftChanges, onShare) }
+        sheetDay?.let { day -> DaySheetContent(day, rows, daysOf(YearMonth.from(day)), group.id, meId, shiftChanges, onShare) }
       }
     },
     topBar = {
       PageBar(group.name, onBack, bar) {
-        if (members != null) {
-          LayoutMenu(layout, onLayout = { pickedLayout = it }, onLegend = { legendOf = (shown.firstOrNull { it.userId != meId } ?: shown.firstOrNull())?.userId })
+        if (rows.isNotEmpty()) {
+          LayoutMenu(layout, onLayout = { pickedLayout = it }, onLegend = { legendOf = (rows.firstOrNull { it.member.userId != meId } ?: rows.first()).key })
         }
       }
     },
   ) { padding ->
     if (members == null) return@BottomSheetScaffold
+    if (rows.isEmpty()) {
+      NoCalendarShown(Modifier.padding(padding).fillMaxSize().padding(horizontal = 32.dp))
+      return@BottomSheetScaffold
+    }
     val sideways = if (wide && layout == ShiftsLayout.Days) rememberScrollState() else null
     val todayIndex = places.indexOfFirst { it.holds(today) }
     val todayInSight by remember(places, todayIndex) { derivedStateOf { list.layoutInfo.visibleItemsInfo.any { it.index == todayIndex } } }
@@ -290,7 +292,7 @@ private fun ShiftsPage(group: GroupRow, opening: LocalDate?, person: String?, ch
       MonthRow(monthInSight, back = if (todayInSight) null else stringResource(R.string.today), onChoose = { choosingMonth = true }, onBack = { go(today) })
       when (layout) {
         ShiftsLayout.Days ->
-          GroupDayHeader(tableMembers, group.id, meId, sideways, onFace = { legendOf = it.userId }, Modifier.padding(horizontal = 16.dp))
+          GroupDayHeader(tableRows, group.id, meId, sideways, onFace = { legendOf = it.key }, Modifier.padding(horizontal = 16.dp))
         ShiftsLayout.Weeks -> GroupWeekdays(Modifier.padding(horizontal = 20.dp).padding(bottom = 6.dp))
         ShiftsLayout.Person -> Unit
       }
@@ -304,11 +306,11 @@ private fun ShiftsPage(group: GroupRow, opening: LocalDate?, person: String?, ch
               DayRow(
                 place.day,
                 columns,
-                tableColumns.map { column -> days.shifts[column][place.day] },
-                tableColumns.map { column -> days.blank(column, place.day) },
+                tableRows.map { days.shift(it, place.day) },
+                tableRows.map { days.blank(it, place.day) },
                 together = place.day in days.together.days,
                 picked = place.day == picked,
-                changed = tableMembers.map { place.day in changedOf(it) },
+                changed = tableRows.map { place.day in changedOf(it) },
                 today = today,
                 country = country,
                 sideways = sideways,
@@ -328,7 +330,7 @@ private fun ShiftsPage(group: GroupRow, opening: LocalDate?, person: String?, ch
                 month = place.month.monthValue,
                 picked = picked?.takeIf { it in place.days },
                 onPick = { pickedDay = if (it == picked) null else it.toString() },
-                onFace = { legendOf = it.userId },
+                onFace = { legendOf = it.key },
               )
           }
         }
@@ -336,7 +338,7 @@ private fun ShiftsPage(group: GroupRow, opening: LocalDate?, person: String?, ch
     }
   }
 
-  legendOf?.let { first -> LegendSheet(shown, group.id, first) { legendOf = null } }
+  legendOf?.let { first -> LegendSheet(rows, group.id, first) { legendOf = null } }
   togetherOf?.let { key ->
     val month = YearMonth.parse(key)
     val days = daysOf(month).together.days

@@ -7,10 +7,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 
 /**
- * Someone in a group with their calendar as the group sees it (spec/sync-protocol.md, Group
- * projection): their own days over their repeating orders, and what its blank days mean, worked out
- * as their own devices work them out, so [calendar] is an [OwnCalendar] of theirs, its stretch
- * theirs (spec/shift-patterns.md, What a blank day means: Groups).
+ * Someone in a group with the calendars they show it (spec/shift-patterns.md, Calendars in a group;
+ * spec/sync-protocol.md, Group projection).
  */
 data class GroupMember(
   val userId: String,
@@ -22,56 +20,88 @@ data class GroupMember(
   val markStyle: String,
   /** Their icons drawn filled. */
   val markFill: Boolean,
-  val calendar: OwnCalendar,
+  /** The rows they have in the group's tables ([memberRows]); none for someone who only looks. */
+  val calendars: List<ShownCalendar>,
+) {
+  /** Those of their calendars days off are shared by ([OwnCalendar.sharesDaysOff]): every one of shifts they show. */
+  val shifts: List<OwnCalendar>
+    get() = calendars.map { it.days }.filter { it.sharesDaysOff }
+}
+
+/**
+ * A calendar a member shows the group, a row of its tables: what it is ([kept]), and its [days] over
+ * its repeating orders, worked out as their own devices work them out, so it is an [OwnCalendar] of
+ * theirs, its stretch theirs (spec/shift-patterns.md, What a blank day means: Groups).
+ */
+data class ShownCalendar(
+  val kept: KeptCalendar,
+  /** Said by its own name beside its owner, rather than as the member alone. */
+  val named: Boolean,
+  val days: OwnCalendar,
 )
 
 /**
+ * The rows a member has in a group's tables (spec/vectors/calendars.json, memberRows), [shown] the
+ * calendars they show it in their order: their shifts first, the first calendar of shifts, said as
+ * the member alone, then the others in their order, each by its own name. [days] gives each its days.
+ */
+fun memberRows(shown: List<KeptCalendar>, days: (KeptCalendar) -> OwnCalendar): List<ShownCalendar> {
+  val shifts = shown.firstOrNull { !it.plans }
+  return shown.sortedByDescending { it == shifts }.map { ShownCalendar(it, named = it != shifts, days(it)) }
+}
+
+/**
  * Everyone in the group [groupId] in the order they joined, those who left not among them, each with
- * what the group holds of their shifts, their own days read from [from] through [through]; again
- * whenever the group's socket changes them. A member whose blank days are 休み has every day read, as
- * what they have entered, from their first day that shows a shift to their last, says which of their
- * blank days are off; as iOS's GroupSync.members reads them.
+ * what the group holds of the calendars they show it, their own days read from [from] through
+ * [through]; again whenever the group's socket changes them. A member with a calendar whose blank
+ * days are 休み has every day read, as what they have entered, from their first day that shows a
+ * shift to their last, says which of their blank days are off; as iOS's GroupSync.members reads them.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 fun Values.groupMembers(groupId: String, from: LocalDate, through: LocalDate): Flow<List<GroupMember>> =
   memberCalendars(groupId).flatMapLatest { calendars ->
-    val blanksOf = calendars.associate { it.userId to it.blanks }
-    val whole = blanksOf.filterValues { it == Blanks.Off }.keys.toList()
+    val whole = calendars.filter { it.kept.blanks == Blanks.Off }.map { it.userId }.distinct()
     combine(
       members(groupId),
       memberDays(groupId, from.toString(), through.toString(), whole),
       memberPatterns(groupId),
       memberOrders(groupId),
-    ) { members, days, patterns, orders -> membersOf(members, days, patterns, orders, blanksOf) }
+    ) { members, days, patterns, orders -> membersOf(members, days, patterns, orders, calendars) }
   }
 
-/** Those in [members], with their [days], [patterns], [orders] and what their blank days mean. */
+/** Those in [members], with the [days], [patterns] and [orders] of those of their [calendars] they show. */
 private fun membersOf(
   members: List<GroupMemberRow>,
   days: List<MemberDayRow>,
   patterns: List<MemberPatternRow>,
   orders: List<MemberOrderRow>,
-  blanksOf: Map<String, Blanks>,
+  calendars: List<MemberCalendarRow>,
 ): List<GroupMember> {
-  val daysOf = days.groupBy { it.userId }
-  val patternsOf = patterns.groupBy({ it.userId }, { it.pattern })
-  val ordersOf = orders.groupBy({ it.userId }, { it.order })
+  val keptOf = calendars.associate { (it.userId to it.calendarId) to it.kept }
+  val daysOf = days.groupBy { it.userId to it.calendarId }
+  val patternsOf = patterns.groupBy({ it.userId to it.pattern.calendarId }, { it.pattern })
+  val ordersOf = orders.groupBy({ it.userId to it.order.calendarId }, { it.order.order })
   return members
     .filterNot { it.left }
     .map { member ->
+      // One but the "" calendar has no row before its value comes, as nothing says yet what it is.
+      val shown = member.calendarsShown.mapNotNull { id -> keptOf[member.userId to id] ?: KeptCalendar.original.takeIf { it.id == id } }
       GroupMember(
         userId = member.userId,
         name = member.displayName,
         photoId = member.photoId,
         markStyle = member.markStyle,
         markFill = member.markFill,
-        calendar =
-          OwnCalendar(
-            patternsOf[member.userId].orEmpty(),
-            daysOf[member.userId].orEmpty().associate { LocalDate.parse(it.date) to OwnDay(it.pattern, it.start, it.end) },
-            ordersOf[member.userId].orEmpty().map { it.order },
-            blanks = blanksOf[member.userId] ?: Blanks.Unentered,
-          ),
+        calendars =
+          memberRows(shown) { kept ->
+            val of = member.userId to kept.id
+            OwnCalendar(
+              patternsOf[of].orEmpty(),
+              daysOf[of].orEmpty().associate { LocalDate.parse(it.date) to OwnDay(it.pattern, it.start, it.end) },
+              ordersOf[of].orEmpty(),
+              blanks = kept.blanks,
+            )
+          },
       )
     }
 }

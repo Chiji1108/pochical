@@ -50,10 +50,10 @@ struct GroupWeekdays: View {
 }
 
 /// A week of a group's shifts (/design's WeekBlock): its dates across,
-/// then a row per member, their face and each day's mark. A day off is on
-/// its tile, a day everyone is off (みんな休み) one band down its column,
-/// date and all, and the picked day framed the same way. Each member's
-/// marks are in their own shape, in the viewer's colors.
+/// then each of the members' rows, their face and each day's mark. A day
+/// off is on its tile, a day everyone is off (みんな休み) one band down its
+/// column, date and all, and the picked day framed the same way. Each
+/// member's marks are in their own shape, in the viewer's colors.
 struct GroupWeek: View, @MainActor Equatable {
   let days: [Day]
   let members: [GroupMember]
@@ -83,18 +83,19 @@ struct GroupWeek: View, @MainActor Equatable {
   private var colors: ThemeColors { drawing.colors }
 
   var body: some View {
-    let shown = members.map { $0.calendar.shown(from: days[0], through: days[6]) }
+    let rows = members.rows
+    let shown = rows.map { $0.calendar.shown(from: days[0], through: days[6]) }
     let together = Set(Together.days(of: members, from: days[0], through: days[6]).days)
     HStack(alignment: .top, spacing: 0) {
       VStack(spacing: 0) {
         Color.clear.frame(height: dateHeight)
-        ForEach(members) { member in
+        ForEach(rows) { row in
           MemberAvatar(
-            name: member.name, photoID: member.photoID, size: compact ? 20 : 24,
-            userID: member.userID)
-            .opensLegend(of: member)
+            name: row.member.name, photoID: row.member.photoID, size: compact ? 20 : 24,
+            userID: row.member.userID)
+            .opensLegend(of: row)
             .frame(height: rowHeight)
-            .accessibilityLabel(member.name)
+            .accessibilityLabel(row.spokenName)
         }
       }
       .frame(width: facesWidth(compact: compact))
@@ -105,16 +106,16 @@ struct GroupWeek: View, @MainActor Equatable {
             .font(.system(size: 11, weight: marksToday && day == today ? .heavy : .semibold))
             .foregroundStyle(dateColor(day, today: today))
             .frame(height: dateHeight)
-          ForEach(Array(members.enumerated()), id: \.element.id) { index, member in
+          ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
             let entry = shown[index][day]
-            let pattern = entry.flatMap { member.calendar.patternsByID[$0.shift] }
+            let pattern = entry.flatMap { row.calendar.patternsByID[$0.shift] }
             let change = entry.flatMap {
               timeChange(start: $0.start, end: $0.end, standard: pattern?.time)
             }
             cell(
-              pattern, blank: member.calendar.blanks.blank(on: day), change: change,
+              pattern, blank: row.calendar.blanks.blank(on: day), change: change,
               tiled: pattern?.countsAsOff == true && !together.contains(day))
-              .marks(drawnAs: member.markLook)
+              .marks(drawnAs: row.member.markLook)
           }
         }
         .frame(maxWidth: .infinity)
@@ -138,7 +139,7 @@ struct GroupWeek: View, @MainActor Equatable {
         // One element saying the whole day, who has which shift included
         // (spec/shift-patterns.md, Screen readers).
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spoken(day, shown: shown, together: together.contains(day)))
+        .accessibilityLabel(spoken(day, rows: rows, shown: shown, together: together.contains(day)))
         .accessibilityInputLabels(["\(day.day)日", day.monthDayText])
         .accessibilityAddTraits(day == picked ? .isSelected : [])
         if let onPick {
@@ -151,15 +152,17 @@ struct GroupWeek: View, @MainActor Equatable {
     }
   }
 
-  private func spoken(_ day: Day, shown: [[Day: DayEntry]], together: Bool) -> String {
+  private func spoken(_ day: Day, rows: [MemberRow], shown: [[Day: DayEntry]], together: Bool)
+    -> String
+  {
     spokenGroupDay(
       day, isToday: day == today, holiday: day.holidayName, together: together,
-      shifts: members.enumerated().map { index, member in
+      shifts: rows.enumerated().map { index, row in
         let entry = shown[index][day]
-        let pattern = entry.flatMap { member.calendar.patternsByID[$0.shift] }
+        let pattern = entry.flatMap { row.calendar.patternsByID[$0.shift] }
         return SpokenShift(
-          member: member.name, pattern: pattern?.name,
-          blank: member.calendar.blanks.blank(on: day),
+          member: row.spokenName, pattern: pattern?.name,
+          blank: row.calendar.blanks.blank(on: day),
           change: entry.flatMap {
             timeChange(start: $0.start, end: $0.end, standard: pattern?.time)
           })
@@ -185,7 +188,8 @@ struct GroupWeek: View, @MainActor Equatable {
   private func cell(_ pattern: Pattern?, blank: Blank, change: TimeChange?, tiled: Bool)
     -> some View
   {
-    Group {
+    // A stack keeps its row's height with nothing in it.
+    ZStack {
       if let pattern {
         ShiftMark(pattern: pattern, size: 18, change: change)
       } else if blank == .unentered {
@@ -209,6 +213,22 @@ struct GroupWeek: View, @MainActor Equatable {
   }
 }
 
+/// In place of a group's tables while no one shows it a calendar: on the
+/// hub's card and the month's page alike (spec/shift-patterns.md, Calendars
+/// in a group).
+struct NoCalendarShown: View {
+  @Environment(\.themeColors) private var colors
+
+  var body: some View {
+    Text("まだ誰もカレンダーを見せていません")
+      .font(.subheadline)
+      .foregroundStyle(colors.textSecondary)
+      .multilineTextAlignment(.center)
+      .padding(16)
+      .frame(maxWidth: .infinity)
+  }
+}
+
 /// The next seven days for everyone in the group on the hub's card
 /// (/design's MemberTable, compact), then the next day everyone is off.
 struct MemberWeek: View {
@@ -221,32 +241,39 @@ struct MemberWeek: View {
   let onOpen: (Day?) -> Void
 
   var body: some View {
-    let today = Day.today
-    let days = upcomingWeek()
     VStack(spacing: 4) {
-      Button {
-        onOpen(nil)
-      } label: {
-        VStack(spacing: 4) {
-          GroupWeekdays(compact: true, days: days)
-          GroupWeek(
-            days: days, members: members, compact: true, marksToday: false, drawing: drawing
-          )
-          .equatable()
-        }
-        .contentShape(.rect)
+      if members.showNoCalendar {
+        NoCalendarShown()
+      } else {
+        week
+        next(today: Day.today)
       }
-      .buttonStyle(.plain)
-      // Its days are read one at a time, each with who has which shift;
-      // 月で見る by the heading opens the month for a screen reader.
-      .accessibilityElement(children: .contain)
-      next(today: today)
     }
     // Only a frame on the screen's own ground: the card's ground is lifted
     // in dark mode, where the week would float.
     .padding(EdgeInsets(top: 8, leading: 4, bottom: 12, trailing: 8))
     .background(colors.backgroundBase, in: RoundedRectangle(cornerRadius: Radius.xxl))
     .overlay(RoundedRectangle(cornerRadius: Radius.xxl).strokeBorder(colors.separator))
+  }
+
+  private var week: some View {
+    let days = upcomingWeek()
+    return Button {
+      onOpen(nil)
+    } label: {
+      VStack(spacing: 4) {
+        GroupWeekdays(compact: true, days: days)
+        GroupWeek(
+          days: days, members: members, compact: true, marksToday: false, drawing: drawing
+        )
+        .equatable()
+      }
+      .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    // Its days are read one at a time, each with who has which shift;
+    // 月で見る by the heading opens the month for a screen reader.
+    .accessibilityElement(children: .contain)
   }
 
   /// What the days are drawn with, for the rows and weeks to compare.

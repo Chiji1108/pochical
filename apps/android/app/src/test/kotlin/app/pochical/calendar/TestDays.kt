@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.junit.rules.ExternalResource
 import org.robolectric.RuntimeEnvironment
 
 /** A pattern named [name] with a star for its mark, as the server takes one, and [more] set. */
@@ -31,8 +32,11 @@ fun markedPattern(name: String, more: PatternKt.Dsl.() -> Unit = {}): Pattern = 
   more()
 }
 
-/** The person's days as the app keeps them, over a database in memory. */
-class TestDays : Closeable {
+/**
+ * The person's days as the app keeps them, over a database in memory, closed as a test's rule ends:
+ * outside the Compose rule of a test that shows pages, which read it until they are taken away.
+ */
+class TestDays : ExternalResource(), Closeable {
   val database = AppDatabase.open(RuntimeEnvironment.getApplication(), inMemory = true)
   val edits = OwnEdits(database)
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -58,6 +62,8 @@ class TestDays : Closeable {
     compose.waitUntil(5_000) { shows(days.calendar.value) }
     return days.calendar.value
   }
+
+  override fun after() = close()
 
   // The calendar's reads end before the database closes: one still running on another thread would
   // throw past the test, into the next one's.

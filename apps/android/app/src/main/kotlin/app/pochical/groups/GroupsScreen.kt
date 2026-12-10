@@ -98,6 +98,8 @@ import app.pochical.design.Metrics
 import app.pochical.design.Radius
 import app.pochical.kit.AccountState
 import app.pochical.kit.GroupMember
+import app.pochical.kit.KeptCalendar
+import app.pochical.kit.memberRows
 import app.pochical.kit.GroupMemberRow
 import app.pochical.kit.GroupRow
 import app.pochical.kit.OwnCalendar
@@ -215,15 +217,16 @@ private fun SampleDays(modifier: Modifier) {
       }
       .clearAndSetSemantics {}
   ) {
-    val columns = rememberMemberColumns(members)
-    GroupDayHeader(members, SAMPLE_GROUP, meId = null, sideways = null, onFace = null)
+    val rows = members.rows
+    val columns = rememberMemberColumns(rows)
+    GroupDayHeader(rows, SAMPLE_GROUP, meId = null, sideways = null, onFace = null)
     LazyColumn(userScrollEnabled = false) {
       items(days) { day ->
         DayRow(
           day,
           columns,
-          group.shifts.map { it[day] },
-          members.indices.map { group.blank(it, day) },
+          rows.map { group.shift(it, day) },
+          rows.map { group.blank(it, day) },
           together = day in group.together.days,
           picked = false,
           today = today,
@@ -256,7 +259,7 @@ private fun sampleMembers(days: List<LocalDate>, country: String): List<GroupMem
       photoId = "$SAMPLE_PHOTO$face",
       markStyle = "",
       markFill = true,
-      calendar = OwnCalendar(patterns, days.associateWith { OwnDay(shift = shift(it)) }, emptyList()),
+      calendars = memberRows(listOf(KeptCalendar.original)) { OwnCalendar(patterns, days.associateWith { OwnDay(shift = shift(it)) }, emptyList()) },
     )
   return listOf(
     member("yuki", "ゆうき", 1005, listOf(office, home, off)) {
@@ -436,9 +439,12 @@ private fun GroupHub(group: GroupRow, actions: GroupsActions) {
       item {
         Row(verticalAlignment = Alignment.CenterVertically) {
           Box(Modifier.weight(1f)) { SectionHeader(stringResource(R.string.group_shifts_heading)) }
-          TextButton(onClick = { actions.onShifts(group.id, null) }, Modifier.padding(end = 8.dp)) {
-            Text(stringResource(R.string.group_shifts_month))
-            Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, Modifier.size(18.dp))
+          // With no calendar shown, the month's page would say only what the card does.
+          if (members.rows.isNotEmpty()) {
+            TextButton(onClick = { actions.onShifts(group.id, null) }, Modifier.padding(end = 8.dp)) {
+              Text(stringResource(R.string.group_shifts_month))
+              Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, Modifier.size(18.dp))
+            }
           }
         }
       }

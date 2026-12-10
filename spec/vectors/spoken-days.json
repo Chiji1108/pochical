@@ -1,5 +1,5 @@
 {
-  "about": "What a screen reader is told of a day (spec/calendar.md, Screen readers; spec/shift-patterns.md, Days everyone is off). `days`: a day read on `today`, with its `holiday`'s name where it is one: 今日 first on today, the date with its weekday, then the holiday. `shifts`: one member's day in a group's table, `pattern` null for a day not entered, `change` the day's moved hours (spec/vectors/time-change.json) or null. `groupDays`: a group's day read whole: the day, みんな休み when `together`, then every member's shift in the table's order.",
+  "about": "What a screen reader is told of a day (spec/calendar.md, Screen readers; spec/shift-patterns.md, Days everyone is off). `days`: a day read on `today`, with its `holiday`'s name where it is one: 今日 first on today, the date with its weekday, then the holiday. `shifts`: one member's day in a group's table, `pattern` null for a day not entered, `change` the day's moved hours (spec/vectors/time-change.json) or null. `groupDays`: a group's day read whole: the day, みんな休み when `together`, then every row's shift in the table's order, `member` as the row is said (spec/vectors/calendars.json, memberRows). A shift's `blank`, on a day with no `pattern`, is what its calendar says of one: 未入力 when absent, `off` 休み, and `none`, a calendar of plans, nothing, so the day is read without that row.",
   "days": [
     {
       "name": "a day says its weekday",
@@ -87,7 +87,11 @@
           "pattern": "日勤",
           "change": { "early": true, "late": false }
         },
-        { "member": "お母さん", "pattern": null, "change": null }
+        {
+          "member": "お母さん",
+          "pattern": null,
+          "change": null
+        }
       ],
       "expected": "11月12日(木)、しんご：日勤 早出、お母さん：未入力"
     },
@@ -98,10 +102,45 @@
       "holiday": null,
       "together": true,
       "shifts": [
-        { "member": "しんご", "pattern": "休み", "change": null },
-        { "member": "お母さん", "pattern": "有休", "change": null }
+        {
+          "member": "しんご",
+          "pattern": "休み",
+          "change": null
+        },
+        {
+          "member": "お母さん",
+          "pattern": "有休",
+          "change": null
+        }
       ],
       "expected": "今日、11月12日(木)、みんな休み、しんご：休み、お母さん：有休"
+    },
+    {
+      "name": "a calendar with nothing on the day is left out, a blank day off said",
+      "day": "2026-12-10",
+      "today": "2026-12-11",
+      "holiday": null,
+      "together": false,
+      "shifts": [
+        {
+          "member": "みき",
+          "pattern": null,
+          "change": null
+        },
+        {
+          "member": "推し活、みき",
+          "pattern": null,
+          "change": null,
+          "blank": "none"
+        },
+        {
+          "member": "カフェ、けんた",
+          "pattern": null,
+          "change": null,
+          "blank": "off"
+        }
+      ],
+      "expected": "12月10日(木)、みき：未入力、カフェ、けんた：休み"
     }
   ]
 }

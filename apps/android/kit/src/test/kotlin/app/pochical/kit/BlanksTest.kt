@@ -3,6 +3,7 @@ package app.pochical.kit
 import app.pochical.design.Widgets
 import java.time.LocalDate
 import kotlinx.serialization.Serializable
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 @Serializable
@@ -117,7 +118,7 @@ class BlanksTest {
       val shown = calendar.shown(today, through)
       fun day(inDays: Int) = calendar.widgetDay(today.plusDays(inDays.toLong()), shown, Week(), holiday = false)
       // Set to someone, as the app's widgets read a member: their calendar as a person beside the person's.
-      val people = case.with.map { calendar(it.shown, it.blanks).widgetPerson(it.name, today, through) }
+      val people = case.with.map { widgetPerson(it.name, listOf(calendar(it.shown, it.blanks)), today, through) }
       val offs = widgetOffs(day(0), people, case.group, ::day)
       // Why nothing counts, where a case says.
       val none = if (case.expected.none == null) null else (offs.none as? NoOff.Uncounted)?.let { "uncounted" }

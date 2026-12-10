@@ -16,7 +16,8 @@ struct MonthTable: View {
   @Environment(\.themeColors) private var colors
   @Environment(Settings.self) private var settings
   let month: Day
-  let calendars: [GroupMember]
+  /// The person, with the calendars shown.
+  let calendars: GroupMember
   let today: Day
   /// A tap on a calendar's name, while the names scroll with the rows; nil
   /// where they stand over the pages.
@@ -30,7 +31,7 @@ struct MonthTable: View {
   @State private var viewWidth: CGFloat = 0
 
   init(
-    month: Day, calendars: [GroupMember], today: Day, onName: ((CalendarID) -> Void)?
+    month: Day, calendars: GroupMember, today: Day, onName: ((CalendarID) -> Void)?
   ) {
     self.month = month
     self.calendars = calendars
@@ -50,7 +51,7 @@ struct MonthTable: View {
     VStack(spacing: 0) {
       if let onName {
         GroupDayHeader(
-          members: calendars, heads: .names(onTap: onName), offset: sidewaysOffset,
+          members: [calendars], heads: .names(onTap: onName), offset: sidewaysOffset,
           edged: scrolledSideways
         )
         .padding(.horizontal, pinnedMargin)
@@ -59,7 +60,7 @@ struct MonthTable: View {
         LazyVStack(alignment: .leading, spacing: 0) {
           ForEach(month.daysOfMonth, id: \.self) { day in
             GroupDayRow(
-              day: day, members: calendars, marksTogether: false,
+              day: day, members: [calendars],
               sideways: sideways ? .scrolls(edged: scrolledSideways) : .fits, today: today,
               drawing: drawing
             )
@@ -75,7 +76,8 @@ struct MonthTable: View {
         .frame(
           width: sideways
             ? max(
-              dayRowsWidth(members: calendars.count, english: english) + 2 * pinnedMargin, viewWidth)
+              dayRowsWidth(columns: calendars.rows.count, english: english) + 2 * pinnedMargin,
+              viewWidth)
             : nil,
           alignment: .leading)
         .padding(.bottom, 24)

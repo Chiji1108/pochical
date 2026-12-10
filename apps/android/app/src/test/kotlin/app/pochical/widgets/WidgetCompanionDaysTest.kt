@@ -2,10 +2,12 @@ package app.pochical.widgets
 
 import app.pochical.kit.Blanks
 import app.pochical.kit.GroupMember
+import app.pochical.kit.KeptCalendar
 import app.pochical.kit.ORIGINAL_CALENDAR
 import app.pochical.kit.OwnCalendar
 import app.pochical.kit.OwnDay
 import app.pochical.kit.PatternRow
+import app.pochical.kit.ShownCalendar
 import app.pochical.kit.Week
 import java.time.LocalDate
 import java.time.ZoneId
@@ -25,7 +27,8 @@ private val patterns =
 private fun calendar(blanks: Blanks, vararg days: Pair<Long, String>) =
   OwnCalendar(patterns, days.associate { (inDays, shift) -> today.plusDays(inDays) to OwnDay(shift) }, emptyList(), blanks = blanks)
 
-private fun them(calendar: OwnCalendar) = GroupMember("aya", "あや", photoId = "", markStyle = "", markFill = true, calendar = calendar)
+private fun them(vararg calendars: OwnCalendar) =
+  GroupMember("aya", "あや", photoId = "", markStyle = "", markFill = true, calendars = calendars.mapIndexed { index, days -> ShownCalendar(KeptCalendar.original, named = index > 0, days) })
 
 private fun companion(kind: WidgetWith.Kind, vararg people: GroupMember) =
   WidgetCompanion(WidgetWith(kind, "あや", "g"), people.toList(), WidgetWith(WidgetWith.Kind.Person, "わたし", "g"))
@@ -61,5 +64,29 @@ class WidgetCompanionDaysTest {
     assertEquals(false, entry.offs.today)
     assertNull(entry.offs.next)
     assertEquals(Blanks.None, entry.pair!!.days[0].theirs?.blank)
+  }
+
+  @Test
+  fun someoneWithTwoJobsShowsTheFirstAndIsOffWhenBothAre() {
+    val mine = calendar(Blanks.Unentered, 0L to "off", 1L to "off")
+    val entry = mine.entryWith(companion(WidgetWith.Kind.Person, them(calendar(Blanks.Unentered, 0L to "off", 1L to "off"), calendar(Blanks.Unentered, 0L to "day", 1L to "off"))))
+
+    assertEquals(false, entry.offs.today)
+    assertEquals(today.plusDays(1), entry.offs.next?.day?.date)
+    assertEquals(listOf("off", "off"), entry.pair!!.days.take(2).map { it.theirs?.pattern?.id })
+    assertEquals(listOf(false, true), entry.pair!!.days.take(2).map { it.together })
+  }
+
+  @Test
+  fun someoneWhoShowsNoneIsNeitherOffNorWaitedOn() {
+    val mine = calendar(Blanks.Unentered, 0L to "off", 1L to "off")
+    val aya = calendar(Blanks.Unentered, 0L to "day", 1L to "off")
+
+    val entry = mine.entryWith(companion(WidgetWith.Kind.Person, them()))
+    assertEquals(false, entry.offs.today)
+    assertNull(entry.offs.next)
+    assertEquals(Blanks.None, entry.pair!!.days[0].theirs?.blank)
+    // In a group the others are counted without them.
+    assertEquals(today.plusDays(1), mine.entryWith(companion(WidgetWith.Kind.Group, them(), them(aya))).offs.next?.day?.date)
   }
 }

@@ -338,16 +338,17 @@ private func sampleMembers(_ days: [Day]) -> [GroupMember] {
     sampleMember(
       "yuki", "ゆうき", face: 1005,
       MemberCalendar(
-        patterns: [office, home, off],
+        id: "", name: nil, patterns: [office, home, off],
         days: shifts { rests($0) ? off.id : $0.weekday == 3 ? home.id : office.id })),
     sampleMember(
       "mother", "お母さん", face: 429,
       MemberCalendar(
-        patterns: [part, off],
+        id: "", name: nil, patterns: [part, off],
         days: shifts { [1, 3, 5].contains($0.weekday) && $0.holidayName == nil ? part.id : off.id })),
     sampleMember(
       "misaki", "みさき", face: 823,
-      MemberCalendar(patterns: nurse, days: shifts { nurseWeek[$0.weekday] })),
+      MemberCalendar(
+        id: "", name: nil, patterns: nurse, days: shifts { nurseWeek[$0.weekday] })),
   ]
 }
 
@@ -356,7 +357,7 @@ private func sampleMembers(_ days: [Day]) -> [GroupMember] {
 private func sampleMember(_ id: String, _ name: String, face: Int, _ calendar: MemberCalendar)
   -> GroupMember
 {
-  var member = GroupMember(userID: id, name: name, calendar: calendar)
+  var member = GroupMember(userID: id, name: name, calendars: [calendar])
   member.photoID = "\(samplePhoto)SampleFace\(face)"
   return member
 }
@@ -516,17 +517,21 @@ private struct GroupHub: View {
               .foregroundStyle(colors.textTertiary)
               .accessibilityAddTraits(.isHeader)
             Spacer()
-            Button {
-              onShifts(nil)
-            } label: {
-              HStack(spacing: 2) {
-                Text("月で見る")
-                Image(systemName: "chevron.right").imageScale(.small)
+            // The month says no more than the hub while no one shows the
+            // group a calendar.
+            if !members.showNoCalendar {
+              Button {
+                onShifts(nil)
+              } label: {
+                HStack(spacing: 2) {
+                  Text("月で見る")
+                  Image(systemName: "chevron.right").imageScale(.small)
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(colors.accentDefault)
               }
-              .font(.subheadline.weight(.semibold))
-              .foregroundStyle(colors.accentDefault)
+              .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
           }
           MemberWeek(members: members, onOpen: onShifts)
         }

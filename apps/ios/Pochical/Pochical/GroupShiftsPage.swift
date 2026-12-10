@@ -11,7 +11,7 @@ private let monthSpan = 24
 private let weekInset = Metrics.spacingStep
 
 /// How everyone's shifts are laid out (/design's Layout): a row a day
-/// (一覧), a block a week (週ごと), or one member's month at a time
+/// (一覧), a block a week (週ごと), or one member's row a month at a time
 /// (1人ずつ).
 enum ShiftsLayout: Hashable, CaseIterable {
   case days, weeks, person
@@ -29,10 +29,10 @@ enum ShiftsLayout: Hashable, CaseIterable {
 /// months): each month under its heading with its みんな休み, then its days
 /// a row each (一覧) or its weeks a block each (週ごと), two years either
 /// side of today, drawn as they come into sight; or 1人ずつ. A group of up
-/// to seven opens on 一覧, which shows everyone across; a bigger one on
-/// 週ごと, and 一覧 for it, scrolling sideways, comes later. It opens on the
-/// day asked for, else today. A day pressed shows everyone's that day in a sheet
-/// along the bottom, the table left live above it.
+/// to seven rows opens on 一覧, which shows them all across; a bigger one on
+/// 週ごと. It opens on the day asked for, else today. A day pressed shows
+/// everyone's that day in a sheet along the bottom, the table left live
+/// above it.
 struct GroupShiftsPage: View {
   @Environment(\.english) private var english
   @Environment(Settings.self) private var settings
@@ -81,11 +81,11 @@ struct GroupShiftsPage: View {
     pickedLayout ?? (wide ? .weeks : .days)
   }
 
-  /// More people than 一覧's columns fit across the screen.
-  private var wide: Bool { DayRowsDensity(members: members.count) == .scroll }
+  /// More columns in 一覧 than fit across the screen.
+  private var wide: Bool { DayRowsDensity(columns: members.rows.count) == .scroll }
 
-  /// 一覧's columns: the viewer's own first in a big group, pinned beside
-  /// the dates, as /design's.
+  /// 一覧's members: the viewer first in a big group, their column
+  /// pinned beside the dates, as /design's.
   private var tableMembers: [GroupMember] {
     guard wide, let mine = members.firstIndex(where: { $0.userID == meID }) else { return members }
     var ordered = members
@@ -122,7 +122,9 @@ struct GroupShiftsPage: View {
       // Laid out once the members are read: they decide the layout and
       // the rows' heights, and a list laid out without them, then made
       // anew, lands where the heights it guessed put it.
-      if membersRead {
+      if membersRead, members.showNoCalendar {
+        NoCalendarShown()
+      } else if membersRead {
         if layout != .person {
           // The month in sight, pinned over the list, which opens 月を選ぶ,
           // and 今日 while today is out of sight (/design's MonthRow).
@@ -191,7 +193,8 @@ struct GroupShiftsPage: View {
       // One pull-down for the page's secondary actions: how the table is
       // laid out and what the marks mean. No 画像で保存: the members see it
       // live, and a picture would take their shifts out of the group.
-      if membersRead {
+      // Nothing to lay out while no one shows the group a calendar.
+      if membersRead, !members.showNoCalendar {
         ToolbarItem(placement: .primaryAction) {
           Menu {
             Picker("表示", selection: Binding { layout } set: { show($0) }) {
@@ -199,8 +202,9 @@ struct GroupShiftsPage: View {
             }
             Divider()
             Button("シフトパターン", systemImage: "info.circle") {
-              let first = members.first { $0.userID != meID } ?? members.first
-              if let first { legendOf = LegendOf(userID: first.userID) }
+              let rows = members.rows
+              let first = rows.first { $0.member.userID != meID } ?? rows.first
+              if let first { legendOf = LegendOf(id: first.id) }
             }
           } label: {
             HStack(spacing: 4) {
@@ -213,18 +217,18 @@ struct GroupShiftsPage: View {
     }
     .environment(
       \.openLegend,
-      OpenLegendAction { userID in
+      OpenLegendAction { row in
         // Over the day's sheet, once it has gone: one sheet cannot come up
         // while another is up.
         if picked != nil {
-          legendAfterDay = LegendOf(userID: userID)
+          legendAfterDay = LegendOf(id: row)
           picked = nil
         } else {
-          legendOf = LegendOf(userID: userID)
+          legendOf = LegendOf(id: row)
         }
       })
     .sheet(item: $legendOf) { legend in
-      LegendSheet(members: members, groupID: group.id, picked: legend.userID)
+      LegendSheet(members: members, groupID: group.id, picked: legend.id)
         .presentationDetents([.medium, .large])
     }
     .task(id: settings.device.week.start) {
@@ -338,7 +342,7 @@ struct GroupShiftsPage: View {
                   day: day, members: tableMembers, picked: day == picked,
                   onPick: pickDay,
                   sideways: pinning,
-                  changed: changed.flatMap { $0.days.contains(day) ? $0.userID : nil },
+                  changed: changed.flatMap { $0.days.contains(day) ? $0.row : nil },
                   drawing: drawing
                 )
                 .equatable()
@@ -374,7 +378,7 @@ struct GroupShiftsPage: View {
         // out at its own width otherwise, leaving nothing to scroll.
         .frame(
           width: sideways
-            ? max(dayRowsWidth(members: members.count, english: english) + 32, viewWidth) : nil,
+            ? max(dayRowsWidth(columns: members.rows.count, english: english) + 32, viewWidth) : nil,
           alignment: .leading)
         .padding(.bottom, 24)
       }
@@ -537,8 +541,8 @@ private struct TogetherSheet: View {
   }
 }
 
-/// Everyone's shifts on a day (/design's PickedDaySheet): a row a member,
-/// their mark, the pattern's name and hours, 早出 and 残業 said in words
+/// Everyone's shifts on a day (/design's PickedDaySheet): each of the
+/// members' rows, its mark, the pattern's name and hours, 早出 and 残業 said in words
 /// with the day's own hours; みんな休み by the date when it is one.
 private struct DaySheet: View {
   @Environment(\.themeColors) private var colors
@@ -546,7 +550,7 @@ private struct DaySheet: View {
   let day: Day
   let members: [GroupMember]
   let groupID: String
-  /// The group's lines of shifts changed, for when each member's day last
+  /// The group's lines of shifts changed, for when each row's day last
   /// changed.
   let changes: [ChatLineRow]
   /// As tall as its bar and rows are, at the text size they are in.
@@ -556,20 +560,25 @@ private struct DaySheet: View {
 
   var body: some View {
     NavigationStack {
-      List(members) { member in
-        let entry = member.calendar.shown(from: day, through: day)[day]
-        let pattern = entry.flatMap { member.calendar.patternsByID[$0.shift] }
+      List(members.rows) { row in
+        let entry = row.calendar.shown(from: day, through: day)[day]
+        let pattern = entry.flatMap { row.calendar.patternsByID[$0.shift] }
         // On one line, as /design's: the name, the mark, the pattern and
-        // its hours; under the name, when it last changed, whole on as
-        // many lines as it takes.
+        // its hours; under the name, whose calendar it is, and when it last
+        // changed, whole on as many lines as it takes.
         HStack(spacing: 8) {
           MemberAvatar(
-            name: member.name, photoID: member.photoID, shelf: .group(groupID), size: 28,
-            userID: member.userID)
+            name: row.member.name, photoID: row.member.photoID, shelf: .group(groupID), size: 28,
+            userID: row.member.userID)
             .accessibilityHidden(true)
           VStack(alignment: .leading, spacing: 0) {
-            Text(member.name)
-            if let changed = dayChangeText(of: member.userID, on: day, in: changes) {
+            Text(row.name)
+            if let owner = row.ownerName {
+              Text(owner)
+                .font(.caption)
+                .foregroundStyle(colors.textTertiary)
+            }
+            if let changed = dayChangeText(of: row.id, on: day, in: changes) {
               Text(changed)
                 .font(.caption)
                 .foregroundStyle(colors.textTertiary)
@@ -580,12 +589,12 @@ private struct DaySheet: View {
           Spacer(minLength: 8)
           if let pattern {
             ShiftMark(pattern: pattern, size: 18)
-              .marks(drawnAs: member.markLook)
+              .marks(drawnAs: row.member.markLook)
               .accessibilityHidden(true)
           }
           // A blank day in quiet words: 未入力 or 休み, nothing for a
           // calendar of plans' (spec/calendar.md, Days left blank).
-          if let words = pattern?.name ?? member.calendar.blanks.blank(on: day).words {
+          if let words = pattern?.name ?? row.calendar.blanks.blank(on: day).words {
             Text(words)
               .foregroundStyle(pattern == nil ? colors.textTertiary : colors.textSecondary)
           }
@@ -676,8 +685,7 @@ struct TogetherSummary: View {
   }
 }
 
-/// Whose シフトパターン is open.
+/// The row whose シフトパターン is open.
 struct LegendOf: Identifiable {
-  let userID: String
-  var id: String { userID }
+  let id: MemberRow.ID
 }

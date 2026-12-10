@@ -3,6 +3,7 @@ package app.pochical.widgets
 import app.pochical.calendar.monthWeeks
 import app.pochical.design.Widgets
 import app.pochical.kit.GroupMarkValue
+import app.pochical.kit.Blanks
 import app.pochical.kit.GroupMember
 import app.pochical.kit.NextOff
 import app.pochical.kit.OwnCalendar
@@ -120,11 +121,14 @@ fun OwnCalendar.widgetEntry(
   val days = HashMap<LocalDate, WidgetDay>()
   fun day(date: LocalDate): WidgetDay = days.getOrPut(date) { widgetDay(date, shown, week, holiday(date)) }
   // Whose days count with the person's, from today as far as 次の休み looks.
-  val people = companion?.people.orEmpty().map { it.calendar.widgetPerson(it.name, today, reached) }
+  val people = companion?.people.orEmpty().map { it.widgetPerson(today, reached) }
   val group = companion?.with?.kind == WidgetWith.Kind.Group
   val entry = entryOf(calendar, at, week, people, group, widgetNow(at), ::day).copy(nothingEntered = !hasEnteredDays, with = companion?.with)
   return entry.copy(pair = companion?.let { pair(it, entry.upcoming, week, holiday) })
 }
+
+/** [this] as a widget set to them reads their days, from every calendar they show the group. */
+private fun GroupMember.widgetPerson(from: LocalDate, through: LocalDate) = widgetPerson(name, calendars.map { it.days }, from, through)
 
 /** The day off 次の休み counts: today on a day off, else the next one ahead; none ahead, none. */
 val WidgetEntry.soonestOff: NextOff?
@@ -153,18 +157,22 @@ private fun entryOf(calendar: String?, at: ZonedDateTime, week: Week, people: Li
 }
 
 /**
- * これから beside the one picked: their days under the person's, a day both are off together, a
- * blank day off of either among them (spec/widgets.md, pair).
+ * これから beside the one picked: the days of the first calendar they show, their shifts, under the
+ * person's, empty for someone who shows none, and a day both are off together, they in every calendar
+ * of shifts they show, a blank day off of either among them (spec/widgets.md, pair).
  */
 private fun pair(companion: WidgetCompanion, upcoming: List<WidgetDay>, week: Week, holiday: (LocalDate) -> Boolean): WidgetPair? {
   if (companion.with.kind != WidgetWith.Kind.Person) return null
   val member = companion.people.firstOrNull() ?: return null
-  val calendar = member.calendar
-  val shown = calendar.shown(upcoming.first().date, upcoming.last().date)
+  val from = upcoming.first().date
+  val through = upcoming.last().date
+  val person = member.widgetPerson(from, through)
+  val calendar = member.calendars.firstOrNull()?.days ?: OwnCalendar(emptyList(), emptyMap(), emptyList(), blanks = Blanks.None)
+  val shown = calendar.shown(from, through)
   val days =
     upcoming.map { mine ->
       val theirs = calendar.widgetDay(mine.date, shown, week, holiday(mine.date)).takeUnless { it.notEntered }
-      WidgetPairDay(theirs, together = mine.off && theirs?.off == true)
+      WidgetPairDay(theirs, together = mine.off && person.offOn(mine.date) == true)
     }
   return WidgetPair(companion.with, companion.me, days, member.markStyle, member.markFill)
 }

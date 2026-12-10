@@ -28,4 +28,14 @@
   <string name="calendar_delete_title">「%1$s」を消しますか？</string>
   <string name="calendar_delete_text">入れた予定とシフトもすべて消えます。もとに戻せません。</string>
   <string name="calendar_delete_confirm">消す</string>
+
+  <!-- Which groups a calendar is shown to, from its settings and from a group's (spec/calendar.md, グループに見せる). -->
+  <string name="calendar_groups">グループに見せる</string>
+  <string name="group_calendars">このグループに見せるカレンダー</string>
+  <string name="calendar_shown">見せる</string>
+  <string name="calendar_tells">変更を知らせる</string>
+  <string name="calendar_tells_note">オフでも、表には出ます</string>
+  <string name="calendar_hidden">見せない</string>
+  <string name="calendar_shown_told">見せる・変更を知らせる</string>
+  <string name="calendar_shown_untold">見せる・知らせない</string>
 </resources>

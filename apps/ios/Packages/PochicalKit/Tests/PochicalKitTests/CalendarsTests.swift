@@ -67,7 +67,7 @@ import Testing
     #expect(try GroupMemberRow.fetchAll(db).map(\.shownCalendars) == [nil])
     let members = try GroupSync.members(
       of: "g", from: Day("2026-10-01")!, through: Day("2026-10-31")!, in: db)
-    #expect(members.first?.calendar.shown(from: Day("2026-10-02")!, through: Day("2026-10-02")!)
+    #expect(members.first?.calendars.first?.shown(from: Day("2026-10-02")!, through: Day("2026-10-02")!)
       == [Day("2026-10-02")!: DayEntry(shift: "night", end: "10:00")])
   }
 }
@@ -112,7 +112,7 @@ private func calendarChanges(_ calendarID: String, shift: String, cursor: UInt64
 /// Every reader of the person's own days reads the calendar it is given
 /// (but Holdings, which counts every calendar): a second calendar's day,
 /// pattern and order, kept beside the first, shows only where that one is
-/// read, and groups are shown the `""` calendar alone.
+/// read, and a group shows of a member the calendars they show it alone.
 @Test func eachReaderReadsTheCalendarItIsGiven() throws {
   let database = try appDatabase()
   let today = Day("2026-10-05")!
@@ -159,8 +159,8 @@ private func calendarChanges(_ calendarID: String, shift: String, cursor: UInt64
       of: "g", from: Day("2026-10-01")!, through: Day("2026-10-31")!, in: db)
     #expect(members.map(\.userID) == ["u"])
     #expect(
-      members.first?.calendar.shown(from: Day("2026-10-01")!, through: Day("2026-10-31")!)
-        == [:])
+      members.first?.calendars.map { $0.shown(from: Day("2026-10-01")!, through: Day("2026-10-31")!) }
+        == [[:]])
   }
 }
 
@@ -270,7 +270,7 @@ private func calendarChanges(_ calendarID: String, shift: String, cursor: UInt64
   }
 }
 
-/// A group reads a member's blank days by their `""` calendar's value, the
+/// A group reads a member's blank days by their calendar's value, the
 /// stretch made from every day it holds of them, not only the days read:
 /// a blank day off counts toward みんな休み, and one whose calendar is of
 /// plans is left out of it.
@@ -312,8 +312,8 @@ private func calendarChanges(_ calendarID: String, shift: String, cursor: UInt64
   let day = Day("2026-10-15")!
   try database.read { db in
     let members = try GroupSync.members(of: "g", from: day, through: day, in: db)
-    #expect(members.map { $0.calendar.blanks.blank(on: day) } == [.off, .unentered])
-    #expect(members.first?.calendar.offDays(from: day, through: day) == [day: true])
+    #expect(members.map { $0.calendars[0].blanks.blank(on: day) } == [.off, .unentered])
+    #expect(members.first?.offDays(from: day, through: day) == [day: true])
     #expect(Together.days(of: members, from: day, through: day).unsure)
   }
   try database.write { db in
@@ -330,7 +330,8 @@ private func calendarChanges(_ calendarID: String, shift: String, cursor: UInt64
 /// spec/vectors/calendars.json: the calendars in the order the apps list
 /// them, those its page shows and what a tap in its menu makes of them,
 /// the one a widget reads, the one the shortcuts read, the
-/// switches' defaults, and the シフトの期間 each pages by.
+/// switches' defaults, whether a group is told of one's changes, the rows
+/// a member has in a group's tables, and the シフトの期間 each pages by.
 struct CalendarsVectors: Decodable, Sendable {
   struct ShownCase: VectorCase {
     let name: String
@@ -385,6 +386,29 @@ struct CalendarsVectors: Decodable, Sendable {
     let expected: Switches
   }
 
+  struct NotifyCase: VectorCase {
+    let name: String
+    let blanks: String
+    let set: Bool?
+    let expected: Bool
+  }
+
+  struct MemberRowsCase: VectorCase {
+    struct Shown: Decodable, Sendable {
+      let id: String
+      let blanks: String
+    }
+
+    struct Row: Decodable, Sendable, Equatable {
+      let id: String
+      let named: Bool
+    }
+
+    let name: String
+    let shown: [Shown]
+    let expected: [Row]
+  }
+
   struct PeriodCase: VectorCase {
     let name: String
     let blanks: String
@@ -400,6 +424,8 @@ struct CalendarsVectors: Decodable, Sendable {
   let widget: [WidgetCase]
   let fixed: [FixedCase]
   let switches: [SwitchesCase]
+  let notify: [NotifyCase]
+  let memberRows: [MemberRowsCase]
   let period: [PeriodCase]
 }
 
@@ -459,6 +485,19 @@ func calendarSwitchesOn(_ vector: CalendarsVectors.SwitchesCase) throws {
     blanks: blank(vector.blanks), remind: vector.remind, deviceCalendar: vector.deviceCalendar)
   #expect(CalendarsVectors.Switches(remind: on.remind, deviceCalendar: on.deviceCalendar)
     == vector.expected)
+}
+
+@Test(arguments: try vectors("calendars", as: CalendarsVectors.self).notify)
+func aCalendarsChangesTold(_ vector: CalendarsVectors.NotifyCase) {
+  #expect(
+    calendarTellsChanges(blanks: blank(vector.blanks), set: vector.set) == vector.expected)
+}
+
+@Test(arguments: try vectors("calendars", as: CalendarsVectors.self).memberRows)
+func aMembersRows(_ vector: CalendarsVectors.MemberRowsCase) {
+  let rows = memberRows(vector.shown.map { ($0.id, blank($0.blanks)) })
+  #expect(
+    rows.map { CalendarsVectors.MemberRowsCase.Row(id: $0.id, named: $0.named) } == vector.expected)
 }
 
 @Test(arguments: try vectors("calendars", as: CalendarsVectors.self).period)

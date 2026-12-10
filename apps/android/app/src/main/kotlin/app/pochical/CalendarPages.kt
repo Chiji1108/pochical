@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pochical.calendar.LocalOwnDays
 import app.pochical.calendar.calendarName
+import app.pochical.groups.CalendarGroups
 import app.pochical.design.Metrics
 import app.pochical.design.SyncLimits
 import app.pochical.design.TextLimits
@@ -178,7 +179,7 @@ fun CalendarsPage(navigation: PageNavigation) {
  * カレンダーの設定, the calendar [id]'s own page over カレンダー, titled with its name (spec/calendar.md,
  * Calendars): its 名前, kept as the field is left; シフトの期間, showing the account's of before while it
  * has none of its own, and 休みの日は入れない for a calendar of shifts (The shift period, Days left blank);
- * its リマインド and 端末カレンダーに追加; and カレンダーを消す, asked once first, never for the last
+ * グループに見せる, which of the person's groups it is shown to; its リマインド and 端末カレンダーに追加; and カレンダーを消す, asked once first, never for the last
  * calendar. Each is the calendar's value, sent whole. Once this calendar is gone the page goes with
  * it, back to カレンダー (RootNavigator.calendarsKept).
  */
@@ -224,6 +225,7 @@ fun CalendarOptionsPage(id: String, navigation: PageNavigation) {
           }
         }
       }
+      item { CalendarGroups(calendar) { navigation.open(RootPage.GroupCalendar(it, id, titledByGroup = true)) } }
       item {
         SettingsSection {
           row {

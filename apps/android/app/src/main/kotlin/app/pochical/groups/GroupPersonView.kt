@@ -15,7 +15,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -49,8 +48,9 @@ import app.pochical.design.PochicalTextStyles
 import app.pochical.design.Radius
 import app.pochical.kit.Blanks
 import app.pochical.kit.GroupMember
+import app.pochical.kit.ORIGINAL_CALENDAR
 import app.pochical.kit.OffLook
-import app.pochical.kit.PhotoShelf
+import app.pochical.kit.sharesDaysOff
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
@@ -66,9 +66,10 @@ private const val PERSON_SPAN = 24
 data class PersonOpening(val person: String, val month: YearMonth?, val changed: Set<LocalDate>)
 
 /**
- * 1人ずつ (/design's PeoplePicker and PersonPager): one member at a time, picked from a row of people,
- * their month in the same kind of calendar as the viewer's own, swiped a month at a time under the
- * weekdays, in their own shape. A day the viewer is off too is framed; the month's みんな休み is under it.
+ * 1人ずつ (/design's PeoplePicker and PersonPager): one calendar of one member's at a time, picked from a
+ * row of them, its month in the same kind of calendar as the viewer's own, swiped a month at a time
+ * under the weekdays, in their own shape. On a calendar of shifts, a day both they and the viewer are
+ * off, in every calendar of shifts they show, is framed; the month's みんな休み is under it.
  * Opened from a member's shifts changed ([opening]), it starts on them and dots the days changed.
  */
 @Composable
@@ -89,15 +90,23 @@ fun GroupPersonView(
   val settings = LocalDeviceSettings.current
   val bothOffWord = stringResource(R.string.person_both_off_short)
   val thisMonth = YearMonth.from(today)
-  // Whom it shows, until picked the first who is not the viewer; kept as the activity is made anew.
-  var personId by rememberSaveable { mutableStateOf(opening?.person) }
-  val person = members.firstOrNull { it.userId == personId } ?: members.firstOrNull { it.userId != meId } ?: members.firstOrNull() ?: return
-  val personIndex = members.indexOf(person)
-  val meIndex = members.indexOfFirst { it.userId == meId }
+  // Which row it shows, until picked the first of someone not the viewer; kept as the activity is made
+  // anew. Opened from a line, on the calendar the line is of, else that member's first while they show one.
+  val rows = remember(members) { members.rows }
+  var pickedRow by rememberSaveable { mutableStateOf(opening?.let { MemberRow.key(it.person, ORIGINAL_CALENDAR) }) }
+  val row =
+    rows.firstOrNull { it.key == pickedRow }
+      ?: rows.firstOrNull { it.member.userId == opening?.person }
+      ?: rows.firstOrNull { it.member.userId != meId }
+      ?: rows.firstOrNull()
+      ?: return
+  val person = row.member
+  // The viewer, while days off can be shared with the one shown: on a page of plans nothing shows why a day would be framed.
+  val me = members.firstOrNull { it.userId == meId && it.userId != person.userId && it.shifts.isNotEmpty() }?.takeIf { row.shown.days.sharesDaysOff }
   fun pageOf(target: YearMonth) = (PERSON_SPAN + ChronoUnit.MONTHS.between(thisMonth, target).toInt()).coerceIn(0, PERSON_SPAN * 2)
   // On the picked day's month, as the list goes to the picked day.
   val pages = rememberPagerState(initialPage = pageOf(picked?.let(YearMonth::from) ?: opening?.month ?: thisMonth)) { PERSON_SPAN * 2 + 1 }
-  val changed = opening?.changed?.takeIf { opening.person == person.userId }.orEmpty()
+  val changed = opening?.changed?.takeIf { opening.person == person.userId && row.tellsChanges }.orEmpty()
   val scope = rememberCoroutineScope()
   var choosingMonth by rememberSaveable { mutableStateOf(false) }
   fun monthAt(page: Int): YearMonth = thisMonth.plusMonths((page - PERSON_SPAN).toLong())
@@ -109,14 +118,7 @@ fun GroupPersonView(
       contentPadding = PaddingValues(horizontal = 16.dp),
       horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      items(members, key = { it.userId }) { member ->
-        FilterChip(
-          selected = member.userId == person.userId,
-          onClick = { personId = member.userId },
-          label = { Text(member.name, maxLines = 1) },
-          leadingIcon = { MemberAvatar(member.name, member.photoId, PhotoShelf.Group(groupId), 24.dp, me = member.userId == meId) },
-        )
-      }
+      items(rows, key = { it.key }) { RowChip(it, groupId, selected = it.key == row.key, onClick = { pickedRow = it.key }, me = it.member.userId == meId) }
     }
     MonthRow(
       month,
@@ -142,12 +144,11 @@ fun GroupPersonView(
       val shown = thisMonth.plusMonths((page - PERSON_SPAN).toLong())
       val weeks = remember(shown, settings.device.week.start) { monthWeeks(shown, settings.device.week.start) }
       val pageDays = daysOf(shown)
-      fun shiftOf(index: Int, day: LocalDate) = pageDays.shifts.getOrNull(index)?.get(day)
       MonthGrid(weeks, DAY_FULL_HEIGHT, Modifier.padding(horizontal = 16.dp)) { _, day ->
         val outside = YearMonth.from(day) != shown
-        val shift = if (outside) null else shiftOf(personIndex, day)
+        val shift = if (outside) null else pageDays.shift(row, day)
         // Both off, a blank day off of either among them, as みんな休み counts it.
-        val bothOff = !outside && person.userId != meId && meIndex >= 0 && pageDays.off(personIndex, day) && pageDays.off(meIndex, day)
+        val bothOff = !outside && me != null && pageDays.off(person, day) && pageDays.off(me, day)
         Box(
           Modifier.weight(1f).semantics(mergeDescendants = true) { if (bothOff) stateDescription = bothOffWord },
         ) {
@@ -156,7 +157,7 @@ fun GroupPersonView(
               day = day,
               entry = shift?.let { DayEntry(it.pattern.id, it.start, it.end, emptyList()) },
               pattern = shift?.pattern,
-              blank = if (outside) Blanks.Unentered else pageDays.blank(personIndex, day) ?: Blanks.Unentered,
+              blank = if (outside) Blanks.Unentered else pageDays.blank(row, day) ?: Blanks.Unentered,
               note = null,
               holiday = day.holidayName(country),
               outside = outside,
@@ -180,7 +181,7 @@ fun GroupPersonView(
     if (changed.isNotEmpty()) {
       Text(stringResource(R.string.shifts_changed_days_note), Modifier.padding(horizontal = 20.dp), style = PochicalTextStyles.footnote, color = colors.textTertiary)
     }
-    if (person.userId != meId && meIndex >= 0) {
+    if (me != null) {
       Text(stringResource(R.string.person_both_off), Modifier.padding(horizontal = 20.dp), style = PochicalTextStyles.footnote, color = colors.textTertiary)
     }
     val together = daysOf(month).together

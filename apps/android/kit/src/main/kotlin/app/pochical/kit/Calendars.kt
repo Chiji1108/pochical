@@ -1,6 +1,10 @@
 package app.pochical.kit
 
 import app.pochical.v1.Calendar
+import app.pochical.v1.CalendarShare
+import app.pochical.v1.CalendarShares
+import app.pochical.v1.calendarShare
+import app.pochical.v1.calendarShares
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -25,9 +29,17 @@ val CalendarRow.value: Calendar
 val CalendarRow.blanks: Blanks
   get() = Blanks.of(value.blanks)
 
-/** What the blank days of the member's calendar mean. */
-val MemberCalendarRow.blanks: Blanks
-  get() = Blanks.of(Calendar.parseFrom(calendar).blanks)
+/** A member's calendar as the group is shown it, its name and what its blank days mean alone. */
+internal val MemberCalendarRow.kept: KeptCalendar
+  get() = KeptCalendar(calendarId, Calendar.parseFrom(calendar))
+
+/** The ids of the calendars the member shows the group, in their order; the "" calendar alone while none are said. */
+internal val GroupMemberRow.calendarsShown: List<String>
+  get() = shownCalendars?.let { Json.decodeFromString(idsSerializer, it) } ?: listOf(ORIGINAL_CALENDAR)
+
+/** The member shows the group none of their calendars: they only look (見るだけ). */
+val GroupMemberRow.onlyLooks: Boolean
+  get() = calendarsShown.isEmpty()
 
 /**
  * One of the person's calendars: its [id] and its [value], whole, so an edit of one field sends the
@@ -56,7 +68,30 @@ data class KeptCalendar(val id: String, val value: Calendar) {
 
   /** The シフトの期間 it pages by, [account] the account's of before ([calendarPeriod]). */
   fun period(account: ShiftPeriod): ShiftPeriod = calendarPeriod(blanks, value.ownPeriod, account)
+
+  /** Its changes are said in the group it is shown as [share] (spec/vectors/calendars.json, notify). */
+  fun tells(share: CalendarShare): Boolean = switchOn(blanks, if (share.hasNotifyChanges()) share.notifyChanges else null)
+
+  companion object {
+    /** The "" calendar with no value heard: one with nothing set. */
+    val original = KeptCalendar(ORIGINAL_CALENDAR, Calendar.getDefaultInstance())
+  }
 }
+
+/** What the group [group] is shown while nothing is kept for it: the "" calendar alone, with nothing set. */
+internal fun sharesUnset(group: String): CalendarShares = calendarShares {
+  groupId = group
+  calendars += calendarShare { calendarId = ORIGINAL_CALENDAR }
+}
+
+/** Which of the person's calendars the group [group] is shown, as the row keeps it or with none ([sharesUnset]). */
+internal fun CalendarSharesRow?.shares(group: String): CalendarShares = this?.let { CalendarShares.parseFrom(it.shares) } ?: sharesUnset(group)
+
+/** Which of the person's calendars the group [groupId] is shown, again whenever sync or an edit changes it. */
+fun Values.calendarShares(groupId: String): Flow<CalendarShares> = calendarSharesRow(groupId).map { it.shares(groupId) }
+
+/** How the group is shown the calendar [calendarId], null while it is not. */
+fun CalendarShares.share(calendarId: String): CalendarShare? = calendarsList.find { it.calendarId == calendarId }
 
 /** The calendar's own シフトの期間, the day its pages start on, null unset. */
 val Calendar.ownPeriod: Int?
@@ -76,8 +111,9 @@ fun calendarPeriod(blanks: Blanks, own: Int?, account: ShiftPeriod): ShiftPeriod
   }
 
 /**
- * Whether a calendar's switch, リマインド or 端末カレンダーに追加, is on, [set] as kept, null unset: as
- * set, else on but for a calendar of plans (spec/vectors/calendars.json, switches).
+ * Whether a calendar's switch, リマインド, 端末カレンダーに追加 or a group's 変更を知らせる, is on, [set] as
+ * kept, null unset: as set, else on but for a calendar of plans (spec/vectors/calendars.json,
+ * switches and notify).
  */
 fun switchOn(blanks: Blanks, set: Boolean?): Boolean = set ?: (blanks != Blanks.None)
 
@@ -122,7 +158,7 @@ fun fixedCalendar(shown: List<KeptCalendar>): String = (shown.firstOrNull { !it.
 /** The person's calendars in the order the apps list them, read in the transaction it runs in. */
 internal suspend fun SyncDao.keptCalendars(): List<KeptCalendar> {
   val values = calendars().associate { it.id to it.value }.toMutableMap()
-  if (ORIGINAL_CALENDAR !in values && !originalCalendarDeleted()) values[ORIGINAL_CALENDAR] = Calendar.getDefaultInstance()
+  if (ORIGINAL_CALENDAR !in values && !originalCalendarDeleted()) values[ORIGINAL_CALENDAR] = KeptCalendar.original.value
   return shownCalendars(values.keys, calendarOrder()).map { KeptCalendar(it, values.getValue(it)) }
 }
 
