@@ -67,11 +67,12 @@ struct CalendarScreen: View {
     get { place.changed }
     nonmutating set { place.changed = newValue }
   }
-  /// A day was changed since entering or a day was opened, so closing
-  /// them finishes entering (spec/chat.md, Shifts changed).
-  private var daysChanged: Bool {
-    get { place.daysChanged }
-    nonmutating set { place.daysChanged = newValue }
+  /// The calendar a day was changed in since entering or a day was
+  /// opened, so closing them finishes entering it (spec/chat.md, Shifts
+  /// changed).
+  private var daysChangedOf: CalendarID? {
+    get { place.daysChangedOf }
+    nonmutating set { place.daysChangedOf = newValue }
   }
   @Environment(\.requestReview) private var requestReview
   /// The reminders offered, once, after shifts were first entered: the
@@ -940,9 +941,9 @@ struct CalendarScreen: View {
   private func closedAfterChange(afterEntering: Bool = false) {
     guard changed, entering == nil, wide || opened == nil, gaps.isEmpty else { return }
     changed = false
-    if daysChanged {
-      daysChanged = false
-      write { try OwnValues.finishEntering(today: .today, in: $0) }
+    if let calendar = daysChangedOf {
+      daysChangedOf = nil
+      write { try OwnValues.finishEntering(today: .today, of: calendar, in: $0) }
     }
     // The first time shifts are entered, the reminders are offered
     // instead, once; the review waits for another time.
@@ -964,7 +965,7 @@ struct CalendarScreen: View {
     var changedDay = false
     guard write({ changedDay = try edit($0, now) }) else { return false }
     changed = true
-    if changedDay { daysChanged = true }
+    if changedDay { daysChangedOf = working.id }
     // A memo kept as its day closes comes after the day has gone; the
     // pane beside the month never closes, and its edits wait for another
     // day to take it.
@@ -1130,9 +1131,10 @@ struct CalendarScreen: View {
   /// Something was put on the days since entering or a day was opened,
   /// so closing them is a moment to ask for a review (spec/review.md).
   var changed = false
-  /// A day was changed since entering or a day was opened, so closing
-  /// them finishes entering (spec/chat.md, Shifts changed).
-  var daysChanged = false
+  /// The calendar a day was changed in since entering or a day was
+  /// opened, so closing them finishes entering it (spec/chat.md, Shifts
+  /// changed).
+  var daysChangedOf: CalendarID?
   /// What the day's detail is in the middle of, for it to go on with as
   /// it moves between the sheet and the pane.
   let handover = DayDetailHandover()

@@ -87,8 +87,8 @@ public enum Sync {
   public static func take(
     _ changes: [Pochical_V1_Change], heldBeforeReset: Set<String> = [], in db: Database
   ) throws -> [String] {
+    try SyncState.receive(changes.compactMap(\.hlc), in: db)
     var state = try SyncState.current(in: db)
-    var last = HlcTime(ms: state.lastMs, counter: UInt32(state.lastCounter))
     var went: [String] = []
     for change in changes {
       try OwnValues.take(change, in: db)
@@ -99,13 +99,8 @@ public enum Sync {
       {
         went.append(membership.groupID)
       }
-      if let hlc = change.hlc {
-        last = last.receiving(HlcTime(ms: hlc.physicalMs, counter: hlc.counter))
-      }
       state.cursor = max(state.cursor, Int64(change.cursor))
     }
-    state.lastMs = last.ms
-    state.lastCounter = Int64(last.counter)
     try SyncState.upsert { state }.execute(db)
     return went
   }
@@ -154,8 +149,8 @@ extension Sync {
   /// After CODE_CLOCK_AHEAD, once Welcome has corrected the device's time
   /// (HLC): the clock starts again from the latest among the changes taken,
   /// dropping the device's own far-ahead one, and every waiting edit takes
-  /// a new clock from it, in outbox order, so they keep their order and
-  /// come after everything taken.
+  /// a new clock from it, those of others' calendars too, in outbox order,
+  /// so they keep their order and come after everything taken.
   public static func restamp(now: Int64, in db: Database) throws {
     var state = try SyncState.current(in: db)
     var last = HlcTime(ms: 0, counter: 0)
@@ -164,17 +159,25 @@ extension Sync {
         last = last.receiving(HlcTime(ms: hlc.physicalMs, counter: hlc.counter))
       }
     }
+    func restamped(_ edit: Data) throws -> Data {
+      last = last.tick(now: state.corrected(now))
+      var change = try Pochical_V1_Change(serializedBytes: edit)
+      change.setHlc(
+        .with {
+          $0.physicalMs = last.ms
+          $0.counter = last.counter
+          $0.deviceID = state.deviceID
+        })
+      return try change.serializedData()
+    }
     let edits = try OutboxEdit.order(by: \.id).fetchAll(db)
     for var edit in edits {
-      last = last.tick(now: state.corrected(now))
-      var hlc = Pochical_V1_Hlc()
-      hlc.physicalMs = last.ms
-      hlc.counter = last.counter
-      hlc.deviceID = state.deviceID
-      var change = try Pochical_V1_Change(serializedBytes: edit.change)
-      change.setHlc(hlc)
-      edit.change = try change.serializedData()
+      edit.change = try restamped(edit.change)
       try OutboxEdit.upsert { edit }.execute(db)
+    }
+    for var edit in try EditorOutboxRow.order(by: \.id).fetchAll(db) {
+      edit.change = try restamped(edit.change)
+      try EditorOutboxRow.upsert { edit }.execute(db)
     }
     state.lastMs = last.ms
     state.lastCounter = Int64(last.counter)

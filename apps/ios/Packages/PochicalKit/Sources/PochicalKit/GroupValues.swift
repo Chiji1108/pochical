@@ -5,7 +5,8 @@ import SQLiteData
 // What a group's socket brings (spec/sync-protocol.md, Groups; Group
 // projection): when the group ends, who is in it, and each member's shared
 // days, patterns and repeating orders, kept for each group as the server
-// last sent them. Nothing here is edited on the device.
+// last sent them, and as the person's waiting edits of those calendars
+// they may edit leave them (EditorEdits.swift).
 
 /// When a group ends (`GroupProfile.ends_at_ms`; spec/sync-protocol.md, A
 /// group's end): kept here, with what comes again from the group's own
@@ -235,21 +236,32 @@ public enum GroupSync {
     UInt64(max(try GroupCursorRow.find(groupID).fetchOne(db)?.cursor ?? 0, 0))
   }
 
-  /// Changes, in cursor order: each the group's value from now on.
+  /// Changes, in cursor order: each the group's value from now on, but a
+  /// member's the person has a newer edit of waiting. The device's clock
+  /// goes past each, so its next edit of one orders after it.
   public static func take(_ changes: [Pochical_V1_Change], of groupID: String, in db: Database)
     throws
   {
     var cursor = Int64(try Self.cursor(of: groupID, in: db))
+    let waiting = try WaitingEditorEdits(of: groupID, in: db)
     for change in changes {
-      try take(change, of: groupID, in: db)
+      if let value = change.memberValue {
+        if !waiting.isNewer(than: value) {
+          try show(value, in: groupID, db: db)
+        }
+      } else {
+        try take(change, of: groupID, in: db)
+      }
       cursor = max(cursor, Int64(change.cursor))
     }
+    try SyncState.receive(changes.compactMap { $0.memberValue?.change.hlc }, in: db)
     let row = GroupCursorRow(groupID: groupID, cursor: cursor)
     try GroupCursorRow.upsert { row }.execute(db)
   }
 
-  /// Reset: the group's values go, and its cursor goes back to the start
-  /// for the Changes with everything that follow.
+  /// Reset: the group's values go, but for the person's waiting edits of
+  /// them, and its cursor goes back to the start for the Changes with
+  /// everything that follow.
   public static func reset(_ groupID: String, in db: Database) throws {
     try GroupEndRow.find(groupID).delete().execute(db)
     try GroupMemberRow.where { $0.groupID.eq(groupID) }.delete().execute(db)
@@ -260,6 +272,7 @@ public enum GroupSync {
     try MemberCalendarRow.where { $0.groupID.eq(groupID) }.delete().execute(db)
     try GroupCursorRow.find(groupID).delete().execute(db)
     try Chats.reset(groupID, in: db)
+    try EditorEdits.showWaiting(of: groupID, in: db)
   }
 
   private static func take(_ change: Pochical_V1_Change, of groupID: String, in db: Database)
@@ -313,74 +326,77 @@ public enum GroupSync {
           : try Pochical_V1_CalendarShares.with { $0.calendars = member.editedCalendars }
             .serializedData())
       try GroupMemberRow.insert { row }.execute(db)
-    case .memberDay(let member):
-      try takeDay(member.day, of: member.userID, in: groupID, db: db)
-    case .memberPattern(let member):
-      let value = member.pattern
-      try MemberPatternRow.where {
-        $0.groupID.eq(groupID) && $0.userID.eq(member.userID)
-          && $0.calendarID.eq(value.calendarID) && $0.id.eq(value.id)
-      }
-      .delete().execute(db)
-      if value.hasPattern {
-        let pattern = PatternRow(id: value.id, value.pattern, calendarID: value.calendarID)
-        let row = MemberPatternRow(
-          groupID: groupID, userID: member.userID, id: pattern.id, name: pattern.name,
-          emoji: pattern.emoji, symbol: pattern.symbol, icon: pattern.icon, color: pattern.color,
-          start: pattern.start, end: pattern.end, countsAsOff: pattern.countsAsOff,
-          nextDay: pattern.nextDay, archived: pattern.archived, calendarID: value.calendarID)
-        try MemberPatternRow.insert { row }.execute(db)
-      }
-    case .memberPatternOrder(let member):
-      let calendarID = member.order.calendarID
-      try MemberPatternOrderRow.where {
-        $0.groupID.eq(groupID) && $0.userID.eq(member.userID) && $0.calendarID.eq(calendarID)
-      }
-      .delete().execute(db)
-      for (position, id) in member.order.ids.enumerated() {
-        let row = MemberPatternOrderRow(
-          groupID: groupID, userID: member.userID, calendarID: calendarID, position: position,
-          patternID: id)
-        try MemberPatternOrderRow.insert { row }.execute(db)
-      }
-    case .memberRepeatOrders(let member):
-      let calendarID = member.orders.calendarID
-      try MemberOrderRow.where {
-        $0.groupID.eq(groupID) && $0.userID.eq(member.userID) && $0.calendarID.eq(calendarID)
-      }
-      .delete().execute(db)
-      for (position, order) in member.orders.orders.enumerated() {
-        let own = RepeatOrderRow(position: position, order, of: calendarID)
-        let row = MemberOrderRow(
-          groupID: groupID, userID: member.userID, position: position, start: own.start,
-          anchor: own.anchor, sequence: own.sequence, holidaysOff: own.holidaysOff,
-          holidayShift: own.holidayShift, holidayCountry: own.holidayCountry,
-          calendarID: calendarID)
-        try MemberOrderRow.insert { row }.execute(db)
-      }
-    case .memberCalendar(let member):
-      let value = member.calendar
-      try MemberCalendarRow.where {
-        $0.groupID.eq(groupID) && $0.userID.eq(member.userID) && $0.calendarID.eq(value.id)
-      }
-      .delete().execute(db)
-      if value.hasCalendar {
-        let row = MemberCalendarRow(
-          groupID: groupID, userID: member.userID, calendarID: value.id,
-          calendar: try value.calendar.serializedData())
-        try MemberCalendarRow.insert { row }.execute(db)
-      }
     case .chatLine, .readMark:
       try Chats.take(change, of: groupID, in: db)
-    case .day, .pattern, .patternOrder, .repeatOrders, .coworker, .coworkerOrder, .membership,
+    case .memberDay, .memberPattern, .memberPatternOrder, .memberRepeatOrders, .memberCalendar,
+      .day, .pattern, .patternOrder, .repeatOrders, .coworker, .coworkerOrder, .membership,
       .unreadCount, .block, .chatMute, .chatNotifications, .profile, .preference, .entryFinished,
       .calendar, .calendarOrder, .calendarShares, .hiddenCalendars, nil:
       return
     }
   }
 
+  /// Puts a value of a member's calendar into the tables that show it: as
+  /// the group sent it, or as the person edits it.
+  static func show(_ value: MemberValue, in groupID: String, db: Database) throws {
+    let userID = value.userID
+    switch value.change.kind {
+    case .day(let day):
+      try showDay(day, of: userID, in: groupID, db: db)
+    case .pattern(let value):
+      try MemberPatternRow.where { $0.groupID.eq(groupID) && $0.userID.eq(userID) }
+        .where { $0.calendarID.eq(value.calendarID) && $0.id.eq(value.id) }
+        .delete().execute(db)
+      if value.hasPattern {
+        let pattern = PatternRow(id: value.id, value.pattern, calendarID: value.calendarID)
+        let row = MemberPatternRow(
+          groupID: groupID, userID: userID, id: pattern.id, name: pattern.name,
+          emoji: pattern.emoji, symbol: pattern.symbol, icon: pattern.icon, color: pattern.color,
+          start: pattern.start, end: pattern.end, countsAsOff: pattern.countsAsOff,
+          nextDay: pattern.nextDay, archived: pattern.archived, calendarID: value.calendarID)
+        try MemberPatternRow.insert { row }.execute(db)
+      }
+    case .patternOrder(let order):
+      try MemberPatternOrderRow.where { $0.groupID.eq(groupID) && $0.userID.eq(userID) }
+        .where { $0.calendarID.eq(order.calendarID) }
+        .delete().execute(db)
+      for (position, id) in order.ids.enumerated() {
+        let row = MemberPatternOrderRow(
+          groupID: groupID, userID: userID, calendarID: order.calendarID, position: position,
+          patternID: id)
+        try MemberPatternOrderRow.insert { row }.execute(db)
+      }
+    case .repeatOrders(let orders):
+      try MemberOrderRow.where { $0.groupID.eq(groupID) && $0.userID.eq(userID) }
+        .where { $0.calendarID.eq(orders.calendarID) }
+        .delete().execute(db)
+      for (position, order) in orders.orders.enumerated() {
+        let own = RepeatOrderRow(position: position, order, of: orders.calendarID)
+        let row = MemberOrderRow(
+          groupID: groupID, userID: userID, position: position, start: own.start,
+          anchor: own.anchor, sequence: own.sequence, holidaysOff: own.holidaysOff,
+          holidayShift: own.holidayShift, holidayCountry: own.holidayCountry,
+          calendarID: orders.calendarID)
+        try MemberOrderRow.insert { row }.execute(db)
+      }
+    case .calendar(let value):
+      try MemberCalendarRow.where { $0.groupID.eq(groupID) && $0.userID.eq(userID) }
+        .where { $0.calendarID.eq(value.id) }
+        .delete().execute(db)
+      if value.hasCalendar {
+        let row = MemberCalendarRow(
+          groupID: groupID, userID: userID, calendarID: value.id,
+          calendar: try value.calendar.serializedData())
+        try MemberCalendarRow.insert { row }.execute(db)
+      }
+    // A finish of entering shows nothing, and a group is shown no other.
+    default:
+      return
+    }
+  }
+
   /// One field of a member's day; a day with none left has no row.
-  private static func takeDay(
+  private static func showDay(
     _ value: Pochical_V1_DayValue, of userID: String, in groupID: String, db: Database
   ) throws {
     let match = MemberDayRow.where {
@@ -401,6 +417,26 @@ public enum GroupSync {
     try match.delete().execute(db)
     if row != empty {
       try MemberDayRow.insert { row }.execute(db)
+    }
+  }
+}
+
+extension Pochical_V1_Change {
+  /// The value of a member's calendar a change of the group's carries, nil
+  /// for a change of anything else.
+  fileprivate var memberValue: MemberValue? {
+    switch kind {
+    case .memberDay(let member):
+      MemberValue(userID: member.userID, change: .with { $0.day = member.day })
+    case .memberPattern(let member):
+      MemberValue(userID: member.userID, change: .with { $0.pattern = member.pattern })
+    case .memberPatternOrder(let member):
+      MemberValue(userID: member.userID, change: .with { $0.patternOrder = member.order })
+    case .memberRepeatOrders(let member):
+      MemberValue(userID: member.userID, change: .with { $0.repeatOrders = member.orders })
+    case .memberCalendar(let member):
+      MemberValue(userID: member.userID, change: .with { $0.calendar = member.calendar })
+    default: nil
     }
   }
 }

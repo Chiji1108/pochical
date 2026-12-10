@@ -34,12 +34,17 @@ public enum OwnValues {
     }
   }
 
-  /// An edit of a value of `calendar`, as `edit` takes it.
+  /// A local edit of a value of `calendar`: the person's own as above, and
+  /// one of someone else's, which they may edit, in its group's outbox
+  /// (EditorEdits.swift).
   static func edit(
     _ change: Pochical_V1_Change, of calendar: CalendarID, clearFrom: Day? = nil, in db: Database
   ) throws {
-    guard calendar.owner == nil else { throw CalendarGone() }
-    try edit(change, opID: UUID().uuidString.lowercased(), clearFrom: clearFrom, in: db)
+    if let owner = calendar.owner {
+      try EditorEdits.put(change, of: calendar, owner: owner, clearFrom: clearFrom, in: db)
+    } else {
+      try edit(change, opID: UUID().uuidString.lowercased(), clearFrom: clearFrom, in: db)
+    }
   }
 
   /// A change from the server: the value's from now on, shown unless an

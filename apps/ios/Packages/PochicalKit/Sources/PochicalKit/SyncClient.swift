@@ -11,8 +11,10 @@ import SQLiteData
 /// with the device's cursor, corrects the device's time by Welcome, takes
 /// the catch-up and every change after it into the database, and sends the
 /// outbox's edits as they come, which the server's Acked then ends
-/// (Outbox). A group's, open while the app has the group open, takes the
-/// group's values the same way and sends the group's chat outbox. Each
+/// (Outbox). A group's, open while the app has the group open or someone
+/// else's calendar of it on home, takes the group's values the same way
+/// and sends the group's chat outbox and the edits of its members'
+/// calendars. Each
 /// keeps its socket alive and reconnects after a random wait that doubles
 /// with each failed try, at once when the network comes back or another
 /// becomes the default; never after
@@ -107,7 +109,7 @@ public actor SyncClient {
   /// The server refused a frame's clocks: the outbox takes new ones once
   /// the next Welcome has corrected the device's time.
   private var clockWasAhead = false
-  /// Sending the outbox on the socket open, from its Welcome, with that
+  /// Sending what waits on the socket open, from its Welcome, with that
   /// socket: only its own closing ends it.
   private var sending: (socket: URLSessionWebSocketTask, task: Task<Void, Never>)?
   /// Waiting for the outbox to empty before closing, in the background.
@@ -267,7 +269,7 @@ public actor SyncClient {
   }
 
   /// Going to the background, or away from the group: the socket stays
-  /// until its outbox (the user's, or the group's chat outbox) is sent and
+  /// until its outbox (the user's, or the group's two) is sent and
   /// acknowledged, or `stop` (the time the OS gave runs out), so an edit
   /// made just before reaches the user's other devices and groups without
   /// waiting for the app to be opened again (Sockets). Connected as
@@ -335,6 +337,7 @@ public actor SyncClient {
   private static func lastToSend(to peer: Peer, now: Int64, in db: Database) throws -> Int? {
     guard let placeID = peer.placeID else { return try Sync.lastWaiting(in: db) }
     return try Chats.lastToSend(of: placeID, now: now, in: db)
+      ?? EditorEdits.lastWaiting(of: placeID, in: db)
   }
 
   private func defaultNetworkIs(_ network: String?) {
@@ -410,6 +413,10 @@ public actor SyncClient {
         tries.atOnce()
         waitMost = nil
         clockWasAhead = true
+      } catch is EditingLost {
+        // Reconnected at once, the group's values to come again.
+        tries.atOnce()
+        waitMost = nil
       } catch is CancellationError {
         return
       } catch {
@@ -493,17 +500,6 @@ public actor SyncClient {
       connected = true
       status = .catchingUp
       try await askCaughtUp(on: socket)
-      // A group's socket sends its chat outbox; the user's corrects the
-      // time and sends theirs.
-      guard peer == .user else {
-        sending?.task.cancel()
-        if let placeID = peer.placeID {
-          sending = (
-            socket, Task { await sendChatOutbox(of: placeID, on: socket, as: credentials) }
-          )
-        }
-        return
-      }
       try await database.write { db in
         try Self.owned(by: credentials, db)
         try Sync.welcome(
@@ -519,7 +515,7 @@ public actor SyncClient {
         clockWasAhead = false
       }
       sending?.task.cancel()
-      sending = (socket, Task { await sendOutbox(socket, as: credentials) })
+      sending = (socket, Task { await sendWaiting(on: socket, as: credentials) })
     case .changes(let changes):
       // Those held before a Reset whose catch-up this is, should it say
       // the user left one.
@@ -558,18 +554,25 @@ public actor SyncClient {
         heldBeforeReset = (credentials.userID, groups)
       }
     case .acked(let acked):
-      try await database.write { [peer] db in
-        try Self.owned(by: credentials, db)
-        if peer.placeID == nil {
-          try OwnValues.acknowledge(acked.opIds, in: db)
-        } else {
-          try Chats.acknowledge(acked.opIds, refused: acked.refused.map(\.opID), in: db)
-        }
-      }
       for refused in acked.refused {
         Logger.sync.error("A send was refused: \(refused.opID) \(String(describing: refused.reason))")
       }
+      let editingLost = try await database.write { [peer] db in
+        try Self.owned(by: credentials, db)
+        guard let placeID = peer.placeID else {
+          try OwnValues.acknowledge(acked.opIds, in: db)
+          return false
+        }
+        // Each op is in one of the two outboxes.
+        let refused = acked.refused.map(\.opID)
+        try Chats.acknowledge(acked.opIds, refused: refused, in: db)
+        return try EditorEdits.acknowledge(acked.opIds, refused: refused, of: placeID, in: db)
+      }
       Logger.sync.info("\(acked.opIds.count) edits acknowledged")
+      if editingLost {
+        NotificationCenter.default.post(name: editingRefused, object: nil)
+        throw EditingLost()
+      }
     case .error(let error):
       switch error.code {
       case .protocolTooOld: throw Stop.protocolTooOld
@@ -629,20 +632,43 @@ public actor SyncClient {
     }
   }
 
-  /// Sends the outbox's edits in order, all of them on a new socket and
+  /// Sends all that waits for the socket's DO and what comes to wait for
+  /// it: the user's outbox, or a place's of its chats and, a group's, of the
+  /// edits of its members' calendars.
+  private func sendWaiting(on socket: URLSessionWebSocketTask, as credentials: Credentials) async {
+    guard let placeID = peer.placeID else {
+      return await sendOutbox(
+        on: socket, as: credentials, waiting: Sync.lastWaiting, frames: Sync.frames)
+    }
+    async let chats: Void = sendChatOutbox(of: placeID, on: socket, as: credentials)
+    async let edits: Void = sendOutbox(
+      on: socket, as: credentials,
+      waiting: { try EditorEdits.lastWaiting(of: placeID, in: $0) },
+      frames: { try EditorEdits.frames(of: placeID, after: $0, in: $1) })
+    _ = await (chats, edits)
+  }
+
+  /// Sends an outbox's edits in order, all of them on a new socket and
   /// then each as it is written; an edit is sent again only on the next
-  /// socket, until its Acked takes it out.
-  private func sendOutbox(_ socket: URLSessionWebSocketTask, as credentials: Credentials) async {
+  /// socket, until its Acked takes it out. `waiting` is its newest edit,
+  /// and `frames` those after one, with the last's id.
+  private func sendOutbox(
+    on socket: URLSessionWebSocketTask, as credentials: Credentials,
+    waiting: @escaping @Sendable (Database) throws -> Int?,
+    frames: @escaping @Sendable (Int, Database) throws -> (
+      frames: [Pochical_V1_ClientFrame], last: Int
+    )
+  ) async {
     var sent = 0
-    let outbox = ValueObservation.tracking { try Sync.lastWaiting(in: $0) }
+    let outbox = ValueObservation.tracking(waiting)
     do {
       for try await last in outbox.values(in: database) {
         guard let last, last > sent else { continue }
-        let (frames, through) = try await database.read { [sent] db in
+        let (waiting, through) = try await database.read { [sent] db in
           try Self.owned(by: credentials, db)
-          return try Sync.frames(after: sent, in: db)
+          return try frames(sent, db)
         }
-        for frame in frames {
+        for frame in waiting {
           try await socket.send(.data(frame.serializedData()))
         }
         sent = through
@@ -1013,6 +1039,11 @@ public actor SyncClient {
 
 /// The server refused a frame's clocks as far ahead (HLC).
 struct ClockAhead: Error {}
+
+/// The group did not take an edit of a calendar, as the person may not
+/// edit it any more: what it holds is asked for again from the start
+/// (spec/sync-protocol.md, Editors).
+struct EditingLost: Error {}
 
 /// The server closed the socket with an error other than those above.
 struct ServerRefused: Error {

@@ -386,15 +386,21 @@ extension DatabaseMigrator {
 }
 
 extension OwnValues {
-  /// The owner finished entering their days (spec/chat.md, Shifts
+  /// The person finished entering the calendar's days (spec/chat.md, Shifts
   /// changed): put in the outbox after the day edits before it, so it
-  /// reaches their groups after them, `today` their device's own date,
+  /// reaches the groups after them, `today` their device's own date,
   /// before which no day is said. The user's own devices hear of it back
-  /// and do nothing with it (`valueKey` is none).
-  public static func finishEntering(today: Day, in db: Database) throws {
-    let opID = UUID().uuidString.lowercased()
+  /// and do nothing with it (`valueKey` is none). Nothing of one gone
+  /// meanwhile is said.
+  public static func finishEntering(today: Day, of calendar: CalendarID, in db: Database) throws {
+    guard try kept(calendar, in: db) != nil else { return }
     var change = Pochical_V1_Change()
     change.entryFinished.today = today.key
+    if let owner = calendar.owner {
+      try EditorEdits.put(change, of: calendar, owner: owner, clearFrom: nil, in: db)
+      return
+    }
+    let opID = UUID().uuidString.lowercased()
     let data = try change.serializedData()
     // Each its own, so none waits on another.
     try OutboxEdit.insert {

@@ -292,7 +292,7 @@ func aLineOfShiftsChangedSaysWhatTheVectorsSay(_ vector: ShiftChangeVectors.Said
     #expect(try OwnValues.enter("night", on: day("2026-10-05"), of: "", now: 1_000, in: db))
     // The same again changes nothing.
     #expect(try !OwnValues.enter("night", on: day("2026-10-05"), of: "", now: 2_000, in: db))
-    try OwnValues.finishEntering(today: day("2026-10-04"), in: db)
+    try OwnValues.finishEntering(today: day("2026-10-04"), of: "", in: db)
     let (frames, last) = try Sync.frames(after: 0, in: db)
     #expect(frames.count == 2)
     #expect(frames[0].dayEdits.edits.count == 2)

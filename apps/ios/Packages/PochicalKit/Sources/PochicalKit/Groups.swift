@@ -213,6 +213,7 @@ enum Groups {
   static func leave(_ groupID: String, in db: Database) throws -> Bool {
     let held = try GroupRow.find(groupID).fetchOne(db) != nil
     try GroupRow.find(groupID).delete().execute(db)
+    try EditorEdits.dropWaiting(of: groupID, in: db)
     try GroupSync.reset(groupID, in: db)
     try Chats.dropWaiting(of: groupID, in: db)
     try Chats.dropDrafts(of: groupID, in: db)

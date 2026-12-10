@@ -85,7 +85,7 @@ extension OwnValues {
     change.repeatOrders = value
     try edit(change, of: calendar, clearFrom: clearFrom, in: db)
     // Saved whole, so entering ends with it (spec/chat.md, Shifts changed).
-    try finishEntering(today: .today, in: db)
+    try finishEntering(today: .today, of: calendar, in: db)
   }
 }
 

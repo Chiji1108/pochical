@@ -204,7 +204,7 @@ func linksTheProviderOnTheSessionAndSaysWhenTheAccountIsInUse(
 @Test func erasingTakesEveryTableButTheDevicesOwn() throws {
   let usersTables: Set = [
     "blocks", "calendarOrder", "calendarShares", "calendars", "chatDrafts", "chatLines",
-    "chatMutes", "chatNotificationSettings", "chatOutbox", "coworkerOrder", "coworkers", "days",
+    "chatMutes", "chatNotificationSettings", "chatOutbox", "coworkerOrder", "coworkers", "days", "editorOutbox",
     "groupCursors", "groupEnds", "groupMembers", "groups", "hiddenCalendars", "memberCalendars",
     "memberDays", "memberOrders", "memberPatternOrder", "memberPatterns", "outbox", "patternOrder", "patterns",
     "preferences", "profile", "readMarks", "repeatOrders", "serverValues", "syncState",

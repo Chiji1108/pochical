@@ -215,3 +215,167 @@ let ayas = CalendarID("", of: .init(groupID: "g", userID: "aya"))
     #expect(listed.home.map(\.id) == [ayas])
   }
 }
+
+private func day(_ key: String) -> Day { Day(key)! }
+
+private func dayValue(_ date: String, _ shift: String?, at clock: Pochical_V1_Hlc)
+  -> Pochical_V1_Change
+{
+  .with {
+    $0.memberDay.userID = "aya"
+    $0.memberDay.day.date = date
+    $0.memberDay.day.field = .pattern
+    if let shift { $0.memberDay.day.value = shift }
+    $0.memberDay.day.hlc = clock
+  }
+}
+
+private func shift(_ date: String, in db: Database) throws -> PatternID? {
+  try MemberDayRow.where { $0.date.eq(date) }.fetchOne(db)?.pattern
+}
+
+/// An edit of someone else's calendar shows at once, in the calendar and
+/// in the group's tables, with nothing of it among the person's own, and
+/// goes as its owner's frame, a run of one kind in one, the finish last.
+@Test func anEditorsEditShowsAtOnceAndGoesOnTheGroupsSocket() throws {
+  let database = try groupWithAnEditableCalendar()
+  let first = day("2026-10-05")
+  try database.write { db in
+    #expect(try OwnValues.enter("day", on: first, of: ayas, now: 1_000, in: db))
+    #expect(try OwnValues.enter("day", on: day("2026-10-06"), of: ayas, now: 1_000, in: db))
+    try OwnValues.order(["day", "night"], of: ayas, now: 1_000, in: db)
+    try OwnValues.finishEntering(today: first, of: ayas, in: db)
+
+    #expect(try OwnCalendar(db, of: ayas).shown(from: first, through: first)[first]?.shift == "day")
+    let members = try GroupSync.members(of: "g", from: first, through: first, in: db)
+    #expect(
+      members.first?.calendars.first?.shown(from: first, through: first)[first]?.shift == "day")
+    #expect(try OwnValues.patterns(of: ayas, in: db).map(\.id) == ["day", "night"])
+    #expect(try DayRow.fetchCount(db) == 0)
+    #expect(try OutboxEdit.fetchCount(db) == 0)
+
+    let (frames, last) = try EditorEdits.frames(of: "g", after: 0, in: db)
+    #expect(frames.map(\.editorEdits.ownerID) == ["aya", "aya", "aya"])
+    #expect(frames[0].editorEdits.dayEdits.edits.map(\.value.date) == ["2026-10-05", "2026-10-06"])
+    #expect(frames[1].editorEdits.patternEdits.edits.first?.order.ids == ["day", "night"])
+    #expect(frames[2].editorEdits.entryFinished.finished.today == "2026-10-05")
+    #expect(try EditorEdits.lastWaiting(of: "g", in: db) == last)
+
+    // Acknowledged, they wait no more and stay shown.
+    let opIDs = try EditorOutboxRow.fetchAll(db).map(\.opID)
+    #expect(try !EditorEdits.acknowledge(opIDs, refused: [], of: "g", in: db))
+    #expect(try EditorEdits.lastWaiting(of: "g", in: db) == nil)
+    #expect(try shift("2026-10-05", in: db) == "day")
+  }
+}
+
+/// What the group sends gives way to a newer edit waiting of the same
+/// value alone, and the device's clock goes past it.
+@Test func aNewerEditWaitingStaysOverWhatTheGroupSends() throws {
+  let database = try groupWithAnEditableCalendar()
+  try database.write { db in
+    try OwnValues.enter("day", on: day("2026-10-05"), of: ayas, now: 1_000, in: db)
+    try GroupSync.take(
+      [
+        dayValue("2026-10-05", "night", at: clock(999)),
+        dayValue("2026-10-06", "night", at: clock(999)),
+      ], of: "g", in: db)
+    #expect(try shift("2026-10-05", in: db) == "day")
+    #expect(try shift("2026-10-06", in: db) == "night")
+
+    try GroupSync.take([dayValue("2026-10-05", "night", at: clock(5_000))], of: "g", in: db)
+    #expect(try shift("2026-10-05", in: db) == "night")
+    // Behind by its own time, the next edit still orders after it.
+    try OwnValues.enter("day", on: day("2026-10-05"), of: ayas, now: 1_000, in: db)
+    let clocks = try EditorOutboxRow.order(by: \.id).fetchAll(db)
+      .compactMap { try Pochical_V1_Change(serializedBytes: $0.change).hlc?.physicalMs }
+    #expect(clocks.last == 5_000)
+  }
+}
+
+/// A new job's order takes the days from its start back at once, and what
+/// the group sends of them set before it with it.
+@Test func anEditorsNewJobTakesTheDaysBack() throws {
+  let database = try groupWithAnEditableCalendar()
+  try database.write { db in
+    try GroupSync.take(
+      [
+        dayValue("2026-10-05", "night", at: clock(20)),
+        dayValue("2026-10-20", "night", at: clock(20)),
+      ], of: "g", in: db)
+    try OwnValues.start(
+      RepeatOrder(sequence: ["day"], start: day("2026-10-10"), holidayCountry: "JP"), of: ayas,
+      now: 1_000, in: db)
+    #expect(try shift("2026-10-05", in: db) == "night")
+    #expect(try shift("2026-10-20", in: db) == nil)
+    #expect(
+      try OwnCalendar(db, of: ayas)
+        .shown(from: day("2026-10-20"), through: day("2026-10-20"))[day("2026-10-20")]?.shift
+        == "day")
+
+    try GroupSync.take([dayValue("2026-10-21", "night", at: clock(30))], of: "g", in: db)
+    #expect(try shift("2026-10-21", in: db) == nil)
+    let frames = try EditorEdits.frames(of: "g", after: 0, in: db).frames
+    #expect(frames.first?.editorEdits.repeatOrdersEdits.edits.first?.clearFrom_p == "2026-10-10")
+  }
+}
+
+/// A Reset of the group keeps the edits waiting, shown over what comes
+/// again; the group left takes them.
+@Test func editsWaitingOutliveAResetButNotTheGroup() throws {
+  let database = try groupWithAnEditableCalendar()
+  try database.write { db in
+    try OwnValues.enter("day", on: day("2026-10-05"), of: ayas, now: 1_000, in: db)
+    try GroupSync.reset("g", in: db)
+    #expect(try shift("2026-10-05", in: db) == "day")
+    try GroupSync.take(
+      ayasChanges() + [dayValue("2026-10-05", "night", at: clock(20))], of: "g", in: db)
+    #expect(try shift("2026-10-05", in: db) == "day")
+
+    try Groups.leave("g", in: db)
+    #expect(try EditorOutboxRow.fetchCount(db) == 0)
+    #expect(try MemberDayRow.fetchCount(db) == 0)
+  }
+}
+
+/// Edits refused, as the person may not edit the calendar any more, take
+/// the calendar's others waiting with them, once, and the group's values
+/// are to come again.
+@Test func refusedEditsAreTakenBack() throws {
+  let database = try groupWithAnEditableCalendar()
+  try database.write { db in
+    try GroupSync.take([dayValue("2026-10-05", "night", at: clock(20))], of: "g", in: db)
+    try OwnValues.enter("day", on: day("2026-10-05"), of: ayas, now: 1_000, in: db)
+    let refused = try EditorOutboxRow.fetchAll(db).map(\.opID)
+    try OwnValues.enter("day", on: day("2026-10-07"), of: ayas, now: 1_000, in: db)
+
+    #expect(try EditorEdits.acknowledge(refused, refused: refused, of: "g", in: db))
+    #expect(try EditorOutboxRow.fetchCount(db) == 0)
+    #expect(try GroupSync.cursor(of: "g", in: db) == 0)
+    #expect(try !EditorEdits.acknowledge(refused, refused: refused, of: "g", in: db))
+
+    // They come as they are without them, and no edit is taken.
+    try GroupSync.take(
+      ayasChanges(editors: .init()) + [dayValue("2026-10-05", "night", at: clock(20))], of: "g",
+      in: db)
+    #expect(try shift("2026-10-05", in: db) == "night")
+    #expect(try shift("2026-10-07", in: db) == nil)
+    #expect(throws: CalendarGone.self) {
+      try OwnValues.enter("day", on: day("2026-10-08"), of: ayas, now: 2_000, in: db)
+    }
+    try OwnValues.finishEntering(today: day("2026-10-08"), of: ayas, in: db)
+    #expect(try EditorOutboxRow.fetchCount(db) == 0)
+  }
+}
+
+/// After clocks far ahead, an edit of someone else's calendar takes a new
+/// one with the person's own.
+@Test func editorsEditsAreRestampedWithTheRest() throws {
+  let database = try groupWithAnEditableCalendar()
+  try database.write { db in
+    try OwnValues.enter("day", on: day("2026-10-05"), of: ayas, now: 9_000_000, in: db)
+    try Sync.restamp(now: 1_000, in: db)
+    let row = try #require(try EditorOutboxRow.fetchOne(db))
+    #expect(try Pochical_V1_Change(serializedBytes: row.change).hlc?.physicalMs == 1_000)
+  }
+}
