@@ -29,7 +29,7 @@ struct RootView: View {
   @Shared(.openGroup) private var lastOpenGroupID
   /// The tab shown, and the pages over it.
   @State private var navigator = RootNavigator()
-  /// The person's calendars and those カレンダー shows.
+  /// The calendars on the person's home and those カレンダー shows.
   @State private var calendars = ShownCalendars()
   /// A group just made, whose メンバーを招待 takes the place of グループを作る
   /// once the group has come, as /design goes on to it.
@@ -55,6 +55,14 @@ struct RootView: View {
     case .groups: return openGroup(openGroupID, among: groups)?.id
     case .settings: return ChatPlace.supportID
     }
+  }
+
+  /// Those whose sockets are held: that place's, and while in front each
+  /// group's that has someone else's calendar on the home, as that is
+  /// where its changes come (spec/sync-protocol.md, Editors).
+  private var heldPlaceIDs: Set<String> {
+    guard scenePhase == .active else { return [] }
+    return Set([openPlaceID].compactMap(\.self) + calendars.home.compactMap(\.owner?.groupID))
   }
 
   /// The signed-in user, as the session says.
@@ -94,7 +102,7 @@ struct RootView: View {
     }
     // Here, under any cover over the tabs, rather than on a screen a cover
     // or a tab switch takes away.
-    .onChange(of: openPlaceID, initial: true) { _, placeID in openPlace.want(placeID) }
+    .onChange(of: heldPlaceIDs, initial: true) { _, placeIDs in openPlace.want(placeIDs) }
     .onChange(of: openGroupID) { _, id in
       $lastOpenGroupID.withLock { $0 = id }
     }
@@ -148,6 +156,13 @@ struct RootView: View {
     .task {
       for await note in NotificationCenter.default.notifications(named: groupLeft) {
         if let groupID = note.userInfo?["groupID"] as? String { close(groupID) }
+      }
+    }
+    // Edits of someone else's calendar taken back, as the person may not
+    // edit it any more (spec/calendar.md, Calendars).
+    .task {
+      for await _ in NotificationCenter.default.notifications(named: editingRefused) {
+        notice.say("編集できなくなりました")
       }
     }
     .fullScreenCover(isPresented: $scanning) {

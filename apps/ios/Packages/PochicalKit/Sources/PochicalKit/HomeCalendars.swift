@@ -150,6 +150,34 @@ public struct CalendarsRequest: FetchKeyRequest, Hashable {
   }
 }
 
+/// The rows of a group's tables the person enters (spec/calendar.md, From a
+/// group's table): their own calendars' and those they may edit there,
+/// each with the patterns it is entered from, in its order.
+public struct EnterableRowsRequest: FetchKeyRequest, Hashable {
+  public struct Calendar: Hashable, Sendable {
+    public let id: CalendarID
+    public let patterns: [Pattern]
+  }
+
+  public let groupID: String
+
+  public init(groupID: String) {
+    self.groupID = groupID
+  }
+
+  public func fetch(_ db: Database) throws -> [MemberRow.ID: Calendar] {
+    let me = try SyncState.current(in: db).owner
+    let calendars =
+      try OwnValues.calendars(in: db) + OwnValues.editableCalendars(of: groupID, in: db)
+    var rows: [MemberRow.ID: Calendar] = [:]
+    for id in calendars.map(\.id) {
+      rows[MemberRow.ID(userID: id.owner?.userID ?? me, calendarID: id.id)] = Calendar(
+        id: id, patterns: try OwnValues.patterns(of: id, in: db).inUse)
+    }
+    return rows
+  }
+}
+
 extension DatabaseMigrator {
   /// Who edits each calendar a member shows, the order of its patterns and
   /// which are archived, for those who may edit it to read it as its owner

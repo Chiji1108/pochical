@@ -266,9 +266,9 @@ struct CalendarScreen: View {
       guard let day else { return }
       OpenedDay.shared.day = nil
       entering = nil
-      // Shown in the calendar the link names while it is kept, else the
-      // one shown, alone, the day open on it from now on.
-      let named = calendars.all.map(\.id).first { $0 == OpenedDay.shared.calendar }
+      // Shown in the calendar the link names while it is on the home, else
+      // the one shown, alone, the day open on it from now on.
+      let named = calendars.home.map(\.id).first { $0 == OpenedDay.shared.calendar }
       if let id = named ?? (sideBySide ? calendars.id : nil) {
         settings.device.shownCalendars = [id]
         calendars.show([id])
@@ -617,7 +617,7 @@ struct CalendarScreen: View {
       ZStack {
         DayDetail(
           day: day, entry: entry, note: calendar.note(on: day), patterns: calendar.patterns,
-          coworkers: calendar.coworkers,
+          coworkers: id.owner == nil ? calendar.coworkers : nil,
           onChange: { entry in
             keep { db, now in try OwnValues.set(day, to: entry, of: id, now: now, in: db) }
           },
@@ -923,14 +923,19 @@ struct CalendarScreen: View {
     guard !offPatterns.isEmpty, !gaps.isEmpty, let id = gapsOf else { return nil }
     return GapSheet(
       days: gaps, pageFirst: gapsPageFirst, offPatterns: offPatterns, picked: $gapFill,
-      openedLook: settings.device.look.options
-    ) { off in
-      keep { db, now in try OwnValues.fill(gaps, with: off.id, of: id, now: now, in: db) }
-    } onAlwaysOff: {
-      write { db in
-        try OwnValues.setBlanks(.off, of: id, now: Int64(Date.now.timeIntervalSince1970 * 1000), in: db)
-      }
-    }
+      openedLook: settings.device.look.options,
+      onFill: { off in
+        keep { db, now in try OwnValues.fill(gaps, with: off.id, of: id, now: now, in: db) }
+      },
+      // What its blank days mean is its owner's to set.
+      onAlwaysOff: id.owner != nil
+        ? nil
+        : {
+          write { db in
+            try OwnValues.setBlanks(
+              .off, of: id, now: Int64(Date.now.timeIntervalSince1970 * 1000), in: db)
+          }
+        })
   }
 
   /// Once entering, a day and 完了's question have all closed after
@@ -941,13 +946,15 @@ struct CalendarScreen: View {
   private func closedAfterChange(afterEntering: Bool = false) {
     guard changed, entering == nil, wide || opened == nil, gaps.isEmpty else { return }
     changed = false
+    let ofOthers = daysChangedOf?.owner != nil
     if let calendar = daysChangedOf {
       daysChangedOf = nil
       write { try OwnValues.finishEntering(today: .today, of: calendar, in: $0) }
     }
     // The first time shifts are entered, the reminders are offered
-    // instead, once; the review waits for another time.
-    if afterEntering, let time = ReminderOffer.due(reminders: settings.device.reminders) {
+    // instead, once; the review waits for another time. Someone else's are
+    // not reminded of.
+    if afterEntering, !ofOthers, let time = ReminderOffer.due(reminders: settings.device.reminders) {
       ReminderOffer.offered()
       offeringReminders = time
       return

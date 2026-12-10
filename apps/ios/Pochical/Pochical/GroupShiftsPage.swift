@@ -543,10 +543,15 @@ private struct TogetherSheet: View {
 
 /// Everyone's shifts on a day (/design's PickedDaySheet): each of the
 /// members' rows, its mark, the pattern's name and hours, 早出 and 残業 said in words
-/// with the day's own hours; みんな休み by the date when it is one.
+/// with the day's own hours; みんな休み by the date when it is one. A row of
+/// a calendar the person enters, their own or one they may edit, has its
+/// shift as a button opening its patterns (spec/calendar.md, From a
+/// group's table).
 private struct DaySheet: View {
   @Environment(\.themeColors) private var colors
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.write) private var write
+  @Fetch private var enterable: [MemberRow.ID: EnterableRowsRequest.Calendar] = [:]
   let day: Day
   let members: [GroupMember]
   let groupID: String
@@ -558,9 +563,23 @@ private struct DaySheet: View {
   /// Opens 全体チャット with the day set over its composer, to send.
   let onShare: () -> Void
 
+  init(
+    day: Day, members: [GroupMember], groupID: String, changes: [ChatLineRow],
+    height: Binding<CGFloat>, onShare: @escaping () -> Void
+  ) {
+    self.day = day
+    self.members = members
+    self.groupID = groupID
+    self.changes = changes
+    _height = height
+    self.onShare = onShare
+    _enterable = Fetch(wrappedValue: [:], EnterableRowsRequest(groupID: groupID))
+  }
+
   var body: some View {
     NavigationStack {
       List(members.rows) { row in
+        let enters = enterable[row.id]
         let entry = row.calendar.shown(from: day, through: day)[day]
         let pattern = entry.flatMap { row.calendar.patternsByID[$0.shift] }
         // On one line, as /design's: the name, the mark, the pattern and
@@ -587,25 +606,32 @@ private struct DaySheet: View {
           }
           .lineLimit(1)
           Spacer(minLength: 8)
-          if let pattern {
-            ShiftMark(pattern: pattern, size: 18)
-              .marks(drawnAs: row.member.markLook)
-              .accessibilityHidden(true)
-          }
-          // A blank day in quiet words: 未入力 or 休み, nothing for a
-          // calendar of plans' (spec/calendar.md, Days left blank).
-          if let words = pattern?.name ?? row.calendar.blanks.blank(on: day).words {
-            Text(words)
-              .foregroundStyle(pattern == nil ? colors.textTertiary : colors.textSecondary)
-          }
-          if let hours = hours(entry, pattern) {
-            Text(hours)
-              .font(.caption)
-              .foregroundStyle(colors.textTertiary)
+          if let enters {
+            Menu {
+              Picker("シフト", selection: entering(enters, showing: entry?.shift)) {
+                ForEach(enters.patterns, id: \.id) { pattern in
+                  Text("\(pattern.emoji) \(pattern.name)").tag(Optional(pattern.id))
+                }
+                Text("なし").tag(PatternID?.none)
+              }
+              .pickerStyle(.inline)
+            } label: {
+              HStack(spacing: 8) {
+                shift(of: row, entry, pattern)
+                Image(systemName: "chevron.up.chevron.down")
+                  .font(.caption2)
+                  .foregroundStyle(colors.accentDefault)
+                  .accessibilityHidden(true)
+              }
+              .frame(minHeight: 28)
+              .contentShape(.rect)
+            }
+          } else {
+            shift(of: row, entry, pattern)
           }
         }
         .lineLimit(1)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: enters == nil ? .combine : .contain)
       }
       .onScrollGeometryChange(for: CGFloat.self) { geometry in
         geometry.contentSize.height + geometry.contentInsets.top
@@ -630,6 +656,45 @@ private struct DaySheet: View {
                 .foregroundStyle(colors.accentDefault)
             }
           }
+        }
+      }
+    }
+  }
+
+  /// The day's mark, its pattern's name and its hours.
+  @ViewBuilder private func shift(of row: MemberRow, _ entry: DayEntry?, _ pattern: Pattern?)
+    -> some View
+  {
+    if let pattern {
+      ShiftMark(pattern: pattern, size: 18)
+        .marks(drawnAs: row.member.markLook)
+        .accessibilityHidden(true)
+    }
+    // A blank day in quiet words: 未入力 or 休み, nothing for a
+    // calendar of plans' (spec/calendar.md, Days left blank).
+    if let words = pattern?.name ?? row.calendar.blanks.blank(on: day).words {
+      Text(words)
+        .foregroundStyle(pattern == nil ? colors.textTertiary : colors.textSecondary)
+    }
+    if let hours = hours(entry, pattern) {
+      Text(hours)
+        .font(.caption)
+        .foregroundStyle(colors.textTertiary)
+    }
+  }
+
+  /// The day's shift as it shows, entered as ポチポチ入力 enters it, and
+  /// finished with it.
+  private func entering(_ calendar: EnterableRowsRequest.Calendar, showing shift: PatternID?)
+    -> Binding<PatternID?>
+  {
+    Binding {
+      shift
+    } set: { picked in
+      write { db in
+        let now = Int64(Date.now.timeIntervalSince1970 * 1000)
+        if try OwnValues.enter(picked, on: day, of: calendar.id, now: now, in: db) {
+          try OwnValues.finishEntering(today: .today, of: calendar.id, in: db)
         }
       }
     }

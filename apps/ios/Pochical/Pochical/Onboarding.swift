@@ -79,11 +79,11 @@ struct AppRoot: View {
     .onChange(of: hasPatterns, initial: true) { _, has in
       if has { $done.withLock { $0 = true } }
     }
-    // RootView holds the open place's socket; はじめの設定 replacing it
-    // (after signing out or deleting the account) lets go of it here, as
-    // RootView is gone.
+    // RootView holds the sockets of the places shown; はじめの設定 replacing
+    // it (after signing out or deleting the account) lets go of them here,
+    // as RootView is gone.
     .onChange(of: showsTabs) { _, tabs in
-      if !tabs { openPlace.want(nil) }
+      if !tabs { openPlace.want([]) }
     }
 
     .onOpenURL { url in

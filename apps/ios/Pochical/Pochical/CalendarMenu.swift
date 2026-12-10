@@ -40,7 +40,10 @@ struct CalendarActions: View {
       if !calendars.sideBySide {
         Menu {
           Button("画像で保存", systemImage: "photo", action: onPicture)
-          Button("端末カレンダーに追加", systemImage: "calendar.badge.plus", action: onAddToCalendar)
+          // Someone else's shifts are not the person's device's to hold.
+          if calendars.shown?.owner == nil {
+            Button("端末カレンダーに追加", systemImage: "calendar.badge.plus", action: onAddToCalendar)
+          }
         } label: {
           icon(
             period.byPeriod ? "この期間のシフトを保存" : "この月のシフトを保存",
@@ -68,14 +71,18 @@ struct CalendarActions: View {
   /// The calendars to check those shown among, once there are two, then
   /// adding one and the calendars' page.
   @ViewBuilder private var menu: some View {
-    if calendars.all.count > 1 {
+    if calendars.home.count > 1 {
       Section("表示するカレンダー") {
-        ForEach(calendars.all) { calendar in
+        ForEach(calendars.home) { calendar in
           Toggle(
-            calendar.name,
             isOn: Binding(
               get: { calendars.together.contains { $0.id == calendar.id } },
-              set: { _ in settings.device.shownCalendars = calendars.checking(calendar.id) }))
+              set: { _ in settings.device.shownCalendars = calendars.checking(calendar.id) })
+          ) {
+            Text(calendar.name)
+            // Under it, as a menu's item has a subtitle.
+            if let owner = calendar.ownerNote { Text(owner) }
+          }
         }
       }
       // The menu's own, not the app's switch, which a menu cannot hold.
@@ -84,12 +91,18 @@ struct CalendarActions: View {
       .menuActionDismissBehavior(.disabled)
     }
     Section {
-      if calendars.all.count < SyncLimits.calendars {
+      if calendars.own.count < SyncLimits.calendars {
         Button("カレンダーを追加", systemImage: "plus", action: onAddCalendar)
       }
       Button("カレンダーを編集…", systemImage: "pencil", action: onEditCalendars)
     }
   }
+}
+
+extension KeptCalendar {
+  /// 持ち主 さくら, under the name of someone else's; nil for the person's
+  /// own.
+  fileprivate var ownerNote: String? { owner.map { "持ち主 \($0.name)" } }
 }
 
 /// カレンダー from the calendar menu: the page in a stack of its own.
@@ -110,7 +123,8 @@ struct CalendarsSheet: View {
 }
 
 /// カレンダー, the calendars' page (/design's CalendarsPage): every calendar
-/// in their order, each opening its カレンダーの設定, sorted by their handles
+/// of the person's in their order, then those others let them edit, each
+/// opening its カレンダーの設定, the person's own sorted by their handles
 /// while there are two or more, and adding one. From the calendar menu in
 /// a sheet (`CalendarsSheet`), and from 設定 pushed over it.
 struct CalendarsPage: View {
@@ -124,34 +138,26 @@ struct CalendarsPage: View {
   @State private var adding = false
 
   var body: some View {
-    let all = calendars.all
+    let own = calendars.own
     let sorting = editMode.isEditing
     List {
       Section {
-        ForEach(all) { calendar in
-          if sorting {
-            name(of: calendar)
-          } else {
-            CalendarsLink(onNavigator: onNavigator) {
-              CalendarSettingsPage(id: calendar.id, onNavigator: onNavigator)
-            } label: {
-              name(of: calendar)
-            }
+        ForEach(own) { row(of: $0) }
+          .onMove { from, to in
+            var ids = own.map(\.id)
+            ids.move(fromOffsets: from, toOffset: to)
+            write { try OwnValues.orderCalendars(ids, now: nowMs(), in: $0) }
           }
-        }
-        .onMove { from, to in
-          var ids = all.map(\.id)
-          ids.move(fromOffsets: from, toOffset: to)
-          write { try OwnValues.orderCalendars(ids, now: nowMs(), in: $0) }
-        }
+        // Others' follow in their groups' order.
+        ForEach(calendars.all.filter { $0.owner != nil }) { row(of: $0) }
       } footer: {
-        if all.count > 1, all.contains(where: \.ofShifts) {
+        if own.count > 1, own.contains(where: \.ofShifts) {
           Text("いちばん上のシフトのカレンダーを、Siri やショートカットが使います")
         }
       }
       .settingsRows()
       Section {
-        if !sorting, all.count < SyncLimits.calendars {
+        if !sorting, own.count < SyncLimits.calendars {
           Button {
             adding = true
           } label: {
@@ -171,7 +177,7 @@ struct CalendarsPage: View {
     .navigationTitle("カレンダー")
     .toolbar {
       // While sorting too, should the others go meanwhile, so it can end.
-      if all.count > 1 || sorting {
+      if own.count > 1 || sorting {
         ToolbarItem(placement: .primaryAction) {
           SortButton(editMode: $editMode)
         }
@@ -182,8 +188,20 @@ struct CalendarsPage: View {
     }
   }
 
-  private func name(of calendar: KeptCalendar) -> some View {
-    Text(calendar.name).lineLimit(1)
+  @ViewBuilder private func row(of calendar: KeptCalendar) -> some View {
+    let notes = [calendar.ownerNote, calendars.isHidden(calendar.id) ? "非表示" : nil]
+      .compactMap(\.self)
+    let name = NotedName(
+      name: calendar.name, note: notes.isEmpty ? nil : notes.joined(separator: "・"))
+    if editMode.isEditing {
+      name
+    } else {
+      CalendarsLink(onNavigator: onNavigator) {
+        CalendarSettingsPage(id: calendar.id, onNavigator: onNavigator)
+      } label: {
+        name
+      }
+    }
   }
 }
 
@@ -328,7 +346,9 @@ private struct CalendarSettingsPage: View {
 
 /// A calendar's settings, titled with its name: the name, シフトの期間 and
 /// 休みの日は入れない for a calendar of shifts, what each group is shown of it,
-/// its switches, and deleting it, not offered for the account's last.
+/// its switches, ホームに表示しない, and deleting it, not offered for the
+/// account's last. Someone else's has its 持ち主 first, what its group is
+/// shown of these dimmed, as its owner's to change, and ホームに表示しない.
 private struct CalendarSettings: View {
   @Environment(\.write) private var write
   @Environment(Settings.self) private var settings
@@ -348,14 +368,31 @@ private struct CalendarSettings: View {
   var body: some View {
     List {
       if let calendar {
+        if let owner = calendar.owner {
+          Section {
+            LabeledContent("持ち主") {
+              Label {
+                Text(owner.name).lineLimit(1)
+              } icon: {
+                MemberAvatar(
+                  name: owner.name, photoID: owner.photoID, shelf: .group(owner.groupID),
+                  size: 28, userID: owner.userID)
+              }
+            }
+          } footer: {
+            Text("持ち主の\(owner.name)さんが変えられます")
+          }
+          .settingsRows()
+        }
         Section {
           LabeledContent("名前") {
             LimitedTextField(
-              placeholder: calendar.ofShifts ? "シフト" : "予定", text: $name,
+              placeholder: calendar.unnamed, text: $name,
               limit: TextLimits.calendarName, onEndEditing: rename)
           }
         }
         .settingsRows()
+        .disabled(calendar.owner != nil)
         // A calendar of shifts' alone: a calendar of plans pages by the
         // month, and its 何もない is chosen as it is made (spec/calendar.md,
         // The shift period, Days left blank).
@@ -382,6 +419,7 @@ private struct CalendarSettings: View {
             Text("シフトが15日から翌月14日の分で出るなら「15日〜翌月14日」に。このカレンダーの1ページ、お休みの数、画像と端末カレンダーへの保存が、この期間になります。")
           }
           .settingsRows()
+          .disabled(calendar.owner != nil)
           Section {
             Toggle(
               "休みの日は入れない",
@@ -392,8 +430,9 @@ private struct CalendarSettings: View {
             Text("オンにすると、シフトの間の空いた日を休みとして数えます。")
           }
           .settingsRows()
+          .disabled(calendar.owner != nil)
         }
-        if !groups.isEmpty {
+        if calendar.owner == nil, !groups.isEmpty {
           Section("グループに見せる") {
             ForEach(groups) { group in
               CalendarsLink(onNavigator: onNavigator) {
@@ -410,26 +449,25 @@ private struct CalendarSettings: View {
           }
           .settingsRows()
         }
-        Section {
-          Toggle(
-            "リマインド",
-            isOn: Binding(
-              get: { calendar.reminds },
-              set: { on in write { try OwnValues.setReminds(on, of: calendar.id, now: nowMs(), in: $0) } }))
-          Toggle(
-            "端末カレンダーに追加",
-            isOn: Binding(
-              get: { calendar.addsToDeviceCalendar },
-              set: { on in
-                write {
-                  try OwnValues.setAddsToDeviceCalendar(on, of: calendar.id, now: nowMs(), in: $0)
-                }
-              }))
-        } footer: {
-          Text("リマインドはこのカレンダーの日も知らせます。端末カレンダーに追加は、自動で反映がオンのとき、このカレンダーの日も入れます。")
+        if calendar.owner == nil {
+          switches(of: calendar)
         }
-        .settingsRows()
-        if calendars.all.count > 1 {
+        // The last one on the home stays there.
+        if calendars.isHidden(calendar.id) || calendars.home.count > 1 {
+          Section {
+            Toggle(
+              "ホームに表示しない",
+              isOn: Binding(
+                get: { calendars.isHidden(calendar.id) },
+                set: { hidden in
+                  write { try OwnValues.setHidden(hidden, calendar.id, now: nowMs(), in: $0) }
+                }))
+          } footer: {
+            Text("グループの表には、これまでどおり出ます")
+          }
+          .settingsRows()
+        }
+        if calendar.owner == nil, calendars.own.count > 1 {
           Section {
             Button("カレンダーを消す", role: .destructive) { deleting = true }
           }
@@ -450,6 +488,30 @@ private struct CalendarSettings: View {
     } message: {
       Text("入れた予定とシフトもすべて消えます。もとに戻せません。")
     }
+  }
+
+  /// リマインド and 端末カレンダーに追加, whether its shifts are the device's to
+  /// say and keep.
+  private func switches(of calendar: KeptCalendar) -> some View {
+    Section {
+      Toggle(
+        "リマインド",
+        isOn: Binding(
+          get: { calendar.reminds },
+          set: { on in write { try OwnValues.setReminds(on, of: calendar.id, now: nowMs(), in: $0) } }))
+      Toggle(
+        "端末カレンダーに追加",
+        isOn: Binding(
+          get: { calendar.addsToDeviceCalendar },
+          set: { on in
+            write {
+              try OwnValues.setAddsToDeviceCalendar(on, of: calendar.id, now: nowMs(), in: $0)
+            }
+          }))
+    } footer: {
+      Text("リマインドはこのカレンダーの日も知らせます。端末カレンダーに追加は、自動で反映がオンのとき、このカレンダーの日も入れます。")
+    }
+    .settingsRows()
   }
 
   private func rename() {

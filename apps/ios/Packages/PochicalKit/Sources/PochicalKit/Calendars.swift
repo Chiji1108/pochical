@@ -116,13 +116,13 @@ public struct KeptCalendar: Hashable, Sendable, Identifiable {
   /// nothing.
   public var ofShifts: Bool { blanks != .nothing }
 
-  /// Its name, else whose it is, for one of someone else's, and for the
-  /// person's own the one a calendar of its blanks is given: シフト, or
-  /// 予定 for a calendar of plans.
-  public var name: String {
-    guard ownName.isEmpty else { return ownName }
-    return owner?.name ?? (ofShifts ? "シフト" : "予定")
-  }
+  /// Its name, else what one with none is said by.
+  public var name: String { ownName.isEmpty ? unnamed : ownName }
+
+  /// What it is said by with no name of its own: whose it is, for one of
+  /// someone else's, and for the person's own the one a calendar of its
+  /// blanks is given, シフト, or 予定 for a calendar of plans.
+  public var unnamed: String { owner?.name ?? (ofShifts ? "シフト" : "予定") }
 }
 
 /// Whether リマインド and 端末カレンダーに追加 are on for a calendar whose

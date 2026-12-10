@@ -584,52 +584,54 @@ private struct GroupHeading: View {
   }
 }
 
-/// The socket of the place open on screen, held while it shows and the app
-/// is in front (spec/sync-protocol.md, Sockets): the open group's in グループ,
-/// the chat with Pochical's people's in 設定. One hold at a time, moved as
-/// the place changes, whatever covers the screen meanwhile, so the screens
-/// over a place (its chat, its photos open large) share it rather than
-/// each holding it. They take the place's client from GroupSockets, held
-/// yet or not. The session opens the socket held only while signed in.
+/// The sockets of the places shown, held while they are and the app is in
+/// front (spec/sync-protocol.md, Sockets; Editors): the open group's in
+/// グループ, the chat with Pochical's people's in 設定, and those of the groups
+/// whose members' calendars are on the home. One hold a place, whatever
+/// covers the screen meanwhile, so the screens over a place (its chat, its
+/// photos open large) share it rather than each holding it. They take the
+/// place's client from GroupSockets, held yet or not. The session opens
+/// the sockets held only while signed in.
 @MainActor @Observable final class OpenPlaceSocket {
   @ObservationIgnored private let session: AccountSession
-  /// The place whose socket is wanted now; nil for none.
-  @ObservationIgnored private var wanted: String?
-  /// The hold, with the stretch of the account it was taken in: one of an
-  /// earlier stretch went with the user before's places (GroupSockets).
-  @ObservationIgnored private var held: (placeID: String, hold: UUID, generation: Int)?
+  /// The places whose sockets are wanted now.
+  @ObservationIgnored private var wanted: Set<String> = []
+  /// The holds by place, with the stretch of the account each was taken
+  /// in: one of an earlier stretch went with the user before's places
+  /// (GroupSockets).
+  @ObservationIgnored private var held: [String: (hold: UUID, generation: Int)] = [:]
   @ObservationIgnored private var moving = false
 
   init(session: AccountSession) {
     self.session = session
   }
 
-  /// Holds `placeID`'s socket from now, letting go of any other; none for
-  /// nil. Wanting the same again in the same stretch of the account changes
+  /// Holds the sockets of `placeIDs` from now, letting go of any other.
+  /// Wanting the same again in the same stretch of the account changes
   /// nothing, and wishes made while one is under way end at the latest.
-  func want(_ placeID: String?) {
-    wanted = placeID
-    guard !moving, !holdsWanted else { return }
+  func want(_ placeIDs: Set<String>) {
+    wanted = placeIDs
+    guard !moving else { return }
     moving = true
     Task {
-      while !holdsWanted {
-        if let held {
-          self.held = nil
-          await session.release(held.hold, of: held.placeID)
-        }
-        if let placeID = wanted {
+      while true {
+        if let (placeID, kept) = held.first(where: { !keeps($0.key, $0.value.generation) }) {
+          held[placeID] = nil
+          await session.release(kept.hold, of: placeID)
+        } else if let placeID = wanted.first(where: { held[$0] == nil }) {
           let generation = session.generation
-          held = (placeID, await session.hold(placeID), generation)
+          held[placeID] = (await session.hold(placeID), generation)
+        } else {
+          break
         }
       }
       moving = false
     }
   }
 
-  /// Whether what is held is what is wanted, in this stretch.
-  private var holdsWanted: Bool {
-    guard let held else { return wanted == nil }
-    return held.placeID == wanted && held.generation == session.generation
+  /// Whether a hold is of a place still wanted, in this stretch.
+  private func keeps(_ placeID: String, _ generation: Int) -> Bool {
+    wanted.contains(placeID) && generation == session.generation
   }
 }
 

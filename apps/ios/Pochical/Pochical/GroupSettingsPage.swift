@@ -85,7 +85,7 @@ struct GroupSettingsPage: View {
       .settingsRows()
 
       Section("このグループに見せるカレンダー") {
-        ForEach(calendars.all) { calendar in
+        ForEach(calendars.own) { calendar in
           PageLink {
             CalendarSharePage(calendarID: calendar.id, groupID: group.id, title: calendar.name)
           } label: {
