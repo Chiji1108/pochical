@@ -15,7 +15,7 @@ import Testing
   #expect(settings.picture.options.names)
   #expect(settings.picture.options.offLook(of: "off") == .highlight)
   #expect(settings.picture.dark == nil)
-  #expect(settings.shownCalendar == nil)
+  #expect(settings.shownCalendars == nil)
 }
 
 @MainActor @Test func settingsAreKeptAsTheyChange() throws {
@@ -26,9 +26,21 @@ import Testing
   #expect(settings.device == DeviceSettings())
   settings.device.week.start = 1
   settings.device.week.saturday = false
-  settings.device.shownCalendar = "oshi"
+  settings.device.shownCalendars = ["", "oshi"]
   #expect(Settings(store: store).device == settings.device)
-  #expect(Settings(store: store).device.shownCalendar == "oshi")
+  #expect(Settings(store: store).device.shownCalendars == ["", "oshi"])
+}
+
+/// A device that kept the one calendar it showed, "" among them, shows
+/// that one still, and keeps it as a pick of one from then on.
+@Test(arguments: ["oshi", ""])
+func theOneCalendarShownBeforeIsAPickOfIt(_ id: String) throws {
+  let kept = Data(#"{"week":{"start":1},"shownCalendar":"\#(id)"}"#.utf8)
+  let settings = try JSONDecoder().decode(DeviceSettings.self, from: kept)
+  #expect(settings.shownCalendars == [id])
+  let again = try JSONDecoder().decode(
+    DeviceSettings.self, from: JSONEncoder().encode(settings))
+  #expect(again == settings)
 }
 
 @Test func eachShapeKeepsItsOwnOptions() throws {

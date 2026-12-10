@@ -172,6 +172,27 @@ public func shownCalendars(kept: Set<CalendarID>, order: [CalendarID]) -> [Calen
   return listed + kept.subtracting(seen).sorted()
 }
 
+/// The calendars the calendar's page shows: those `picked`, checked in the
+/// calendar menu as the device keeps them, that are still listed, in the
+/// order of `shown`, else the first alone; the first of them is the
+/// calendar shown wherever one is read (spec/vectors/calendars.json,
+/// together). Empty only while none is listed.
+public func togetherCalendars(_ picked: [CalendarID]?, of shown: [CalendarID]) -> [CalendarID] {
+  let listed = shown.filter { picked?.contains($0) == true }
+  return listed.isEmpty ? Array(shown.prefix(1)) : listed
+}
+
+/// What a tap on `tapped` in the calendar menu makes of `picked`, what
+/// the page shows: taken out while another stays, put in when it is not
+/// there, in the order of `shown`, the last one left staying
+/// (spec/vectors/calendars.json, checked).
+public func checkedCalendars(
+  _ picked: [CalendarID], tapping tapped: CalendarID, of shown: [CalendarID]
+) -> [CalendarID] {
+  let checked = shown.filter { picked.contains($0) != ($0 == tapped) }
+  return checked.isEmpty ? picked : checked
+}
+
 /// The calendar a reader picked reads: its pick while it is listed, else
 /// the first of `shown` (spec/vectors/calendars.json, widget); nil while
 /// none is.

@@ -361,6 +361,8 @@ class CalendarsTest {
 @Serializable
 private data class CalendarVectors(
   val shown: List<Shown>,
+  val together: List<Together>,
+  val checked: List<Checked>,
   val widget: List<Widget>,
   val fixed: List<Fixed>,
   val switches: List<Switches>,
@@ -368,6 +370,20 @@ private data class CalendarVectors(
 ) {
   @Serializable
   data class Shown(override val name: String, val kept: List<String>, val order: List<String>, val expected: List<String>) : VectorCase
+
+  @Serializable
+  data class Together(override val name: String, val kept: List<String>, val order: List<String>, val picked: List<String>?, val expected: List<String>) :
+    VectorCase
+
+  @Serializable
+  data class Checked(
+    override val name: String,
+    val kept: List<String>,
+    val order: List<String>,
+    val picked: List<String>,
+    val tapped: String,
+    val expected: List<String>,
+  ) : VectorCase
 
   @Serializable
   data class Widget(override val name: String, val kept: List<String>, val order: List<String>, val picked: String?, val expected: String) :
@@ -391,6 +407,10 @@ class CalendarVectorsTest {
   private val cases = vectors<CalendarVectors>("calendars")
 
   @Test fun shown() = cases.shown.checkEach({ it.expected }) { shownCalendars(it.kept, it.order) }
+
+  @Test fun together() = cases.together.checkEach({ it.expected }) { calendarsTogether(it.picked, shownCalendars(it.kept, it.order)) }
+
+  @Test fun checked() = cases.checked.checkEach({ it.expected }) { calendarsChecked(it.tapped, it.picked, shownCalendars(it.kept, it.order)) }
 
   @Test fun widget() = cases.widget.checkEach({ it.expected }) { calendarPicked(it.picked, shownCalendars(it.kept, it.order)) }
 

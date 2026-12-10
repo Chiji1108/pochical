@@ -108,45 +108,53 @@ interface OwnCalendar {
 }
 
 /**
- * Where the calendars come from and where their edits go ([SyncedDays]): [calendar] is the one of
- * the person's calendars カレンダー shows, picked in the calendar menu, and every edit of days,
- * patterns and orders names the calendar it is of, the one its screen is bound to as it opens
+ * Where the calendars come from and where their edits go ([SyncedDays]): [shown] are those of the
+ * person's calendars カレンダー shows, checked in the calendar menu, and every edit of days, patterns
+ * and orders names the calendar it is of, the one its screen is bound to as it opens
  * ([boundCalendar]), never whichever is shown when it is made (spec/calendar.md, Calendars).
  */
 interface OwnDays {
+  /** The calendars カレンダー shows, in their order, never none: one its month, more side by side. */
+  val shown: StateFlow<List<OwnCalendar>>
+
+  /** The calendar shown, the first of [shown], for what reads one calendar of what is shown. */
   val calendar: StateFlow<OwnCalendar>
 
   /** The person's calendars in their order (spec/vectors/calendars.json, shown). */
   val calendars: StateFlow<List<KeptCalendar>>
 
-  /** Shows the calendar [id], kept on the device as a view is. */
+  /** Shows the calendar [id] alone, kept on the device as a view is. */
   fun show(id: String)
+
+  /** Shows the calendar [id] beside those shown or takes it from them, the last one staying. */
+  fun check(id: String)
 
   /** The calendar [id] as it is now, again as it changes; nothing once it is gone but what it held then. */
   fun calendar(id: String): Flow<OwnCalendar>
 
   /**
-   * Shows the calendar [id] once the calendars are read, if it is one of them, as a link naming it
-   * opens it, and gives the calendar shown then once it is read: [id], or the one shown before.
+   * Shows the calendar [id] alone once the calendars are read, if it is one of them, as a link
+   * naming it opens it, else the calendar shown, and gives it once it is the one shown and read.
    */
   suspend fun showKept(id: String?): OwnCalendar
 
   /**
    * Shows the calendar what answers without a calendar picked reads, the launcher's 今日のシフト and
-   * 次の休み ([fixedCalendar]), and gives it once read.
+   * 次の休み ([fixedCalendar]), alone, and gives it once read.
    */
   suspend fun showFixed(): OwnCalendar
 
   /**
    * カレンダーを追加: makes a calendar of plans named [name], of [planSet], last in the order, and
-   * shows it at once. False when none is made, past `syncLimits.calendars`.
+   * shows it alone at once. False when none is made, past `syncLimits.calendars`.
    */
   suspend fun addCalendar(name: String, planSet: PlanSet): Boolean
 
   /**
    * カレンダーを追加: makes a calendar of shifts named [name] with the job はじめの設定's questions
    * gave (the ready-made patterns [ids], and [sequence] repeating counted from [anchor], a roster's
-   * [period] its シフトの期間), all at once, last in the order, and shows it. False when none is made.
+   * [period] its シフトの期間), all at once, last in the order, and shows it alone. False when none is
+   * made.
    */
   suspend fun addCalendar(name: String, ids: List<String>, sequence: List<String>, anchor: LocalDate, period: ShiftPeriod?): Boolean
 

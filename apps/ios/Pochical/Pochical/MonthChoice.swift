@@ -91,11 +91,13 @@ struct MonthTitleButton<Label: View>: View {
 struct TodayButton: View {
   /// 日 for a list of days, 月 for a month at a time.
   let unit: String
+  /// One of a group of buttons on one piece of glass (`BarButton`).
+  var grouped = false
   let action: () -> Void
 
   var body: some View {
     Button("今\(unit)", action: action)
-      .buttonStyle(BarButton())
+      .buttonStyle(BarButton(grouped: grouped))
       .accessibilityLabel("今\(unit)に戻る")
       .accessibilityInputLabels(["今\(unit)", "今\(unit)に戻る"])
       .transition(.opacity)

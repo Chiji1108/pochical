@@ -30,6 +30,9 @@ struct MonthName: View {
   /// month (spec/calendar.md, The shift period): its first large, 10/15,
   /// its last after it as small as 月, 〜11/14.
   var period = ShiftPeriod()
+  /// Which calendar the month is of, small after the year (spec/calendar.md,
+  /// Calendars), cut short past its room; none where nothing says so.
+  var calendar: String?
 
   var body: some View {
     let at = position.pages
@@ -39,9 +42,14 @@ struct MonthName: View {
     let month = monthAt(page)
     let coming = share > 0 ? monthAt(page + 1) : share < 0 ? monthAt(page - 1) : month
     VStack(alignment: .leading, spacing: 4) {
-      RollingText(text: year(month), coming: year(coming), share: share)
-        .font(.system(size: 11))
-        .foregroundStyle(colors.textTertiary)
+      HStack(spacing: 0) {
+        RollingText(text: year(month), coming: year(coming), share: share)
+        if let calendar {
+          Text(" · \(calendar)").lineLimit(1)
+        }
+      }
+      .font(.system(size: 11))
+      .foregroundStyle(colors.textTertiary)
       HStack(alignment: .firstTextBaseline, spacing: 4) {
         if period.byPeriod {
           // English months a letter at a time, as a month's name rolls.
@@ -289,14 +297,30 @@ struct TodayFade<Content: View>: View {
   let position: PagerPosition
   /// The page of this month, or of this week.
   let todayPage: Int
+  /// One of a group of buttons on one piece of glass: it takes no room out
+  /// of sight, the glass growing around it as it comes.
+  var grouped = false
   @ViewBuilder let content: Content
 
   var body: some View {
     let away = min(abs(position.pages - CGFloat(todayPage)), 1)
-    content
-      .opacity(away)
-      // Out of sight, it is out of reach too.
-      .allowsHitTesting(away > 0)
-      .accessibilityHidden(away == 0)
+    Group {
+      if grouped {
+        BlendedWidth(share: 1 - away) {
+          content
+          Color.clear.frame(width: 0, height: 0)
+        }
+        // What is cut off is out of reach too, the button beside it being
+        // there.
+        .clipped()
+        .contentShape(.rect)
+      } else {
+        content
+      }
+    }
+    .opacity(away)
+    // Out of sight, it is out of reach too.
+    .allowsHitTesting(away > 0)
+    .accessibilityHidden(away == 0)
   }
 }

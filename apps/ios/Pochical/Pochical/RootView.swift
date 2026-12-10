@@ -29,7 +29,7 @@ struct RootView: View {
   @Shared(.openGroup) private var lastOpenGroupID
   /// The tab shown, and the pages over it.
   @State private var navigator = RootNavigator()
-  /// The person's calendars and the one カレンダー shows.
+  /// The person's calendars and those カレンダー shows.
   @State private var calendars = ShownCalendars()
   /// A group just made, whose メンバーを招待 takes the place of グループを作る
   /// once the group has come, as /design goes on to it.
@@ -84,7 +84,7 @@ struct RootView: View {
     .modifier(WidgetReloads())
     // The shape the user's groups draw their marks in.
     .modifier(MarkLookSync())
-    .onChange(of: settings.device.shownCalendar) { _, picked in
+    .onChange(of: settings.device.shownCalendars) { _, picked in
       calendars.show(picked)
     }
     .task(id: meID) {

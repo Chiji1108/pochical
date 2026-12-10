@@ -30,16 +30,20 @@ fun tabletopHinge(): Rect? =
 
 /**
  * A screen parted at a table's [hinge] (spec/calendar.md, On a table): [top] what is looked at, above
- * the fold, standing up; [bottom] what is touched, below it, lying on the table.
+ * the fold, standing up; [bottom] what is touched, below it, lying on the table, or none, [top] taking
+ * the whole screen.
  */
 @Composable
-fun TabletopSplit(hinge: Rect, modifier: Modifier = Modifier, top: @Composable () -> Unit, bottom: @Composable () -> Unit) {
+fun TabletopSplit(hinge: Rect, modifier: Modifier = Modifier, top: @Composable () -> Unit, bottom: (@Composable () -> Unit)?) {
   val density = LocalDensity.current
   // How far down the window this screen starts, as the hinge is told in the window's pixels.
   var start by remember { mutableFloatStateOf(0f) }
   Column(modifier.fillMaxSize().onPlaced { start = it.positionInWindow().y }) {
-    Box(Modifier.fillMaxWidth().height(with(density) { (hinge.top - start).coerceAtLeast(0f).toDp() })) { top() }
-    Spacer(Modifier.height(with(density) { hinge.height.toDp() }))
-    Box(Modifier.fillMaxWidth().weight(1f)) { bottom() }
+    val above = with(density) { (hinge.top - start).coerceAtLeast(0f).toDp() }
+    Box(Modifier.fillMaxWidth().then(if (bottom == null) Modifier.weight(1f) else Modifier.height(above))) { top() }
+    if (bottom != null) {
+      Spacer(Modifier.height(with(density) { hinge.height.toDp() }))
+      Box(Modifier.fillMaxWidth().weight(1f)) { bottom() }
+    }
   }
 }

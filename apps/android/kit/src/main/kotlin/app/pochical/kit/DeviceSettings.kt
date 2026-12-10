@@ -57,10 +57,11 @@ data class DeviceSettings(
   /** What 端末カレンダーに追加 puts in besides the shifts, as last left. */
   @SerialName("calendarAdd") val chosenCalendarAdd: ChosenCalendarAdd = ChosenCalendarAdd(),
   /**
-   * The person's calendar カレンダー shows, picked in the calendar menu, the device's own as a view is
-   * (spec/calendar.md, Calendars); none, or one deleted, shows the first of their order.
+   * The person's calendars カレンダー shows, checked in the calendar menu, the device's own as a view is
+   * (spec/calendar.md, Calendars); none, or all of them deleted, shows the first of their order
+   * ([calendarsTogether]).
    */
-  val shownCalendar: String? = null,
+  val shownCalendars: List<String>? = null,
   /**
    * The device's calendar 端末カレンダーに追加 put events in last, picked first next time, and the one
    * 自動で反映 writes to; the device's own, as its calendars are.
@@ -548,11 +549,12 @@ private object DeviceSettingsSerializer : Serializer<DeviceSettings> {
   /**
    * The settings in [input], those kept before calendars read as the calendar there was then's
    * (`""`, spec/sync-protocol.md, Calendars): 入れるシフト's picks (`calendarAdd.chosen`), and what
-   * each reminder skips (`reminders[].skip`).
+   * each reminder skips (`reminders[].skip`); and the one calendar kept as shown before several
+   * were (`shownCalendar`) as those shown, it alone.
    */
   fun decode(input: InputStream): DeviceSettings {
     val kept = json.decodeFromStream<JsonElement>(input)
-    return json.decodeFromJsonElement(if (kept is JsonObject) kept.beforeCalendars() else kept)
+    return json.decodeFromJsonElement(if (kept is JsonObject) kept.beforeCalendars().beforeSeveralShown() else kept)
   }
 
   private fun JsonObject.beforeCalendars(): JsonObject {
@@ -561,6 +563,11 @@ private object DeviceSettingsSerializer : Serializer<DeviceSettings> {
     val add = get("calendarAdd")?.byCalendar("chosen", "calendars")
     val reminders = (get("reminders") as? JsonArray)?.let { list -> JsonArray(list.map { it.byCalendar("skip", "skips") }) }
     return JsonObject(this + listOfNotNull(add?.let { "calendarAdd" to it }, reminders?.let { "reminders" to it }))
+  }
+
+  private fun JsonObject.beforeSeveralShown(): JsonObject {
+    val one = get("shownCalendar")
+    return if (one == null || "shownCalendars" in this) this else JsonObject(this + ("shownCalendars" to JsonArray(listOf(one))))
   }
 
   override suspend fun writeTo(t: DeviceSettings, output: OutputStream) {
