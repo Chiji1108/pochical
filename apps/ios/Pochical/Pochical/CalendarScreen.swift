@@ -308,8 +308,10 @@ struct CalendarScreen: View {
     }
     // A day's detail rises as the system's sheet over the folded week, to
     // just under it with the week still to tap, and goes down as it is
-    // swiped away, the month unfolding behind it.
-    .daySheet(onScreen ? folded : nil, first: underWeek) {
+    // swiped away, the month unfolding behind it. A day a link opens while
+    // the reminders are offered waits for the answer: UIKit refuses a sheet
+    // over an alert, and SwiftUI does not ask again.
+    .daySheet(onScreen && offeringReminders == nil ? folded : nil, first: underWeek) {
       withAnimation(folding) { opened = nil }
     } onDismiss: {
       handover.sheetGoing = false
