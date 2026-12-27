@@ -30,7 +30,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.26.0",
+    "@cloudflare/vite-plugin": "^2.0.0",
     "@pandacss/dev": "^2.3.0",
     "@tailwindcss/vite": "4.3.5",
     "@types/mdx": "2.0.14",
